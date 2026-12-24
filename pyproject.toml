@@ -11,6 +11,10 @@ dev = [
   "ruff>=0.17.7",
   "ty>=1.4.0",
   "cosmic-ray>=8.9.0",
+  "moto>=5.2.7",
+  "commitizen>=4.21.1",
+  "hypothesis>=6.178.0",
+  "pyyaml>=6.0.3",
 ]
 
 [tool.pytest.ini_options]
