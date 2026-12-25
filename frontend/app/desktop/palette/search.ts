@@ -1,4 +1,4 @@
-import { fold } from "../../lib/ledger";
+import { fold } from "../../lib/fold";
 
 /** 0 starts like the words, 1 has a word that does, 2 has them somewhere. Null: does not fit. */
 export function rank(query: string, text: string): 0 | 1 | 2 | null {

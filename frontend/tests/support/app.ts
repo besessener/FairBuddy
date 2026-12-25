@@ -141,10 +141,10 @@ export class App {
   get title(): Locator {
     return this.page.getByRole("textbox", { name: "What was it?" });
   }
-  /** The button that saves: it names the amount, or what is missing. */
+  /** The button that saves: it names the amount, or what is missing. While it saves, it says so. */
   get save(): Locator {
     return this.page.getByRole("button", {
-      name: /^(Add .\d.*|Save changes|Enter an amount)$/,
+      name: /^(Add .\d.*|Save changes|Enter an amount|One moment…)$/,
     });
   }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { SelectField } from "../../components/SelectField";
@@ -42,12 +43,16 @@ function Choices<V extends string>({
     <fieldset>
       <legend className="text-meta font-medium">{legend}</legend>
       <div
-        className={`gap-x-4 ${options[0]!.mark ? "grid grid-cols-[auto_1fr] justify-items-start" : "flex flex-wrap"}`}
+        className={
+          options[0]!.mark
+            ? "grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-4"
+            : "flex flex-wrap gap-x-6"
+        }
       >
         {options.map(({ value, label, mark }) => (
           <label
             key={value}
-            className={`word focus-box relative cursor-pointer ${chosen.includes(value) ? "word-main" : ""}`}
+            className={`focus-box relative cursor-pointer select-none has-checked:font-medium ${mark ? "flex min-h-11 items-center gap-2.5" : `word ${chosen.includes(value) ? "word-main" : ""}`}`}
           >
             <input
               type="checkbox"
@@ -55,13 +60,17 @@ function Choices<V extends string>({
               onChange={() => onChange(flip(chosen, value))}
               className="sr-only"
             />
-            {mark && (
-              // The line of the word does not reach into a box inside a box.
-              <span aria-hidden="true">
-                <span className="inline-block">{mark}</span>
-              </span>
+            {mark ? (
+              <>
+                <span aria-hidden="true" className="text-[1.375rem]">
+                  {mark}
+                </span>
+                <span className="min-w-0 flex-1">{label}</span>
+                {chosen.includes(value) && <Icon name="check" />}
+              </>
+            ) : (
+              label
             )}
-            {label}
           </label>
         ))}
       </div>
@@ -109,7 +118,7 @@ export function FilterSheet({
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="stack-5">
         <Choices
           legend={t("category")}
           options={CATEGORIES.map((value) => ({
@@ -120,19 +129,31 @@ export function FilterSheet({
           chosen={filters.cat}
           onChange={(cat) => onChange({ cat })}
         />
-        <SelectField
-          label={t("payer")}
-          name="by"
-          value={filters.by ?? ""}
-          onChange={(by) => onChange({ by: by || undefined })}
-          options={[
-            { value: "", label: t("anyone") },
-            ...payersIn(group, entries).map(({ id, name }) => ({
-              value: id,
-              label: id === group.me ? c("you") : name,
-            })),
-          ]}
-        />
+        <div className="values grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-6 gap-y-3">
+          <SelectField
+            label={t("payer")}
+            name="by"
+            value={filters.by ?? ""}
+            onChange={(by) => onChange({ by: by || undefined })}
+            options={[
+              { value: "", label: t("anyone") },
+              ...payersIn(group, entries).map(({ id, name }) => ({
+                value: id,
+                label: id === group.me ? c("you") : name,
+              })),
+            ]}
+          />
+          <SelectField
+            label={t("sort")}
+            name="sort"
+            value={sort}
+            onChange={(value) => onChange({ sort: value as ListSort })}
+            options={SORTS.map((value) => ({
+              value,
+              label: t(SORT_WORDS[value]),
+            }))}
+          />
+        </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-3">
           {(["from", "to"] as const).map((edge) => (
             <TextField
@@ -150,16 +171,6 @@ export function FilterSheet({
           options={KINDS.map((value) => ({ value, label: kind(value) }))}
           chosen={filters.kind}
           onChange={(chosen) => onChange({ kind: chosen })}
-        />
-        <SelectField
-          label={t("sort")}
-          name="sort"
-          value={sort}
-          onChange={(value) => onChange({ sort: value as ListSort })}
-          options={SORTS.map((value) => ({
-            value,
-            label: t(SORT_WORDS[value]),
-          }))}
         />
       </div>
     </Dialog>

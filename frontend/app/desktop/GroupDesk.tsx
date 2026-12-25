@@ -115,7 +115,7 @@ function Title({
   });
   return (
     // Together with the tabs as high as the slab beside them.
-    <div className="flex min-h-16 items-center gap-3 pt-1">
+    <div className="flex min-h-16 items-center gap-3 pb-1">
       <GroupMark group={group} />
       <h1 tabIndex={-1} className="line-clamp-2 min-w-0 flex-1 text-title">
         {group.name}
@@ -130,7 +130,7 @@ function Title({
             className="word word-icon"
           >
             <Icon name="transfer" />
-            <span className={LABEL}>{t("settleUp")}</span>
+            <span className="@max-[38rem]/main:sr-only">{t("settleUp")}</span>
           </AppLink>
         )}
         <AppLink
@@ -293,7 +293,7 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
     return (
       <Desk side={<span />}>
         {status === "failed" ? (
-          <ErrorBlock title={c("loadFailed")} onRetry={retry} />
+          <ErrorBlock heading="h1" title={c("loadFailed")} onRetry={retry} />
         ) : (
           <div className="mt-34">
             <SkeletonRows rows={12} dense />
@@ -317,7 +317,14 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
             <Side group={group} entries={entries} url={url} onClose={close} />
           )
         }
-        extra={<BalancesPanel group={group} entries={entries} url={url} />}
+        extra={
+          // Beside the editor its slab is only a number: the next step is to save.
+          <div
+            className={`contents ${isEditing ? "[--accent:var(--ground)] [--on:var(--ink)] [&_.slab>:last-child]:underline [&_.slab>:last-child]:decoration-2 [&_.slab>:last-child]:underline-offset-4" : ""}`}
+          >
+            <BalancesPanel group={group} entries={entries} url={url} />
+          </div>
+        }
       >
         <Title group={group} url={url} hasBalances={isWide || !isOpen} />
         <ViewLinks url={url} />

@@ -60,7 +60,7 @@ import {
   paymentEntry,
   samePayment,
 } from "./settle";
-import { GetWay, PayWay } from "./Ways";
+import { GetWay, PayCode, PayWay } from "./Ways";
 
 const NO_ENTRIES: Record<string, Entry> = {};
 
@@ -382,19 +382,25 @@ function Settle({
         : t("pays", { a: payer.name, b: "|" })
   ).split("|");
 
+  const Heading = wide ? "h3" : "h2";
+  // Between two others there is nothing to see for a way to pay: only one to choose.
+  const isMine = pays || gets;
+
   return (
     <div className="flex flex-1 flex-col">
       <div
-        className={`flex-1 ${wide ? "grid grid-cols-2 items-start gap-x-10" : "space-y-4 short:space-y-2"}`}
+        className={`flex-1 ${wide ? "grid grid-cols-2 grid-rows-[auto_1fr] items-start gap-x-10" : "stack-4 short:stack-2"}`}
       >
         <div>
           {heading && (
-            <h2 className="mb-5 flex flex-wrap items-center gap-2.5 text-title short:mb-3">
+            <Heading
+              className={`flex flex-wrap items-center gap-2.5 text-title ${wide ? "mb-4 min-h-11 pb-1.5" : "mb-5 short:mb-3"}`}
+            >
               <Person member={payer} text={lead} />
               {rest !== undefined && (
                 <Person member={payee} text={payee.name} />
               )}
-            </h2>
+            </Heading>
           )}
           <AmountInput
             ref={input}
@@ -402,6 +408,7 @@ function Settle({
             currency={currency}
             error={wrong}
             note={note()}
+            widest={money(open)}
             onChange={(value) => {
               setTyped(value);
               setChecked(false);
@@ -438,21 +445,25 @@ function Settle({
           </AmountInput>
           {wide && <div className="mt-4">{footnote}</div>}
         </div>
-        <div className="space-y-4">
+        <div className={wide ? "stack-4 row-span-2" : "stack-4"}>
           {loading ? (
             <div className="h-11 border-b" />
           ) : (
             <ChoiceGroup
-              hideLegend
+              hideLegend={isMine}
+              look={isMine ? "tabs" : "words"}
               legend={t(pays ? "howPay" : gets ? "howGet" : "howOther")}
               value={method}
               onChange={(value) => setChosen(value as PaymentMethod)}
               options={METHODS.map((value) => ({ value, label: t(value) }))}
-              className="justify-between"
+              className={isMine ? "justify-between" : ""}
             />
           )}
           {way}
         </div>
+        {wide && pays && !loading && data && amount !== null && (
+          <PayCode {...{ group, amount, method }} details={data} />
+        )}
       </div>
       {!wide && <div className="mt-6">{footnote}</div>}
       <StickyFoot page={!wide}>{actions}</StickyFoot>
@@ -557,7 +568,7 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
           <h1
             ref={focus}
             tabIndex={-1}
-            className="min-w-0 flex-1 py-1 text-head wrap-anywhere"
+            className="min-w-0 flex-1 py-1 font-bold wrap-anywhere"
           >
             {t(fixed ? "settleUp" : "another")}
           </h1>
@@ -580,9 +591,13 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
         }
       >
         {!fixed && (
-          <div className={`space-y-4 pb-6 ${from && to ? "" : "flex-1"}`}>
+          <div className={`stack-4 pb-6 ${from && to ? "" : "flex-1"}`}>
             <div>
-              <h2 className="text-title">{t("who")}</h2>
+              {wide ? (
+                <h3 className="text-title">{t("who")}</h3>
+              ) : (
+                <h2 className="text-title">{t("who")}</h2>
+              )}
               <p className="mt-1 text-meta text-muted">{t("whoHint")}</p>
             </div>
             <div

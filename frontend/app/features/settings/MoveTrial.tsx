@@ -83,7 +83,7 @@ export function MoveTrial({
         ))}
       </ul>
       {progress ? (
-        <div className="space-y-2">
+        <div className="stack-2">
           <ProgressLine label={t("progress")} {...progress} />
           <p className="text-meta text-muted">{t("stay")}</p>
         </div>

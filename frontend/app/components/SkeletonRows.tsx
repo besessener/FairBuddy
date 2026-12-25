@@ -17,7 +17,7 @@ export function SkeletonRows({
           <span
             className={`bone flex-none ${dense ? "mr-2 h-4 w-11" : "size-9"}`}
           />
-          <span className="flex-1 space-y-2">
+          <span className="flex-1 stack-2">
             <span className="bone block h-3.5 w-2/5" />
             {!dense && <span className="bone block h-3 w-1/4" />}
           </span>
@@ -38,8 +38,19 @@ export function HomeBones() {
   return (
     <div aria-hidden="true">
       <SlabBone height="h-42" />
-      <span className="bone mt-9 mb-3 block h-6 w-28" />
+      <span className="bone mt-9 mb-3 block h-6 w-32" />
       <SkeletonRows rows={4} />
+    </div>
+  );
+}
+
+/** The editor on a phone, before it is there. */
+export function EditorBones() {
+  return (
+    <div aria-hidden="true" className="pt-15">
+      <span className="bone block h-[max(2.5rem,14svh)] w-3/5" />
+      <span className="mt-10 block h-12 border-b-2 border-ink" />
+      <div className="fixed inset-x-0 bottom-0 h-[calc(3.5rem+env(safe-area-inset-bottom))] bg-wash md:left-18" />
     </div>
   );
 }

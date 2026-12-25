@@ -6,10 +6,10 @@ import type {
   MemberId,
   Minor,
 } from "../client";
-import { isCurrency } from "../domain/currencies";
+import { isCurrency } from "../domain/currencyList";
 import { CATEGORIES } from "../domain/limits";
 import { addDays } from "../domain/schedule";
-import { fold } from "../ledger";
+import { fold } from "../fold";
 import { parseAmount } from "./amount";
 
 /** One line such as `pizza 24,50 @mia #food 5.6.`. */

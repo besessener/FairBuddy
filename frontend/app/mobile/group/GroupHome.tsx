@@ -75,18 +75,16 @@ const EmptyGroup = dynamic(
 const Search = dynamic(() => loadSearch().then((module) => module.Search), {
   ssr: false,
 });
-const ShortSlab = dynamic(
-  () => loadShortSlab().then((module) => module.ShortSlab),
-  { ssr: false },
-);
 const AskDialog = dynamic(() => loadAsk().then((module) => module.AskDialog), {
   ssr: false,
 });
 
 /** As high as so many payments that wait for me. */
-const heightOf = (count: number) => `${count * 5}rem`;
-/** Of the bar, and of the last line of the slab, which is still in view when the bar takes over. */
-const BAR = -90;
+const heightOf = (count: number) => `${count * 5.5}rem`;
+/** The height of the bar, which takes over when the slab has gone under it. */
+const BAR = -56;
+
+const MOST_FACES = 5;
 
 function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
   const t = useT(messages);
@@ -97,7 +95,7 @@ function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
         <GroupMark group={group} size={36} />
         <h1
           tabIndex={-1}
-          className="min-w-0 flex-[1_1_10rem] text-title wrap-anywhere"
+          className="min-w-0 flex-[1_1_10rem] text-title max-[24rem]:text-[1.5rem]"
         >
           {group.name}
         </h1>
@@ -108,8 +106,11 @@ function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
           overlay="push"
           className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-3"
         >
-          <FaceRow members={people} />
-          <span className="text-meta text-muted">
+          <FaceRow members={people} max={MOST_FACES} />
+          <span
+            // The row of faces says how many more there are, and on the smallest phones there is no room.
+            className={`text-meta text-muted max-[22.5rem]:sr-only ${people.length > MOST_FACES ? "sr-only" : ""}`}
+          >
             {t("people", { count: people.length })}
             <span className="sr-only">, {t("toSettings")}</span>
           </span>
@@ -160,6 +161,19 @@ function Main({
   const c = useT(common);
   const payments = usePayments(group);
   const [isPast, setIsPast] = useState(false);
+  // Loaded as soon as there is a slab, so the bar never takes its colour without its words.
+  const [ShortSlab, setShortSlab] = useState<
+    Awaited<ReturnType<typeof loadShortSlab>>["ShortSlab"] | null
+  >(null);
+  const owes = balanceOf(group, group.me) < 0;
+  useEffect(() => {
+    if (!owes) return;
+    loadShortSlab().then(
+      (module) => setShortSlab(() => module.ShortSlab),
+      // Without a connection there is no short form of it.
+      () => {},
+    );
+  }, [owes]);
   const [asked, setAsked] = useState<Ask | null>(null);
   const view = url.view === "balances" ? "balances" : "expenses";
   const isEmpty = complete && entries.length === 0;
@@ -240,9 +254,8 @@ function Main({
         onBack={() => void go(groupsUrl())}
         slab={
           isPast &&
-          balanceOf(group, group.me) < 0 && (
-            <ShortSlab group={group} onSeveral={payments.open} />
-          )
+          owes &&
+          ShortSlab && <ShortSlab group={group} onSeveral={payments.open} />
         }
       >
         {!isEmpty && (

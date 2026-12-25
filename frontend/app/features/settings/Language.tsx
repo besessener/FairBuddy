@@ -27,7 +27,7 @@ export function Language() {
   const { guard } = useOnlineOnly();
   return (
     <Section id="language">
-      <div className="max-w-96 space-y-5 pt-2">
+      <div className="max-w-96 stack-5 pt-2">
         <ChoiceGroup
           legend={t("languageName")}
           look="words"

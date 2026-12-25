@@ -69,11 +69,14 @@ function itemWeights({
   members,
   items,
 }: Extract<Split, { mode: "items" }>): PerMember<bigint> {
-  const rows = items.map((item) => {
-    const units =
-      Object.keys(item.units).length > 0 ? item.units : equalWeights(members);
-    return { price: BigInt(item.price), units, all: sum(units) };
-  });
+  const rows = items
+    .map((item) => {
+      const units =
+        Object.keys(item.units).length > 0 ? item.units : equalWeights(members);
+      return { price: BigInt(item.price), units, all: sum(units) };
+    })
+    // While somebody types there may be nobody yet.
+    .filter(({ all }) => all > 0n);
   const scale = rows.reduce((lcm, { all }) => (lcm / gcd(lcm, all)) * all, 1n);
   const weights: PerMember<bigint> = Object.fromEntries(
     members.map((id) => [id, 0n]),

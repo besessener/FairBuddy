@@ -16,7 +16,7 @@ import {
   withFreshIds,
 } from "../../lib/export/backup";
 import { common } from "../../lib/i18n/messages";
-import { newProfile } from "../../lib/people";
+import { newProfile } from "../../lib/newProfile";
 import { showToast } from "../../lib/toast";
 import { useProblem } from "./leftOut/useProblem";
 import { ProgressLine } from "./ProgressLine";
@@ -114,7 +114,7 @@ export function RestoreDialog({
       </ul>
       {count > 0 && <p className="mt-2 text-meta text-muted">{t("spots")}</p>}
       {progress && (
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 stack-2">
           <ProgressLine label={t("progress")} {...progress} />
           <p className="text-meta text-muted">{t("stay")}</p>
         </div>

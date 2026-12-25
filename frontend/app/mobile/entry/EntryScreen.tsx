@@ -34,12 +34,14 @@ export function EntryScreen({ group }: { group: Group }) {
         {isExpense && (
           <Button
             icon="edit"
+            className="min-w-11"
             aria-disabled={blocked}
             onClick={() =>
               guard(() => moveOverlay(groupUrl({ ...base, e: id, edit: true })))
             }
           >
-            {c("edit")}
+            {/* Large text on a small phone leaves only the pencil. */}
+            <span className="truncate max-[13rem]:sr-only">{c("edit")}</span>
           </Button>
         )}
         {entry && (

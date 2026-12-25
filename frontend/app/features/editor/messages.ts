@@ -65,7 +65,7 @@ export const messages = defineMessages(
     itemByItem: "Item by item",
     assignItems: "Who had what",
     removeItem: "Remove {name}",
-    unnamed: "item {number}",
+    unnamed: "Item {number}",
     forEveryone: "for everyone",
     unitsFor: "{name} had",
     unitsOf: "Shares of {name}",

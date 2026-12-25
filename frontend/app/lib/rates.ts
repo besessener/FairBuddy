@@ -1,37 +1,15 @@
 import type { CurrencyCode, IsoDate, RateSource, RateString } from "./client";
 import { todayUtc } from "./clock";
 import { isRate } from "./domain/convert";
+import { type Rate, ratesKept } from "./rateStore";
 
 const SERVICE = "https://api.frankfurter.dev/v2/rates";
 const TIMEOUT_MS = 10_000;
 
-interface Rate {
-  rate: RateString;
-  date: IsoDate;
-}
-/** The part of a key-value store that keeps rates for later, also across reloads. */
-export interface RateStore {
-  get(key: string): Promise<unknown>;
-  set(key: string, value: Rate): Promise<unknown>;
-}
-
-function memoryStore(): RateStore {
-  const kept = new Map<string, Rate>();
-  return {
-    get: async (key) => kept.get(key),
-    set: async (key, value) => kept.set(key, value),
-  };
-}
-
-let store = memoryStore();
-
-/** Called once by the data layer with its `kv` store. Until then, and with null, rates are kept in memory. */
-export function keepRatesIn(next: RateStore | null): void {
-  store = next ?? memoryStore();
-}
-
 async function read(key: string): Promise<Rate | undefined> {
-  return store.get(key).catch(() => undefined) as Promise<Rate | undefined>;
+  return ratesKept()
+    .get(key)
+    .catch(() => undefined) as Promise<Rate | undefined>;
 }
 
 /** Plain decimal text with at most 12 decimals; very small numbers print with an exponent. */
@@ -41,7 +19,9 @@ function rateText(rate: number): RateString {
 }
 
 async function write(key: string, rate: Rate): Promise<void> {
-  await store.set(key, rate).catch(() => undefined);
+  await ratesKept()
+    .set(key, rate)
+    .catch(() => undefined);
 }
 
 async function fetchRate(

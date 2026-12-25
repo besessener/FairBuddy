@@ -76,7 +76,7 @@ export function EmailDialog({
         </Slab>
       }
     >
-      <form id={form} noValidate onSubmit={submit} className="space-y-4">
+      <form id={form} noValidate onSubmit={submit} className="stack-4">
         {isSent ? (
           <>
             <p className="text-body wrap-anywhere">

@@ -90,7 +90,7 @@ export function Menu({
         aria-label={label}
         onKeyDown={onKeyDown}
         onToggle={(event) => onToggle(event.newState === "open")}
-        className="raised invisible fixed m-0 min-w-56 py-1"
+        className="raised invisible fixed m-0 max-w-[calc(100vw-1rem)] min-w-[min(14rem,calc(100vw-1rem))] py-1"
       >
         {items.map((item) => {
           const shared = {
@@ -104,7 +104,7 @@ export function Menu({
             children: (
               <>
                 {item.icon && <Icon name={item.icon} />}
-                {item.label}
+                <span className="min-w-0 wrap-anywhere">{item.label}</span>
               </>
             ),
           };

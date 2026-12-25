@@ -16,10 +16,12 @@ import type { Group, Member, SplitMode } from "../../lib/client";
 import {
   asDefault,
   hasTooManyItems,
+  parsePart,
   peopleOf,
   percentText,
   withPart,
 } from "../../lib/forms/draft";
+import { parsePercent } from "../../lib/forms/amount";
 import { common } from "../../lib/i18n/messages";
 import { messages } from "./messages";
 import { PartField } from "./PartField";
@@ -32,6 +34,7 @@ const SplitItems = dynamic(
   { ssr: false, loading: () => <SkeletonRows rows={5} /> },
 );
 
+const LINE = "mt-1 flex min-h-11 items-center";
 const MODES = ["equal", "shares", "exact", "percent", "items"] as const;
 
 interface Props {
@@ -44,7 +47,8 @@ function PersonRow({
   api,
   member,
   isFirst,
-}: Props & { member: Member; isFirst: boolean }) {
+  isUnreadable,
+}: Props & { member: Member; isFirst: boolean; isUnreadable: boolean }) {
   const t = useT(messages);
   const c = useT(common);
   const format = useFormat();
@@ -143,7 +147,10 @@ function PersonRow({
         }
         unit={isPercent ? "%" : undefined}
         field={field}
-        invalid={api.problem?.field === "split"}
+        invalid={
+          api.problem?.field === "split" &&
+          (isUnreadable || api.problem.code !== "format")
+        }
         describedBy={statusId("split")}
         onChange={type}
       />
@@ -165,11 +172,32 @@ export function SplitRows({
   const { draft, resolved } = api;
   const { mode, members } = draft.split;
   const everybody = peopleOf(draft, group);
-  const { search, people } = usePeopleSearch(everybody, group);
   const all = everybody.map(({ id }) => id);
-  const texts = mode === "percent" ? draft.split.percents : draft.split.amounts;
-  const first = (people.find(({ id }) => texts[id]) ?? people[0])?.id;
   const isEveryone = members.length === all.length;
+  const pickAll = mode === "equal" && all.length > 2 && (
+    <Button
+      onClick={() =>
+        api.set({ split: { ...draft.split, members: isEveryone ? [] : all } })
+      }
+      className="ml-auto flex-none text-meta"
+    >
+      {t(isEveryone ? "selectNone" : "selectAll")}
+    </Button>
+  );
+  const { search, people } = usePeopleSearch(everybody, group, pickAll);
+  const texts = mode === "percent" ? draft.split.percents : draft.split.amounts;
+  const unreadable = people.filter(({ id }) => {
+    const text = texts[id]?.trim();
+    if (!text || (mode !== "exact" && mode !== "percent")) return false;
+    const part =
+      mode === "percent" ? parsePercent(text) : parsePart(text, draft.currency);
+    return part === null;
+  });
+  const first = (
+    unreadable[0] ??
+    people.find(({ id }) => texts[id]) ??
+    people[0]
+  )?.id;
   const canRemember =
     online && (draft.remember || asDefault(draft, resolved, group) !== null);
 
@@ -181,33 +209,27 @@ export function SplitRows({
         value={mode}
         onChange={(next) => api.setMode(next as SplitMode)}
         options={MODES.map((value) => ({ value, label: t(value) }))}
-        className="run-off"
+        className="run-off justify-between"
       />
       {mode === "items" ? (
         <SplitItems group={group} api={api} isInSheet={!showsStatus} />
       ) : (
         <>
-          {/* As high in every mode, so that nothing moves when the mode changes. */}
-          <div className="mt-1 flex min-h-11 items-center">
-            {mode !== "equal" ? (
-              <p className="text-meta text-muted">
-                {t(mode === "shares" ? "hintShares" : "hintRest")}
-              </p>
-            ) : (
-              all.length > 2 && (
-                <Button
-                  onClick={() =>
-                    api.set({
-                      split: { ...draft.split, members: isEveryone ? [] : all },
-                    })
-                  }
-                  className="ml-auto text-meta"
-                >
-                  {t(isEveryone ? "selectNone" : "selectAll")}
-                </Button>
-              )
-            )}
-          </div>
+          {/* In a sheet as high in every mode, so that nothing moves when the mode changes. In the panel of the
+          desktop, where height is scarce, the button stands beside the heading. */}
+          {mode !== "equal" ? (
+            <p
+              className={`text-meta text-muted ${showsStatus ? "py-2" : LINE}`}
+            >
+              {t(mode === "shares" ? "hintShares" : "hintRest")}
+            </p>
+          ) : (
+            !search && (
+              <div className={showsStatus ? "absolute -top-3.5 right-0" : LINE}>
+                {pickAll}
+              </div>
+            )
+          )}
           {search}
           <div
             data-parts
@@ -222,6 +244,7 @@ export function SplitRows({
                 api={api}
                 member={member}
                 isFirst={member.id === first}
+                isUnreadable={unreadable.includes(member)}
               />
             ))}
           </div>
@@ -233,15 +256,17 @@ export function SplitRows({
             <SplitStatus group={group} api={api} />
           </div>
         )}
-      <div className="min-h-13 border-t">
-        {canRemember && (
-          <CheckRow
-            label={t("remember")}
-            checked={draft.remember}
-            onChange={(remember) => api.set({ remember })}
-          />
-        )}
-      </div>
+      {(canRemember || !showsStatus) && (
+        <div className={`min-h-13 ${canRemember ? "border-t" : ""}`}>
+          {canRemember && (
+            <CheckRow
+              label={t("remember")}
+              checked={draft.remember}
+              onChange={(remember) => api.set({ remember })}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import type {
   Split,
 } from "../client";
 import { convert, isRate } from "./convert";
-import { isCurrency } from "./currencies";
+import { isCurrency } from "./currencyList";
 import { byAscii, seed } from "./ids";
 import { LIMITS } from "./limits";
 import { addDays } from "./schedule";

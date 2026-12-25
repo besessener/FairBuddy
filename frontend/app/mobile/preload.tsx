@@ -3,9 +3,8 @@
 import { useEffect } from "react";
 
 import { loadAll, preloadLater } from "../lib/preload";
+import { loadEditor, loadSheet } from "./loadEditor";
 
-export const loadEditor = () => import("./editor/EditorScreen");
-export const loadSheet = () => import("./editor/EditorSheet");
 export const loadEntry = () => import("./entry/EntryScreen");
 export const loadBalances = () => import("./balances/Balances");
 export const loadSearch = () => import("./search/Search");
@@ -29,6 +28,7 @@ const THEN = [
   () => import("./search/FilterSheet"),
   () => import("../features/editor/SplitItems"),
   () => import("../features/entry/History"),
+  () => import("../features/entry/EntryPhoto"),
 ];
 
 export function usePreload(): void {

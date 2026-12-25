@@ -8,6 +8,7 @@ import { browser } from "react-dom";
 import { Avatar } from "../../components/Avatar";
 import { PageBar } from "../../components/PageBar";
 import { SkeletonRows } from "../../components/SkeletonRows";
+import { AddFriend } from "../../features/friends/AddFriend";
 import { FriendList } from "../../features/friends/FriendList";
 import { useAppState } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
@@ -46,9 +47,10 @@ export function FriendsPage() {
   const layout = useLayout();
   const person = useSearchParams().get("f");
   const groups = useAppState((state) => state.groups);
-  const friend = people(Object.values(groups), []).find(
-    ({ key }) => key === person,
-  );
+  const hidden = useAppState((state) => state.profile?.hidden);
+  const everybody = people(Object.values(groups), []);
+  const isListed = people(Object.values(groups), hidden ?? []).length > 0;
+  const friend = everybody.find(({ key }) => key === person);
   const name = friend?.name;
   useTitle(name ?? t("friends"));
   useScreenFocus(person, layout === "mobile");
@@ -79,7 +81,11 @@ export function FriendsPage() {
         </>
       ) : (
         <>
-          <PageBar title={t("friends")} />
+          <PageBar
+            title={t("friends")}
+            // Without anybody on the list the page itself asks for the first one.
+            actions={isListed && <AddFriend icon="plus" className="px-3" />}
+          />
           <FriendList />
         </>
       )}

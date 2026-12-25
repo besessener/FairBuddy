@@ -9,7 +9,7 @@ import type {
   PaymentDetailsInput,
   Profile,
 } from "../client";
-import { isCurrency } from "../domain/currencies";
+import { isCurrency } from "../domain/currencyList";
 import { isUlid } from "../domain/ids";
 import { COLORS, LIMITS } from "../domain/limits";
 import { splitError } from "../domain/split";

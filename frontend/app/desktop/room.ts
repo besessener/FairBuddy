@@ -3,6 +3,9 @@ import { myEffect } from "../lib/ledger";
 
 /** What fits into the usual 7 rem of a column with money, besides its padding. */
 const USUAL = 6;
+/** The least that such a column may have in a narrow list, and its padding there. */
+const LEAST = 6;
+const PADDING = 0.75;
 /** Shares of the size of the amount: my part and the month, and the amount in its own currency. */
 const SMALL = 0.93;
 const SMALLER = 0.87;
@@ -16,15 +19,16 @@ function widthOf(text: string): number {
 }
 
 /**
- * How many rem the two columns with money need on top of the usual, so that no amount runs into its neighbour, and
- * how many more so that an amount in its own currency fits beside the other one.
+ * How many rem the two columns with money need on top of the usual, so that no amount runs into its neighbour,
+ * how many more so that an amount in its own currency fits beside the other one, and all that they need where room is
+ * short.
  */
 export function moneyRoom(
   entries: readonly Entry[],
   monthTotals: readonly Minor[],
   { currency, me }: Pick<Group, "currency" | "me">,
   format: (amount: Minor, currency: CurrencyCode, signed?: boolean) => string,
-): { room: number; own: number } {
+): { room: number; own: number; narrow: number } {
   // Only the largest and the smallest are written out, because formatting a thousand amounts takes a while.
   const widest = (
     amounts: Iterable<Minor>,
@@ -66,5 +70,9 @@ export function moneyRoom(
     SMALL * widest(monthTotals, currency),
   );
   const quarters = (rem: number) => Math.max(0, Math.ceil(rem * 4) / 4);
-  return { room: quarters(needed - USUAL), own: quarters(own) };
+  return {
+    room: quarters(needed - USUAL),
+    own: quarters(own),
+    narrow: Math.max(LEAST, quarters(needed + PADDING)),
+  };
 }

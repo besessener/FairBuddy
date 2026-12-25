@@ -3,7 +3,6 @@ import { defineMessages } from "./core";
 
 export const common = defineMessages(
   {
-    undo: "Undo",
     close: "Close",
     back: "Back",
     cancel: "Cancel",
@@ -14,9 +13,7 @@ export const common = defineMessages(
     remove: "Remove",
     retry: "Try again",
     more: "More",
-    copy: "Copy",
     copied: "Copied",
-    share: "Share",
     you: "You",
     someone: "Someone",
     youGetBack: "you get back {amount}",
@@ -31,7 +28,6 @@ export const common = defineMessages(
     settled: "settled up",
     notInvolved: "not involved",
     noAccount: "no account yet",
-    today: "Today",
     offline: "You're offline. This is from {time}.",
     needsConnection: "Needs a connection",
     online: "Back online",
@@ -44,13 +40,10 @@ export const common = defineMessages(
     demo: "Example data",
     startOwn: "Start your own group",
     skip: "Skip to content",
-    needsAccount:
-      "This needs an account, so others can join. Your groups move with you.",
     new: "New",
     addExpense: "Add expense",
   },
   {
-    undo: "Rückgängig",
     close: "Schließen",
     back: "Zurück",
     cancel: "Abbrechen",
@@ -61,9 +54,7 @@ export const common = defineMessages(
     remove: "Entfernen",
     retry: "Erneut versuchen",
     more: "Mehr",
-    copy: "Kopieren",
     copied: "Kopiert",
-    share: "Teilen",
     you: "Du",
     someone: "Jemand",
     youGetBack: "du bekommst {amount}",
@@ -77,7 +68,6 @@ export const common = defineMessages(
     settled: "ausgeglichen",
     notInvolved: "nicht beteiligt",
     noAccount: "noch ohne Konto",
-    today: "Heute",
     offline: "Du bist offline. Stand: {time}.",
     needsConnection: "Braucht eine Verbindung",
     online: "Wieder online",
@@ -90,8 +80,6 @@ export const common = defineMessages(
     demo: "Beispieldaten",
     startOwn: "Eigene Gruppe starten",
     skip: "Zum Inhalt",
-    needsAccount:
-      "Dafür brauchst du ein Konto, damit andere mitmachen können. Deine Gruppen ziehen mit um.",
     new: "Neu",
     addExpense: "Ausgabe hinzufügen",
   },
@@ -161,7 +149,7 @@ export const colors = defineMessages(
 );
 
 export const CATEGORY_EMOJI: Record<Category, string> = {
-  food: "🍽️",
+  food: "🍝",
   groceries: "🛒",
   transport: "🚌",
   lodging: "🏨",

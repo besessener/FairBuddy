@@ -3,6 +3,7 @@
 import {
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -60,6 +61,8 @@ export function EntryList({
   "use memo";
   const t = useT(messages);
   const format = useFormat();
+  // The list is there twice while somebody searches.
+  const id = useId();
   const { online, queue } = useSync();
   const saved = useSyncExternalStore(subscribeSaved, getSaved, () => null);
   const [limit, setLimit] = useState(FIRST_ROWS);
@@ -74,11 +77,11 @@ export function EntryList({
         <section
           key={month}
           className="not-first:mt-2"
-          aria-labelledby={month ? `m${month}` : undefined}
+          aria-labelledby={month ? id + month : undefined}
         >
           {month && (
             <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 text-meta text-muted">
-              <h2 id={`m${month}`}>{format.date(`${month}-01`, "month")}</h2>
+              <h2 id={id + month}>{format.date(`${month}-01`, "month")}</h2>
               <span>
                 <span className="sr-only">{t("total")} </span>
                 <Money amount={total} currency={group.currency} />

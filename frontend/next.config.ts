@@ -14,8 +14,9 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
     turbopackRustReactCompiler: true,
-    // Measured with `scripts/budget.mjs`: larger numbers mean fewer requests, but put shared code into several files.
-    turbopackChunking: { minChunkSize: 10_000, requestCost: 8_000 },
+    // Fewer, larger files: measured with Lighthouse, a group shows its content 140 ms earlier, the editor 380. Even
+    // larger ones gain nothing and put shared code into too many files. `scripts/budget.mjs` watches the sizes.
+    turbopackChunking: { minChunkSize: 20_000, requestCost: 4_000 },
   },
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,

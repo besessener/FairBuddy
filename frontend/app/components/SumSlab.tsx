@@ -44,7 +44,9 @@ export function SumSlab({
           />{" "}
         </span>
       ))}
-      <span className="flex min-h-11 items-center justify-between gap-3 pt-1.5 pb-2">
+      <span
+        className={`flex min-h-11 items-center justify-between gap-3 ${note ? "py-3" : "pt-1.5 pb-2"}`}
+      >
         <span className="min-w-0">
           {action}
           {note && (
@@ -54,7 +56,7 @@ export function SumSlab({
             </span>
           )}
         </span>
-        <Icon name="arrow" />
+        <Icon name="arrow" size={24} />
       </span>
     </>
   );

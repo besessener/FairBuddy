@@ -80,16 +80,31 @@ function keepFocus(before: Element | null, act: () => void): void {
   }, 100);
 }
 
-function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
+/** In a dialog the card stands above what is at its foot, and never on the title. */
+function bottomIn(dialog: HTMLElement): string {
+  const foot = dialog.querySelector(".foot")?.getBoundingClientRect().top;
+  return `${innerHeight - (foot ?? dialog.getBoundingClientRect().bottom) + 12}px`;
+}
+
+function ToastCard({
+  toast,
+  dialog,
+}: {
+  toast: Toast;
+  dialog: HTMLElement | null;
+}) {
   const t = useT(messages);
   const ref = useRef<HTMLElement>(null);
   const before = useRef<Element>(null);
   const isError = toast.tone === "error";
 
   useEffect(() => {
+    const card = ref.current!;
     // A dialog that closes with the same change takes this card along; the page gets a new one.
-    if (ref.current!.isConnected) ref.current!.showPopover();
-  }, []);
+    if (!card.isConnected) return;
+    if (dialog) card.style.bottom = bottomIn(dialog);
+    card.showPopover();
+  }, [dialog]);
 
   const undo = () =>
     keepFocus(before.current, () => {
@@ -108,8 +123,7 @@ function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
   });
 
   return (
-    // Hovering and focusing only stop the clock; every action is a button inside.
-
+    // Hovering and focusing only stop the clock; every action is a button inside. A page with a foot has two lines there.
     <section
       ref={ref}
       popover="manual"
@@ -122,21 +136,17 @@ function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
           before.current = relatedTarget;
       }}
       onBlur={startToastClock}
-      className={`toast raised fixed inset-x-4 mx-auto w-fit max-w-[min(30rem,calc(100vw-2rem))] p-0 ${
-        inDialog
-          ? "top-4 bottom-auto"
-          : "top-auto bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6"
-      }`}
+      className="toast raised fixed inset-x-2 top-auto bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-md:[body:has(main_.foot)_&]:bottom-[calc(7.75rem+env(safe-area-inset-bottom))] w-auto max-w-none p-0 min-[24rem]:inset-x-3 md:inset-x-4 md:bottom-6 md:mx-auto md:w-fit md:max-w-120"
     >
-      <div className="flex min-h-14 items-center gap-1 py-1 pr-1.5 pl-4">
+      <div className="flex min-h-14 items-center gap-1 py-1 pr-1 pl-3 min-[24rem]:pl-4">
         {isError && <Icon name="warning" />}
-        <p className="min-w-0 flex-1 px-1 py-2 font-medium">{toast.text}</p>
+        <p className="min-w-0 flex-1 py-2 font-medium">{toast.text}</p>
         {toast.undo && (
           <button
             type="button"
             aria-keyshortcuts="Control+z Meta+z"
             onClick={undo}
-            className="word word-main px-2"
+            className="word word-main px-1"
           >
             {t("undo")}
           </button>
@@ -159,6 +169,15 @@ export function ToastHost() {
   const host = useSyncExternalStore(subscribeHost, getHost, pageOnServer);
   const t = useT(messages);
   const language = useLanguage();
+  // A dialog that opens later hides the card and stops its clock: it would lie on what somebody has just opened.
+  const [born, setBorn] = useState({ id: toast?.id, host });
+  if (toast && toast.id !== born.id) setBorn({ id: toast.id, host });
+  const isHidden = Boolean(toast && host && host !== born.host);
+  useEffect(() => {
+    if (!isHidden) return;
+    stopToastClock();
+    return startToastClock;
+  }, [isHidden]);
   const say = useEffectEvent(({ text, undo, tone }: Toast) => {
     const key = modKey(navigator.platform, language);
     const canPress = undo && matchMedia("(any-hover: hover)").matches;
@@ -176,8 +195,8 @@ export function ToastHost() {
   return createPortal(
     <>
       <LiveRegion />
-      {toast && (
-        <ToastCard key={toast.id} toast={toast} inDialog={host !== null} />
+      {toast && !isHidden && (
+        <ToastCard key={toast.id} toast={toast} dialog={host} />
       )}
     </>,
     host ?? document.body,

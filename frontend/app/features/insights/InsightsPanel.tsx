@@ -36,8 +36,8 @@ function Figures({ group, found }: Part) {
   const t = useT(messages);
   const { currency } = group;
   return (
-    <dl className="flex flex-wrap gap-x-8 gap-y-3">
-      <div className="w-full">
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-x-3 gap-y-3">
+      <div className="col-span-full">
         <dt className="font-medium">{t("spent")}</dt>
         <dd className="mt-1.5">
           <BigNumber amount={found.spent} currency={currency} max={4} />
@@ -255,7 +255,7 @@ export function InsightsPanel({
   // A single month is what the figures above say already.
   const hasMonths = found.months.length > 1;
   return (
-    <div className="@container space-y-7">
+    <div className="@container stack-8">
       <div className="print:hidden">
         <ChoiceGroup
           legend={t("period")}
@@ -264,7 +264,7 @@ export function InsightsPanel({
           onChange={(value) => setPeriod(value as Period)}
           options={PERIODS.map((value) => ({ value, label: t(value) }))}
           look="words"
-          className="run-off flex-nowrap!"
+          className="run-off flex-nowrap! gap-x-4!"
         />
       </div>
       {/* On paper the choice is gone, but it still matters. */}

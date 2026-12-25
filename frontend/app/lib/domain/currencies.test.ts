@@ -1,10 +1,7 @@
 import { expect, test } from "vitest";
-import {
-  CURRENCIES,
-  currencyOfLocales,
-  isCurrency,
-  toDecimal,
-} from "./currencies";
+import { toDecimal } from "./currencies";
+import { CURRENCIES, isCurrency } from "./currencyList";
+import { currencyOfLocales } from "./regions";
 
 test("currencies are sorted and known", () => {
   expect([...CURRENCIES].sort()).toEqual(CURRENCIES);

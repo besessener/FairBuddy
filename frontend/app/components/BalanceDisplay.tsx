@@ -28,6 +28,7 @@ interface Step {
 export function BalanceDisplay({
   totals,
   step,
+  quiet = false,
   max,
   settle = false,
   others = 0,
@@ -36,6 +37,8 @@ export function BalanceDisplay({
   totals: Total[];
   /** Left out: there is nothing to do here, so nothing looks like it. */
   step?: Step;
+  /** What I owe is no slab either, because something else on the screen has one. */
+  quiet?: boolean;
   /** Of the number, in rem. */
   max?: number;
   /** The last balance has just become 0 on this device. */
@@ -67,7 +70,7 @@ export function BalanceDisplay({
     );
   }
 
-  const due = step ? lines.filter(({ word }) => word === "owe") : [];
+  const due = step && !quiet ? lines.filter(({ word }) => word === "owe") : [];
   const rest = lines.filter((line) => !due.includes(line));
   const isAlone = rest.length === 1 && due.length === 0;
   const bothOf = ({ both, currency }: (typeof lines)[number]) =>

@@ -24,7 +24,11 @@ function chooseTrial() {
 export function SignInLink() {
   return (
     HAS_ACCOUNTS && (
-      <a href={loginUrl("signin")} className="word">
+      <a
+        href={loginUrl("signin")}
+        // Beside the logo, which keeps its size, it has to fit with very large text, too.
+        className="word text-[min(1rem,8vw)]"
+      >
         {say((t) => t("signIn"))}
       </a>
     )
@@ -37,7 +41,7 @@ export function StartLink() {
     <a
       href={HAS_ACCOUNTS ? loginUrl("signup") : groupsUrl()}
       onClick={HAS_ACCOUNTS ? undefined : chooseTrial}
-      className="flex min-h-14 items-center justify-between gap-3 text-go after:absolute after:inset-0 lg:mt-2 lg:min-h-16 lg:text-head"
+      className="edged flex min-h-14 items-center justify-between gap-3 border-t border-on text-go after:absolute after:inset-0 lg:mt-2 lg:min-h-16 lg:text-head"
     >
       <span>{say((t) => t(HAS_ACCOUNTS ? "withEmail" : "tryIt"))}</span>
       <Icon name="arrow" size={24} />

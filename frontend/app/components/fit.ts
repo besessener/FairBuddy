@@ -18,8 +18,12 @@ const WIDTHS: Record<string, number> = {
 const OTHER = 0.73;
 const SPACING = -0.045;
 
+/** How far the first sign of a number moves left, so that it is in line with the text around it. */
+const leadOf = (text: string) =>
+  /^[17]/.test(text) ? "0em" : /^\d/.test(text) ? "-0.015em" : "-0.04em";
+
 /**
- * The font size at which a number in `text-number` just fills the nearest `@container`, up to `max` rem.
+ * The style at which a number in `text-number` just fills the nearest `@container`, up to `max` rem.
  * `extra` em stay free, for a caret.
  */
 export function fitNumber(text: string, max = 6.25, extra = 0) {
@@ -27,5 +31,8 @@ export function fitNumber(text: string, max = 6.25, extra = 0) {
     (sum, sign) => sum + (WIDTHS[sign] ?? OTHER) + SPACING,
     extra,
   );
-  return { fontSize: `min(${max}rem, ${(100 / em).toFixed(2)}cqi)` };
+  return {
+    fontSize: `min(${max}rem, ${(100 / em).toFixed(2)}cqi)`,
+    "--lead": leadOf(text),
+  };
 }

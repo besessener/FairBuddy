@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import type { Entry } from "../app/lib/client";
 import { categories as categoryNames } from "../app/lib/i18n/messages";
 import { insights } from "../app/lib/insights";
-import { filterEntries, totals } from "../app/lib/ledger";
+import { filterEntries, totals } from "../app/lib/find";
 import {
   demo,
   DEMO_FLAT,
@@ -224,7 +224,7 @@ test("name, picture and split of a group change for the whole app", async ({
   await app.press("Save", app.dialog).click();
   await expect(app.dialog).toBeHidden();
 
-  await app.press(/^How new expenses are split/).click();
+  await app.press("Usual split").click();
   await app.choose("Percent", app.dialog);
   for (const [person, percent] of [
     ["Ada", "40"],
@@ -237,8 +237,8 @@ test("name, picture and split of a group change for the whole app", async ({
       .fill(percent);
   }
   await app.press("Save", app.dialog).click();
-  await expect(app.press(/^How new expenses are split/)).toContainText(
-    "By percent",
+  await expect(app.press("Usual split")).toHaveAccessibleDescription(
+    /^By percent /,
   );
 
   await app.goToGroup("Lisbon again");

@@ -14,7 +14,7 @@ import { percentText } from "../../lib/forms/draft";
 import { categories, common, kinds } from "../../lib/i18n/messages";
 import { closeToast, getToast } from "../../lib/toast";
 import { type DifferentField, differences, partsOf } from "./entry";
-import { messages } from "./messages";
+import { messages } from "./conflict/messages";
 import { useEntryWords } from "./words/useEntryWords";
 
 const SPLITS = {

@@ -1,6 +1,6 @@
 /** Six in a row. */
 export const EMOJI = [
-  ..."🏖️ 🏔️ ✈️ 🚐 🏕️ 🏠 🛋️ 🍕 🍽️ 🍻 ☕ 🎉 🎂 🎁 💑 👨‍👩‍👧 👥 ⚽ 🎿 🎮 🎵 📚 💼 🐾".split(
+  ..."🏖️ 🏔️ ✈️ 🚐 🏕️ 🏠 🛋️ 🍕 🍝 🍻 ☕ 🎉 🎂 🎁 💑 👨‍👩‍👧 👥 ⚽ 🎿 🎮 🎵 📚 💼 🐾".split(
     " ",
   ),
 ];
@@ -30,7 +30,7 @@ const HINTS: readonly (readonly [emoji: string, words: string])[] = [
   ["✈️", "flight flug"],
   ["🏠", "flat home house rent =wg wohnung haus miete"],
   ["🍕", "pizza"],
-  ["🍽️", "dinner lunch brunch food essen restaurant kochen"],
+  ["🍝", "dinner lunch brunch food essen restaurant kochen"],
   ["🍻", "=bar beer =pub bier kneipe stammtisch"],
   ["☕", "coffee kaffee"],
   ["🎉", "party feier silvester"],

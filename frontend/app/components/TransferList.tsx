@@ -37,7 +37,7 @@ function TransferRow(props: Row) {
       <AppLink
         href={groupUrl({ g: group.id, settle: true, payer: from, payee: to })}
         overlay="push"
-        className="flex min-h-15 lg:min-h-12 items-center gap-3 py-1 hover:bg-wash focus-visible:-outline-offset-2"
+        className="-mx-2 flex min-h-15 items-center gap-3 px-2 py-1 hover:bg-wash focus-visible:-outline-offset-3 lg:min-h-12"
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
           <FaceRow members={[payer, payee]} />
@@ -46,7 +46,7 @@ function TransferRow(props: Row) {
             <Money
               amount={amount}
               currency={group.currency}
-              className="font-medium"
+              className="ml-auto text-right font-medium"
             />
           </span>
         </span>
@@ -80,7 +80,7 @@ function Why(props: Row) {
   );
 }
 
-/** Each row leads to settling that payment. */
+/** Each row leads to settling that payment. Mine come first and are never cut off. */
 export function TransferList({
   group,
   transfers,
@@ -92,8 +92,12 @@ export function TransferList({
 }) {
   const t = useT(messages);
   const [all, setAll] = useState(false);
-  const cut = !all && transfers.length > limit;
-  const rows = transfers.slice(0, cut ? limit : undefined).map((transfer) => ({
+  const isMine = ({ from, to }: Transfer) => [from, to].includes(group.me);
+  const mine = transfers.filter(isMine);
+  const sorted = [...mine, ...transfers.filter((each) => !isMine(each))];
+  const most = all ? Infinity : Math.max(limit, mine.length);
+  const cut = transfers.length > most;
+  const rows = sorted.slice(0, most).map((transfer) => ({
     ...{ group, ...transfer },
     key: `${transfer.from}${transfer.to}`,
   }));
@@ -112,7 +116,7 @@ export function TransferList({
       {rows.length > 0 && (
         <details className="group/why border-t text-meta text-muted">
           <summary className="word list-none text-ink">{t("why")}</summary>
-          <ul className="space-y-2 pb-3">
+          <ul className="stack-2 pb-3">
             {rows.map(({ key, ...row }) => (
               <Why key={key} {...row} />
             ))}

@@ -59,7 +59,7 @@ export function PasteReceipt({
     return count > 0 ? t("pasteFound", { count }) : t("pasteNothing");
   };
   return (
-    <div className="space-y-3">
+    <div className="stack-3">
       <TextField
         ref={field}
         label={t("pasteLabel")}

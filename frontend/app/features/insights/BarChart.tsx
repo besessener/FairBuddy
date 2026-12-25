@@ -23,13 +23,11 @@ export interface BarRow {
   bars: Bar[];
 }
 
-const FILLS = [
-  // Without this, paper would show no bars at all.
-  "bg-ink [print-color-adjust:exact]",
-  "border-2 border-l-0 border-ink",
-] as const;
+/** Their height tells them apart, also without colours. */
+const FILLS = ["h-3 bg-ink", "h-1 bg-edge"] as const;
 
-function Bars({ row, isSingle }: { row: BarRow; isSingle: boolean }) {
+function Bars({ row }: { row: BarRow }) {
+  const [first, ...others] = row.bars;
   return (
     <li>
       <AppLink
@@ -41,31 +39,32 @@ function Bars({ row, isSingle }: { row: BarRow; isSingle: boolean }) {
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="min-w-0 wrap-anywhere">{row.label}</span>
-            {isSingle && (
-              <span className="ml-auto font-medium figures">
-                {row.bars[0]?.text}
-              </span>
-            )}
+            <span className="ml-auto font-medium figures">
+              {others.length > 0 && (
+                <span className="sr-only">{first?.name} </span>
+              )}
+              {first?.text}
+            </span>
           </span>
-          <span className="mt-1 block space-y-0.5">
-            {row.bars.map((bar, index) => (
-              <span key={bar.name} className="flex items-center gap-2">
-                {/* Decoration: name and amount are text. The border shows its length without colours. */}
-                <span aria-hidden="true" className="h-3 min-w-0 flex-1">
-                  <span
-                    style={{ width: `${bar.length}%` }}
-                    className={`bar block h-full min-w-px ${FILLS[index]}`}
-                  />
-                </span>
-                {!isSingle && (
-                  <span className="min-w-20 text-right text-meta figures">
-                    <span className="sr-only">{bar.name} </span>
-                    {bar.text}
-                  </span>
-                )}
-              </span>
+          {/* Decoration: name and amount are text. */}
+          <span aria-hidden="true" className="mt-1 block stack-0.5">
+            {row.bars.map(({ name, length }, index) => (
+              <span
+                key={name}
+                style={{ width: `${length}%` }}
+                // Without the last one, paper would show no bars at all.
+                className={`bar block min-w-px ${FILLS[index]} [print-color-adjust:exact]`}
+              />
             ))}
           </span>
+          {others.map(({ name, text }) => (
+            <span
+              key={name}
+              className="mt-1 block text-meta text-muted figures"
+            >
+              {name} {text}
+            </span>
+          ))}
         </span>
       </AppLink>
     </li>
@@ -142,7 +141,7 @@ export function BarChart({
                 <li key={name} className="flex items-center gap-2">
                   <span
                     aria-hidden="true"
-                    className={`bar h-3 w-6 ${FILLS[index]}`}
+                    className={`bar w-6 ${FILLS[index]}`}
                   />
                   {name}
                 </li>
@@ -151,7 +150,7 @@ export function BarChart({
           )}
           <ul className="mt-2">
             {rows.map((row) => (
-              <Bars key={row.key} row={row} isSingle={isSingle} />
+              <Bars key={row.key} row={row} />
             ))}
           </ul>
         </>

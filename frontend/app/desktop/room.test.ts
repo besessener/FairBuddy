@@ -67,4 +67,17 @@ describe("moneyRoom", () => {
       ]),
     ).toBeGreaterThan(dollars);
   });
+
+  it("takes in a narrow list only what the amounts need", () => {
+    const narrow = (amount: number) =>
+      moneyRoom([entry(amount)], [], { currency: "EUR", me: "a" }, money)
+        .narrow;
+    expect(narrow(0)).toBe(6);
+    expect(narrow(12_345)).toBe(6);
+    // Six digits are wider than that, before the usual column has to grow.
+    expect(narrow(1_234_567)).toBeGreaterThan(6);
+    expect(narrow(1_234_567)).toBeLessThanOrEqual(7);
+    expect(room([entry(1_234_567)])).toBe(0);
+    expect(narrow(123_456_789)).toBeGreaterThan(7);
+  });
 });

@@ -22,6 +22,20 @@ async function keptOffline({ page }: App): Promise<void> {
   await expect.poll(isKept, { timeout: 15_000 }).toBe(true);
 }
 
+/** A group loads its other parts a second after it has opened. */
+async function loadedAhead({ page }: App): Promise<void> {
+  let before = -1;
+  const isDone = async () => {
+    const files = await page.evaluate(
+      () => performance.getEntriesByType("resource").length,
+    );
+    const isSame = files === before;
+    before = files;
+    return isSame;
+  };
+  await expect.poll(isDone, { intervals: [2000], timeout: 15_000 }).toBe(true);
+}
+
 test("what is added without a connection survives a reload and is sent once", async ({
   device,
   watch,
@@ -64,7 +78,9 @@ test("without an account everything works offline, from the first visit on", asy
   watch,
 }) => {
   watch.allow(OFFLINE);
+  // From the start page, which must not keep other files than the group asks for after a reload.
   await app.startGroup({ name: "Oslo", me: "Robin", people: ["Kim"] });
+  await loadedAhead(app);
   await keptOffline(app);
   await page.context().setOffline(true);
 
@@ -80,8 +96,17 @@ test("without an account everything works offline, from the first visit on", asy
     await app.open(path);
     await expect(app.heading).toHaveText(heading);
   }
-  await page.goto(group);
+  await app.open(group);
   await app.openEntry("Ferry");
+  await app.open(`${group}&view=insights`);
+  await expect(app.heading).toHaveText("Insights");
+  await expect(page.getByText("Too early to tell")).toBeVisible();
+  await app.open(group);
+  await app
+    .press(/Got the money|Settle up/)
+    .first()
+    .click();
+  await expect(app.press("Got the money")).toBeVisible();
 });
 
 test("inviting needs a connection and says so", async ({ device, watch }) => {

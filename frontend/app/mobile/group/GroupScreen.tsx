@@ -3,20 +3,19 @@
 import dynamic from "next/dynamic";
 import { Activity, type ReactNode, useLayoutEffect, useRef } from "react";
 
-import { GroupBones, SkeletonRows } from "../../components/SkeletonRows";
+import {
+  EditorBones,
+  GroupBones,
+  SkeletonRows,
+} from "../../components/SkeletonRows";
 import { useGroup } from "../../hooks/data";
 import { useGroupUrl } from "../../hooks/screen";
 import type { Entry, EntryId, Group } from "../../lib/client";
 import { getSaved, markSaved } from "../../lib/forms/saved";
 import { closeOverlay } from "../../lib/navigate";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../../lib/urls";
-import {
-  loadEditor,
-  loadEntry,
-  loadViews,
-  loadSettle,
-  usePreload,
-} from "../preload";
+import { loadEditor } from "../loadEditor";
+import { loadEntry, loadViews, loadSettle, usePreload } from "../preload";
 import { GroupHome } from "./GroupHome";
 
 const wait = () => (
@@ -26,7 +25,7 @@ const wait = () => (
 );
 const EditorScreen = dynamic(
   () => loadEditor().then((module) => module.EditorScreen),
-  { ssr: false, loading: wait },
+  { ssr: false, loading: EditorBones },
 );
 const EntryScreen = dynamic(
   () => loadEntry().then((module) => module.EntryScreen),
@@ -157,7 +156,7 @@ function Found({ url }: { url: GroupUrl }) {
       <Open url={url} group={group} entries={entries} complete={complete} />
     );
   if (status === "failed") return <NoGroup onRetry={retry} />;
-  return <GroupBones />;
+  return url.new || url.edit ? <EditorBones /> : <GroupBones />;
 }
 
 /** Everything that lives at `/group/`: the group, and on top of it an entry, the editor or another view. */

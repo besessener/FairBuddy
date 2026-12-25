@@ -7,7 +7,7 @@ import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Group, Member } from "../../lib/client";
-import { peopleOf, withPart } from "../../lib/forms/draft";
+import { parsePart, peopleOf, withPart } from "../../lib/forms/draft";
 import { common } from "../../lib/i18n/messages";
 import { messages } from "./messages";
 import { PartField } from "./PartField";
@@ -98,11 +98,16 @@ export function PayerRows({
     );
   }
 
+  const isBad = ({ id }: Member) => {
+    const text = payers.amounts[id]?.trim();
+    return Boolean(text) && parsePart(text!, draft.currency) === null;
+  };
+  const first = people.find(isBad) ?? people[0];
   return (
     <div data-parts>
       {search}
       <ul>
-        {people.map((member, index) => (
+        {people.map((member) => (
           <li
             key={member.id}
             className="flex min-h-14 flex-wrap items-center justify-end gap-3 py-1"
@@ -125,8 +130,11 @@ export function PayerRows({
                 resolved.payers[member.id] ?? 0,
                 draft.currency,
               )}
-              field={index === 0 ? "payers" : undefined}
-              invalid={api.problem?.field === "payers"}
+              field={member === first ? "payers" : undefined}
+              invalid={
+                api.problem?.field === "payers" &&
+                (isBad(member) || api.problem.code !== "format")
+              }
               describedBy={statusId("payers")}
               onChange={(text) =>
                 api.set({

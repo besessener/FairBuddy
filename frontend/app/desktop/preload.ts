@@ -43,6 +43,7 @@ const THEN = [
   loadFriend,
   () => import("../features/editor/SplitItems"),
   () => import("../features/entry/History"),
+  () => import("../features/entry/EntryPhoto"),
 ];
 
 export const preload = () => preloadLater(FIRST, THEN, 2000);

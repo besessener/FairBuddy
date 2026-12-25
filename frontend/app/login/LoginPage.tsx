@@ -166,7 +166,7 @@ function Steps({ session }: { session: Session }) {
       <div className="mt-4">
         {isCode ? (
           <>
-            <p className="text-muted">{t("spam")}</p>
+            <p className="text-meta text-muted">{t("spam")}</p>
             <button
               type="button"
               onClick={() => setPlace(null)}

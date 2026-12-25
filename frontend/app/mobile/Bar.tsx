@@ -40,7 +40,7 @@ export function Bar({
         }}
       />
       {title ? (
-        <div className="min-w-0 flex-1 py-1.5 wrap-anywhere hyphens-auto">
+        <div className="min-w-0 flex-1 py-1.5">
           <h1 ref={focus} tabIndex={-1} className="text-head">
             {title}
           </h1>

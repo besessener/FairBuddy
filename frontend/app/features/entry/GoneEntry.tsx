@@ -1,5 +1,6 @@
 "use client";
 
+import { AppLink } from "../../components/AppLink";
 import { Slab } from "../../components/Slab";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorBlock } from "../../components/ErrorBlock";
@@ -11,6 +12,7 @@ import type { EntryId, Group } from "../../lib/client";
 import { ApiError } from "../../lib/data/retry";
 import { common } from "../../lib/i18n/messages";
 import { showToast } from "../../lib/toast";
+import { groupUrl } from "../../lib/urls";
 import { localDay } from "../activity/feed";
 import { messages } from "./messages";
 import { useEntryWords } from "./words/useEntryWords";
@@ -38,11 +40,21 @@ export function GoneEntry({
   const isUnknown = error instanceof ApiError && error.code === "not_found";
   if (isUnknown)
     return (
-      <EmptyState
-        heading={Heading}
-        title={t("unknown")}
-        body={t("unknownBody")}
-      />
+      <div className={Heading === "h1" ? "pt-4" : undefined}>
+        <EmptyState
+          heading={Heading}
+          title={t("unknown")}
+          body={t("unknownBody")}
+        >
+          <AppLink
+            href={groupUrl({ g: group.id })}
+            overlay="replace"
+            className="word word-main"
+          >
+            {c("back")}
+          </AppLink>
+        </EmptyState>
+      </div>
     );
   if (status === "failed")
     return <ErrorBlock title={c("loadFailed")} onRetry={reload} />;

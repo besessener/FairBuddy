@@ -77,7 +77,7 @@ export const pieces = defineMessages(
   {
     addTitle: "Ausgaben in Sekunden eintragen.",
     settleTitle: "Mit möglichst wenigen Zahlungen ausgleichen.",
-    payTitle: "Per PayPal oder Bank-QR-Code bezahlen.",
+    payTitle: "Mit PayPal oder QR-Code bezahlen.",
     dinner: "Abendessen",
     youPaid: "Du hast bezahlt",
     taxi: "Taxi",

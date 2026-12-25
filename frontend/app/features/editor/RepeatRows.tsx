@@ -45,10 +45,11 @@ export function RepeatRows({ group, api }: { group: Group; api: DraftApi }) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="stack-4">
       <ChoiceGroup
         legend={t("repeat")}
         hideLegend
+        look="words"
         value={repeat?.every ?? "never"}
         onChange={(every) =>
           api.set({

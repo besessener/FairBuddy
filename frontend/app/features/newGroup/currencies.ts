@@ -1,5 +1,5 @@
 import type { CurrencyCode, Group } from "../../lib/client";
-import { CURRENCIES } from "../../lib/domain/currencies";
+import { CURRENCIES } from "../../lib/domain/currencyList";
 
 /** Those somebody is likely to need stand first; every code is there once. */
 export function currencyOptions(

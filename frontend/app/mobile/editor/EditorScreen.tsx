@@ -14,7 +14,7 @@ import { Value } from "../../components/Value";
 import { Slab } from "../../components/Slab";
 import { EmptyState } from "../../components/EmptyState";
 import { FieldError } from "../../components/FieldFrame";
-import { SkeletonRows } from "../../components/SkeletonRows";
+import { EditorBones } from "../../components/SkeletonRows";
 import { typeKey } from "../../features/editor/amountText";
 import { AvatarStrip } from "../../features/editor/AvatarStrip";
 import { DraftOffer } from "../../features/editor/DraftOffer";
@@ -26,6 +26,7 @@ import {
   focusField,
   useEntryDraft,
 } from "../../features/editor/useEntryDraft";
+import { useSpoken } from "../../features/editor/useSpoken";
 import { useGroup } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useIsTouch, useMedia } from "../../hooks/media";
@@ -38,7 +39,7 @@ import { categories, CATEGORY_EMOJI, common } from "../../lib/i18n/messages";
 import { closeOverlay, moveOverlay } from "../../lib/navigate";
 import { closeToast, getToast } from "../../lib/toast";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../../lib/urls";
-import { loadSheet } from "../preload";
+import { loadSheet } from "../loadEditor";
 import { AmountField } from "./AmountField";
 import { EditorBar } from "./EditorBar";
 import type { Sheet } from "./EditorSheet";
@@ -98,7 +99,7 @@ function TitleField({
   const isWrong = api.problem?.field === "title";
   return (
     <>
-      <div className="flex gap-2 border-b-2 border-ink has-aria-invalid:border-error">
+      <div className="flex gap-2 border-b-2 border-ink has-aria-invalid:border-error has-[input:focus-visible]:[box-shadow:0_2px_var(--ink)]">
         <button
           type="button"
           aria-haspopup="dialog"
@@ -125,7 +126,7 @@ function TitleField({
             event.preventDefault();
             onSave();
           }}
-          className="field-line field min-h-12 min-w-0 flex-1 border-0"
+          className="field-line field min-h-11 min-w-0 flex-1 border-0 focus-visible:[box-shadow:none] tall:min-h-12"
         />
       </div>
       <Problems api={api} field="title" />
@@ -161,15 +162,16 @@ function WhoAndHow({
     .map(({ id, name }) => (id === group.me ? c("you") : name));
 
   const all = people.length;
+  const isLarge = all > MOST_FACES;
   const count = participants(draft, group).length;
   const split = {
-    equal: count === all ? "splitEqual" : "splitSome",
+    // With many people nobody is shown here, so the words say that they can be chosen.
+    equal: count === all && !isLarge ? "splitEqual" : "splitSome",
     shares: "splitShares",
     exact: "splitExact",
     percent: "splitPercent",
     items: "splitItems",
   } as const;
-  const isLarge = all > MOST_FACES;
   const mine = resolved.shares[group.me];
   const half = (field: "payers" | "split") => ({
     "aria-haspopup": "dialog" as const,
@@ -229,6 +231,13 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
   const isTouch = useIsTouch();
   const hasPad = hasRoom && isTouch;
   const [isTyping, setIsTyping] = useState(false);
+  /** What the number pad has typed: nothing else says it. */
+  const [padded, setPadded] = useState<string | null>(null);
+  useSpoken(
+    draft.amount === padded && resolved.amount !== null
+      ? format.money(resolved.amount, draft.currency)
+      : "",
+  );
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [seen, setSeen] = useState<Problem | null>(null);
   if (problem !== seen) {
@@ -257,7 +266,7 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
     if (api.asksFuture && resolved.problems.length === 0) setSheet("future");
     else void save();
   };
-  const onKey = (key: string) => {
+  const onKey = (key: string, isTapped: boolean) => {
     const input = amount.current!;
     const { selectionStart, selectionEnd } = input;
     const typed = typeKey(
@@ -267,8 +276,10 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
       draft.currency,
       separator,
     );
-    if (document.activeElement !== input) input.focus({ preventScroll: true });
+    // Whoever presses the keys one after the other with a keyboard stays on them.
+    if (isTapped) input.focus({ preventScroll: true });
     if (!typed) return;
+    setPadded(typed.text);
     caret.current = typed.caret;
     api.set({ amount: typed.text });
   };
@@ -336,16 +347,16 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
           <DraftOffer group={group} api={api} />
         ) : (
           !draft.stored && (
-            <div className="[@media(height<46.25rem)]:hidden [@media(height<46.25rem)]:group-focus-within/title:block">
+            <div className="not-tall:hidden not-tall:group-focus-within/title:block">
               <Suggestions group={group} api={api} />
             </div>
           )
         )}
       </div>
-      <div className="mt-2 [@media(height>=46.25rem)]:mt-5">
+      <div className="mt-2 tall:mt-5">
         <WhoAndHow group={group} api={api} onOpen={setSheet} />
       </div>
-      <div className="mt-1 [@media(height>=46.25rem)]:mt-5">
+      <div className="tall:mt-5">
         <ExtraFields group={group} api={api} look="words" />
         <Problems api={api} field="date" />
         <Problems api={api} field="note" />
@@ -403,11 +414,11 @@ export function EditorScreen() {
     // News about the last entry would lie on the keys. An error stays.
     if (getToast()?.tone === "info") closeToast();
   }, []);
-  if (!group) return <SkeletonRows rows={6} />;
+  if (!group) return <EditorBones />;
   const id = url.edit ? url.e : url.copy;
   const isThere =
     !id || entries.some((entry) => entry.id === id && entry.kind !== "payment");
-  if (!isThere && !complete) return <SkeletonRows rows={6} />;
+  if (!isThere && !complete) return <EditorBones />;
   if (!isThere && url.edit)
     return (
       <EmptyState heading="h1" title={t("notThere")}>

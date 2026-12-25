@@ -23,7 +23,7 @@ export function BalancePanel({ group }: { group: Group }) {
   // With many people, who pays whom would stand far below.
   const isLong = group.members.length > MANY;
   return (
-    <div className="space-y-6">
+    <div className="stack-6">
       {!isLong && balances}
       {payments.length > 0 && (
         <section>

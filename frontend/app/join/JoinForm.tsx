@@ -8,10 +8,12 @@ import {
   useState,
 } from "react";
 
+import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { Slab } from "../components/Slab";
 import { ErrorBlock } from "../components/ErrorBlock";
 import { FormAlert } from "../components/FormAlert";
+import { Icon } from "../components/Icon";
 import { TextField } from "../components/TextField";
 import { textError } from "../features/member/people";
 import { useActions, useAppState, useHome, useResource } from "../hooks/data";
@@ -20,8 +22,9 @@ import { focusInvalid } from "../hooks/invalid";
 import { useGo } from "../hooks/screen";
 import type { GroupId, InviteDetails, MemberId } from "../lib/client";
 import { ApiError } from "../lib/data/retry";
+import { defaultColor } from "../lib/domain/limits";
 import { errorKey, errors } from "../lib/i18n/errors";
-import { newProfile } from "../lib/people";
+import { newProfile } from "../lib/newProfile";
 import { showToast } from "../lib/toast";
 import { ulid } from "../lib/ulid";
 import { groupUrl } from "../lib/urls";
@@ -110,7 +113,7 @@ function Form({
     choice === NEW &&
     spots.find(({ id }) => id === likelyChoice(spots, null, name));
   return (
-    <form noValidate onSubmit={submit} className="mt-8 space-y-5">
+    <form noValidate onSubmit={submit} className="mt-8 stack-5">
       {spots.length > 0 && (
         <fieldset className="min-w-0">
           <legend className="text-head">{t("who")}</legend>
@@ -119,8 +122,19 @@ function Form({
             {options.map((option) => (
               <label
                 key={option.id}
-                className="flex min-h-14 cursor-pointer items-center gap-3 py-2 text-body hover:bg-wash has-checked:font-medium focus-box has-focus-visible:-outline-offset-3"
+                className="flex min-h-14 cursor-pointer items-center gap-3 py-2 hover:bg-wash focus-box has-focus-visible:-outline-offset-3"
               >
+                {option.id === NEW ? (
+                  <span className="grid size-9 flex-none place-items-center rounded bg-wash">
+                    <Icon name="plus" />
+                  </span>
+                ) : (
+                  <Avatar
+                    name={option.name}
+                    emoji={null}
+                    color={defaultColor(option.id)}
+                  />
+                )}
                 <input
                   type="radio"
                   name="who"
@@ -130,9 +144,12 @@ function Form({
                     setPicked(option.id);
                     setError(null);
                   }}
-                  className="check"
+                  className="sr-only"
                 />
-                <span className="min-w-0 wrap-anywhere">{option.name}</span>
+                <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+                  {option.name}
+                </span>
+                {option.id === choice && <Icon name="check" />}
               </label>
             ))}
           </div>

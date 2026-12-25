@@ -23,7 +23,6 @@ function GroupChoice({ group, api }: { group: Group; api: DraftApi }) {
     Object.values(useAppState((state) => state.groups)),
   ).active;
   const hasChoice = groups.length > 1;
-  const before = group.name.slice(0, group.name.lastIndexOf(" ") + 1);
 
   const move = (id: string) => {
     if (api.dirty) handOver(id, forOtherGroup(api.draft, group));
@@ -35,14 +34,9 @@ function GroupChoice({ group, api }: { group: Group; api: DraftApi }) {
       <span aria-hidden="true" className="text-[1.25rem] leading-none">
         {group.emoji}
       </span>
-      <span className="line-clamp-3 min-w-0 leading-tight font-bold wrap-anywhere">
-        {before}
-        {/* The last word and the chevron share a line. */}
-        <span className="inline-flex max-w-full items-center gap-1.5">
-          <span className="min-w-0">{group.name.slice(before.length)}</span>
-          {hasChoice && <Icon name="down" size={16} />}
-        </span>
-      </span>
+      {/* The list has the whole name. */}
+      <span className="truncate font-bold">{group.name}</span>
+      {hasChoice && <Icon name="down" size={16} />}
       {hasChoice && (
         <select
           aria-label={t("group")}
@@ -79,11 +73,11 @@ export function EditorBar({
     <div className="bleed sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-1 bg-ground pr-(--m) pl-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)]">
       <IconButton icon="close" label={c("close")} onClick={onClose} />
       {stored ? (
-        <h1 className="line-clamp-2 min-w-0 flex-1 text-head wrap-anywhere">
+        <h1 className="min-w-[min(100%,8rem)] flex-1 text-head">
           {t("editTitle")}
         </h1>
       ) : (
-        <div className="flex min-w-28 flex-1">
+        <div className="flex min-w-28 flex-1 pr-2">
           <h1 className="sr-only">{t("new")}</h1>
           <GroupChoice group={group} api={api} />
         </div>

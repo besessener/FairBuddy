@@ -27,7 +27,9 @@ function focusAfter(item: Element | null): void {
   };
   // The list stays in the page, hidden, while an entry is open.
   const heading = () =>
-    [...area.querySelectorAll("h1, h2")].find((each) => each.checkVisibility());
+    ["h1", "h2"]
+      .flatMap((name) => [...area.querySelectorAll(name)])
+      .find((each) => each.checkVisibility());
   focus(next ?? heading());
   // The page of a payment that is deleted gets another heading, a moment later.
   const observer = new MutationObserver(() => {
@@ -76,60 +78,64 @@ export function PendingPayments({
         return (
           <li
             key={entry.id}
-            className="bleed relative flex flex-wrap items-center gap-x-3 bg-wash px-(--m) pt-2"
+            className="bleed relative flex flex-wrap items-center gap-x-3 bg-wash px-(--m) pt-2 @min-[34rem]/main:pb-2"
           >
             <Avatar {...payer} size={28} />
-            <p
-              id={id + entry.id}
-              className="min-w-0 flex-1 font-medium wrap-anywhere"
-            >
-              {hrefOf ? (
-                <AppLink
-                  href={hrefOf(entry.id)}
-                  overlay="push"
-                  className="after:absolute after:inset-x-0 after:top-0 after:h-11"
-                >
-                  {t("says", names)}
-                </AppLink>
-              ) : (
-                t("says", names)
-              )}
-            </p>
-            <div className="relative flex basis-full flex-wrap-reverse items-center gap-x-5 pl-10 @min-[40rem]/main:basis-auto @min-[40rem]/main:pl-0">
-              <div className="mr-auto flex flex-wrap gap-x-5">
-                <Button
-                  variant="main"
-                  aria-describedby={id + entry.id}
-                  aria-disabled={blocked}
-                  onClick={({ currentTarget }) =>
-                    guard(() => {
-                      focusAfter(currentTarget.closest("li"));
-                      confirm();
-                    })
-                  }
-                >
-                  <Icon name="check" size={16} />
-                  {t("gotIt")}
-                </Button>
-                <Button
-                  aria-describedby={id + entry.id}
-                  aria-disabled={blocked}
-                  onClick={({ currentTarget }) =>
-                    guard(() => {
-                      focusAfter(currentTarget.closest("li"));
-                      deny();
-                    })
-                  }
-                >
-                  {t("notReceived")}
-                </Button>
+            <div className="flex min-w-0 flex-[1_1_14rem] items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p id={id + entry.id} className="font-medium wrap-anywhere">
+                  {hrefOf ? (
+                    <AppLink
+                      href={hrefOf(entry.id)}
+                      overlay="push"
+                      className="after:absolute after:inset-0"
+                    >
+                      {t("says", names)}
+                    </AppLink>
+                  ) : (
+                    t("says", names)
+                  )}
+                </p>
+                <p className="text-meta text-muted">
+                  {t("sub", {
+                    method: t(entry.method ?? "other"),
+                    date: format.date(entry.date),
+                  })}
+                </p>
               </div>
-              <span className="text-meta text-muted">
-                {t("sub", {
-                  method: t(entry.method ?? "other"),
-                  date: format.date(entry.date),
-                })}
-              </span>
+              {hrefOf && (
+                <span className="text-muted">
+                  <Icon name="forward" size={16} />
+                </span>
+              )}
+            </div>
+            <div className="relative -mt-1 flex flex-wrap gap-x-5 pl-10 @min-[34rem]/main:mt-0 @min-[34rem]/main:pl-0 max-[34rem]:mr-auto">
+              <Button
+                variant="main"
+                aria-describedby={id + entry.id}
+                aria-disabled={blocked}
+                onClick={({ currentTarget }) =>
+                  guard(() => {
+                    focusAfter(currentTarget.closest("li"));
+                    confirm();
+                  })
+                }
+              >
+                <Icon name="check" size={16} />
+                {t("gotIt")}
+              </Button>
+              <Button
+                aria-describedby={id + entry.id}
+                aria-disabled={blocked}
+                onClick={({ currentTarget }) =>
+                  guard(() => {
+                    focusAfter(currentTarget.closest("li"));
+                    deny();
+                  })
+                }
+              >
+                {t("notReceived")}
+              </Button>
             </div>
           </li>
         );

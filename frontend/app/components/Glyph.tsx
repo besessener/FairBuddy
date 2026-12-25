@@ -1,4 +1,7 @@
-export type IconSize = 16 | 20 | 24;
+export type IconSize = 16 | 20 | 24 | 28;
+
+/** In a small one a thin line is too light, and the largest is the plus of the app. */
+const STROKES = { 16: 2.1, 20: 1.9, 24: 1.9, 28: 2.4 };
 
 /** The frame of every icon. */
 export function Glyph({ path, size = 20 }: { path: string; size?: IconSize }) {
@@ -10,7 +13,7 @@ export function Glyph({ path, size = 20 }: { path: string; size?: IconSize }) {
       className="flex-none"
       fill="none"
       stroke="currentColor"
-      strokeWidth={size === 16 ? 2.1 : 1.9}
+      strokeWidth={STROKES[size]}
       strokeLinecap="square"
       strokeLinejoin="miter"
       aria-hidden="true"

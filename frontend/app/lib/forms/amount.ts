@@ -1,6 +1,7 @@
 import type { CurrencyCode, Minor } from "../client";
 import { divideRounded } from "../domain/convert";
-import { exponentOf, isCurrency } from "../domain/currencies";
+import { exponentOf } from "../domain/currencies";
+import { isCurrency } from "../domain/currencyList";
 import { LIMITS } from "../domain/limits";
 
 export type Parsed =

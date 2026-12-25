@@ -3,6 +3,7 @@
 import { AppLink } from "../components/AppLink";
 import { Dialog } from "../components/Dialog";
 import { TransferList } from "../components/TransferList";
+import { messages as settle } from "../features/settle/messages";
 import { SettlePanel } from "../features/settle/SettlePanel";
 import { useT } from "../hooks/i18n";
 import { balancesOf } from "../lib/balances";
@@ -22,6 +23,7 @@ export function SettleDialog({
   onClose: () => void;
 }) {
   const t = useT(messages);
+  const s = useT(settle);
   const base = withoutOverlay(url);
   const open = transfers(balancesOf(group));
   const mine = open.filter(({ from, to }) => [from, to].includes(group.me));
@@ -29,17 +31,16 @@ export function SettleDialog({
   const payer = url.payer ?? (url.payee ? null : only?.from) ?? null;
   const payee = url.payee ?? (url.payer ? null : only?.to) ?? null;
   const choosing = !payer && !payee && open.length > 0;
-  const others = open.filter((transfer) => !mine.includes(transfer));
 
   return (
     <Dialog
-      title={t("settleUp")}
+      title={(payer && payee) || choosing ? t("settleUp") : s("another")}
       size={choosing ? "sheet" : "wide"}
       onClose={onClose}
     >
       {choosing ? (
         <>
-          <TransferList group={group} transfers={[...mine, ...others]} />
+          <TransferList group={group} transfers={open} />
           <AppLink
             href={groupUrl({ ...base, settle: true, payer: group.me })}
             overlay="replace"

@@ -9,7 +9,7 @@ import { useHeldGroup } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useIsTouch } from "../../hooks/media";
 import type { CurrencyCode, Group } from "../../lib/client";
-import { CURRENCIES } from "../../lib/domain/currencies";
+import { CURRENCIES } from "../../lib/domain/currencyList";
 import {
   COMMON_CURRENCIES,
   findCurrencies,
@@ -26,7 +26,7 @@ export function RateFields({ group, api }: { group: Group; api: DraftApi }) {
   const { rate } = api.draft;
   const isByHand = rate.by === "hand";
   return (
-    <div className="space-y-3">
+    <div className="stack-3">
       <RateLine group={group} api={api} />
       {api.rateStatus === "old" && rate.by === "service" && (
         <p className="text-meta text-muted">

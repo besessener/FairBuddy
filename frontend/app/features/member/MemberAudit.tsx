@@ -76,7 +76,7 @@ export function MemberAudit({
       : entry.title || (entry.category ? cat(entry.category) : k(entry.kind));
 
   return (
-    <div className="space-y-6">
+    <div className="stack-6">
       <dl>
         {rows.map(({ label, amount }) => (
           <div

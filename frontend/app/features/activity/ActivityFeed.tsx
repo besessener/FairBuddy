@@ -117,7 +117,7 @@ function Changes({ activity }: { activity: Activity }) {
   });
   if (changes.length === 0) return null;
   return (
-    <ul className="mt-1 space-y-0.5 text-meta">
+    <ul className="mt-1 stack-0.5 text-meta">
       {changes.map(({ field, values }) => (
         <li
           key={field}
@@ -152,6 +152,7 @@ function Subject({ activity, group }: { activity: Activity; group: Group }) {
   );
 }
 
+/** From this width of the feed on a row is one line: face, sentence, group and time, amount. */
 function Row({
   activity,
   group,
@@ -175,21 +176,36 @@ function Row({
   // Until all entries are here nobody knows whether this one is gone; the group will tell.
   const isThere =
     entry !== null && !canRestore && (!complete || entry.id in (entries ?? {}));
-  const sentence = <Sentence activity={activity} group={group} />;
+  // Most of the feed is new entries, so in two lines these begin with the title. Read aloud it is the sentence.
+  const isAdded =
+    activity.type === "entry.created" && entry?.kind !== "payment";
+  const whole = <Sentence activity={activity} group={group} />;
+  const sentence = isAdded ? (
+    <>
+      <span className="sr-only feed:not-sr-only">{whole}</span>
+      <span aria-hidden="true" className="font-medium feed:hidden">
+        {titleOf(activity)}
+      </span>
+    </>
+  ) : (
+    whole
+  );
+  const by = () => {
+    const { actor } = activity;
+    if (!actor) return t("byItself");
+    return actor.id === group.me
+      ? t("byMe")
+      : t("byOther", { actor: actor.name });
+  };
 
   return (
-    <li tabIndex={-1} className="relative py-2.5 outline-none">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className="min-w-0 flex-[1_1_9rem] wrap-anywhere">
-          {isNew && (
-            <>
-              <span
-                aria-hidden="true"
-                className="mr-2 inline-block size-2 bg-ink align-middle"
-              />
-              <span className="sr-only">{t("unread")}: </span>
-            </>
-          )}
+    <li
+      tabIndex={-1}
+      className="relative py-2.5 outline-none feed:grid feed:min-h-10 feed:grid-cols-[1.125rem_minmax(0,1fr)_auto_7rem] feed:items-center feed:gap-x-3 feed:py-2 feed:*:col-start-2"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 feed:contents">
+        <p className="min-w-0 flex-[1_1_9rem] wrap-anywhere feed:col-start-2">
+          {isNew && <span className="sr-only">{t("unread")}: </span>}
           {isThere && entry ? (
             <AppLink
               href={groupUrl({ g: group.id, e: entry.id })}
@@ -200,21 +216,44 @@ function Row({
           ) : (
             sentence
           )}
+          {isNew && (
+            <>
+              {/* Never alone on the next line. */}
+              {"\u00A0"}
+              <span
+                aria-hidden="true"
+                className="ml-1 inline-block size-2 bg-ink align-middle"
+              />
+            </>
+          )}
         </p>
         {amount && (
           <Money
             amount={amount.amount}
             currency={amount.currency}
-            className={`font-medium ${canRestore ? "text-muted line-through" : ""}`}
+            className={`ml-auto font-medium feed:col-start-4 feed:row-start-1 ${canRestore ? "text-muted line-through" : ""}`}
           />
         )}
       </div>
       <Changes activity={activity} />
-      <div className="mt-1 flex items-center gap-1.5 text-meta text-muted">
+      <div className="mt-1 flex items-center gap-1.5 text-meta text-muted feed:contents feed:*:row-start-1">
         <Subject activity={activity} group={group} />
-        <p className="min-w-0 wrap-anywhere">
-          {showsGroup && `${group.name} · `}
-          {format.time(activity.at)}
+        <p className="min-w-0 wrap-anywhere feed:col-start-3 feed:flex feed:max-w-64">
+          {isAdded && (
+            <span aria-hidden="true" className="feed:hidden">
+              {by()}
+              {" · "}
+            </span>
+          )}
+          {showsGroup && (
+            <>
+              <span title={group.name} className="feed:truncate">
+                {group.name}
+              </span>
+              <span className="whitespace-pre">{" · "}</span>
+            </>
+          )}
+          <span className="flex-none">{format.time(activity.at)}</span>
         </p>
       </div>
       {canRestore && (
@@ -291,7 +330,9 @@ function useUnread(items: Activity[], isRead: boolean): ReadonlySet<string> {
 export const ActivityFeed: (props: {
   groupId?: GroupId;
   limit?: number;
-}) => ReactNode = ({ groupId, limit }) => {
+  /** Of the days: h3 below a heading of its own. */
+  heading?: "h2" | "h3";
+}) => ReactNode = ({ groupId, limit, heading: Day = "h2" }) => {
   const t = useT(messages);
   const c = useT(common);
   const format = useFormat();
@@ -316,8 +357,11 @@ export const ActivityFeed: (props: {
       return <ErrorBlock title={c("loadFailed")} onRetry={reload} />;
     }
     return (
-      <div className="mt-7 border-t">
-        <SkeletonRows rows={Math.min(limit ?? 6, 6)} />
+      // The room above is that of the month.
+      <div className="pt-7">
+        <div className="border-t">
+          <SkeletonRows rows={Math.min(limit ?? 6, 6)} />
+        </div>
       </div>
     );
   }
@@ -327,7 +371,7 @@ export const ActivityFeed: (props: {
   const deleted = restorable(items);
   const today = todayLocal();
   return (
-    <>
+    <div className="@container/feed">
       {byDay(folded(items).slice(0, limit)).map(
         ({ day, items }, index, days) => {
           const month = day.slice(0, 7);
@@ -342,7 +386,7 @@ export const ActivityFeed: (props: {
                 </p>
               )}
               <div className="flex border-t">
-                <h2 className="w-12 flex-none pt-2.5">
+                <Day className="w-12 flex-none pt-2.5 feed:flex feed:w-20 feed:items-baseline feed:gap-1.5 feed:pt-2">
                   <span className="sr-only">{format.date(day)}</span>
                   <span aria-hidden="true" className="block text-go">
                     {Number(day.slice(8))}
@@ -355,8 +399,8 @@ export const ActivityFeed: (props: {
                       ? format.date(day)
                       : format.date(day, "weekday")}
                   </span>
-                </h2>
-                <ul className="@container min-w-0 flex-1">
+                </Day>
+                <ul className="min-w-0 flex-1">
                   {items.map((activity) => (
                     <Row
                       key={activity.id}
@@ -398,6 +442,6 @@ export const ActivityFeed: (props: {
           )}
         </div>
       )}
-    </>
+    </div>
   );
 };

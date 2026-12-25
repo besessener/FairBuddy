@@ -64,7 +64,9 @@ export function ViewScreen({
         group={group}
         onBack={() => void closeOverlay(groupUrl({ g: group.id }))}
       />
-      <div className="pt-2">{panels[view]}</div>
+      <div className={view === "activity" ? "pt-4" : "pt-2"}>
+        {panels[view]}
+      </div>
     </>
   );
 }

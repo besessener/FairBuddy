@@ -30,3 +30,12 @@ it("leaves room for a caret", () => {
     Number(/([\d.]+)cqi/.exec(fitNumber("54.00", 6, extra).fontSize)![1]);
   expect(size(0.2)).toBeLessThan(size(0));
 });
+
+it("brings the first sign in line with the text above it", () => {
+  const lead = (text: string) => fitNumber(text)["--lead"];
+  // These two begin at their very edge.
+  expect(lead("118,00 €")).toBe("0em");
+  expect(lead("7 €")).toBe("0em");
+  expect(lead("203,86 €")).toBe("-0.015em");
+  expect(lead("€203.86")).toBe("-0.04em");
+});

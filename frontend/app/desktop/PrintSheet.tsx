@@ -8,7 +8,8 @@ import { balanceRows, balancesOf } from "../lib/balances";
 import type { Entry, Group } from "../lib/client";
 import { todayLocal } from "../lib/clock";
 import { transfers } from "../lib/domain/transfers";
-import { myEffect, totals } from "../lib/ledger";
+import { totals } from "../lib/find";
+import { myEffect } from "../lib/ledger";
 import type { GroupUrl } from "../lib/urls";
 import { useFilterParts } from "./filterParts";
 import { useRows } from "./LedgerView";
@@ -18,7 +19,7 @@ import { sectionsOf } from "../lib/ledger";
 
 const HEAD =
   "border-b-2 border-black pt-3 pb-1 pr-3 text-left text-[9pt] font-normal";
-const CELL = "border-b border-black/20 py-1.5 pr-3 align-baseline";
+const CELL = "border-b border-[#ccc] py-1.5 pr-3 align-baseline";
 const AMOUNT = "pr-0! text-right whitespace-nowrap figures";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -61,7 +62,7 @@ export function PrintSheet({
     <article
       data-theme="light"
       data-printing
-      className="hidden bg-white text-[10.5pt] leading-snug text-black print:block"
+      className="hidden bg-white text-[10.5pt] text-black print:block"
     >
       <header className="mb-6 flex items-baseline justify-between gap-6">
         <h1 className="text-title">{group.name}</h1>
@@ -144,16 +145,16 @@ export function PrintSheet({
                 <th
                   colSpan={3}
                   scope="rowgroup"
-                  className="border-b border-black/20 pt-4 pb-1.5 text-left font-bold"
+                  className="border-b border-[#ccc] pt-4 pb-1.5 text-left font-bold"
                 >
                   {format.date(`${block.month}-01`, "month")}
                 </th>
                 <td
-                  className={`border-b border-black/20 pt-4 pb-1.5 font-bold ${AMOUNT}`}
+                  className={`border-b border-[#ccc] pt-4 pb-1.5 font-bold ${AMOUNT}`}
                 >
                   <Money amount={block.total} currency={currency} />
                 </td>
-                <td className="border-b border-black/20" />
+                <td className="border-b border-[#ccc]" />
               </tr>
             )}
             {block.entries.map((entry) => {

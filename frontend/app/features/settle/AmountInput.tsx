@@ -17,6 +17,7 @@ export function AmountInput({
   currency,
   error,
   note,
+  widest = "",
   onChange,
   ref: input,
   children,
@@ -25,6 +26,8 @@ export function AmountInput({
   currency: CurrencyCode;
   error: string | null;
   note: string | null;
+  /** The number is never larger than this text would be, so that all below stays where it is. */
+  widest?: string;
   onChange: (value: string) => void;
   ref: RefObject<HTMLInputElement | null>;
   /** Amounts to choose from, beside the pencil. */
@@ -45,10 +48,11 @@ export function AmountInput({
         .slice(before.length, -after.length || undefined)
     : value || placeholder;
 
+  const size = fitNumber(before + shown + after, 6.25, 0.1);
   const below = error ? (
     <FieldError id={`${id}-note`} text={error} />
   ) : (
-    <p id={`${id}-note`} className="mt-1.5 min-h-4.5 text-meta text-muted">
+    <p id={`${id}-note`} className="min-h-4.5 text-meta text-muted">
       {note}
     </p>
   );
@@ -61,7 +65,10 @@ export function AmountInput({
       <span className="@container block">
         <span
           className="inline-flex max-w-full items-baseline border-b-2 border-transparent pb-1.5 text-number whitespace-pre has-focus-visible:border-ink"
-          style={fitNumber(before + shown + after, 6.25, 0.1)}
+          style={{
+            ...size,
+            fontSize: `min(${size.fontSize}, ${fitNumber(widest, 6.25, 0.1).fontSize})`,
+          }}
         >
           {before && <span aria-hidden="true">{before}</span>}
           <span className="relative min-w-[1ch]">
@@ -93,16 +100,16 @@ export function AmountInput({
           {after && <span aria-hidden="true">{after}</span>}
         </span>
       </span>
-      {children && below}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">{children || below}</div>
         <IconButton
           icon="edit"
           label={t("editAmount")}
           onClick={() => input.current?.focus()}
-          className="-mr-3"
+          className="-mr-[min(0.75rem,var(--m))]"
         />
       </div>
+      {children && below}
     </div>
   );
 }

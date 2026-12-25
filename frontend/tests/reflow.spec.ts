@@ -105,11 +105,15 @@ test.describe("with a finger", () => {
             "a, button, input, select, textarea, summary",
           ),
         ]
-          // What is seen counts: the label of a radio button, the button around the field for a photo.
+          // What is seen counts: the label of a radio button or a tick, the button around the field for a photo.
           .map((control) =>
             control.matches("[type=file]")
               ? control.parentElement!
-              : (control.closest("label") ?? control),
+              : (control.closest("label") ??
+                  (control instanceof HTMLInputElement &&
+                    control.type === "checkbox" &&
+                    control.labels?.[0])) ||
+                control,
           )
           // A link inside of a sentence is as high as its line.
           .filter((control) => getComputedStyle(control).display !== "inline");

@@ -16,7 +16,7 @@ export default function NotFound() {
         <h1 className="text-title">
           <Words {...title} />
         </h1>
-        <p className="mt-2 text-muted">
+        <p className="mt-1.5 text-muted">
           <Words
             en="The link is wrong or old."
             de="Der Link ist falsch oder alt."

@@ -55,6 +55,8 @@ export function CodeField({
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="[0-9 ]*"
+          // The places of the six digits.
+          placeholder="––––––"
           aria-invalid={isInvalid || undefined}
           aria-describedby={describedBy(id, { hint })}
           onChange={(event) => {
@@ -69,7 +71,7 @@ export function CodeField({
         type="button"
         aria-disabled={isWaiting || undefined}
         onClick={() => void resend()}
-        className="word mt-1 figures"
+        className={`word mt-1 figures ${isWaiting ? "text-meta" : ""}`}
       >
         {isWaiting ? t("againIn", { seconds: String(wait) }) : t("again")}
       </button>

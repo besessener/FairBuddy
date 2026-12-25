@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { AppLink } from "../components/AppLink";
 import { FaceRow } from "../components/Avatar";
@@ -23,14 +23,14 @@ import type { Group } from "../lib/client";
 import { sortGroups } from "../lib/groupList";
 import { common } from "../lib/i18n/messages";
 import { groupsUrl, groupUrl } from "../lib/urls";
-import { Desk, Panel } from "./Desk";
+import { Desk, Lead } from "./Desk";
 import { messages } from "./messages";
 import { onDemand } from "./onDemand";
 import { loadActivity, loadNewGroup, loadSettleNext } from "./preload";
 
 const SettleNext = onDemand(
   () => loadSettleNext().then((module) => module.SettleNext),
-  // As high as the list, or the groups below would jump.
+  // As high as the list, or it would grow while somebody looks.
   ({ next }) => (
     <div style={{ height: `${2.0625 + next.length * 4.0625}rem` }} />
   ),
@@ -47,37 +47,50 @@ function GroupRow({ group }: { group: Group }) {
   const t = useT(messages);
   const c = useT(common);
   const people = group.members.filter(({ archived }) => !archived);
-  const under = [
-    t("people", { count: people.length }),
-    group.toConfirm > 0 && t("toConfirm", { count: group.toConfirm }),
-  ].filter(Boolean);
+  const mark = (
+    <span
+      aria-hidden="true"
+      className="inline-block size-2 bg-ink align-middle"
+    />
+  );
   return (
     <li>
       <AppLink
         href={groupUrl({ g: group.id })}
-        className="bleed flex min-h-15 items-center gap-3.5 px-(--m) py-2 hover:bg-wash focus-visible:-outline-offset-3 compact:min-h-13 compact:py-1"
+        className="bleed flex min-h-15 items-center gap-3.5 px-(--m) py-2 hover:bg-wash focus-visible:-outline-offset-3 @min-[44rem]/main:grid @min-[44rem]/main:grid-cols-[2.25rem_minmax(0,1fr)_7.5rem_11rem] compact:min-h-13 compact:py-1"
       >
         <GroupMark group={group} size={36} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">
-            {group.name}
+          <span className="flex items-center gap-2">
+            <span className="truncate font-medium">{group.name}</span>
             {group.unread > 0 && (
-              <span className="ml-2 inline-block size-2 bg-ink align-middle">
+              <>
+                {/* The payment to confirm has a mark of its own. */}
+                {group.toConfirm === 0 && mark}
                 <span className="sr-only">{c("new")}</span>
+              </>
+            )}
+            {group.pinned && (
+              <span className="flex-none text-muted">
+                <Icon name="pin" size={16} />
               </span>
             )}
           </span>
           <span className="block text-meta text-muted">
-            {under.join(" · ")}
+            {t("people", { count: people.length })}
+            {group.toConfirm > 0 && (
+              <>
+                {" · "}
+                <span className="font-medium text-ink">
+                  <span className="mr-1.5 ml-0.5">{mark}</span>
+                  {t("toConfirm", { count: group.toConfirm })}
+                </span>
+              </>
+            )}
           </span>
         </span>
-        {group.pinned && (
-          <span className="text-muted">
-            <Icon name="pin" size={16} />
-          </span>
-        )}
         <span className="hidden @min-[44rem]/main:block">
-          <FaceRow members={people} max={4} />
+          <FaceRow members={people} max={people.length > 4 ? 3 : 4} />
         </span>
         <span className="min-w-32 text-right">
           <BalanceText
@@ -101,33 +114,35 @@ function FirstGroup({ onPick }: { onPick: (preset: Preset | null) => void }) {
   const ideas = [
     { emoji: "🏖️", name: t("trip") },
     { emoji: "🏠", name: t("home") },
-    { emoji: "🍽️", name: t("dinner") },
+    { emoji: "🍝", name: t("dinner") },
     { emoji: "💑", name: t("couple") },
   ];
+  const row = (mark: ReactNode, name: string, preset: Preset | null) => (
+    <li key={name}>
+      <button
+        type="button"
+        onClick={() => onPick(preset)}
+        className="flex min-h-15 w-full items-center gap-4 text-left hover:bg-wash focus-visible:-outline-offset-3"
+      >
+        <span
+          aria-hidden="true"
+          className="grid w-7 place-items-center text-[1.625rem] leading-none"
+        >
+          {mark}
+        </span>
+        <span className="flex-1 font-medium">{name}</span>
+        <Icon name="forward" size={16} />
+      </button>
+    </li>
+  );
   return (
     <section className="max-w-2xl py-8">
       <h2 className="mb-2 text-title">{t("firstTitle")}</h2>
       <p className="mb-6 text-muted">{t("firstBody")}</p>
       <ul className="divide-y border-y">
-        {ideas.map((idea) => (
-          <li key={idea.emoji}>
-            <button
-              type="button"
-              onClick={() => onPick(idea)}
-              className="flex min-h-15 w-full items-center gap-4 text-left hover:bg-wash focus-visible:-outline-offset-3"
-            >
-              <span aria-hidden="true" className="text-[1.625rem] leading-none">
-                {idea.emoji}
-              </span>
-              <span className="flex-1 font-medium">{idea.name}</span>
-              <Icon name="forward" size={16} />
-            </button>
-          </li>
-        ))}
+        {ideas.map((idea) => row(idea.emoji, idea.name, idea))}
+        {row(<Icon name="plus" />, t("otherGroup"), null)}
       </ul>
-      <div className="mt-3">
-        <Button onClick={() => onPick(null)}>{t("otherGroup")}</Button>
-      </div>
     </section>
   );
 }
@@ -174,8 +189,7 @@ export function GroupsDesk() {
         side={
           isLoading && (
             <div aria-hidden="true" className="h-dvh px-(--m)">
-              <SlabBone height="mb-14 h-44" />
-              <SkeletonRows rows={5} />
+              <SlabBone height="h-44" />
             </div>
           )
         }
@@ -195,55 +209,58 @@ export function GroupsDesk() {
   return (
     <Desk
       side={
-        <Panel
-          title={t("latest")}
-          lead={
-            <>
-              <HomeBalance groups={groups} />
-              {several.length > 0 && (
-                <div className="pt-5">
-                  <SettleNext next={several} />
-                </div>
-              )}
-            </>
-          }
-        >
-          <ActivityFeed limit={10} />
-        </Panel>
+        <div className="sticky top-0 h-dvh overflow-y-auto pb-12">
+          <Lead>
+            <HomeBalance groups={groups} />
+            {several.length > 0 && (
+              <div className="pt-6">
+                <SettleNext next={several} />
+              </div>
+            )}
+          </Lead>
+        </div>
       }
     >
-      <PageBar
-        title={t("groups")}
-        actions={
-          <Button
-            icon="plus"
-            className="px-3"
-            onClick={() => setCreating({ preset: null })}
-          >
-            {t("newGroup")}
-          </Button>
-        }
-      />
-      <ul className="mt-2 divide-y">
-        {active.map((group) => (
-          <GroupRow key={group.id} group={group} />
-        ))}
-      </ul>
-      {archived.length > 0 && (
-        <details className="group mt-8">
-          <summary className="word word-icon w-fit list-none">
-            {t("archived", { count: archived.length })}
-            <span className="group-open:rotate-180">
-              <Icon name="down" size={16} />
-            </span>
-          </summary>
-          <ul className="divide-y">
-            {archived.map((group) => (
-              <GroupRow key={group.id} group={group} />
-            ))}
-          </ul>
-        </details>
-      )}
+      <div className="max-w-5xl">
+        <PageBar
+          title={t("groups")}
+          actions={
+            <Button
+              icon="plus"
+              className="px-3"
+              onClick={() => setCreating({ preset: null })}
+            >
+              {t("newGroup")}
+            </Button>
+          }
+        />
+        <ul className="mt-2 divide-y">
+          {active.map((group) => (
+            <GroupRow key={group.id} group={group} />
+          ))}
+        </ul>
+        {archived.length > 0 && (
+          <details className="group mt-8">
+            <summary className="word word-icon w-fit list-none">
+              {t("archived", { count: archived.length })}
+              <span className="group-open:rotate-180">
+                <Icon name="down" size={16} />
+              </span>
+            </summary>
+            <ul className="divide-y">
+              {archived.map((group) => (
+                <GroupRow key={group.id} group={group} />
+              ))}
+            </ul>
+          </details>
+        )}
+        <section aria-labelledby="latest" className="mt-12">
+          <h2 id="latest" className="mb-2 text-head">
+            {t("latest")}
+          </h2>
+          <ActivityFeed limit={10} heading="h3" />
+        </section>
+      </div>
       {dialog}
     </Desk>
   );

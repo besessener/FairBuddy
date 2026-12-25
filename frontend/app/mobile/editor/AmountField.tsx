@@ -63,8 +63,10 @@ export function AmountField({
   };
   // "€54.00", but "54,00 €" and "CHF 54.00".
   const hasGap = !isBefore || symbol.length > 1;
-  const { fontSize } = fitNumber(
-    `${symbol}${hasGap ? " " : ""}${shown}`,
+  const { fontSize, ...lead } = fitNumber(
+    [isBefore ? symbol : shown, isBefore ? shown : symbol].join(
+      hasGap ? " " : "",
+    ),
     6.25,
     0.15,
   );
@@ -79,7 +81,10 @@ export function AmountField({
       <label
         className={`flex cursor-text items-baseline text-number ${hasGap ? "gap-[0.19em]" : ""}`}
         // Lower screens keep room for the number pad.
-        style={{ fontSize: `min(${fontSize}, max(2.5rem, 19svh - 3.8rem))` }}
+        style={{
+          ...lead,
+          fontSize: `min(${fontSize}, max(2.5rem, 19svh - 3.8rem))`,
+        }}
       >
         <span className="sr-only">{t("amount")}</span>
         {isBefore && sign}
@@ -106,12 +111,16 @@ export function AmountField({
               api.set({ amount: typedAmount(event.target.value) })
             }
             onKeyDown={onKeyDown}
-            className="absolute inset-0 w-full bg-transparent p-0 caret-ink outline-none selection:bg-line selection:text-ink placeholder:font-bold"
+            // A little wider than its text, or the spacing would cut off the last digit.
+            className="absolute inset-y-0 left-0 w-[calc(100%+0.06em)] bg-transparent p-0 caret-ink outline-none selection:bg-line selection:text-ink placeholder:font-bold"
           />
         </span>
         {!isBefore && sign}
       </label>
-      <div id="amount-line" className="mt-1 flex min-h-6 items-center">
+      <div
+        id="amount-line"
+        className="flex min-h-5 items-center tall:mt-1 tall:min-h-6"
+      >
         {line()}
       </div>
     </div>

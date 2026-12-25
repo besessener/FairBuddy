@@ -75,7 +75,7 @@ function Frame({
         </Slab>
       }
     >
-      <form id={form} noValidate onSubmit={save} className="space-y-5">
+      <form id={form} noValidate onSubmit={save} className="stack-5">
         {children}
         <p className="text-meta text-muted">{t("purpose")}</p>
       </form>

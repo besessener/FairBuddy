@@ -94,7 +94,7 @@ function Row({
         <span className="flex-none @max-[12rem]:hidden">
           <CategoryIcon category={template.category} kind="expense" />
         </span>
-        <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-end gap-x-1">
           <div className="min-w-0 flex-[1_1_8rem]">
             <h2 className="font-medium wrap-anywhere">{title}</h2>
             <p className="text-meta text-muted">{words.schedule(rule)}</p>
@@ -104,39 +104,42 @@ function Row({
                 : t(isPaused ? "paused" : "ended")}
             </p>
           </div>
-          <Money
-            amount={template.amount}
-            currency={group.currency}
-            className={`font-medium ${status === "active" ? "" : "text-muted"}`}
-          />
-        </div>
-        <div className="-mt-1 -mr-[min(0.75rem,var(--m))]">
-          <Menu
-            label={t("more", { title })}
-            items={[
-              ...(status !== "ended" && !reason
-                ? [
-                    {
-                      label: t(isPaused ? "resume" : "pause"),
-                      icon: "repeat" as const,
-                      onSelect: () => void toggle(),
-                    },
-                  ]
-                : []),
-              {
-                label: t("edit"),
-                icon: "edit",
-                onSelect: () => setOpen("edit"),
-              },
-              {
-                label: t("remove"),
-                icon: "trash",
-                danger: true,
-                onSelect: () =>
-                  canComeBack(rule, group) ? void remove() : setOpen("remove"),
-              },
-            ]}
-          />
+          {/* In one line with the title. */}
+          <div className="-mt-2.75 -mr-[min(0.75rem,var(--m))] flex items-center">
+            <Money
+              amount={template.amount}
+              currency={group.currency}
+              className={`font-medium ${status === "active" ? "" : "text-muted"}`}
+            />
+            <Menu
+              label={t("more", { title })}
+              items={[
+                ...(status !== "ended" && !reason
+                  ? [
+                      {
+                        label: t(isPaused ? "resume" : "pause"),
+                        icon: "repeat" as const,
+                        onSelect: () => void toggle(),
+                      },
+                    ]
+                  : []),
+                {
+                  label: t("edit"),
+                  icon: "edit",
+                  onSelect: () => setOpen("edit"),
+                },
+                {
+                  label: t("remove"),
+                  icon: "trash",
+                  danger: true,
+                  onSelect: () =>
+                    canComeBack(rule, group)
+                      ? void remove()
+                      : setOpen("remove"),
+                },
+              ]}
+            />
+          </div>
         </div>
       </div>
       {isPaused && reason && (

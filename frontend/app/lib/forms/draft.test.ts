@@ -353,6 +353,10 @@ describe("what is typed", () => {
     expect(resolve(nobody).problems.map(({ field }) => field)).toEqual([
       "split",
     ]);
+    const unshared = split({ mode: "items", members: [] });
+    expect(resolve(draft({ amount: "5", split: unshared })).problems).toEqual([
+      { field: "split", code: "required" },
+    ]);
     expect(problems[1]).toEqual({ field: "payers", code: "format" });
     expect(input).toBeNull();
   });

@@ -57,7 +57,7 @@ export function CodeForm({
   };
 
   return (
-    <form noValidate onSubmit={submit} className="space-y-5">
+    <form noValidate onSubmit={submit} className="stack-5">
       {/* Tells password managers whose password it is. */}
       <input
         type="text"

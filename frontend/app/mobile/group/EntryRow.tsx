@@ -44,6 +44,24 @@ function Effect({ group, entry }: { group: Group; entry: Entry }) {
   );
 }
 
+/** In one line, in which only the end of the name gives way. Large text on a phone needs all lines it can get. */
+function Paid({ text, name }: { text: string; name: string }) {
+  const start = [...name].slice(0, 3).join("");
+  return (
+    <>
+      <span className="sr-only max-[16rem]:not-sr-only">{text}</span>
+      <span
+        aria-hidden="true"
+        className="grid grid-cols-[auto_minmax(1em,max-content)_auto] whitespace-pre max-[16rem]:hidden"
+      >
+        <span>{start}</span>
+        <span className="truncate">{name.slice(start.length)}</span>
+        <span>{text.slice(name.length)}</span>
+      </span>
+    </>
+  );
+}
+
 export function EntryRow({
   group,
   entry,
@@ -67,8 +85,10 @@ export function EntryRow({
   const format = useFormat();
   const words = useEntryWords(group);
   const isPayment = entry.kind === "payment";
-  const isForeign = entry.currency !== group.currency;
   const pending = words.waiting(entry);
+  const paid = words.paid(entry);
+  const { name } = words.payer(entry);
+  const isLong = !isPayment && name.length > 5 && paid.startsWith(name);
 
   return (
     <li
@@ -78,10 +98,10 @@ export function EntryRow({
         href={href}
         overlay="push"
         data-entry={entry.id}
-        className={`relative flex min-h-14 scroll-mb-22 gap-2.5 py-2 focus-visible:-outline-offset-3 active:bg-wash ${day ? "pl-11" : ""}`}
+        className={`relative -mx-2 flex min-h-14 scroll-mb-24 gap-2.5 px-2 py-2 focus-visible:-outline-offset-3 active:bg-wash ${day ? "pl-13" : ""}`}
       >
         {day?.isFirst && (
-          <span aria-hidden="true" className="absolute top-2 left-0">
+          <span aria-hidden="true" className="absolute top-2 left-2">
             <span className="block text-go">{day.number}</span>
             <span className="mt-0.5 block text-meta text-muted">
               {day.name}
@@ -93,16 +113,23 @@ export function EntryRow({
           <CategoryIcon category={entry.category} kind={entry.kind} />
         </span>
         <span className="flex min-w-0 flex-1 flex-wrap gap-x-3 before:order-1 before:basis-full">
-          <span className="min-w-0 flex-[1_1_7rem] font-medium wrap-anywhere hyphens-auto max-[24rem]:indent-8">
+          <span className="min-w-0 flex-[1_1_7rem] font-medium wrap-anywhere hyphens-auto max-[24rem]:pl-8">
             {words.title(entry)}
           </span>
-          <span className="order-2 mt-0.5 text-meta text-muted">
-            <span className={day ? "sr-only" : ""}>
+          <span
+            className={`order-2 mt-0.5 text-meta text-muted ${isLong ? "flex flex-[1_1_0] max-[16rem]:basis-full" : ""}`}
+          >
+            <span className={day ? "sr-only" : "whitespace-pre"}>
               {format.date(entry.date)}
               {" · "}
             </span>
-            {isPayment ? kind("payment") : words.paid(entry)}
-            {isForeign && ` (${format.money(entry.amount, entry.currency)})`}
+            {isPayment ? (
+              kind("payment")
+            ) : isLong ? (
+              <Paid text={paid} name={name} />
+            ) : (
+              paid
+            )}
             {pending && ` · ${pending}`}
           </span>
           {isPayment ? (

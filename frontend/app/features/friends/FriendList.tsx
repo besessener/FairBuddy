@@ -6,7 +6,6 @@ import { useState } from "react";
 import { AppLink } from "../../components/AppLink";
 import { Avatar } from "../../components/Avatar";
 import { BalanceText } from "../../components/BalanceText";
-import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorBlock } from "../../components/ErrorBlock";
 import { SkeletonRows } from "../../components/SkeletonRows";
@@ -15,13 +14,9 @@ import { useFormat, useT } from "../../hooks/i18n";
 import { common } from "../../lib/i18n/messages";
 import { type Person, people } from "../../lib/people";
 import { friendUrl } from "../../lib/urls";
+import { AddFriend } from "./AddFriend";
 import { messages } from "./messages";
 import { findPeople, sharedGroups } from "./shared";
-
-const AddFriendDialog = dynamic(
-  () => import("./AddFriendDialog").then((module) => module.AddFriendDialog),
-  { ssr: false },
-);
 
 const TextField = dynamic(
   () => import("../../components/TextField").then((module) => module.TextField),
@@ -53,12 +48,10 @@ function Row({ person, isSelected }: { person: Person; isSelected: boolean }) {
         <Avatar name={person.name} emoji={person.emoji} color={person.color} />
         <span className="min-w-0 flex-[1_1_6rem]">
           <span className="block font-medium wrap-anywhere">{person.name}</span>
-          <span className="block truncate text-meta text-muted">
+          <span className="line-clamp-2 text-meta text-pretty wrap-anywhere text-muted">
+            {!person.account && `${c("noAccount")} · `}
             {format.list(names)}
           </span>
-          {!person.account && (
-            <span className="block text-meta text-muted">{c("noAccount")}</span>
-          )}
         </span>
         <span className="ml-auto grid gap-0.5 text-right *:flex *:flex-col-reverse *:items-end">
           {balances.length === 0 && (
@@ -81,48 +74,27 @@ export function FriendList({ selected }: { selected?: string }) {
   const groups = useAppState((state) => state.groups);
   const hidden = useAppState((state) => state.profile?.hidden);
   const [query, setQuery] = useState("");
-  const [isAdding, setIsAdding] = useState(false);
 
   if (status === "failed") {
     return <ErrorBlock title={c("loadFailed")} onRetry={retry} />;
   }
   if (status === "loading") {
-    return (
-      <div className="mt-11">
-        <SkeletonRows rows={4} />
-      </div>
-    );
+    return <SkeletonRows rows={4} />;
   }
 
   const all = people(Object.values(groups), hidden ?? []);
   const found = findPeople(all, query);
-  const dialog = isAdding && (
-    <AddFriendDialog onClose={() => setIsAdding(false)} />
-  );
   if (all.length === 0) {
     return (
-      <>
-        <EmptyState title={t("emptyTitle")} body={t("emptyBody")}>
-          <Button variant="main" onClick={() => setIsAdding(true)}>
-            {t("add")}
-          </Button>
-        </EmptyState>
-        {dialog}
-      </>
+      <EmptyState title={t("emptyTitle")} body={t("emptyBody")}>
+        <AddFriend variant="main" />
+      </EmptyState>
     );
   }
   return (
     <>
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-        <p className="text-meta text-muted">
-          {t("people", { count: all.length })}
-        </p>
-        <Button icon="plus" onClick={() => setIsAdding(true)}>
-          {t("add")}
-        </Button>
-      </div>
       {all.length >= SEARCH_FROM && (
-        <div className="mb-3 min-h-13">
+        <div className="mb-2 min-h-13">
           <TextField
             type="search"
             name="friend"
@@ -132,6 +104,9 @@ export function FriendList({ selected }: { selected?: string }) {
             value={query}
             onChange={setQuery}
           />
+          <p className="mt-2 text-meta text-muted">
+            {t("people", { count: all.length })}
+          </p>
         </div>
       )}
       {found.length > 0 ? (
@@ -149,7 +124,6 @@ export function FriendList({ selected }: { selected?: string }) {
           {t("nobody", { query })}
         </p>
       )}
-      {dialog}
     </>
   );
 }

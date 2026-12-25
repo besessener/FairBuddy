@@ -8,7 +8,7 @@ import type {
 } from "../client";
 import { byAscii } from "../domain/ids";
 import { addDays } from "../domain/schedule";
-import { fold } from "../ledger";
+import { fold } from "../fold";
 import { categoryOf } from "./categoryWords";
 import {
   defaultSplit,

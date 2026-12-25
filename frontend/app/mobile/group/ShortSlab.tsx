@@ -4,7 +4,6 @@ import type { MouseEvent } from "react";
 
 import { AppLink } from "../../components/AppLink";
 import { useStep } from "../../components/GroupBalance";
-import { Icon } from "../../components/Icon";
 import { Money } from "../../components/Money";
 import { balanceOf } from "../../lib/balances";
 import type { Group } from "../../lib/client";
@@ -23,19 +22,19 @@ export function ShortSlab({
     tabIndex: -1,
     // Never takes the focus, being hidden from screen readers.
     onMouseDown: (event: MouseEvent) => event.preventDefault(),
-    className: "flex h-14 w-full items-center gap-4 pl-1 text-left text-on",
+    className: "flex h-14 w-full items-center pl-1 text-left text-on",
     children: (
-      <>
-        <span className="min-w-0 *:block">
-          <Money
-            amount={Math.abs(balanceOf(group, group.me))}
-            currency={group.currency}
-            className="text-go"
-          />
-          <span className="truncate text-meta">{text}</span>
+      <span className="min-w-0 pt-1.5 *:block">
+        <Money
+          amount={Math.abs(balanceOf(group, group.me))}
+          currency={group.currency}
+          // Large text on a phone leaves little room next to the buttons.
+          className="text-go max-[16rem]:text-meta max-[16rem]:font-bold"
+        />
+        <span className="truncate pb-1.5 text-meta font-medium underline decoration-2 underline-offset-4">
+          {text}
         </span>
-        <Icon name="arrow" />
-      </>
+      </span>
     ),
   };
   return (

@@ -13,13 +13,7 @@ export function GroupsSkeleton() {
               <RowsBone rows={4} />
             </>
           }
-          side={
-            <>
-              <SlabBone height="h-44" />
-              <TitleBone />
-              <RowsBone rows={5} />
-            </>
-          }
+          side={<SlabBone height="h-44" />}
         />
       }
     />

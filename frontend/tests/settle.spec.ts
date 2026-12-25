@@ -46,7 +46,6 @@ test("the bank code holds the account, the amount and the reference", async ({
   page,
 }) => {
   await openMyPayment(app);
-  if (app.isPhone) await app.press("Show QR code").click();
   const code = (amount: number) =>
     page.getByRole("img", { name: `Bank QR code for ${money(amount)}` });
   expect(await readQr(code(myPayment.amount))).toBe(bankCode(myPayment.amount));

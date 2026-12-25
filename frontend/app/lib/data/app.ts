@@ -22,7 +22,7 @@ import { now, setClock } from "../clock";
 import { type Session, SESSION_KEY } from "../auth/session";
 import { byNewest } from "../domain/entry";
 import type { Backup } from "../export/backup";
-import { keepRatesIn } from "../rates";
+import { keepRatesIn } from "../rateStore";
 import { ulid } from "../ulid";
 import { LocalImages } from "./blobs";
 import {

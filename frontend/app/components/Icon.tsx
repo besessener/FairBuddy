@@ -41,8 +41,7 @@ export type IconName =
   | "refund"
   | "keypadDelete"
   | "chart"
-  | "settings"
-  | "tag";
+  | "settings";
 
 const EYE =
   "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z";
@@ -93,12 +92,10 @@ const PATHS: Record<IconName, string> = {
   eyeOff: `${EYE}M4.5 4l15 16`,
   qr: "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14v2.5h3M20 14v2.5M14 20h2.5M20 20v-.01",
   sidebar: "M4 5h16v14H4ZM9.5 5v14M16 9.5 13.5 12l2.5 2.5",
-  refund:
-    "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM16 12H8M11.5 8.5 8 12l3.5 3.5",
+  refund: "M4 4h16v16H4ZM16 12H8M11.5 8.5 8 12l3.5 3.5",
   chart: "M4 20h16M7 16.5V12M12 16.5V5M17 16.5V9",
   settings:
     "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM10 3h4l.6 2.6 1.9 1.1 2.6-.8 2 3.4-2 1.8v1.8l2 1.8-2 3.4-2.6-.8-1.9 1.1L14 21h-4l-.6-2.6-1.9-1.1-2.6.8-2-3.4 2-1.8v-1.8l-2-1.8 2-3.4 2.6.8 1.9-1.1Z",
-  tag: "M4 4h7.5L20 12.5 12.5 20 4 11.5ZM8 8v.01",
   keypadDelete:
     "M8.5 5.5H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8.5L2.5 12ZM11.5 9.5l5 5M16.5 9.5l-5 5",
 };

@@ -127,7 +127,7 @@ function More({ onMore }: { onMore: () => void }) {
   );
 }
 
-/** Longer amounts make their columns wider. The list then counts as narrower by just that, and so has fewer columns. */
+/** Longer amounts make their columns wider, and in a narrow list usual ones leave more to the title. The list then counts as narrower by just that, and so has fewer columns. */
 export function LedgerFrame({
   group,
   entries,
@@ -140,8 +140,12 @@ export function LedgerFrame({
   "use memo";
   const { money } = useFormat();
   const totals = byMonth(entries).map(({ total }) => total);
-  const { room, own } = moneyRoom(entries, totals, group, money);
-  const rooms = { "--room": `${room}rem`, "--own": `${own}rem` };
+  const { room, own, narrow } = moneyRoom(entries, totals, group, money);
+  const rooms = {
+    "--room": `${room}rem`,
+    "--own": `${own}rem`,
+    "--narrow": `${narrow}rem`,
+  };
   return (
     <div
       data-ledger
@@ -262,9 +266,9 @@ export const Ledger = memo(function Ledger({
               column="payer"
               sort={sort}
               onSort={onSort}
-              className="w-8 text-left @min-[44rem]/ledger:w-34"
+              className="w-8 text-left @min-[42rem]/ledger:w-34"
             >
-              <span className="@min-[44rem]/ledger:hidden">
+              <span className="@min-[42rem]/ledger:hidden">
                 <Icon name="friends" size={16} />
               </span>
               <span className={PAYER}>{t("payer")}</span>
@@ -276,13 +280,13 @@ export const Ledger = memo(function Ledger({
               column="amount"
               sort={sort}
               onSort={onSort}
-              className="w-[calc(7rem+var(--room))] text-right @min-[48rem]/ledger:w-[calc(7rem+var(--room)+var(--own))]"
+              className="w-(--narrow) text-right @min-[42rem]/ledger:w-[calc(7rem+var(--room))] @min-[48rem]/ledger:w-[calc(7rem+var(--room)+var(--own))]"
             >
               {t("colAmount")}
             </SortHead>
             <th
               scope="col"
-              className={`${EFFECT} w-[calc(7rem+var(--room))] text-right whitespace-nowrap`}
+              className={`${EFFECT} w-(--narrow) text-right whitespace-nowrap @min-[42rem]/ledger:w-[calc(7rem+var(--room))]`}
             >
               {t("colEffect")}
             </th>

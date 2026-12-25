@@ -1,5 +1,5 @@
 import type { Category } from "../client";
-import { fold } from "../ledger";
+import { fold } from "../fold";
 
 /**
  * Words of English and German titles, without accents. Up to four letters have to be a word of their

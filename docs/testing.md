@@ -62,18 +62,18 @@ They run on the built site under `/FairBuddy`, never on the development server, 
 
 Tests find elements by role and name, as a screen reader does. Any error in the console, any violation of the content security policy and any request to an unknown host fails the test. If a browser is already installed elsewhere, name it in `CHROMIUM_PATH`.
 
-| Specs in `frontend/tests`   | Prove                                                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------- |
-| `journeys`                  | The main tasks, and that they take no more taps than planned                                |
-| `split`, `settle`, `views`  | Every way to split, every way to pay (QR codes are really read), every other screen         |
-| `fullstack`                 | Accounts, invitations and several people, against the local API                             |
-| `offline`, `resilience`     | No connection, slow and failing answers, conflicts, nothing lost and nothing saved twice    |
-| `update`                    | An open app survives a new version                                                          |
-| `accessibility`, `keyboard` | See below                                                                                   |
-| `reflow`, `motion`          | See below                                                                                   |
-| `desktop`                   | Widths from 768 to 1920 pixels, inspector, selection, one-line entry, print                 |
-| `look`                      | Font and wordmark, and that the wrong theme or language is never seen                       |
-| `performance`               | Response with 1,000 entries, layout shift while loading, no request when an entry is opened |
+| Specs in `frontend/tests`   | Prove                                                                                           |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `journeys`                  | The main tasks in no more taps than planned, and that a reload right after saving loses nothing |
+| `split`, `settle`, `views`  | Every way to split, every way to pay (QR codes are really read), every other screen             |
+| `fullstack`                 | Accounts, invitations and several people, against the local API                                 |
+| `offline`, `resilience`     | No connection, slow and failing answers, conflicts, nothing lost and nothing saved twice        |
+| `update`                    | An open app survives a new version                                                              |
+| `accessibility`, `keyboard` | See below                                                                                       |
+| `reflow`, `motion`          | See below                                                                                       |
+| `desktop`                   | Widths from 768 to 1920 pixels, inspector, selection, one-line entry, print                     |
+| `look`                      | Font and wordmark, and that the wrong theme or language is never seen                           |
+| `performance`               | Response with 1,000 entries, layout shift while loading, no request when an entry is opened     |
 
 `chromium` runs all of them; `mobile` runs `journeys`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad. Firefox and WebKit leave out `fullstack`, `offline`, `update` and `performance`.
 
@@ -89,14 +89,14 @@ axe checks every screen in both languages and themes, on a phone and on a deskto
 
 `./buddy.sh frontend lighthouse` measures the built site with the three files `frontend/lighthouserc*.json`: the main pages three times, all others once, and once more as a desktop. Accessibility, best practices and SEO have to reach 100. The largest element of a page must be content, neither an error nor a sign that it is loading. Port 4173 has to be free. As root, for example in a container, add `--collect.settings.chromeFlags=--no-sandbox`. The build itself fails when a page gets too heavy.
 
-| Compressed size                                                | Limit                                 |
-| -------------------------------------------------------------- | ------------------------------------- |
-| JavaScript of the start page, privacy page and 404             | 155 kB, of which the framework is 142 |
-| JavaScript of sign-in and join                                 | 165 kB                                |
-| JavaScript of a group; other pages                             | 200 kB; 195 kB                        |
-| Added for desktop; for the editor; any other part loaded later | 25 kB; 15 kB; 10 kB                   |
-| All CSS; one HTML file                                         | 14 kB; 12 kB                          |
-| Fonts loaded first; everything stored for offline use          | 36 kB; 550 kB                         |
+| Compressed size                                                    | Limit                                 |
+| ------------------------------------------------------------------ | ------------------------------------- |
+| JavaScript of the start page, privacy page and 404                 | 155 kB, of which the framework is 142 |
+| JavaScript of sign-in and join                                     | 165 kB                                |
+| JavaScript of a group; other pages                                 | 200 kB; 195 kB                        |
+| Added for desktop, all files together; any other file loaded later | 45 kB; 18 kB                          |
+| All CSS; one HTML file                                             | 14 kB; 12 kB                          |
+| Fonts loaded first; everything stored for offline use              | 36 kB; 550 kB                         |
 
 | Speed                                                                 | Start page          | App                 |
 | --------------------------------------------------------------------- | ------------------- | ------------------- |
@@ -104,7 +104,15 @@ axe checks every screen in both languages and themes, on a phone and on a deskto
 | Largest content; blocking time; layout shift                          | 1.8 s; 200 ms; 0.02 | 3.8 s; 300 ms; 0.02 |
 | Response to a tap with 1,000 entries and a CPU slowed down four times |                     | 200 ms              |
 
-The times are those of Lighthouse's slow phone on a first visit with an empty cache. The app shows data that only the device or the API has, so nothing of it can be in the HTML: a page with the framework and one line of text already needs 2.8 seconds there. On later visits everything comes from the service worker.
+The times are those of Lighthouse's slow phone on a first visit with an empty cache. The app shows data that only the device or the API has, so nothing of it can be in the HTML: the page for joining, which has little more than the framework and two lines of text, already needs 2.4 seconds there. On later visits everything comes from the service worker.
+
+Measured in December 2026 on a machine with a `benchmarkIndex` of 2,200 (in every report under `environment`): all app pages 93 to 98, content after 2.4 to 3.2 seconds, at most 130 ms blocked and mostly below 60. With only two cores the editor reaches 90, and 200 ms. Limits that are missed only when something else keeps the machine busy say nothing about the code: look at `benchmarkIndex` and measure again on a quiet one.
+
+When a page gets slow, look at these first:
+
+- What Lighthouse names under "Avoid long main-thread tasks", and what the page loads before its content.
+- Whether a screen brings an `import()` of its own that the head of the page does not name yet (`scripts/build-hints.mjs`). Each costs one more round trip.
+- Whether the first files still begin with `//# allFunctionsCalledOnLoad`. Without it the blocking time of a group is about 250 ms instead of 15.
 
 ## In CI
 

@@ -45,10 +45,10 @@ export function CopyRow({
     <div className="flex min-h-15 items-center gap-3 py-2">
       <dl className="min-w-0 flex-1">
         <dt className="text-meta text-muted">{label}</dt>
-        <dd className="text-balance wrap-anywhere select-all">{value}</dd>
+        <dd className="wrap-anywhere select-all">{value}</dd>
       </dl>
       <IconButton
-        className="-mr-3"
+        className="-mr-[min(0.75rem,var(--m))]"
         icon={copied ? "check" : "copy"}
         label={copied ? c("copied") : t("copyLabel", { label })}
         onClick={write}

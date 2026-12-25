@@ -55,7 +55,7 @@ function Basics({ group }: { group: Group }) {
 
   return (
     <Card id="basics" title={t("group")} hideTitle>
-      <div className="space-y-5 pb-5">
+      <div className="stack-5 pb-5">
         <div className="flex items-start gap-3">
           <button
             type="button"
@@ -233,7 +233,7 @@ export function GroupSettings({ group }: { group: Group }) {
   const t = useT(messages);
   const { online } = useOnlineOnly();
   return (
-    <div className="max-w-2xl space-y-8 pt-2 pb-6">
+    <div className="max-w-2xl stack-8 pt-2 pb-6">
       {!online && (
         <p
           role="status"

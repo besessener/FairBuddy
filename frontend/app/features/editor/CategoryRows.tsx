@@ -26,7 +26,7 @@ export function CategoryRows({
   return (
     <fieldset>
       <legend className="sr-only">{t("chooseCategory")}</legend>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-6">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-6">
         {CATEGORIES.map((category) => (
           <label
             key={category}

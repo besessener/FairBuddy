@@ -34,7 +34,9 @@ function Sample() {
               {t("sampleNote")}
             </span>
           </span>
-          <span>{format.money(amount, "EUR")}</span>
+          <span className="ml-auto font-bold figures">
+            {format.money(amount, "EUR")}
+          </span>
         </div>
       ))}
     </div>
@@ -47,7 +49,7 @@ export function Look() {
   const canVibrate = hasHaptics() && matchMedia("(pointer: coarse)").matches;
   return (
     <Section id="look">
-      <div className="space-y-5 pt-2 pb-5">
+      <div className="stack-5 pt-2 pb-5">
         <ChoiceGroup
           legend={t("theme")}
           look="words"

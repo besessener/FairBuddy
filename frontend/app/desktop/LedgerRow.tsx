@@ -35,17 +35,25 @@ function Effect({
   waiting: string | null;
 }) {
   "use memo";
+  const t = useT(messages);
   const c = useT(common);
   const format = useFormat();
-  if (entry.kind === "payment")
+  if (entry.kind === "payment") {
+    const done = entry.payers[group.me]
+      ? "sent"
+      : entry.shares[group.me]
+        ? "received"
+        : null;
+    const text = waiting ?? (done && t(done));
     return (
       <span
-        title={waiting ?? undefined}
+        title={text ?? undefined}
         className="block truncate text-meta text-muted"
       >
-        {waiting}
+        {text}
       </span>
     );
+  }
   const effect = myEffect(entry, group.me);
   if (effect === null) {
     return (
@@ -104,7 +112,7 @@ function RowLink({
     <AppLink
       href={href}
       overlay={overlay}
-      aria-label={label}
+      tabIndex={-1}
       title={label}
       aria-disabled={onBlocked ? true : undefined}
       onClick={(event) => {
@@ -232,19 +240,23 @@ export function LedgerRow({
           </span>
         </span>
         {!isPayment && (
-          <span className="absolute inset-y-px right-2 flex items-center [background:linear-gradient(90deg,transparent,var(--wash)_25%)] pl-6 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-events-none group-focus-within/row:pointer-events-auto group-hover/row:pointer-events-auto [@media(hover:none)]:hidden">
+          // For the mouse only: the menu of the row holds both, and so do the keys.
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-px right-2 flex items-center [background:linear-gradient(90deg,transparent,var(--wash)_25%)] pl-6 opacity-0 group-hover/row:opacity-100 pointer-events-none group-hover/row:pointer-events-auto [@media(hover:none)]:hidden"
+          >
             <RowLink
               href={editHref}
               overlay={overlay}
               icon="edit"
-              label={t("editNamed", { title })}
+              label={c("edit")}
               onBlocked={onBlocked}
             />
             <RowLink
               href={copyHref}
               overlay={overlay}
               icon="duplicate"
-              label={t("duplicateNamed", { title })}
+              label={t("duplicate")}
             />
           </span>
         )}

@@ -48,7 +48,9 @@ function GroupLink({ group, current }: { group: Group; current: boolean }) {
       >
         <GroupMark group={group} size={28} />
         <span className="w-full min-w-0 nav-full:flex-1">
-          <span className="line-clamp-2 wrap-anywhere">{group.name}</span>
+          <span className="block truncate nav-full:line-clamp-2 nav-full:wrap-anywhere nav-full:hyphens-auto nav-full:whitespace-normal">
+            {group.name}
+          </span>
           <span
             aria-hidden="true"
             className="hidden text-meta font-normal text-muted figures nav-full:block"

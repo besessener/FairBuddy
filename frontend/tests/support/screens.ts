@@ -94,7 +94,7 @@ const HOME_SCREENS: Screen[] = [
     shows: "Ben paid you",
     open: at("activity/?demo=1"),
   },
-  { name: "friends", shows: "3 people", open: at(FRIENDS) },
+  { name: "friends", shows: "no account yet", open: at(FRIENDS) },
   {
     name: "a friend",
     shows: "Shared groups",
@@ -241,7 +241,7 @@ const GROUP_SCREENS: Screen[] = [
   },
   {
     name: "invite in the example",
-    shows: "This needs an account",
+    shows: "They need no account.",
     open: at(demo(), "Invite"),
   },
   {
@@ -286,7 +286,7 @@ const GROUP_SCREENS: Screen[] = [
   {
     name: "usual split",
     shows: "Everybody pays the same.",
-    open: at(settings, /^How new expenses are split/),
+    open: at(settings, "Usual split"),
   },
   {
     name: "options of a member",
@@ -431,7 +431,6 @@ const ENTRY_SCREENS: Screen[] = [
     shows: "DE89 3704 0044 0532 0130 00",
     open: async (app) => {
       await at(demo(), /Settle up/)(app);
-      if (app.isPhone) await app.press("Show QR code").click();
     },
   },
   {
@@ -447,7 +446,6 @@ const ENTRY_SCREENS: Screen[] = [
     shows: "Turn up the brightness",
     open: async (app) => {
       await at(demo(), /Settle up/)(app);
-      if (app.isPhone) await app.press("Show QR code").click();
       await app.press("Larger").click();
     },
   },

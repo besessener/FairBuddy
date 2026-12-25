@@ -1,14 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Entry, Group, Member } from "./client";
-import {
-  byMonth,
-  filterEntries,
-  myEffect,
-  sectionsOf,
-  sortEntries,
-  totals,
-  type Filters,
-} from "./ledger";
+import { filterEntries, sortEntries, totals } from "./find";
+import { byMonth, myEffect, sectionsOf, type Filters } from "./ledger";
 
 const group = {
   me: "A",

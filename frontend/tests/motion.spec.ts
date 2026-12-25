@@ -64,7 +64,6 @@ test("with the colors of the system everything keeps an edge", async ({
 
   // A camera needs dark on light, whatever the system wants.
   await app.press(/Settle up/).click();
-  await app.press("Show QR code").click();
   const code = page.getByRole("img", { name: /^Bank QR code/ });
   await expect(code).toHaveCSS("forced-color-adjust", "none");
 });

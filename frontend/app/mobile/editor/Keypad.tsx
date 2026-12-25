@@ -21,7 +21,7 @@ const NAMES = {
 const HOLD_MS = 400;
 
 const LOOK =
-  "grid min-h-12 touch-manipulation place-items-center leading-none select-none active:bg-wash focus-visible:-outline-offset-3 [@media(height>=46.25rem)]:min-h-14";
+  "grid min-h-12 place-items-center leading-none select-none active:bg-wash focus-visible:-outline-offset-3 tall:min-h-14";
 
 export function Keypad({
   currency,
@@ -29,7 +29,8 @@ export function Keypad({
   onClear,
 }: {
   currency: CurrencyCode;
-  onKey: (key: string) => void;
+  /** `isTapped`: with a finger or a mouse, not with a key or a switch. */
+  onKey: (key: string, isTapped: boolean) => void;
   onClear: () => void;
 }) {
   const t = useT(messages);
@@ -64,11 +65,11 @@ export function Keypad({
             onPointerCancel={isDelete ? release : undefined}
             onPointerLeave={isDelete ? release : undefined}
             onContextMenu={(event) => event.preventDefault()}
-            onClick={() => {
+            onClick={({ detail }) => {
               if (isDelete && isCleared.current) isCleared.current = false;
-              else onKey(key);
+              else onKey(key, detail > 0);
             }}
-            className={`${LOOK} ${"÷×−+".includes(key) ? "text-[2rem]" : "text-[1.625rem] font-bold"}`}
+            className={`${LOOK} ${"÷×−+".includes(key) ? "text-[2.5rem]" : "text-[1.625rem] font-bold"}`}
           >
             {isDelete ? <Icon name="keypadDelete" size={24} /> : key}
           </button>

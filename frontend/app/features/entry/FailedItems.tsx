@@ -16,7 +16,7 @@ import type { Group } from "../../lib/client";
 import { errorKey, errors } from "../../lib/i18n/errors";
 import { common } from "../../lib/i18n/messages";
 import { loadConflict } from "./loadConflict";
-import { messages } from "./messages";
+import { messages } from "./conflict/messages";
 import { useEntryWords } from "./words/useEntryWords";
 
 const ConflictDialog = dynamic(loadConflict, { ssr: false });

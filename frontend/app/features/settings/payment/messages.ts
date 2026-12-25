@@ -38,7 +38,7 @@ export const messages = defineMessages(
   {
     handle: "PayPal.Me-Name oder -Link",
     handleHint:
-      "Du findest ihn in der PayPal-App in deinem Profil. Nicht deine E-Mail-Adresse.",
+      "Du findest ihn in der PayPal-App in deinem Profil. Nicht deine Mailadresse.",
     handleBad:
       "Gib deinen PayPal.Me-Namen oder -Link ein. Er hat bis zu 20 Buchstaben und Ziffern.",
     handleEmail:

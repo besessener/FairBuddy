@@ -13,7 +13,7 @@ import type {
 import { todayUtc } from "../clock";
 import { withoutGone } from "../data/recurring";
 import { ApiError } from "../data/retry";
-import { isCurrency } from "../domain/currencies";
+import { isCurrency } from "../domain/currencyList";
 import { isDate, validateEntry } from "../domain/entry";
 import { byAscii, isUlid } from "../domain/ids";
 import { CATEGORIES, COLORS, LIMITS } from "../domain/limits";

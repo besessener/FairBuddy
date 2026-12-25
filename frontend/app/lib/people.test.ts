@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import type { Group, Member } from "./client";
 import { isUlid } from "./domain/ids";
-import { newProfile, people, personKey } from "./people";
+import { newProfile } from "./newProfile";
+import { people, personKey } from "./people";
 
 const spot = (
   id: string,

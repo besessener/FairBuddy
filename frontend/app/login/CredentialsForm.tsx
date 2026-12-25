@@ -60,7 +60,7 @@ export function CredentialsForm({
   };
 
   return (
-    <form noValidate onSubmit={submit} className="space-y-5">
+    <form noValidate onSubmit={submit} className="stack-5">
       <TextField
         label={t("email")}
         name="email"

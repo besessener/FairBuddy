@@ -13,11 +13,12 @@ import { useFormat, useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import { useGo } from "../../hooks/screen";
 import type { Color } from "../../lib/client";
-import { currencyOfLocales } from "../../lib/domain/currencies";
+import { currencyOfLocales } from "../../lib/domain/regions";
 import { defaultColor } from "../../lib/domain/limits";
 import { haptic } from "../../lib/haptics";
+import { common } from "../../lib/i18n/messages";
 import { closeOverlay } from "../../lib/navigate";
-import { newProfile } from "../../lib/people";
+import { newProfile } from "../../lib/newProfile";
 import { ulid } from "../../lib/ulid";
 import { groupsUrl, groupUrl } from "../../lib/urls";
 import { textError, toMembers } from "../member/people";
@@ -51,6 +52,7 @@ export function NewGroupDialog(props: Props) {
 
 function Form({ preset, onClose }: Props) {
   const t = useT(messages);
+  const c = useT(common);
   const format = useFormat();
   const go = useGo();
   const { createGroup, putProfile, setGroupImage } = useActions();
@@ -133,6 +135,11 @@ function Form({ preset, onClose }: Props) {
         title={t("look")}
         onClose={() => setPicking(false)}
         onBack={() => setPicking(false)}
+        footer={
+          <Slab icon="check" onClick={() => setPicking(false)}>
+            {c("done")}
+          </Slab>
+        }
       >
         <LookPicker
           mark={mark}
@@ -159,7 +166,7 @@ function Form({ preset, onClose }: Props) {
         </Slab>
       }
     >
-      <div className="space-y-5">
+      <div className="stack-5">
         <form
           noValidate
           className="flex flex-wrap items-start gap-3"

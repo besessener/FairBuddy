@@ -2,8 +2,10 @@
 
 import type { ButtonHTMLAttributes, ComponentProps, Ref } from "react";
 
+import { useT } from "../hooks/translate";
 import { AppLink } from "./AppLink";
 import { Icon, type IconName } from "./Icon";
+import { messages } from "./messages";
 import { Spinner } from "./Spinner";
 
 /**
@@ -19,10 +21,11 @@ export function Slab({
   ...rest
 }: {
   icon?: IconName;
-  /** Ignores clicks. The size stays, so the words may change. */
+  /** Ignores clicks and says so. The words keep their place, so the size stays. */
   busy?: boolean;
   ref?: Ref<HTMLButtonElement>;
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  const t = useT(messages);
   return (
     <button
       type="button"
@@ -34,8 +37,15 @@ export function Slab({
       aria-busy={busy || undefined}
       className={`slab ${className}`}
     >
-      <span className="min-w-0 flex-1">{children}</span>
-      {busy ? <Spinner /> : !rest["aria-disabled"] && <Icon name={icon} />}
+      <span className="grid min-w-0 flex-1 grid-cols-1 items-center *:[grid-area:1/1]">
+        <span className={busy ? "invisible" : undefined}>{children}</span>
+        {busy && <span>{t("busy")}</span>}
+      </span>
+      {busy ? (
+        <Spinner />
+      ) : (
+        !rest["aria-disabled"] && <Icon name={icon} size={24} />
+      )}
     </button>
   );
 }
@@ -49,7 +59,7 @@ export function SlabLink({
   return (
     <AppLink {...rest} className={`slab ${className}`}>
       <span className="min-w-0">{children}</span>
-      <Icon name={icon} />
+      <Icon name={icon} size={24} />
     </AppLink>
   );
 }

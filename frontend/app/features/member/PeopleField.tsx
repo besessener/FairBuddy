@@ -3,8 +3,8 @@
 import { type ReactNode, useRef, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
-import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
+import { IconButton } from "../../components/IconButton";
 import { TextField } from "../../components/TextField";
 import { useAppState } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
@@ -39,6 +39,8 @@ export function usePeople({
   onDone: () => void;
 }): {
   choices: Choice[];
+  /** Neither a choice nor a letter in the field. */
+  isEmpty: boolean;
   take: () => Choice[] | null;
   focus: () => void;
   field: ReactNode;
@@ -92,7 +94,7 @@ export function usePeople({
   });
 
   const field = (
-    <div ref={frame} tabIndex={-1} className="space-y-4">
+    <div ref={frame} tabIndex={-1} className="stack-4">
       <form
         noValidate
         onSubmit={(event) => {
@@ -102,8 +104,8 @@ export function usePeople({
           input.current?.focus();
         }}
       >
-        <div className="flex flex-wrap items-start gap-2">
-          <div className="min-w-0 flex-[1_1_11rem]">
+        <div className="flex items-start">
+          <div className="min-w-0 flex-1">
             <TextField
               ref={input as React.Ref<HTMLInputElement | HTMLTextAreaElement>}
               label={t("names")}
@@ -123,9 +125,13 @@ export function usePeople({
               }}
             />
           </div>{" "}
-          <Button type="submit" className="mt-6.5">
-            {t("add")}
-          </Button>
+          {/* Beside the field, below its label. */}
+          <IconButton
+            type="submit"
+            icon="plus"
+            label={t("add")}
+            className="mt-6 -mr-[min(0.75rem,var(--m))] ml-1"
+          />
         </div>
       </form>
 
@@ -206,5 +212,11 @@ export function usePeople({
       )}
     </div>
   );
-  return { choices, take, focus: () => input.current?.focus(), field };
+  return {
+    choices,
+    isEmpty: choices.length === 0 && text.trim() === "",
+    take,
+    focus: () => input.current?.focus(),
+    field,
+  };
 }

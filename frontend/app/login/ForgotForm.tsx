@@ -34,7 +34,7 @@ export function ForgotForm({
     void call(async () => onSent(await session.forgot(email)));
   };
   return (
-    <form noValidate onSubmit={submit} className="space-y-5">
+    <form noValidate onSubmit={submit} className="stack-5">
       <p>{t("forgotBody")}</p>
       <TextField
         label={t("email")}

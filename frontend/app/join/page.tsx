@@ -15,9 +15,12 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <PlainPage narrow>
-      <Suspense fallback={<JoinSkeleton />}>
-        <JoinPage />
-      </Suspense>
+      {/* The least that comes, or the footer would jump up. */}
+      <div className="min-h-84">
+        <Suspense fallback={<JoinSkeleton />}>
+          <JoinPage />
+        </Suspense>
+      </div>
       <PageFooter />
       <ToastHost />
     </PlainPage>

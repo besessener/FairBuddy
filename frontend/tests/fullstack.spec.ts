@@ -169,6 +169,12 @@ test("payment details reach only those who owe, with the exact amount in the lin
     "href",
     `https://paypal.me/${PAYPAL}/${(-balance / 100).toFixed(2)}EUR`,
   );
+  // For the phone of somebody else; this one opens PayPal.
+  await payer.press("Show QR code").click();
+  const code = payer.page.getByRole("img", { name: /^PayPal QR code/ });
+  expect(await readQr(code)).toBe(
+    `https://paypal.me/${PAYPAL}/${(-balance / 100).toFixed(2)}EUR`,
+  );
   await payer.press("Mark as paid").click();
   await expect(payer.message).toContainText("Marked as paid");
 

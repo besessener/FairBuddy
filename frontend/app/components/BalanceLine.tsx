@@ -75,6 +75,11 @@ export function BalanceLine({
         const balance = (
           <Balance member={member} mine={mine} currency={group.currency} />
         );
+        const chevron = onSelect && (
+          <span className="flex-none text-muted @max-xs:hidden">
+            <Icon name="forward" size={16} />
+          </span>
+        );
         const row = (
           <span
             className={`grid min-w-0 flex-1 gap-x-4 gap-y-1 text-left ${bars ? "py-2.5 @lg:grid-cols-[10rem_1fr_11rem] @lg:items-center" : "py-2"}`}
@@ -87,15 +92,19 @@ export function BalanceLine({
                 </span>
               </span>
               <span
-                className={`ml-auto text-right ${bars ? "@lg:hidden" : ""}`}
+                className={`ml-auto flex items-center gap-2 text-right ${bars ? "@lg:hidden" : ""}`}
               >
-                {balance}
+                <span>{balance}</span>
+                {chevron}
               </span>
             </span>
             {bars && (
               <>
                 <Bar side={side} percent={percent} />
-                <span className="hidden text-right @lg:block">{balance}</span>
+                <span className="hidden items-center justify-end gap-2 text-right @lg:flex">
+                  <span>{balance}</span>
+                  {chevron}
+                </span>
               </>
             )}
           </span>
@@ -106,12 +115,9 @@ export function BalanceLine({
               <button
                 type="button"
                 onClick={() => onSelect(member.id)}
-                className="flex w-full items-center gap-2 focus-visible:-outline-offset-2"
+                className="-mx-2 flex w-[calc(100%+1rem)] px-2 focus-visible:-outline-offset-3"
               >
                 {row}
-                <span className="text-muted @max-xs:hidden">
-                  <Icon name="forward" size={16} />
-                </span>
               </button>
             ) : (
               <span className="flex">{row}</span>

@@ -73,7 +73,7 @@ export function TextField({
           {...shared}
           ref={ref as Ref<HTMLTextAreaElement>}
           rows={3}
-          className="field field-sizing-content"
+          className={`field resize-none field-sizing-content ${look === "line" ? "field-line min-h-16 text-body" : ""}`}
         />
       ) : (
         <div className="relative">

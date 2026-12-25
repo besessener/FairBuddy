@@ -9,13 +9,14 @@ export function EmptyState({
 }: {
   title: string;
   body?: string;
-  /** h1 when there is nothing else on the page. */
+  /** h1 when there is nothing else on the page, which then gives the room above. */
   heading?: "h1" | "h2";
   children?: ReactNode;
 }) {
+  const isPage = Heading === "h1";
   return (
-    <div className="max-w-md py-8">
-      <Heading tabIndex={-1} className="text-head">
+    <div className={`max-w-md ${isPage ? "pb-8" : "py-8"}`}>
+      <Heading tabIndex={-1} className={isPage ? "text-title" : "text-head"}>
         {title}
       </Heading>
       {body && <p className="mt-1.5 text-muted">{body}</p>}

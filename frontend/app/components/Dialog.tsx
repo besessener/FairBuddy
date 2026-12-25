@@ -16,7 +16,8 @@ import { IconButton } from "./IconButton";
 
 const SIZES = {
   sheet: "raised sheet w-full max-w-none md:max-w-120",
-  wide: "raised sheet w-full max-w-none md:max-w-3xl",
+  // Only its lower edge moves when the content changes, so what is pressed stays under the mouse.
+  wide: "raised sheet w-full max-w-none md:mt-[min(12vh,6rem)] md:max-h-[calc(100dvh-min(12vh,6rem)-1rem)] md:max-w-3xl",
   full: "h-dvh max-h-none w-full max-w-none bg-ground text-ink",
 };
 
@@ -118,17 +119,27 @@ export function Dialog({
       data-theme={theme}
       className={`flex-col overflow-hidden p-0 open:flex ${SIZES[size]}`}
     >
-      <header className="flex min-h-14 flex-none items-center gap-1 px-[calc(var(--m)-0.75rem)] pt-1">
+      <header className="flex min-h-14 flex-none items-start gap-1 px-[calc(var(--m)-0.75rem)] pt-1">
         {onBack && (
-          <IconButton icon="back" label={t("back")} onClick={onBack} />
+          <IconButton
+            icon="back"
+            label={t("back")}
+            onClick={onBack}
+            className="mt-1"
+          />
         )}
         <h2
           id={heading}
-          className={`min-w-0 flex-1 py-2 text-head ${onBack ? "" : "pl-3"}`}
+          className={`min-w-0 flex-1 py-3.5 text-head ${onBack ? "" : "pl-3"}`}
         >
           {title}
         </h2>
-        <IconButton icon="close" label={t("close")} onClick={leave} />
+        <IconButton
+          icon="close"
+          label={t("close")}
+          onClick={leave}
+          className="mt-1"
+        />
       </header>
       <div
         data-dialog-body

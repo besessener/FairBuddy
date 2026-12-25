@@ -412,7 +412,8 @@ const withoutZeros = (values: PerMember) =>
 const sumOf = (values: PerMember) =>
   Object.values(values).reduce((sum, value) => sum + value, 0);
 
-const isUsed = ({ name, price }: ItemDraft) =>
+/** Not one of the empty lines that wait to be typed into. */
+export const isUsed = ({ name, price }: ItemDraft) =>
   name.trim() !== "" || price.trim() !== "";
 
 /** Whether there is text of a receipt that nobody has made items of. */
@@ -632,6 +633,9 @@ export function resolve(
     field: fieldOf(path, currency !== group.currency),
     code,
   }));
+  // The items may well be right, only nobody shares them.
+  if (split.mode === "items" && split.members.length === 0)
+    found.unshift({ field: "split", code: "required" });
   if (unreadable) found.unshift({ field: "split", code: "format" });
   if (paying.unreadable) found.unshift({ field: "payers", code: "format" });
   if (amount === null && "error" in parsed)

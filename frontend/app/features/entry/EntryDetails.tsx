@@ -7,10 +7,8 @@ import { AppLink } from "../../components/AppLink";
 import { Avatar, FaceRow } from "../../components/Avatar";
 import { BigNumber } from "../../components/BigNumber";
 import { CategoryIcon } from "../../components/CategoryIcon";
-import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
 import { Money } from "../../components/Money";
-import { Photo } from "../../components/Photo";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { FACES } from "../../components/tiles";
 import { useGroup } from "../../hooks/data";
@@ -29,6 +27,10 @@ import { useEntryWords } from "./words/useEntryWords";
 const History = dynamic(
   () => import("./History").then((module) => module.History),
   { ssr: false, loading: () => <SkeletonRows rows={2} /> },
+);
+const EntryPhoto = dynamic(
+  () => import("./EntryPhoto").then((module) => module.EntryPhoto),
+  { ssr: false, loading: () => <div className="mt-1 h-33 w-44 bg-wash" /> },
 );
 const GoneEntry = dynamic(
   () => import("./GoneEntry").then((module) => module.GoneEntry),
@@ -143,12 +145,14 @@ function Items({ group, entry }: Props) {
   const t = useT(messages);
   const { nameOf } = useEntryWords(group);
   if (entry.split.mode !== "items") return null;
+  const { items, members } = entry.split;
   const rest = restOf(entry);
   return (
     <Section title={t("items")}>
       <ul className="divide-y">
-        {entry.split.items.map((item, index) => {
+        {items.map((item, index) => {
           const holders = holdersOf(item);
+          const ids = holders.length ? holders.map(({ id }) => id) : members;
           const who = holders
             .map(({ id, units }) =>
               units > 1 ? `${nameOf(id)} × ${units}` : nameOf(id),
@@ -159,19 +163,17 @@ function Items({ group, entry }: Props) {
               key={index}
               className="flex min-h-14 flex-wrap items-center justify-end gap-x-3 py-2"
             >
-              <span className="min-w-0 flex-[1_1_8rem] wrap-anywhere">
+              <span className="min-w-0 flex-[1_1_6rem] wrap-anywhere">
                 <span className="font-medium">{item.name || t("items")}</span>
                 <span className="block text-meta text-muted">
                   {who || t("everyone")}
                 </span>
               </span>
               {/* More of them, and their names need the room. */}
-              {holders.length <= 5 && (
+              {ids.length <= 5 && (
                 <FaceRow
                   size={18}
-                  members={group.members.filter(({ id }) =>
-                    holders.some((holder) => holder.id === id),
-                  )}
+                  members={group.members.filter(({ id }) => ids.includes(id))}
                 />
               )}
               <Money
@@ -189,40 +191,6 @@ function Items({ group, entry }: Props) {
           </li>
         )}
       </ul>
-    </Section>
-  );
-}
-
-function PhotoPart({ group, entry }: Props) {
-  const t = useT(messages);
-  const words = useEntryWords(group);
-  const [isLarge, setIsLarge] = useState(false);
-  if (!entry.imageId) return null;
-  const title = words.title(entry);
-  const photo = {
-    groupId: group.id,
-    imageId: entry.imageId,
-    alt: t("photoOf", { title }),
-  };
-  return (
-    <Section title={t("photo")}>
-      <button
-        type="button"
-        aria-label={t("openPhoto", { title })}
-        onClick={() => setIsLarge(true)}
-        className="mt-1 block w-44"
-      >
-        <Photo {...photo} width={4} height={3} />
-      </button>
-      {isLarge && (
-        <Dialog
-          size="full"
-          title={t("photo")}
-          onClose={() => setIsLarge(false)}
-        >
-          <Photo {...photo} width={3} height={4} />
-        </Dialog>
-      )}
     </Section>
   );
 }
@@ -273,7 +241,7 @@ function PaymentState({ group, entry }: Props) {
     ({ id, account }) => id === to && account,
   );
   return (
-    <div className="mt-4 space-y-1">
+    <div className="mt-4 stack-0.5">
       {(hasAccount || !entry.confirmed) && (
         <p className="flex items-center gap-2">
           <Icon name={entry.confirmed ? "check" : "clock"} />
@@ -376,7 +344,7 @@ function Details({
                 <PaidOn group={group} entry={entry} />
               </span>
             </p>
-            <p className="flex items-center gap-1 text-muted">
+            <p className="flex items-center gap-2 text-muted">
               <CategoryIcon category={entry.category} kind={kind} />
               {kind === "expense"
                 ? category(entry.category ?? "other")
@@ -412,7 +380,15 @@ function Details({
             <p className="wrap-anywhere whitespace-pre-line">{entry.note}</p>
           </Section>
         )}
-        <PhotoPart group={group} entry={entry} />
+        {entry.imageId && (
+          <Section title={t("photo")}>
+            <EntryPhoto
+              groupId={group.id}
+              imageId={entry.imageId}
+              title={words.title(entry)}
+            />
+          </Section>
+        )}
         {entry.ruleId && (
           <p className="mt-6 flex flex-wrap items-center gap-x-2">
             <Icon name="repeat" />

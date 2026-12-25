@@ -22,6 +22,8 @@ export const messages = defineMessages(
     offline: "Inviting needs a connection.",
     noAccounts: "This copy of FairBuddy works on this device only.",
     byName: "You can add people by name right now. They need no account.",
+    byLink:
+      "With an account you can also invite by link. Your groups move with you.",
     addPeople: "Add by name",
 
     claimTitle: "Are you {name}?",
@@ -56,6 +58,8 @@ export const messages = defineMessages(
     noAccounts: "Dieses FairBuddy läuft nur auf diesem Gerät.",
     byName:
       "Mit Namen kannst du Leute sofort hinzufügen. Sie brauchen kein Konto.",
+    byLink:
+      "Mit einem Konto lädst du auch per Link ein. Deine Gruppen ziehen mit um.",
     addPeople: "Mit Namen hinzufügen",
 
     claimTitle: "Bist du {name}?",

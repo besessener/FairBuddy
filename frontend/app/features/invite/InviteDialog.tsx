@@ -34,25 +34,26 @@ function NeedsAccount({ onAdd }: { onAdd: () => void }) {
   const t = useT(messages);
   const c = useT(common);
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <p>{t("byName")}</p>
-        <Button variant="main" onClick={onAdd}>
+    <div className="stack-3">
+      <p>{t("byName")}</p>
+      <p>{t(session ? "byLink" : "noAccounts")}</p>
+      <StickyFoot
+        words={
+          session && (
+            <AppLink
+              // Not this group: it has another address once it is in the account, and there somebody asks to move it.
+              href={loginUrl("signup", groupsUrl())}
+              className="word"
+            >
+              {c("createAccount")}
+            </AppLink>
+          )
+        }
+      >
+        <Slab data-focus-first icon="plus" onClick={onAdd}>
           {t("addPeople")}
-        </Button>
-      </div>
-      <div className="space-y-2 border-t pt-5">
-        <p>{session ? c("needsAccount") : t("noAccounts")}</p>
-        {session && (
-          <AppLink
-            // Not this group: it has another address once it is in the account, and there somebody asks to move it.
-            href={loginUrl("signup", groupsUrl())}
-            className="word"
-          >
-            {c("createAccount")}
-          </AppLink>
-        )}
-      </div>
+        </Slab>
+      </StickyFoot>
     </div>
   );
 }
@@ -96,33 +97,31 @@ function Link({
   const canShare = hasShareSheet();
 
   return (
-    <div className="space-y-4">
+    <div className="stack-4">
       {member && <p>{t("spot", { name: member.name })}</p>}
       <QrCode
         data={url}
         label={t("code", { group: group.name })}
         caption={t("scan")}
-        width={14}
+        width={12}
       />
       <div>
-        <p className="border-t pt-3 wrap-anywhere select-all">{url}</p>
-        <p className="mt-1 text-meta text-muted">
+        <p>
           {t("until", {
             date: format.date(invite.expiresAt.slice(0, 10), "long"),
           })}
         </p>
+        <p className="mt-1 text-meta wrap-anywhere text-muted select-all">
+          {url}
+        </p>
+        {isOwner && <Button onClick={onReset}>{t("reset")}</Button>}
       </div>
       <StickyFoot
         words={
-          (canShare || isOwner) && (
-            <>
-              {canShare && (
-                <Button icon="copy" onClick={copy}>
-                  {t("copy")}
-                </Button>
-              )}
-              {isOwner && <Button onClick={onReset}>{t("reset")}</Button>}
-            </>
+          canShare && (
+            <Button icon="copy" onClick={copy}>
+              {t("copy")}
+            </Button>
           )
         }
       >
@@ -216,8 +215,8 @@ export function InviteDialog({
       ) : status === "failed" ? (
         <ErrorBlock title={t(online ? "failed" : "offline")} onRetry={reload} />
       ) : (
-        <div aria-busy="true" className="space-y-4">
-          <div className="bone aspect-square w-56 max-w-full" />
+        <div aria-busy="true" className="stack-4">
+          <div className="bone aspect-square w-48 max-w-full" />
           <div className="bone h-11" />
           <div className="bone h-14" />
         </div>

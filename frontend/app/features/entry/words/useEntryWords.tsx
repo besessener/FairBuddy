@@ -58,10 +58,10 @@ export function useEntryWords(group: Group) {
       const isRefund = entry.kind === "refund";
       return t(`${isRefund ? "gotBackBy" : "paidBy"}${who}`, { name });
     },
-    /** "Mira paid €48.60" */
+    /** "Mira paid €48.60", in the currency it was paid in. */
     paid(entry: Entry): string {
       const { who, name } = payer(entry);
-      const amount = format.money(entry.baseAmount, group.currency);
+      const amount = format.money(entry.amount, entry.currency);
       const isRefund = entry.kind === "refund";
       return t(`${isRefund ? "gotBack" : "paid"}${who}`, { name, amount });
     },

@@ -53,7 +53,7 @@ function Bar({ add }: { add: AddLink }) {
         {...add}
         className="plus -mt-px w-[min(4.5rem,20vw)] pb-[env(safe-area-inset-bottom)]"
       >
-        <Icon name="plus" size={24} />
+        <Icon name="plus" size={28} />
         <span className="sr-only">
           <Word of="newExpense" />
         </span>

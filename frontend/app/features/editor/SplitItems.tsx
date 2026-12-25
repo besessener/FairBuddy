@@ -10,12 +10,13 @@ import { Money } from "../../components/Money";
 import { Stepper } from "../../components/Stepper";
 import { FACES } from "../../components/tiles";
 import { useFormat, useT } from "../../hooks/i18n";
-import type { Group, Member, MemberId } from "../../lib/client";
+import type { CurrencyCode, Group, Member, MemberId } from "../../lib/client";
 import { LIMITS } from "../../lib/domain/limits";
 import {
   type ItemDraft,
   itemsRest,
   itemsSum,
+  isUsed,
   newItem,
   parsePart,
   peopleOf,
@@ -31,6 +32,9 @@ interface Props {
   group: Group;
   api: DraftApi;
 }
+
+const hasPrice = ({ price }: ItemDraft, currency: CurrencyCode) =>
+  price.trim() !== "" && parsePart(price, currency) !== null;
 
 const useNames = (group: Group) => {
   const c = useT(common);
@@ -55,6 +59,10 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
   const t = useT(messages);
   const { items, save, change } = useItems(api);
   const list = useRef<HTMLUListElement>(null);
+  const hasNoPrice = (item: ItemDraft) =>
+    isUsed(item) && !hasPrice(item, api.draft.currency);
+  const unpriced = items.find(hasNoPrice);
+  const isWrong = api.problem?.field === "split";
 
   const focusLast = () =>
     requestAnimationFrame(() =>
@@ -86,10 +94,10 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
           return (
             <li
               key={item.id}
-              className="flex items-center gap-2 border-b border-edge"
+              className="flex items-center gap-2 border-b border-edge has-[input:focus-visible]:[box-shadow:0_1px_var(--ink)] has-[input:focus-visible]:border-ink"
             >
               <input
-                data-field={index === 0 ? "split" : undefined}
+                data-field={index === 0 && !unpriced ? "split" : undefined}
                 aria-label={t("itemName", { number })}
                 placeholder={t("itemName", { number })}
                 value={item.name}
@@ -100,10 +108,12 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
                   change({ ...item, name: event.target.value })
                 }
                 onKeyDown={onEnter}
-                className="field min-w-0 flex-1 border-0 px-0 font-medium"
+                className="field min-w-0 flex-1 border-0 px-0 font-medium outline-transparent"
               />
               <input
+                data-field={item === unpriced ? "split" : undefined}
                 aria-label={t("itemPrice", { number })}
+                aria-invalid={(isWrong && hasNoPrice(item)) || undefined}
                 placeholder="0"
                 value={item.price}
                 inputMode="decimal"
@@ -113,7 +123,7 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
                   change({ ...item, price: event.target.value })
                 }
                 onKeyDown={onEnter}
-                className="field w-24 flex-none border-0 px-0 text-right figures"
+                className="field w-24 flex-none border-0 px-0 text-right outline-transparent figures"
               />
               <IconButton
                 icon="close"
@@ -197,8 +207,10 @@ function WhoHadWhat({ group, api, isInSheet }: Props & { isInSheet: boolean }) {
       </fieldset>
       <ul className="divide-y">
         {items.map((item, index) => {
+          if (!isUsed(item)) return null;
           const has = person && person.id in item.units;
           const holders = people.filter(({ id }) => id in item.units);
+          const having = holders.length > 0 ? holders : people;
           const title = item.name || t("unnamed", { number: `${index + 1}` });
           const who =
             holders.length === 0
@@ -238,8 +250,8 @@ function WhoHadWhat({ group, api, isInSheet }: Props & { isInSheet: boolean }) {
                   <span
                     className={`mt-0.5 flex items-center gap-2 text-meta ${has ? "" : "text-muted"}`}
                   >
-                    {holders.length > 0 && holders.length <= 5 && (
-                      <FaceRow members={holders} size={18} />
+                    {having.length <= 5 && (
+                      <FaceRow members={having} size={18} />
                     )}
                     <span className="min-w-0">{who}</span>
                   </span>
@@ -359,9 +371,17 @@ export function SplitItems({
   const t = useT(messages);
   const { split } = api.draft;
   const isFilled = itemsSum(api.draft) > 0;
+  const { problem } = api;
+  const isWrong = problem?.field === "split";
   const [view, setView] = useState<"edit" | "assign">(
-    isFilled ? "assign" : "edit",
+    isFilled && !isWrong ? "assign" : "edit",
   );
+  // What is wrong with an item is put right where it is typed.
+  const [seen, setSeen] = useState(problem);
+  if (problem !== seen) {
+    setSeen(problem);
+    if (isWrong) setView("edit");
+  }
 
   if (split.receipt !== undefined)
     return (

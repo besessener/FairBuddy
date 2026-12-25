@@ -10,7 +10,7 @@ const say = bilingual(hero);
 
 /** Its own colours for the text, the icons and the ring of the focus, in light and dark. */
 const COLOURED =
-  "bg-accent text-on [--ink:var(--on)] [--muted:color-mix(in_srgb,var(--on)_55%,var(--accent))] [--wash:color-mix(in_srgb,var(--on)_10%,var(--accent))]";
+  "bg-accent text-on [--ink:var(--on)] [--muted:rgb(10_10_11/0.55)] [--wash:rgb(10_10_11/0.1)]";
 
 export default function Landing() {
   return (

@@ -1,13 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { AppLink } from "../../components/AppLink";
 import { BalanceText } from "../../components/BalanceText";
 import { Button } from "../../components/Button";
-import { EmptyState } from "../../components/EmptyState";
 import { ErrorBlock } from "../../components/ErrorBlock";
 import { GroupMark } from "../../components/GroupMark";
 import { Icon } from "../../components/Icon";
@@ -21,7 +20,8 @@ import { sortGroups } from "../../lib/groupList";
 import { common } from "../../lib/i18n/messages";
 import { closeOverlay } from "../../lib/navigate";
 import { preloadLater } from "../../lib/preload";
-import { groupsUrl, groupUrl } from "../../lib/urls";
+import { groupsUrl, groupUrl, routeOf } from "../../lib/urls";
+import { loadEditor, loadSheet } from "../loadEditor";
 import { messages } from "./messages";
 
 const loadNewGroup = () => import("../../features/newGroup/NewGroupDialog");
@@ -33,7 +33,7 @@ const NewGroupDialog = dynamic(
 const IDEAS = [
   { word: "trip", emoji: "🏖️" },
   { word: "flat", emoji: "🏠" },
-  { word: "dinner", emoji: "🍽️" },
+  { word: "dinner", emoji: "🍝" },
   { word: "couple", emoji: "💑" },
 ] as const;
 
@@ -104,29 +104,35 @@ type Preset = { name: string; emoji: string };
 function Start({ onPick }: { onPick: (preset: Preset | null) => void }) {
   const t = useT(messages);
   return (
-    <EmptyState title={t("whatShared")} body={t("whatSharedBody")}>
-      <div className="w-full divide-y">
-        {IDEAS.map(({ word, emoji }) => (
-          <button
-            key={word}
-            type="button"
-            onClick={() => onPick({ name: t(word), emoji })}
-            className="flex min-h-15 w-full items-center gap-3 text-left font-medium active:bg-wash"
-          >
-            <span aria-hidden="true" className="text-[1.625rem] leading-none">
-              {emoji}
-            </span>
-            {t(word)}
-            <span className="ml-auto">
-              <Icon name="forward" size={16} />
-            </span>
-          </button>
-        ))}
-      </div>
-      <Button icon="plus" onClick={() => onPick(null)}>
-        {t("ownGroup")}
-      </Button>
-    </EmptyState>
+    <div className="pt-6">
+      <h2 className="text-title">{t("whatShared")}</h2>
+      <p className="mt-1.5 text-muted">{t("whatSharedBody")}</p>
+      <ul className="mt-3 divide-y">
+        {[...IDEAS, null].map((idea) => {
+          const name = t(idea?.word ?? "ownGroup");
+          return (
+            <li key={name}>
+              <button
+                type="button"
+                onClick={() => onPick(idea && { name, emoji: idea.emoji })}
+                className="flex min-h-15 w-full items-center gap-3 text-left font-medium active:bg-wash"
+              >
+                <span
+                  aria-hidden="true"
+                  className="grid w-[1.625rem] place-items-center text-[1.625rem] leading-none"
+                >
+                  {idea?.emoji ?? <Icon name="plus" size={24} />}
+                </span>
+                {name}
+                <span className="ml-auto">
+                  <Icon name="forward" size={16} />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -140,7 +146,21 @@ export function HomeScreen() {
   /** Undefined: the dialog is closed. */
   const [preset, setPreset] = useState<Preset | null | undefined>();
   const { active, archived } = sortGroups(groups);
-  useEffect(() => preloadLater([loadNewGroup], [], 1000), []);
+  const router = useRouter();
+  // The plus leads into a group, and there to the number pad.
+  useEffect(
+    () =>
+      preloadLater(
+        [
+          loadNewGroup,
+          loadEditor,
+          async () => router.prefetch(routeOf(groupUrl({ g: "" }))),
+        ],
+        [loadSheet],
+        1000,
+      ),
+    [router],
+  );
 
   const close = () => {
     setPreset(undefined);

@@ -36,10 +36,7 @@ export function AddPeopleDialog({
   function submit() {
     const all = take();
     if (!all) return;
-    if (all.length === 0) {
-      showToast({ text: t("nobody") });
-      return;
-    }
+    if (all.length === 0) return focus();
     toMembers(all).forEach((member) => addMember(group.id, member));
     haptic("saved");
     showToast({
@@ -48,7 +45,7 @@ export function AddPeopleDialog({
     onClose();
   }
 
-  const { choices, take, field } = usePeople({
+  const { choices, isEmpty, take, focus, field } = usePeople({
     group,
     present: group.members
       .filter((member) => !member.archived)
@@ -62,10 +59,15 @@ export function AddPeopleDialog({
       title={t("title")}
       onClose={onClose}
       footer={
-        <Slab aria-disabled={blocked} onClick={() => guard(submit)}>
-          {choices.length > 0
-            ? t("submit", { count: choices.length })
-            : t("submitNone")}
+        <Slab
+          aria-disabled={blocked ?? (isEmpty || undefined)}
+          onClick={() => guard(submit)}
+        >
+          {isEmpty
+            ? t("nobody")
+            : choices.length > 0
+              ? t("submit", { count: choices.length })
+              : t("submitNone")}
         </Slab>
       }
     >

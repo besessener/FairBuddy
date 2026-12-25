@@ -24,15 +24,23 @@ export function Popover({
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
 
-  /** The browser opens it; it stays invisible until it is in place. */
+  /** The browser opens it; it stays invisible until it is in place, never across the edge of the column. */
   function place() {
     const popover = panel.current!;
-    const { top, bottom, left } = button.current!.getBoundingClientRect();
+    const { top, bottom, left, right } =
+      button.current!.getBoundingClientRect();
+    const column = button.current!.closest("[role=search]")!;
     const size = popover.getBoundingClientRect();
-    const spot = menuPosition({ top, bottom, right: left + size.width }, size, {
-      width: innerWidth,
-      height: innerHeight,
-    });
+    const far = left + size.width;
+    const fits = far <= column.getBoundingClientRect().right;
+    const spot = menuPosition(
+      { top, bottom, right: fits ? far : right },
+      size,
+      {
+        width: innerWidth,
+        height: innerHeight,
+      },
+    );
     popover.style.top = `${spot.top}px`;
     popover.style.left = `${spot.left}px`;
     popover.style.visibility = "visible";
@@ -77,7 +85,7 @@ export function Popover({
   );
 }
 
-/** One row in a panel: a check or radio button with its name. */
+/** One row in a panel. A tick box, or of several the one with the tick. */
 export function Choice({
   type,
   name,
@@ -91,15 +99,23 @@ export function Choice({
   onChange: () => void;
   children: ReactNode;
 }) {
+  const isOne = type === "radio";
   return (
-    <label className="flex min-h-9 cursor-pointer items-center gap-3 px-4 hover:bg-wash pointer-coarse:min-h-11">
+    <label
+      className={`focus-box relative flex min-h-9 cursor-pointer items-center gap-3 px-4 has-focus-visible:-outline-offset-3 hover:bg-wash pointer-coarse:min-h-11 ${isOne && checked ? "font-medium" : ""}`}
+    >
       <input
         type={type}
         name={name}
         checked={checked}
         onChange={onChange}
-        className="check size-5"
+        className={isOne ? "sr-only" : "check size-5 outline-hidden"}
       />
+      {isOne && (
+        <span className="size-5 flex-none">
+          {checked && <Icon name="check" />}
+        </span>
+      )}
       {children}
     </label>
   );

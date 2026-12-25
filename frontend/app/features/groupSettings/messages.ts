@@ -20,7 +20,7 @@ export const messages = defineMessages(
     all: "All currencies",
     locked: "Fixed, because the group has entries already.",
 
-    split: "How new expenses are split",
+    split: "Usual split",
     splitHint: "You can change it for every expense.",
     equal: "Equal",
     shares: "Shares",
@@ -117,7 +117,7 @@ export const messages = defineMessages(
     all: "Alle Währungen",
     locked: "Steht fest, weil es in der Gruppe schon Einträge gibt.",
 
-    split: "So werden neue Ausgaben geteilt",
+    split: "Übliche Aufteilung",
     splitHint: "Das lässt sich bei jeder Ausgabe ändern.",
     equal: "Gleich",
     shares: "Anteile",

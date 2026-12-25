@@ -12,12 +12,17 @@ import { messages } from "./messages";
 export function NoGroup({ onRetry }: { onRetry?: () => void }) {
   const t = useT(messages);
   const c = useT(common);
-  if (onRetry) return <ErrorBlock title={c("loadFailed")} onRetry={onRetry} />;
   return (
-    <EmptyState heading="h1" title={t("noAccess")}>
-      <AppLink href={groupsUrl()} className="word word-main">
-        {t("toGroups")}
-      </AppLink>
-    </EmptyState>
+    <div className="pt-6">
+      {onRetry ? (
+        <ErrorBlock heading="h1" title={c("loadFailed")} onRetry={onRetry} />
+      ) : (
+        <EmptyState heading="h1" title={t("noAccess")}>
+          <AppLink href={groupsUrl()} className="word word-main">
+            {t("toGroups")}
+          </AppLink>
+        </EmptyState>
+      )}
+    </div>
   );
 }

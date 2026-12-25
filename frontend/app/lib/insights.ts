@@ -11,7 +11,8 @@ import { divideRounded } from "./domain/convert";
 import { byNewest } from "./domain/entry";
 import { byAscii } from "./domain/ids";
 import { CATEGORIES } from "./domain/limits";
-import { byMonth, filterEntries, spending, totals } from "./ledger";
+import { filterEntries, totals } from "./find";
+import { byMonth, spending } from "./ledger";
 
 /** Payments never count, money back reduces. Everything is in the group's currency. */
 export interface Insights {

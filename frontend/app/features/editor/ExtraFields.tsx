@@ -101,6 +101,7 @@ function NotePart({
     <TextField
       label={t("note")}
       hideLabel={hideLabel}
+      look={hideLabel ? "line" : "box"}
       name="note"
       multiline
       maxLength={LIMITS.note}
@@ -144,7 +145,7 @@ export function DatePart({
   );
   if (!onDone) return field;
   return (
-    <div className="space-y-4">
+    <div className="stack-4">
       <div className="flex flex-wrap gap-x-6">
         {[today, addDays(today, -1)].map((day) => (
           <Button
@@ -313,7 +314,7 @@ export function ExtraFields({
   const t = useT(messages);
   if (look === "words") return <Words group={group} api={api} />;
   return (
-    <div className="space-y-5">
+    <div className="stack-5">
       <NotePart api={api} />
       {!hidesPhoto && <PhotoPart group={group} api={api} />}
       {!api.draft.stored?.ruleId && (

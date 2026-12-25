@@ -12,10 +12,11 @@ import { useT } from "../../hooks/i18n";
 import { COLORS } from "../../lib/domain/limits";
 import { haptic } from "../../lib/haptics";
 import { common } from "../../lib/i18n/messages";
-import { newProfile } from "../../lib/people";
+import { newProfile } from "../../lib/newProfile";
 import { showToast } from "../../lib/toast";
 import { textError } from "../member/people";
-import { FaceChoice } from "./FaceChoice";
+import { EmojiChoice } from "../newGroup/EmojiChoice";
+import { FACES } from "./faces";
 import { messages } from "./profile/messages";
 
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
@@ -54,7 +55,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
         </Slab>
       }
     >
-      <form id={form} noValidate onSubmit={save} className="space-y-5">
+      <form id={form} noValidate onSubmit={save} className="stack-5">
         <div className="flex gap-3">
           <span className="pt-5.5">
             <Avatar
@@ -81,8 +82,9 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
             />
           </div>
         </div>
-        <FaceChoice
+        <EmojiChoice
           value={profile.emoji}
+          options={FACES}
           onChange={(emoji) => setProfile((now) => ({ ...now, emoji }))}
         />
         <ColorChoice

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { setClock } from "./clock";
-import { keepRatesIn, rates, type RateStore } from "./rates";
+import { rates } from "./rates";
+import { keepRatesIn, type RateStore } from "./rateStore";
 
 const request =
   vi.fn<(url: string, options: { signal: AbortSignal }) => Promise<Response>>();

@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 
+import { Avatar } from "../components/Avatar";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { Icon } from "../components/Icon";
 import { SelectField } from "../components/SelectField";
@@ -23,7 +24,8 @@ import {
   common,
   kinds,
 } from "../lib/i18n/messages";
-import { type Filters, type Sort, totals } from "../lib/ledger";
+import { totals } from "../lib/find";
+import type { Filters, Sort } from "../lib/ledger";
 import { setPrefs } from "../lib/prefs";
 import { LINE_FIELD, SMALL } from "./looks";
 import { useFilterParts } from "./filterParts";
@@ -177,17 +179,21 @@ function PayerFilter({
       >
         {t("anyone")}
       </Choice>
-      {payersIn(group, entries).map(({ id, name }) => (
-        <Choice
-          key={id}
-          type="radio"
-          name="by"
-          checked={filters.by === id}
-          onChange={() => onFilter({ by: id })}
-        >
-          {id === group.me ? c("you") : name}
-        </Choice>
-      ))}
+      {payersIn(group, entries).map((member) => {
+        const { id, name } = member;
+        return (
+          <Choice
+            key={id}
+            type="radio"
+            name="by"
+            checked={filters.by === id}
+            onChange={() => onFilter({ by: id })}
+          >
+            <Avatar {...member} size={18} />
+            {id === group.me ? c("you") : name}
+          </Choice>
+        );
+      })}
     </Popover>
   );
 }
@@ -273,7 +279,7 @@ function ViewOptions({
           </Choice>
         ))}
       </fieldset>
-      <div className="mt-2 space-y-3 border-t px-4 pt-3">
+      <div className="mt-2 stack-3 border-t px-4 pt-3">
         <div className="values">
           <SelectField
             label={t("sort")}
@@ -288,7 +294,9 @@ function ViewOptions({
           />
         </div>
         <ChoiceGroup
-          legend={t("density")}
+          legend={
+            <span className="font-normal text-muted">{t("density")}</span>
+          }
           look="words"
           value={density}
           onChange={(value) =>

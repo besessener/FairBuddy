@@ -175,6 +175,8 @@ for (const [size, viewport] of [
     group: demo(),
     editor: demo({ new: true }),
     insights: demo({ view: "insights" }),
+    activity: "activity/?demo=1",
+    "a wrong invite": "join/",
   })) {
     test(`nothing jumps while ${name} loads on a ${size}`, async ({
       app,

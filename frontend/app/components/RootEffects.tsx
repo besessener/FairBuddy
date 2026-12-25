@@ -18,3 +18,6 @@ export function RootEffects() {
   }, []);
   return null;
 }
+
+// Both error screens take it from here, or each page would get it twice.
+export { Crash } from "./Crash";

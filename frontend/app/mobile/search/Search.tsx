@@ -18,12 +18,8 @@ import { useFormat, useT } from "../../hooks/i18n";
 import { announce } from "../../lib/announce";
 import type { Entry, Group } from "../../lib/client";
 import { categories, common, kinds } from "../../lib/i18n/messages";
-import {
-  filterEntries,
-  type Filters,
-  sortEntries,
-  totals,
-} from "../../lib/ledger";
+import { filterEntries, sortEntries, totals } from "../../lib/find";
+import type { Filters } from "../../lib/ledger";
 import { moveOverlay } from "../../lib/navigate";
 import { type GroupUrl, groupUrl } from "../../lib/urls";
 import { messages } from "./messages";
@@ -234,7 +230,7 @@ export function Search({
           {count > 0 && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-1 right-1 text-meta leading-none font-bold"
+              className="pointer-events-none absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-[3px] bg-ink px-0.5 text-[0.6875rem] leading-none font-bold text-ground"
             >
               {count}
             </span>

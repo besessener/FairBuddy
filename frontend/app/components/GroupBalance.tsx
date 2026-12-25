@@ -47,6 +47,7 @@ export function useStep(
 export function GroupBalance({
   group,
   url,
+  quiet,
   max,
   onSeveral,
   onOthers,
@@ -54,6 +55,8 @@ export function GroupBalance({
   group: Group;
   /** The page below the dialog that opens. */
   url?: GroupUrl;
+  /** The slab of this screen is somewhere else. */
+  quiet?: boolean;
   /** Of the number, in rem. */
   max?: number;
   /** When there are several payments, one has to be picked first. Left out: the dialog asks. */
@@ -70,6 +73,7 @@ export function GroupBalance({
     <BalanceDisplay
       totals={totalsOf(group)}
       step={step}
+      quiet={quiet}
       max={max}
       settle={isEven && wasOpen}
       others={open}

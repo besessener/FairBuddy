@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
-
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { useFormat, useT } from "../../hooks/i18n";
-import { announce } from "../../lib/announce";
 import type { Group } from "../../lib/client";
 import { exponentOf } from "../../lib/domain/currencies";
 import {
+  hasReceipt,
   hasTooManyItems,
   itemsSum,
   participants,
@@ -18,16 +16,7 @@ import {
 import { messages } from "./messages";
 import { statusOf } from "./status";
 import type { DraftApi } from "./useEntryDraft";
-
-const SAY_AFTER_MS = 600;
-
-/** Said once somebody has stopped typing. */
-export function useSpoken(text: string): void {
-  useEffect(() => {
-    const timer = setTimeout(() => announce(text), SAY_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
-}
+import { useSpoken } from "./useSpoken";
 
 /** "One cent more this time: Mira.", or what everybody pays. */
 function useEqualText(group: Group, { resolved }: DraftApi): string {
@@ -56,7 +45,13 @@ export function useStatus(
   group: Group,
   api: DraftApi,
   of: Part,
-): { text: string; tone: "plain" | "right" | "wrong"; isOpen: boolean } {
+): {
+  text: string;
+  tone: "plain" | "right" | "wrong";
+  isOpen: boolean;
+  /** It says all by itself, not only how much is missing. */
+  isSentence?: boolean;
+} {
   const t = useT(messages);
   const format = useFormat();
   const { draft, resolved } = api;
@@ -67,8 +62,22 @@ export function useStatus(
     isSplit ? resolved.left : resolved.payersLeft,
   );
   const equalText = useEqualText(group, api);
+  const isItems = isSplit && mode === "items";
+  const missing = (text: string) =>
+    ({ text, tone: "wrong", isOpen: true, isSentence: true }) as const;
+  // What cannot be read counts as nothing, so the rest may well add up.
+  if (resolved.problems.some((it) => it.field === of && it.code === "format"))
+    return missing(
+      t(
+        !isItems
+          ? "partUnreadable"
+          : hasReceipt(draft.split)
+            ? "pasteOpen"
+            : "itemUnpriced",
+      ),
+    );
   if (isSplit && participants(draft, group).length === 0)
-    return { text: t("noPeople"), tone: "wrong", isOpen: true };
+    return missing(t("noPeople"));
   if (word !== "fits") {
     const text = t(word, {
       amount: isPercent
@@ -80,9 +89,9 @@ export function useStatus(
   const known = { isOpen: false };
   if (isSplit && mode === "equal")
     return { ...known, text: equalText, tone: "plain" };
-  if (isSplit && mode === "items") {
+  if (isItems) {
     const sum = itemsSum(draft);
-    if (sum === 0) return { ...known, text: t("noItems"), tone: "plain" };
+    if (sum === 0) return missing(t("noItems"));
     if (hasTooManyItems(draft, resolved.amount)) {
       const text = t("itemsOver", {
         items: format.money(sum, draft.currency),

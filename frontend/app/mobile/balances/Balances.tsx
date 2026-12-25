@@ -87,7 +87,7 @@ export function Balances({
   const person = group.members.find(({ id }) => id === audited);
 
   return (
-    <div className="space-y-8 pt-2">
+    <div className="stack-8 pt-2">
       <section aria-label={t("balances")}>
         <BalanceLine group={group} onSelect={setAudited} />
       </section>

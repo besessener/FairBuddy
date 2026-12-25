@@ -31,7 +31,7 @@ interface Way {
   amount: Minor;
   method: PaymentMethod;
   details: PaymentDetails | null;
-  /** On the desktop the code stands first. */
+  /** On the desktop the code stands in the other column. */
   wide: boolean;
 }
 
@@ -61,6 +61,14 @@ function Folded({ children }: { children: ReactNode }) {
 
 const referenceOf = (group: Group, payer: Member) =>
   bankReference(`${group.name}, ${payer.name}`) || "FairBuddy";
+
+/** For the banking app. Null where there is no such code. */
+const codeOf = (bank: BankDetails, group: Group, payer: Member, sum: Minor) =>
+  group.currency === "EUR"
+    ? epcPayload(bank, sum, referenceOf(group, payer))
+    : null;
+
+const meIn = (group: Group) => group.members.find(({ id }) => id === group.me)!;
 
 /** Everything a banking app asks for, one row to copy each. */
 function BankRows({
@@ -111,6 +119,46 @@ function useLimits(amount: Minor, currency: string): string | null {
     : t("paypalWhole", { amount: format.money(asks, currency) });
 }
 
+/** The codes of `PayWay`, for the desktop: there somebody scans them with the phone. */
+export function PayCode({
+  group,
+  amount,
+  method,
+  details,
+}: Pick<Way, "group" | "amount" | "method"> & { details: PaymentDetails }) {
+  const t = useT(messages);
+  const format = useFormat();
+  const { paypal, bank } = details;
+  const money = { amount: format.money(amount, group.currency) };
+  const url =
+    method === "paypal" &&
+    paypal &&
+    paypalUrl(paypal.handle, amount, group.currency);
+  if (url)
+    return (
+      <div className="mt-6">
+        <QrCode
+          data={url}
+          label={t("paypalCode", money)}
+          caption={t("scanCameraSelf")}
+        />
+      </div>
+    );
+  const code =
+    method === "bank" && bank && codeOf(bank, group, meIn(group), amount);
+  if (!code) return null;
+  return (
+    <div className="mt-6">
+      <CodeOf
+        key={`${amount}${bank.iban}`}
+        code={code}
+        label={t("bankCode", money)}
+        caption={t("bankHow")}
+      />
+    </div>
+  );
+}
+
 /** I pay: where the money goes, and how it gets there. */
 export function PayWay({
   group,
@@ -137,7 +185,6 @@ export function PayWay({
   const { name } = payee;
   const money = format.money(amount, group.currency);
   const limits = useLimits(amount, group.currency);
-  const me = group.members.find(({ id }) => id === group.me)!;
 
   const ask = async () => {
     const path = isUnopened ? groupUrl({ g: group.id }) : settingsUrl();
@@ -155,7 +202,7 @@ export function PayWay({
 
   if (isUnopened)
     return (
-      <div className="space-y-3">
+      <div className="stack-3">
         {method === "cash" && <p>{t("cashPay")}</p>}
         <p>{t("notOpened", { name })}</p>
         <Button icon="share" onClick={ask}>
@@ -173,7 +220,7 @@ export function PayWay({
       other: t("noOther", { name }),
     }[method];
     return (
-      <div className="space-y-3">
+      <div className="stack-3">
         <p>{hasDetails(details) ? missing : t("noDetails", { name })}</p>
         <Button icon="share" onClick={ask}>
           {t("askDetails", { name })}
@@ -198,7 +245,7 @@ export function PayWay({
 
   if (method === "other") {
     return (
-      <div className="space-y-3">
+      <div className="stack-3">
         {warning}
         <CopyRow
           label={t("otherWay", { name })}
@@ -213,16 +260,9 @@ export function PayWay({
     const { handle } = details.paypal!;
     const url = paypalUrl(handle, amount, group.currency);
     return (
-      <div className="space-y-3">
+      <div className="stack-3">
         {warning}
         {limits && <Notice>{limits}</Notice>}
-        {url && wide && (
-          <QrCode
-            data={url}
-            label={t("paypalCode", { amount: money })}
-            caption={t("scanCameraSelf")}
-          />
-        )}
         <CopyRow
           label={t("paypal")}
           value={`paypal.me/${handle}`}
@@ -244,45 +284,42 @@ export function PayWay({
   }
 
   const bank = details.bank!;
-  const code =
-    group.currency === "EUR"
-      ? epcPayload(bank, amount, referenceOf(group, me))
-      : null;
+  const me = meIn(group);
+  const code = codeOf(bank, group, me, amount);
   const share = async () => {
     const { qrPng } = await import("../../lib/qr");
     onLeave("bank");
     await sharePicture(await qrPng(code!), `${t("pictureName")}.png`);
   };
-  const picture = code && (
-    <CodeOf
-      key={`${amount}${bank.iban}`}
-      code={code}
-      label={t("bankCode", { amount: money })}
-      caption={wide && t("bankHow")}
-    />
-  );
   return (
-    <div className="space-y-3">
+    <div className="stack-3">
       {warning}
-      {wide && picture}
+      {!wide && code && (
+        <CodeOf
+          key={`${amount}${bank.iban}`}
+          code={code}
+          label={t("bankCode", { amount: money })}
+          width={9.75}
+          caption={
+            <>
+              {t("bankHow")}
+              <Button
+                icon="share"
+                onClick={share}
+                className="flex text-body text-ink"
+              >
+                {t("sharePicture")}
+              </Button>
+            </>
+          }
+        />
+      )}
       <BankRows
         {...{ bank, group, amount }}
         payer={me}
         onCopy={() => onLeave("bank")}
       />
-      {code ? (
-        !wide && (
-          <>
-            <p className="text-meta text-muted">{t("bankHow")}</p>
-            <Button icon="share" onClick={share} className="mr-6">
-              {t("sharePicture")}
-            </Button>
-            <Folded>{picture}</Folded>
-          </>
-        )
-      ) : (
-        <p className="text-meta text-muted">{t("bankEuro")}</p>
-      )}
+      {!code && <p className="text-meta text-muted">{t("bankEuro")}</p>}
     </div>
   );
 }
@@ -290,15 +327,15 @@ export function PayWay({
 /** Keeps its bytes, so that the code is not drawn again with every change around it. */
 function CodeOf({
   code,
-  label,
-  caption,
+  ...rest
 }: {
   code: Uint8Array<ArrayBuffer>;
   label: string;
   caption: ReactNode;
+  width?: number;
 }) {
   const [data] = useState(code);
-  return <QrCode data={data} label={label} caption={caption} />;
+  return <QrCode data={data} {...rest} />;
 }
 
 /** I am owed: the code for the other person comes first. */
@@ -324,7 +361,7 @@ export function GetWay({
       other: t("addOther"),
     }[method];
     return (
-      <div className="space-y-3">
+      <div className="stack-3">
         <p>{hint}</p>
         <AppLink href={`${settingsUrl()}#payment`} className="word word-main">
           {t("add")}
@@ -345,7 +382,7 @@ export function GetWay({
   if (method === "paypal") {
     const url = paypalUrl(details.paypal!.handle, amount, group.currency);
     return (
-      <div className="space-y-3">
+      <div className="stack-3">
         {url && (
           <QrCode
             data={url}
@@ -359,10 +396,7 @@ export function GetWay({
   }
 
   const bank = details.bank!;
-  const code =
-    group.currency === "EUR"
-      ? epcPayload(bank, amount, referenceOf(group, payer))
-      : null;
+  const code = codeOf(bank, group, payer, amount);
   return code ? (
     <CodeOf
       key={`${amount}${bank.iban}`}
@@ -371,7 +405,7 @@ export function GetWay({
       caption={t("scanBank", { name })}
     />
   ) : (
-    <div className="space-y-3">
+    <div className="stack-3">
       <BankRows {...{ bank, group, payer, amount }} />
       <p className="text-meta text-muted">{t("bankEuro")}</p>
     </div>

@@ -38,25 +38,22 @@ export function InviteHead({
 export function InvalidInvite({ isSignedIn }: { isSignedIn: boolean }) {
   const t = useT(messages);
   return (
-    <>
-      <h1 className="sr-only">{t("title")}</h1>
-      <EmptyState title={t("invalidTitle")} body={t("invalidBody")}>
-        <AppLink
-          href={isSignedIn ? groupsUrl() : landingUrl()}
-          className="word"
-        >
-          {t(isSignedIn ? "toApp" : "toStart")}
-        </AppLink>
-      </EmptyState>
-    </>
+    <EmptyState heading="h1" title={t("invalidTitle")} body={t("invalidBody")}>
+      <AppLink
+        href={isSignedIn ? groupsUrl() : landingUrl()}
+        className="word word-main"
+      >
+        {t(isSignedIn ? "toApp" : "toStart")}
+      </AppLink>
+    </EmptyState>
   );
 }
 
 export function JoinSkeleton() {
   return (
-    <div aria-hidden="true" className="flex min-h-[22rem] flex-col gap-4">
+    <div aria-hidden="true" className="flex flex-col gap-4">
       <div className="bone size-16" />
-      <div className="bone h-5 w-36" />
+      <div className="bone h-5 w-32" />
       <div className="bone h-8 w-56" />
       <div className="mt-6 bone h-14 w-full" />
       <div className="bone h-14 w-full" />

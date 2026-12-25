@@ -36,23 +36,29 @@ export function ActionRow({
     <div>
       <div className="focus-box bleed relative flex min-h-15 items-center gap-3 px-(--m) py-2.5 hover:bg-wash has-aria-disabled:text-muted has-focus-visible:-outline-offset-3">
         {mark}
-        <div className="min-w-0 flex-1">
-          {/* Covers the row, but is called only what it does. As high as a finger by itself, without moving the text. */}
-          <button
-            type="button"
-            aria-describedby={hint ? id : undefined}
-            {...rest}
-            aria-busy={busy || undefined}
-            className={`-my-3 flex w-full flex-wrap items-baseline justify-between gap-x-3 py-3 text-left outline-none after:absolute after:inset-0 aria-disabled:cursor-not-allowed ${danger ? "not-aria-disabled:text-error" : ""}`}
-          >
-            <span className="font-medium wrap-anywhere">{title}</span>{" "}
-            {value && <span>{value}</span>}
-          </button>
-          {hint && (
-            <p id={id} className="text-meta wrap-anywhere text-muted">
-              {hint}
-            </p>
-          )}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-3">
+          <div className="min-w-0 flex-[1_1_7rem]">
+            {/* Covers the row, but is called only what it does. As high as a finger by itself, without moving the text. */}
+            <button
+              type="button"
+              aria-describedby={
+                [value && `${id}-value`, hint && id]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              {...rest}
+              aria-busy={busy || undefined}
+              className={`-my-3 block w-full py-3 text-left font-medium wrap-anywhere hyphens-auto outline-none after:absolute after:inset-0 aria-disabled:cursor-not-allowed ${danger ? "not-aria-disabled:text-error" : ""}`}
+            >
+              {title}
+            </button>
+            {hint && (
+              <p id={id} className="text-meta wrap-anywhere text-muted">
+                {hint}
+              </p>
+            )}
+          </div>
+          {value && <span id={`${id}-value`}>{value}</span>}
         </div>
         {busy ? <Spinner /> : <Icon name={icon} />}
       </div>

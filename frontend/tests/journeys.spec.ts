@@ -246,4 +246,37 @@ test.describe("without an account", () => {
     await expect(app.entry("Bulbs")).toContainText(money(1000, "USD"));
     await expect(app.status).toContainText("Only on this device");
   });
+
+  test("an entry is kept when the page reloads in the moment it appears", async ({
+    app,
+    page,
+  }) => {
+    await app.startGroup({ name: "Flat", me: "Robin", people: ["Kim"] });
+    const titles = ["Bulbs", "Paint", "Brushes"];
+    for (const title of titles) {
+      await app.newExpense.click();
+      await app.typeAmount("20");
+      await app.title.fill(title);
+      // Before the browser database can have it. "Leave site?" would stop the reload, and the test.
+      await page.evaluate((title) => {
+        new MutationObserver((_, observer) => {
+          const rows = [...document.querySelectorAll("[data-entry]")];
+          // Behind the editor the list is there already, but hidden.
+          const row = rows.find((row) => row.textContent.includes(title));
+          if (!row?.checkVisibility()) return;
+          observer.disconnect();
+          location.reload();
+        }).observe(document.body, {
+          attributes: true,
+          childList: true,
+          subtree: true,
+        });
+      }, title);
+      const reloaded = page.waitForEvent("load");
+      await app.save.click({ noWaitAfter: true });
+      await reloaded;
+      await expect(app.entry(title)).toContainText(money(1000, "USD"));
+    }
+    for (const title of titles) await expect(app.entry(title)).toHaveCount(1);
+  });
 });

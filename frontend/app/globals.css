@@ -1,11 +1,15 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme" layer(theme);
 /* Class names are in .tsx files only. Elsewhere Tailwind would take ordinary words for them. */
-@import "tailwindcss" source(none);
+@import "tailwindcss/utilities" layer(utilities) source(none);
 @source "./**/*.tsx";
 @source not inline("filter transform transition resize ring");
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 /* A small phone: what matters has to fit above the fold. */
 @custom-variant short (@media (height < 44rem) and (width < 64rem));
+/* A phone with room to spare. */
+@custom-variant tall (@media (height >= 46.25rem));
 @custom-variant compact (&:where([data-density="compact"] *));
 /* Shares side by side, as soon as their place is wide enough for what stands in them; see `stripOf`. */
 @custom-variant tiles {
@@ -20,19 +24,10 @@
     }
   }
 }
-/* The sidebar in full width: from 80rem on, or chosen from 64rem on. */
-@custom-variant nav-full {
-  @media (width >= 80rem) {
-    :root:not([data-nav="rail"]) & {
-      @slot;
-    }
-  }
-  @media (64rem <= width < 80rem) {
-    :root[data-nav="full"] & {
-      @slot;
-    }
-  }
-}
+/* An activity in one line. */
+@custom-variant feed (@container feed (width >= 44rem));
+/* Inside the sidebar, when it shows its words. Its width is `--nav`. */
+@custom-variant nav-full (@container nav (width > 10rem));
 
 :root,
 [data-theme="light"] {
@@ -50,11 +45,15 @@
   --plus: #00774a;
   --error: #c8102e;
   --backdrop: rgb(10 10 11 / 0.56);
+  /* The ground seen through it. */
+  --behind: #767676;
   /* Always an area with --on on it, never a text, a line or an icon. */
   --accent: #ffb300;
   --on: #0a0a0b;
   /* "Buddy" in the wordmark and nothing else, readable on the ground. */
   --wordmark: #a85a00;
+  /* The sidebar: a rail, or in full from 80rem on, or when that is chosen from 64rem on. */
+  --nav: 4.5rem;
   /* The margin of a page, and how far a slab reaches out to touch the edge. */
   --m: 20px;
 }
@@ -94,6 +93,7 @@
     --wordmark: #ffb300;
     --error: #ff6b7d;
     --backdrop: rgb(0 0 0 / 0.72);
+    --behind: #030303;
   }
   [data-theme="dark"][data-accent="lime"],
   [data-theme="dark"] [data-accent="lime"] {
@@ -104,6 +104,16 @@
 @media (width < 22.5rem) {
   :root {
     --m: 16px;
+  }
+}
+@media (width >= 64rem) {
+  :root[data-nav="full"] {
+    --nav: 15.5rem;
+  }
+}
+@media (width >= 80rem) {
+  :root:not([data-nav="rail"]) {
+    --nav: 15.5rem;
   }
 }
 
@@ -145,13 +155,74 @@
 }
 
 @layer base {
+  /* What this app needs of the reset of Tailwind, whose file is twice as large. */
   *,
   ::before,
-  ::after {
-    border-color: var(--line);
+  ::after,
+  ::backdrop {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--line);
+  }
+  h1,
+  h2,
+  h3,
+  button,
+  input,
+  select,
+  textarea,
+  kbd {
+    font: inherit;
+  }
+  a,
+  button,
+  input,
+  select,
+  textarea {
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    letter-spacing: inherit;
+    text-decoration: inherit;
+  }
+  /* Safari on phones needs it for the corners. */
+  button {
+    appearance: button;
+  }
+  ol,
+  ul {
+    list-style: none;
+  }
+  table {
+    border-collapse: collapse;
+  }
+  img,
+  svg {
+    display: block;
+    vertical-align: middle;
+  }
+  textarea {
+    resize: vertical;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  /* A date in Safari: as high as other fields, also while it is empty. */
+  ::-webkit-date-and-time-value {
+    min-height: 1lh;
+    text-align: inherit;
+  }
+  ::-webkit-datetime-edit {
+    display: inline-flex;
+  }
+  /* The red glow of Firefox. */
+  :-moz-ui-invalid {
+    box-shadow: none;
   }
 
   html {
+    font-family: var(--font-signs), var(--font-text);
     scrollbar-gutter: stable;
     /* What takes the focus stays clear of the bar at the top, and of the tab bar or the slab. */
     scroll-padding-block: 4rem calc(5.5rem + env(safe-area-inset-bottom));
@@ -162,6 +233,11 @@
   @media (width >= 64rem) {
     html {
       scroll-padding-block: 1rem;
+      /* Always there, so the page fills the window up to it and nothing jumps. */
+      overflow-y: scroll;
+      scrollbar-gutter: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--edge) var(--ground);
     }
     /* Toolbar and head of the table. */
     [data-testid="ledger-root"] :is(a, button, input) {
@@ -176,7 +252,8 @@
   /* No backdrop reaches the empty place of the scrollbar, so it takes the same colour. */
   html:has(dialog:modal) {
     overflow: hidden;
-    background: color-mix(in srgb, #0a0a0b 56%, var(--ground));
+    scrollbar-gutter: stable;
+    background: var(--behind);
   }
 
   body {
@@ -193,6 +270,9 @@
   h2,
   h3 {
     text-wrap: balance;
+    /* Only a long word that has no line for itself. */
+    hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
   }
 
   button,
@@ -202,10 +282,6 @@
   [type="radio"] {
     cursor: pointer;
     touch-action: manipulation;
-  }
-
-  kbd {
-    font-family: inherit;
   }
 
   summary::-webkit-details-marker {
@@ -257,8 +333,8 @@
   line-height: 0.92;
   letter-spacing: -0.045em;
   white-space: nowrap;
-  /* Its first digit stands in line with the text around it. */
-  margin-left: -0.04em;
+  /* Its first sign stands in line with the text around it; see `fitNumber`. */
+  margin-left: var(--lead, -0.04em);
 }
 @utility text-title {
   font-size: 1.75rem;
@@ -313,6 +389,12 @@
   --face: #ffd34d;
 }
 
+/* Room between what stands below each other. */
+@utility stack-* {
+  :where(& > :not(:last-child)) {
+    margin-block-end: --spacing(--value(number));
+  }
+}
 /* Out to the edges of the page or the dialog, against its margin. */
 @utility bleed {
   margin-inline: calc(var(--m) * -1);
@@ -413,8 +495,8 @@
     display: block;
     padding-block: 0.625rem 0;
   }
-  .slab:active {
-    background: color-mix(in srgb, var(--accent), var(--on) 12%);
+  .slab:not([aria-disabled="true"]):active {
+    background-image: linear-gradient(rgb(10 10 11 / 0.12) 0 0);
   }
   .slab[aria-disabled="true"] {
     background: var(--wash);
@@ -492,7 +574,7 @@
   }
   @media (hover: hover) {
     .slab:not([aria-disabled="true"]):hover {
-      background: color-mix(in srgb, var(--accent), var(--on) 6%);
+      background-image: linear-gradient(rgb(10 10 11 / 0.06) 0 0);
     }
     .word:not([aria-disabled="true"], .word-icon):hover {
       text-decoration-color: currentColor;
@@ -562,9 +644,11 @@
   .field:focus-visible {
     outline-offset: -1px;
   }
+  /* The outline is seen where forced colours take the shadow away. */
   .field-line:focus-visible {
-    outline: none;
-    box-shadow: 0 1px var(--ink);
+    outline: 3px solid transparent;
+    outline-offset: -3px;
+    box-shadow: 0 2px var(--ink);
   }
   .field[aria-invalid="true"] {
     border-color: var(--error);
@@ -595,11 +679,6 @@
     height: 0.6875rem;
     background: var(--ground);
     clip-path: polygon(14% 44%, 0 60%, 38% 100%, 100% 18%, 85% 0, 37% 66%);
-  }
-  .check[type="radio"]:checked::before {
-    width: 0.5rem;
-    height: 0.5rem;
-    clip-path: none;
   }
   .switch {
     appearance: none;
@@ -661,7 +740,8 @@
   .sheet {
     margin: auto auto 0;
     max-height: calc(100dvh - 24px - env(safe-area-inset-top));
-    border-width: 1px 0 0;
+    /* Also as a child of a list with lines between its rows. */
+    border-width: 1px 0 0 !important;
     border-radius: 0;
     animation: sheet-in 240ms var(--ease-sheet);
   }
@@ -679,7 +759,7 @@
     .sheet {
       margin: auto;
       max-height: calc(100dvh - 4rem);
-      border-width: 1px;
+      border-width: 1px !important;
       border-radius: 4px;
       animation-name: dialog-in;
     }
@@ -734,15 +814,18 @@
       & > :first-child {
         padding-left: var(--m);
       }
-      /* The face, then the name, which must not make the tile wider. */
+      /* The face, free in the colour of its person, then the name, which must not make the tile wider. */
       & > li > :first-child {
-        margin-left: -0.25rem;
+        width: auto !important;
+        height: 2rem !important;
+        justify-items: start;
+        font-size: 1.5rem !important;
       }
       & > li > :nth-child(2) {
         flex: none;
         width: 0;
         min-width: 100%;
-        margin-top: 0.5rem;
+        margin-top: 0.25rem;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -851,31 +934,38 @@
 
 @media (forced-colors: active) {
   /* The browser's own box and tick: colours are all that tells ours apart. */
-  .check,
+  input.check,
   .switch {
     appearance: auto;
     border: revert;
     background: none;
   }
-  .check::before,
+  input.check::before,
   .switch::before {
     content: none !important;
   }
-  .slab,
-  .plus,
-  .icon-button,
-  .bar {
-    border: 1px solid ButtonBorder;
+  /* The picture of a tick has nothing of the browser. */
+  span.check {
+    border-color: CanvasText;
   }
-  /* Colours go away, so full and hollow bars are what is left to tell two series apart. */
-  .bar:not(.bg-ground) {
+  .bar,
+  span.check[data-on]::before {
     forced-color-adjust: none;
     background: CanvasText;
   }
-  [aria-current],
-  [aria-pressed="true"],
-  :has(> :checked) {
+  .slab,
+  .plus,
+  .edged,
+  .icon-button {
+    border: 1px solid ButtonBorder;
+  }
+  /* What is chosen; the focus has a ring of its own. Selects and visible ticks show it themselves. */
+  :is([aria-current], [aria-pressed="true"], :has(> .sr-only:checked)):not(
+    :focus-visible,
+    :has(:focus-visible)
+  ) {
     outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
   .keep-colors,
   img {

@@ -7,7 +7,7 @@ const LOOKS = {
   // The target is wider than a short word, but does not move the next one away.
   words: [
     "flex flex-wrap gap-x-6",
-    "word relative min-w-0 cursor-pointer before:absolute before:inset-y-0 before:-inset-x-3",
+    "word -mx-2.25 min-w-0 cursor-pointer px-2.25",
   ],
 };
 

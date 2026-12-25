@@ -13,12 +13,9 @@ import { messages } from "../../features/editor/messages";
 import { useReceipt } from "../../features/editor/PasteReceipt";
 import { PayerRows } from "../../features/editor/PayerRows";
 import { SplitRows } from "../../features/editor/SplitRows";
-import {
-  statusId,
-  useSpoken,
-  useStatus,
-} from "../../features/editor/SplitStatus";
+import { statusId, useStatus } from "../../features/editor/SplitStatus";
 import { type DraftApi, focusField } from "../../features/editor/useEntryDraft";
+import { useSpoken } from "../../features/editor/useSpoken";
 import { useFormat, useT } from "../../hooks/i18n";
 import { announce } from "../../lib/announce";
 import type { Group } from "../../lib/client";
@@ -46,7 +43,7 @@ function StatusSlab({
   const { separator } = useFormat();
   const { draft, resolved } = api;
   const receipt = useReceipt(api);
-  const { text, tone, isOpen } = useStatus(group, api, of);
+  const { text, tone, isOpen, isSentence } = useStatus(group, api, of);
   const isSplit = of === "split";
   const isPasting = isSplit && receipt.isOpen;
   // It could be saved, but it is hardly what somebody wants, so it takes more words.
@@ -89,6 +86,10 @@ function StatusSlab({
       >
         {isPasting ? (
           t("pasteAdd")
+        ) : isSentence ? (
+          <span id={statusId(of)} className="block text-body font-medium">
+            {text}
+          </span>
         ) : (
           <span className="flex items-center justify-between gap-4">
             {c("done")}

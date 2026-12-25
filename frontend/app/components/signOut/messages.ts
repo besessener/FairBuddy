@@ -5,6 +5,8 @@ export const messages = defineMessages(
     signOut: "Sign out?",
     signOutEverywhere: "Sign out everywhere?",
     signOutBody: "Your groups stay in your account.",
+    signOutEverywhereBody:
+      "Other devices follow within 30 minutes. Your groups stay in your account.",
     signOutUnsent: {
       one: "{count} change has not been sent yet and would be lost. Connect to the internet first to keep it.",
       other:
@@ -21,6 +23,8 @@ export const messages = defineMessages(
     signOut: "Abmelden?",
     signOutEverywhere: "Überall abmelden?",
     signOutBody: "Deine Gruppen bleiben in deinem Konto.",
+    signOutEverywhereBody:
+      "Andere Geräte folgen innerhalb von 30 Minuten. Deine Gruppen bleiben in deinem Konto.",
     signOutUnsent: {
       one: "{count} Änderung ist noch nicht gesendet und ginge verloren. Geh erst online, um sie zu behalten.",
       other:

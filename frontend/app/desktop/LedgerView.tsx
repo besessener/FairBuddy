@@ -20,13 +20,8 @@ import type { Entry, Group } from "../lib/client";
 import { getSaved, markSaved, subscribeSaved } from "../lib/forms/saved";
 import type { Language } from "../lib/i18n/core";
 import { categories, common } from "../lib/i18n/messages";
-import {
-  filterEntries,
-  type Filters,
-  type Sort,
-  sortEntries,
-  totals,
-} from "../lib/ledger";
+import { filterEntries, sortEntries, totals } from "../lib/find";
+import type { Filters, Sort } from "../lib/ledger";
 import { moveOverlay, openOverlay } from "../lib/navigate";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { focusedRow, stayHere, stepRow } from "./focus";
@@ -56,7 +51,7 @@ const FailedItems = onDemand(() =>
 /** As high as so many payments that wait for me, or the list would jump under the pointer. */
 function Waiting({ count }: { count: number }) {
   return Array.from({ length: count }, (_, at) => (
-    <div key={at} className="h-20 @min-[40rem]/main:h-13" />
+    <div key={at} className="h-22 @min-[34rem]/main:h-15" />
   ));
 }
 const PendingPayments = onDemand(

@@ -36,7 +36,7 @@ export function Profile() {
         }
         title={
           profile ? (
-            <span className="text-title">{profile.name}</span>
+            <span className="text-head">{profile.name}</span>
           ) : (
             t("nameless")
           )

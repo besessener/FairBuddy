@@ -46,7 +46,7 @@ export function SignOutDialog({
           ? t("signOutUnsent", { count: unsent })
           : queue.length > 0
             ? t("signOutFailed", { count: queue.length })
-            : t("signOutBody")
+            : t(everywhere ? "signOutEverywhereBody" : "signOutBody")
       }
       confirm={t("signOutNow")}
       harmless={queue.length === 0}

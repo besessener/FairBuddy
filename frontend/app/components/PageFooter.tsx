@@ -19,11 +19,6 @@ export function PageFooter({ privacy = true }: { privacy?: boolean }) {
   const { theme } = usePrefs();
   return (
     <footer className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-1 border-t py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-meta">
-      {privacy && (
-        <a href={privacyUrl()} className="word">
-          <Words en="Privacy" de="Datenschutz" />
-        </a>
-      )}
       <ChoiceGroup
         legend={<Words en="Language" de="Sprache" />}
         hideLegend
@@ -46,6 +41,11 @@ export function PageFooter({ privacy = true }: { privacy?: boolean }) {
           label,
         }))}
       />
+      {privacy && (
+        <a href={privacyUrl()} className="word">
+          <Words en="Privacy" de="Datenschutz" />
+        </a>
+      )}
     </footer>
   );
 }

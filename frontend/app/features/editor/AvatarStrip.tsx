@@ -34,7 +34,7 @@ export function AvatarStrip({
     <div
       role="group"
       aria-label={t("takesPart")}
-      className="run-off mt-1.5 px-0 md:mx-0"
+      className="run-off mt-0.5 px-0 tall:mt-1.5 md:mx-0"
     >
       {people.map((member) => {
         const isIn = inIt.includes(member.id);
@@ -46,10 +46,10 @@ export function AvatarStrip({
             type="button"
             aria-pressed={canToggle ? isIn : undefined}
             onClick={() => (canToggle ? api.toggle(member.id) : onOpenSplit())}
-            className={`flex flex-col items-center px-1 py-1 -outline-offset-3 ${people.length > 4 ? "basis-[22%]" : "basis-1/4"}`}
+            className={`flex flex-col items-center px-1 py-0.5 -outline-offset-3 ${people.length > 4 ? "basis-[22%]" : "basis-1/4"}`}
           >
             <span
-              className={isIn ? undefined : "opacity-35 [filter:grayscale(1)]"}
+              className={`[@media(height<40rem)]:*:size-9 ${isIn ? "" : "opacity-35 [filter:grayscale(1)]"}`}
             >
               <Avatar {...member} size={44} />
             </span>

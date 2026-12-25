@@ -54,19 +54,26 @@ function Shared({
 }) {
   const t = useT(messages);
   const { group, amount } = place;
+  const canSettle = amount !== 0 && !isNext;
+  const balance = <BalanceText amount={amount} currency={group.currency} />;
   return (
     <li className="flex flex-wrap items-center gap-x-3 py-2.5">
       <AppLink
         href={groupUrl({ g: group.id })}
-        className="flex min-h-12 min-w-0 flex-[1_1_10rem] items-center gap-3"
+        className="flex min-h-12 min-w-0 flex-[1_1_10rem] flex-wrap items-center gap-x-3"
       >
         <GroupMark group={group} />
-        <span className="min-w-0">
+        <span className="min-w-0 flex-[1_1_7rem]">
           <span className="block font-medium wrap-anywhere">{group.name}</span>
-          <BalanceText amount={amount} currency={group.currency} />
+          {canSettle && balance}
         </span>
+        {!canSettle && (
+          <span className="ml-auto text-right *:flex *:flex-col-reverse *:items-end">
+            {balance}
+          </span>
+        )}
       </AppLink>
-      {amount !== 0 && !isNext && (
+      {canSettle && (
         <AppLink
           href={settleUrl(place)}
           aria-label={t("settleIn", { group: group.name })}

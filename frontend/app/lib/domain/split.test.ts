@@ -64,6 +64,17 @@ test("weights of an itemised bill count units and shared items exactly", () => {
   expect(splitWeights(split)).toEqual({ A: 6300n, B: 12600n, C: 2100n });
 });
 
+test("an item that nobody shares yet weighs nothing", () => {
+  const price = 1000;
+  expect(
+    splitWeights({
+      mode: "items",
+      members: [],
+      items: [{ name: "Soup", price, units: {} }],
+    }),
+  ).toEqual({});
+});
+
 describe("extraUnits", () => {
   test("names who got the odd cents", () => {
     const split: Split = { mode: "equal", members: ["C", "A", "B"] };

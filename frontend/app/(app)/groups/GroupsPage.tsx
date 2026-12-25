@@ -2,10 +2,16 @@
 
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { use, useEffect, useEffectEvent } from "react";
+import { use, useEffect, useEffectEvent, useState } from "react";
 import { browser } from "react-dom";
 
-import { useActions, useAppState, useHome } from "../../hooks/data";
+import { EditorBones } from "../../components/SkeletonRows";
+import {
+  useActions,
+  useAppState,
+  useHome,
+  useTrialGroups,
+} from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useGo, useLayout, useTitle } from "../../hooks/screen";
 import type { GroupId } from "../../lib/client";
@@ -24,6 +30,14 @@ const MoveTrialDialog = dynamic(
     ),
   { ssr: false },
 );
+
+/** Hardly anybody has groups of the trial. It stays to the end, also when they have all been moved. */
+function MoveTrial() {
+  const isNeeded = useTrialGroups().length > 0;
+  const [isThere, setIsThere] = useState(isNeeded);
+  if (isNeeded && !isThere) setIsThere(true);
+  return isThere && <MoveTrialDialog />;
+}
 
 /** `?new=1`, from the tab bar or the icon of the app: on to the editor, or to the first group. */
 function useNewEntry(): boolean {
@@ -55,20 +69,26 @@ export function GroupsPage() {
   const leaving = useNewEntry();
   useTitle(t("home"));
 
+  if (layout === "mobile" && leaving)
+    return (
+      <Column>
+        <EditorBones />
+      </Column>
+    );
   if (!layout || leaving) return <GroupsSkeleton />;
   if (layout === "desktop") {
     const { GroupsDesk } = getDesktop();
     return (
       <>
         <GroupsDesk />
-        <MoveTrialDialog />
+        <MoveTrial />
       </>
     );
   }
   return (
     <Column>
       <HomeScreen />
-      <MoveTrialDialog />
+      <MoveTrial />
     </Column>
   );
 }

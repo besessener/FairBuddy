@@ -113,7 +113,7 @@ export function useReminder({ group, member, amount, onClose }: Props): {
     title: person ? t("reminder", { name: person.name }) : t("summary"),
     fields: (
       <>
-        <div className="space-y-5">
+        <div className="stack-5">
           {person && (
             <ChoiceGroup
               legend={t("tone")}
@@ -170,7 +170,7 @@ export function ReminderDialog(props: Props) {
   const { title, fields, send } = useReminder(props);
   return (
     <Dialog title={title} onClose={props.onClose} footer={send}>
-      <div className="space-y-5">{fields}</div>
+      <div className="stack-5">{fields}</div>
     </Dialog>
   );
 }

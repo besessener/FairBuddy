@@ -30,7 +30,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     <ConfirmDialog
       title={t("deleteTitle")}
       body={
-        <div className="space-y-3">
+        <div className="stack-3">
           <p>{t("deleteBody")}</p>
           <p>{t("deleteUnsettled")}</p>
           <Button icon="download" busy={isSaving} onClick={save}>

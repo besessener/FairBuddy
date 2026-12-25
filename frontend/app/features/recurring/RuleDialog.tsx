@@ -85,7 +85,7 @@ export function RuleDialog({
         </Slab>
       }
     >
-      <form id={form} noValidate onSubmit={submit} className="space-y-5">
+      <form id={form} noValidate onSubmit={submit} className="stack-5">
         {isOrphan && (
           <SelectField
             label={t("payer")}

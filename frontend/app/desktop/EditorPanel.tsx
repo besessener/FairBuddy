@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "../components/Button";
+import { Icon } from "../components/Icon";
 import { Slab } from "../components/Slab";
 import { Value } from "../components/Value";
 import { Dialog } from "../components/Dialog";
@@ -137,19 +138,46 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
   return (
     <>
       <div className="pointer-fine:[&_.word]:min-h-8">
-        <TextField
-          label={title}
-          hideLabel
-          placeholder={title}
-          look="line"
-          name="title"
-          data-field="title"
-          autoComplete="off"
-          maxLength={LIMITS.title}
-          value={draft.title}
-          error={errorOf("title")}
-          onChange={(title) => api.set({ title })}
-        />
+        <div className="group/title flex items-start *:last:flex-1">
+          <label className="focus-box relative flex h-12 flex-none items-center gap-1 border-b-2 border-ink pr-3 has-focus-visible:-outline-offset-3 group-has-[input:focus-visible]/title:[box-shadow:0_2px_var(--ink)]">
+            <span
+              aria-hidden="true"
+              className="w-7 text-center text-[1.375rem] leading-none"
+            >
+              {CATEGORY_EMOJI[draft.category]}
+            </span>
+            <Icon name="down" size={16} />
+            <select
+              name="category"
+              aria-label={d("category")}
+              title={`${d("category")}: ${category(draft.category)}`}
+              value={draft.category}
+              onChange={(event) =>
+                api.set({ category: event.target.value as Category })
+              }
+              className="absolute inset-0 size-full opacity-0"
+            >
+              {CATEGORIES.map((id) => (
+                <option key={id} value={id}>
+                  {CATEGORY_EMOJI[id]} {category(id)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <TextField
+            label={title}
+            hideLabel
+            placeholder={title}
+            look="line"
+            name="title"
+            data-field="title"
+            autoComplete="off"
+            maxLength={LIMITS.title}
+            value={draft.title}
+            error={errorOf("title")}
+            onChange={(title) => api.set({ title })}
+          />
+        </div>
         <Suggestions group={group} api={api} />
       </div>
       <div className="values grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 gap-y-3">
@@ -178,19 +206,6 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
             { value: SEVERAL, label: t("several") },
           ]}
         />
-        <div className="col-span-2">
-          {" "}
-          <SelectField
-            label={d("category")}
-            name="category"
-            value={draft.category}
-            onChange={(value) => api.set({ category: value as Category })}
-            options={CATEGORIES.map((id) => ({
-              value: id,
-              label: `${CATEGORY_EMOJI[id]} ${category(id)}`,
-            }))}
-          />
-        </div>{" "}
       </div>
 
       {payers.by === "many" && (
@@ -350,7 +365,7 @@ function Editor({
           event.preventDefault();
           save(false);
         }}
-        className="space-y-4 [&_.tabs-small]:gap-3 [&_.tabs-small_.tab]:text-[0.9375rem]"
+        className="stack-4 [&_.tabs-small]:gap-3 [&_.tabs-small_.tab]:text-[0.9375rem]"
       >
         <DraftOffer group={group} api={api} />
         {showsPicture && <DraftPicture group={group} api={api} />}
@@ -358,7 +373,7 @@ function Editor({
         <WhatAndWho group={group} api={api} />
         <section
           aria-label={t("split")}
-          className="pointer-fine:[&_.min-h-14]:min-h-11"
+          className="relative pointer-fine:[&_.min-h-14]:min-h-11"
         >
           <h3 className="text-meta text-muted">{t("split")}</h3>
           <SplitRows group={group} api={api} />

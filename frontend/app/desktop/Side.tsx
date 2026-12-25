@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { type ReactNode, useState } from "react";
 
 import { AppLink } from "../components/AppLink";
+import { Avatar } from "../components/Avatar";
 import { BalanceLine } from "../components/BalanceLine";
 import { Boundary } from "../components/Boundary";
 import { GroupBalance } from "../components/GroupBalance";
@@ -53,18 +54,28 @@ interface Props {
 
 function Turn({ group, entries, url }: Props) {
   const t = useT(messages);
-  const c = useT(common);
   const next = whoseTurn(group, entries);
   const member = group.members.find(({ id }) => id === next);
   if (!member) return null;
+  const isMe = member.id === group.me;
   return (
     <AppLink
       href={groupUrl({ ...withoutOverlay(url), new: true, payer: member.id })}
       overlay={url.e || url.new ? "replace" : "push"}
-      className="word word-icon"
+      className="flex min-h-13 items-center gap-3 border-y py-1.5 hover:bg-wash focus-visible:-outline-offset-3"
     >
-      <Icon name="repeat" size={16} />
-      {t("turn", { name: member.id === group.me ? c("you") : member.name })}
+      <Avatar {...member} size={28} />
+      <span className="min-w-0 flex-1">
+        <span className="block wrap-anywhere">
+          {isMe ? t("turnYou") : t("turn", { name: member.name })}
+        </span>
+        <span className="block text-meta text-muted">
+          {t(isMe ? "turnHintYou" : "turnHint")}
+        </span>
+      </span>
+      <span className="text-muted">
+        <Icon name="forward" size={16} />
+      </span>
     </AppLink>
   );
 }
@@ -78,16 +89,16 @@ function Balances({
   const s = useT(shared);
   const payments = transfers(balancesOf(group));
   return (
-    <div className="space-y-6">
+    <div className="stack-8">
       <BalanceLine group={group} onSelect={onSelect} />
       {payments.length > 0 && (
         <div>
-          <h3 className="text-head">{s("whoPays")}</h3>
+          <h3 className="mb-3 text-head">{s("whoPays")}</h3>
           <TransferList group={group} transfers={payments} limit={5} />
         </div>
       )}
       {group.members.length > 1 && (
-        <div className="grid justify-items-start">
+        <div>
           <Turn {...props} />
           <AppLink
             href={groupUrl({
@@ -135,7 +146,13 @@ export function BalancesPanel(props: Props) {
       title={t("balances")}
       focusKey={audit ?? undefined}
       lead={
-        <GroupBalance group={group} url={withoutOverlay(props.url)} max={4.6} />
+        <GroupBalance
+          group={group}
+          url={withoutOverlay(props.url)}
+          max={4.6}
+          // Next to the editor, whose "Save" is what to do now.
+          quiet={Boolean(props.url.new || props.url.edit)}
+        />
       }
     >
       <Balances {...props} onSelect={setAudit} />
@@ -149,7 +166,7 @@ function Idle(props: Props) {
   if (!wide) return <BalancesPanel {...props} />;
   return (
     <Panel title={t("latest")}>
-      <ActivityFeed groupId={props.group.id} limit={10} />
+      <ActivityFeed groupId={props.group.id} limit={10} heading="h3" />
     </Panel>
   );
 }

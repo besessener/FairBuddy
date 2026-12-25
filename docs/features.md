@@ -25,6 +25,7 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 
 ### Settling up
 
+- **What you owe and what you get back** stand on the start page, each by itself.
 - **Fewest payments**: "Why these payments?" shows how a suggestion comes about, and every person has a page with everything that makes up their balance.
 - **Pay** with a PayPal link or QR code, a bank QR code (SEPA, euros), copied bank details, or cash; all of it or a part.
 - The receiver confirms a payment or says "not received". It counts from the moment it is recorded.

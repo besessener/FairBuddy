@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { CURRENCIES } from "../../lib/domain/currencies";
+import { CURRENCIES } from "../../lib/domain/currencyList";
 import { currencyOptions, likelyCurrencies } from "./currencies";
 
 it("starts with my own currency and those of my groups", () => {

@@ -1,7 +1,6 @@
 "use client";
 
-import { Crash } from "./components/Crash";
-import { RootEffects } from "./components/RootEffects";
+import { Crash, RootEffects } from "./components/RootEffects";
 import { fonts } from "./fonts";
 import "./globals.css";
 

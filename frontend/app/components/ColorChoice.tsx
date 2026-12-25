@@ -8,7 +8,7 @@ import { colors } from "../lib/i18n/messages";
 import { Icon } from "./Icon";
 import { FACES } from "./tiles";
 
-/** Squares of colour; the check and not the colour says which one is chosen. */
+/** Areas of colour; the check and not the colour says which one is chosen. */
 export function ColorChoice<C extends Color>({
   legend,
   value,
@@ -29,14 +29,14 @@ export function ColorChoice<C extends Color>({
     <fieldset className="min-w-0">
       <legend className="mb-1.5 text-meta font-medium">{legend}</legend>
       <div
-        className={`grid justify-start gap-2 ${options.length > 6 ? "grid-cols-[repeat(4,minmax(0,2.75rem))] sm:grid-cols-[repeat(8,2.75rem)]" : "grid-cols-[repeat(6,minmax(0,2.75rem))]"}`}
+        className={`grid gap-1 min-[22.5rem]:gap-2 ${options.length > 6 ? "grid-cols-4 md:grid-cols-8" : "grid-cols-6 md:grid-cols-[repeat(6,2.75rem)]"}`}
       >
         {options.map((option) => (
           <label
             key={option}
             title={(nameOf ?? t)(option)}
             data-accent={nameOf && option}
-            className={`keep-colors focus-box grid aspect-square cursor-pointer place-items-center rounded text-on ${nameOf ? "bg-accent" : `bg-face ${FACES[option]}`}`}
+            className={`keep-colors focus-box grid h-11 cursor-pointer place-items-center rounded text-on ${nameOf ? "bg-accent" : `bg-face ${FACES[option]}`}`}
           >
             <input
               type="radio"

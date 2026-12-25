@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 import { exported, OUT } from "./files.mjs";
-import { precached, scriptsOf } from "./precache.mjs";
+import { importsOf, precached, scriptsOf } from "./precache.mjs";
 
 const SCRIPTS = {
   "index.html": 155,
@@ -19,11 +19,12 @@ const HTML = 12;
 const CSS = 14;
 const FONTS = 36;
 const PRECACHE = 550;
-/** Loaded at 64rem and wider; recognised by the test id of its table. */
-const DESKTOP = { marker: "ledger-root", limit: 25 };
-/** The largest of the other lazy chunks is the editor. */
-const EDITOR = 15;
-const LAZY = 10;
+/** All files that a page loads on top at 64rem and wider; recognised by the test id of the table. */
+const DESKTOP = { marker: "ledger-root", limit: 45 };
+/** These fetch the data layer with it, once somebody has signed in. */
+const BEFORE_APP = { pages: ["login/index.html", "join/index.html"], more: 25 };
+/** Every other file that is loaded later. Smaller files would mean more requests, see `turbopackChunking`. */
+const LAZY = 18;
 
 const read = (file) => readFileSync(OUT + file);
 /** Fonts and pictures are compressed already. */
@@ -49,6 +50,7 @@ const LEGACY = /_next\/[^"]+/.exec(
   /<script[^>]*\snomodule[^>]*>/i.exec(read("index.html").toString())[0],
 )[0];
 const first = new Set();
+const desktop = new Set();
 for (const page of files.filter((file) =>
   /^(404|(.+\/)?index)\.html$/.test(file),
 )) {
@@ -56,25 +58,30 @@ for (const page of files.filter((file) =>
   const scripts = scriptsOf(page);
   scripts.forEach((file) => first.add(file));
   check(`JS ${page}`, sum(scripts), SCRIPTS[page] ?? OTHER_SCRIPTS);
+  const added = scripts
+    .flatMap(importsOf)
+    .find((files) => files.some((file) => read(file).includes(DESKTOP.marker)))
+    ?.filter((file) => !scripts.includes(file));
+  if (added) {
+    added.forEach((file) => desktop.add(file));
+    const more = BEFORE_APP.pages.includes(page) ? BEFORE_APP.more : 0;
+    check(`Desktop ${page}`, sum(added), DESKTOP.limit + more);
+  }
   check(`HTML ${page}`, size(page), HTML);
   check(`Fonts ${page}`, sum(fontsOf(read(page).toString())), FONTS);
 }
 
-const chunks = files.filter(
-  (file) =>
-    /^_next\/static\/chunks\/.+\.js$/.test(file) &&
-    !first.has(file) &&
-    file !== LEGACY,
-);
-const [desktop, lazy] = [true, false].map((wanted) =>
-  chunks
-    .filter((file) => read(file).includes(DESKTOP.marker) === wanted)
-    .toSorted((a, b) => size(b) - size(a)),
-);
-check("Desktop chunk", sum(desktop), DESKTOP.limit);
-lazy.forEach((file, rank) =>
-  check(`Lazy ${file}`, size(file), rank === 0 ? EDITOR : LAZY),
-);
+if (desktop.size === 0) throw new Error("No page loads the desktop part");
+files
+  .filter(
+    (file) =>
+      /^_next\/static\/chunks\/.+\.js$/.test(file) &&
+      !first.has(file) &&
+      !desktop.has(file) &&
+      file !== LEGACY,
+  )
+  .toSorted((a, b) => size(b) - size(a))
+  .forEach((file) => check(`Lazy ${file}`, size(file), LAZY));
 check("CSS", sum(files.filter((file) => file.endsWith(".css"))), CSS);
 check("Precache", sum(precached()), PRECACHE);
 

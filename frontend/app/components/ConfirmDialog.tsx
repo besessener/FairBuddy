@@ -50,23 +50,27 @@ export function ConfirmDialog({
       footer={
         <Foot
           words={
-            <>
-              <Button data-focus-first onClick={onClose}>
-                {t("cancel")}
-              </Button>
-              {!harmless && (
+            !harmless && (
+              <>
+                <Button data-focus-first onClick={onClose}>
+                  {t("cancel")}
+                </Button>
                 <Button variant="danger" className="font-bold" {...yes}>
                   {confirm}
                 </Button>
-              )}
-            </>
+              </>
+            )
           }
         >
-          {harmless && <Slab {...yes}>{confirm}</Slab>}
+          {harmless && (
+            <Slab data-focus-first {...yes}>
+              {confirm}
+            </Slab>
+          )}
         </Foot>
       }
     >
-      <div className="space-y-3">
+      <div className="stack-3">
         <div>{body}</div>
         {acknowledge && (
           <CheckRow label={acknowledge} checked={ticked} onChange={setTicked} />
