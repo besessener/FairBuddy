@@ -59,7 +59,12 @@ for (const [what, answers] of [
     viewport,
     watch,
   }) => {
-    watch.allow(/status of (503|429)/, /ERR_CONNECTION_RESET/);
+    watch.allow(
+      /status of (503|429)/,
+      // A lost answer, in the words of Chromium and Firefox.
+      /ERR_CONNECTION_RESET/,
+      /CORS request did not succeed/,
+    );
     const { app, ada, id } = await openGroup(device, viewport);
     await answerWith(app, ...answers);
 

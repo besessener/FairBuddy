@@ -128,9 +128,9 @@ test("a dialog keeps the focus and gives it back", async ({ app, page }) => {
   await expect(app.dialog).toBeVisible();
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press("Tab");
-    // Between the last and the first control the browser itself has it.
+    // Between the last and the first control the browser itself has it, or in Firefox the dialog as a whole.
     await expect(
-      app.dialog.locator(":focus").or(page.locator("body:focus")),
+      app.dialog.locator(":focus").or(page.locator("body:focus, dialog:focus")),
     ).toHaveCount((await page.locator("*:focus").count()) ? 1 : 0);
   }
   await page.keyboard.press("Escape");

@@ -66,13 +66,18 @@ for (const [name, path] of Object.entries({
   "recording a payment": demo({ settle: true }),
 })) {
   test(`${name} fits on a phone, so there is nothing to scroll`, async ({
+    browserName,
     device,
   }) => {
     const { page } = await device({ viewport: PHONE });
-    const cdp = await page.context().newCDPSession(page);
+    // The places for the camera and the line at the bottom can only be tried in Chromium.
+    const cdp =
+      browserName === "chromium"
+        ? await page.context().newCDPSession(page)
+        : null;
     for (const { width, height, top, bottom } of PHONES) {
       await page.setViewportSize({ width, height });
-      await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+      await cdp?.send("Emulation.setSafeAreaInsetsOverride", {
         insets: { top, bottom, left: 0, right: 0 },
       });
       await page.goto(path);

@@ -34,6 +34,8 @@ jobs:
       rules:
         - id: 6 # Path traversal: at medium it reports every text field that accepts the last word of the path.
           threshold: High
+        - id: 10106 # No HTTPS: it means the local API. The real ones answer to nothing else.
+          threshold: "Off"
         - id: 40026 # Script injection into a page: needs a browser and a page, the API has none.
           threshold: "Off"
   - type: passiveScan-wait
