@@ -1,5 +1,6 @@
 import type { App } from "./support/app";
 import { groupPath, money } from "./support/demo";
+import { signInWithPassword } from "./support/passkeys";
 import {
   CODE,
   joinGroup,
@@ -26,12 +27,6 @@ async function signUp(app: App, email: string, stay = true): Promise<void> {
   await page.getByLabel("Code from the email").fill(CODE);
 }
 
-async function signIn(app: App, email: string, password: string) {
-  await app.page.getByLabel("Email").fill(email);
-  await app.page.getByLabel("Password", { exact: true }).fill(password);
-  await app.press("Sign in", app.page.getByRole("main")).click();
-}
-
 test("an account can be made, left, and found again with a new password", async ({
   app,
   page,
@@ -53,7 +48,7 @@ test("an account can be made, left, and found again with a new password", async 
   await expect(page).not.toHaveURL(/settings/);
 
   await app.open("login/");
-  await signIn(app, email, "not the right password");
+  await signInWithPassword(app, email, "not the right password");
   await expect(page.getByRole("alert").first()).toBeVisible();
   await app.press("Forgot password?").click();
   await page.getByLabel("Email").fill(email);
@@ -225,7 +220,7 @@ test("a deleted account leaves its name, and the others go on", async ({
   await leaving.press("Delete account", leaving.dialog).click();
   await expect(leaving.page).not.toHaveURL(/settings/);
   await leaving.open("login/");
-  await signIn(leaving, ben.email, PASSWORD);
+  await signInWithPassword(leaving, ben.email, PASSWORD);
   await expect(leaving.page.getByRole("alert").first()).toBeVisible();
   await expect(leaving.page).toHaveURL(/login/);
 
@@ -329,7 +324,7 @@ test.describe("somebody who started without an account", () => {
     // It is really in the account: another device has it too.
     const other = await device({ viewport: PHONE });
     await other.open("login/");
-    await signIn(other, email, PASSWORD);
+    await signInWithPassword(other, email, PASSWORD);
     await other.goToGroup("Oslo");
     await expect(other.entry("Ferry")).toContainText(money(3000, "USD"));
   });

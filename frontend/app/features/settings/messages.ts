@@ -81,6 +81,11 @@ export const messages = defineMessages(
 
     email: "Email",
     password: "Password",
+    passkeys: "Passkeys",
+    passkeyCount: { one: "{count} passkey", other: "{count} passkeys" },
+    passkeysHint: "Face, finger or device code",
+    noPasskeys:
+      "None yet. With one you sign in by face, finger or device code.",
     signOut: "Sign out",
     everywhere: "Sign out everywhere",
     everywhereHint: "Other devices follow within 30 minutes.",
@@ -180,6 +185,11 @@ export const messages = defineMessages(
 
     email: "E-Mail",
     password: "Passwort",
+    passkeys: "Passkeys",
+    passkeyCount: { one: "{count} Passkey", other: "{count} Passkeys" },
+    passkeysHint: "Gesicht, Finger oder Gerätecode",
+    noPasskeys:
+      "Noch keine. Damit meldest du dich mit Gesicht, Finger oder Gerätecode an.",
     signOut: "Abmelden",
     everywhere: "Überall abmelden",
     everywhereHint: "Andere Geräte folgen innerhalb von 30 Minuten.",

@@ -6,7 +6,25 @@ export interface Tokens {
   expiresInMs: number;
 }
 
+/** What Cognito wants to have signed, and the sign-in it belongs to. Works once. */
+export interface PasskeyChallenge {
+  session: string;
+  options: PublicKeyCredentialRequestOptionsJSON;
+}
+
+export interface Passkey {
+  id: string;
+  /** Such as "iCloud Keychain". Cognito finds it out. */
+  name: string;
+  /** In milliseconds. */
+  addedAt: number;
+  /** The host name it belongs to. */
+  rpId: string;
+}
+
 const TIMEOUT_MS = 10_000;
+/** The most that Cognito keeps for one person, and gives at once. */
+export const MAX_PASSKEYS = 20;
 
 const CODES: Record<string, AuthErrorCode> = {
   TooManyFailedAttemptsException: "locked",
@@ -19,11 +37,19 @@ const CODES: Record<string, AuthErrorCode> = {
   LimitExceededException: "tooMany",
   TooManyRequestsException: "tooMany",
   CodeDeliveryFailureException: "mailFailed",
+  WebAuthnChallengeNotFoundException: "passkeyExpired",
+  WebAuthnCredentialNotSupportedException: "passkeyUnsupported",
+  WebAuthnClientMismatchException: "passkeyOff",
+  WebAuthnConfigurationMissingException: "passkeyOff",
+  WebAuthnNotEnabledException: "passkeyOff",
+  WebAuthnOriginNotAllowedException: "passkeyOff",
+  WebAuthnRelyingPartyMismatchException: "passkeyOff",
 };
 /** Cognito uses one name for everything that is not allowed. */
 const NOT_AUTHORIZED: Record<string, AuthErrorCode> = {
   InitiateAuth: "credentials",
   ChangePassword: "currentPassword",
+  RespondToAuthChallenge: "passkeyRefused",
 };
 const SESSION_OVER = [
   "NotAuthorizedException",
@@ -42,6 +68,9 @@ function codeOf(
       : (CODES[type] ?? "unknown");
   }
   if (type === "UserNotFoundException") return "credentials";
+  if (type === "LimitExceededException" && operation.endsWith("Registration")) {
+    return "passkeyLimit";
+  }
   // The mails of the whole site are used up for today; the same type also means too many tries of one person.
   if (type === "LimitExceededException" && /email limit/i.test(message)) {
     return "mailFailed";
@@ -96,7 +125,7 @@ export function createCognito(
       };
     };
     const result = answer.AuthenticationResult;
-    if (!result) throw new AuthError("unknown"); // a challenge we never ask for
+    if (!result) throw new AuthError("unknown"); // one more challenge, which we never ask for
     return {
       accessToken: result.AccessToken,
       refreshToken: result.RefreshToken,
@@ -110,6 +139,39 @@ export function createCognito(
         AuthFlow: "USER_PASSWORD_AUTH",
         ClientId: clientId,
         AuthParameters: { USERNAME: email, PASSWORD: password },
+      }),
+    /** Null: this address has no passkey. For one without an account Cognito makes up a challenge. */
+    async askPasskey(email: string): Promise<PasskeyChallenge | null> {
+      const answer = (await call("InitiateAuth", {
+        AuthFlow: "USER_AUTH",
+        ClientId: clientId,
+        AuthParameters: { USERNAME: email, PREFERRED_CHALLENGE: "WEB_AUTHN" },
+      })) as {
+        ChallengeName: string;
+        ChallengeParameters: { CREDENTIAL_REQUEST_OPTIONS: string };
+        Session: string;
+      };
+      if (answer.ChallengeName !== "WEB_AUTHN") return null;
+      return {
+        session: answer.Session,
+        options: JSON.parse(
+          answer.ChallengeParameters.CREDENTIAL_REQUEST_OPTIONS,
+        ) as PublicKeyCredentialRequestOptionsJSON,
+      };
+    },
+    answerPasskey: (
+      email: string,
+      session: string,
+      credential: PublicKeyCredentialJSON,
+    ) =>
+      tokens("RespondToAuthChallenge", {
+        ChallengeName: "WEB_AUTHN",
+        ClientId: clientId,
+        Session: session,
+        ChallengeResponses: {
+          USERNAME: email,
+          CREDENTIAL: JSON.stringify(credential),
+        },
       }),
     refresh: (refreshToken: string) =>
       tokens("GetTokensFromRefreshToken", {
@@ -166,6 +228,48 @@ export function createCognito(
         AccessToken: accessToken,
         AttributeName: "email",
         Code: code,
+      }),
+    async startPasskey(
+      accessToken: string,
+    ): Promise<PublicKeyCredentialCreationOptionsJSON> {
+      const answer = await call("StartWebAuthnRegistration", {
+        AccessToken: accessToken,
+      });
+      return (
+        answer as {
+          CredentialCreationOptions: PublicKeyCredentialCreationOptionsJSON;
+        }
+      ).CredentialCreationOptions;
+    },
+    addPasskey: (accessToken: string, credential: PublicKeyCredentialJSON) =>
+      call("CompleteWebAuthnRegistration", {
+        AccessToken: accessToken,
+        Credential: credential,
+      }),
+    async listPasskeys(accessToken: string): Promise<Passkey[]> {
+      const answer = await call("ListWebAuthnCredentials", {
+        AccessToken: accessToken,
+        MaxResults: MAX_PASSKEYS,
+      });
+      const { Credentials } = answer as {
+        Credentials: {
+          CredentialId: string;
+          FriendlyCredentialName: string;
+          CreatedAt: number;
+          RelyingPartyId: string;
+        }[];
+      };
+      return Credentials.map((credential) => ({
+        id: credential.CredentialId,
+        name: credential.FriendlyCredentialName,
+        addedAt: credential.CreatedAt * 1000,
+        rpId: credential.RelyingPartyId,
+      }));
+    },
+    removePasskey: (accessToken: string, id: string) =>
+      call("DeleteWebAuthnCredential", {
+        AccessToken: accessToken,
+        CredentialId: id,
       }),
     /** Goes on when the page is closed. */
     revoke: (refreshToken: string) =>

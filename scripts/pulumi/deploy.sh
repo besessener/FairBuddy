@@ -18,4 +18,7 @@ fi
 if [ -n "${HOST_SITE:-}" ]; then
   config+=(--config "fairbuddy:hostSite=$HOST_SITE")
 fi
+if [ -n "${PASSKEY_DOMAIN:-}" ]; then
+  config+=(--config "fairbuddy:passkeyDomain=$PASSKEY_DOMAIN")
+fi
 pulumi up --stack "$stack" ${config[@]+"${config[@]}"}

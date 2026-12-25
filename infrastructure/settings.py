@@ -19,6 +19,8 @@ protect = config.get_bool("protect") or False
 stateful = pulumi.ResourceOptions(protect=protect)
 
 site_url = config.get("siteUrl") or "https://nobuddy.org/FairBuddy"
+# Passkeys belong to this host name for good: after a change everybody has to add theirs again.
+passkey_domain = config.get("passkeyDomain") or urlsplit(site_url).hostname
 app_origins = [
     f"{url.scheme}://{url.netloc}" for url in map(urlsplit, [site_url] if protect else [site_url, LOCAL_URL])
 ]

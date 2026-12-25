@@ -46,6 +46,7 @@ export NEXT_PUBLIC_API_URL=http://localhost:4174
 export NEXT_PUBLIC_AUTH_URL=http://localhost:4174/auth
 export NEXT_PUBLIC_IMAGES_URL=http://localhost:4174/images
 export NEXT_PUBLIC_USER_POOL_CLIENT_ID=local
+export NEXT_PUBLIC_PASSKEY_DOMAIN=localhost
 ./buddy.sh frontend start
 ```
 
@@ -56,6 +57,7 @@ export NEXT_PUBLIC_USER_POOL_CLIENT_ID=local
 | `NEXT_PUBLIC_AUTH_URL`            | Cognito; without it there is only trial mode                                                                                         |
 | `NEXT_PUBLIC_USER_POOL_CLIENT_ID` | Client id of the user pool                                                                                                           |
 | `NEXT_PUBLIC_IMAGES_URL`          | Bucket with receipts and group photos                                                                                                |
+| `NEXT_PUBLIC_PASSKEY_DOMAIN`      | Domain of the passkeys, without `https://`; without it, or on another host, the site offers none                                     |
 | `NEXT_PUBLIC_SUPPORT_URL`         | Target of the help link; default: the issues of this repository                                                                      |
 | `NEXT_PUBLIC_HOSTING`             | `aws` when the stack hosts the site; `publish-site` sets it. The privacy page then names Amazon, and "Stay signed in" is on at first |
 | `NEXT_PUBLIC_VERSION`             | Shown in Settings; `./buddy.sh frontend build` takes it from Git                                                                     |
@@ -67,6 +69,7 @@ None of them is secret: all of them end up in the site.
 `./buddy.sh service start` serves the whole cloud side on port 4174 without AWS: the real Lambda code on an emulated table and bucket, and a small stand-in for Cognito under `/auth/`.
 
 - Sign up with any address, for example `ada@example.com`. The code is always `123456`; no email is sent.
+- Passkeys work at `localhost`, also with the virtual authenticator in the developer tools of Chromium. The stand-in checks what the browser signed, but not the signature.
 - All data is in memory and gone after a restart.
 - It is never part of the Lambda package.
 

@@ -15,9 +15,12 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <PlainPage narrow>
-      <Suspense fallback={<LoginSkeleton />}>
-        <LoginPage />
-      </Suspense>
+      {/* As high as the longest form, so that the footer does not jump. */}
+      <div className="min-h-[38rem]">
+        <Suspense fallback={<LoginSkeleton />}>
+          <LoginPage />
+        </Suspense>
+      </div>
       <PageFooter />
       <ToastHost />
     </PlainPage>

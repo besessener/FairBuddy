@@ -10,6 +10,7 @@ import { TextField } from "../../components/TextField";
 import { useT } from "../../hooks/i18n";
 import { focusInvalid } from "../../hooks/invalid";
 import { isEmail, isWholeCode } from "../../lib/auth/check";
+import { changeKnownEmail } from "../../lib/auth/passkeyMemory";
 import type { Session } from "../../lib/auth/session";
 import { showToast } from "../../lib/toast";
 import { messages } from "./account/messages";
@@ -37,6 +38,7 @@ export function EmailDialog({
   const send = () => call(() => session.changeEmail(address));
   const confirm = async (entered: string) => {
     if (!(await call(() => session.confirmEmail(entered)))) return;
+    changeKnownEmail(session.getState().user, address);
     onChanged(address);
     onClose();
     showToast({ text: t("emailDone", { email: address }) });

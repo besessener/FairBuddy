@@ -21,7 +21,9 @@ NEXT_PUBLIC_API_URL="$(output api_url)"
 NEXT_PUBLIC_AUTH_URL="$(output auth_url)"
 NEXT_PUBLIC_IMAGES_URL="$(output images_url)"
 NEXT_PUBLIC_USER_POOL_CLIENT_ID="$(output user_pool_client_id)"
+NEXT_PUBLIC_PASSKEY_DOMAIN="$(output passkey_domain)"
 export PAGES_BASE_URL NEXT_PUBLIC_API_URL NEXT_PUBLIC_AUTH_URL NEXT_PUBLIC_IMAGES_URL NEXT_PUBLIC_USER_POOL_CLIENT_ID
+export NEXT_PUBLIC_PASSKEY_DOMAIN
 export NEXT_PUBLIC_HOSTING=aws
 
 scripts/frontend/build.sh

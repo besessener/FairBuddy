@@ -7,15 +7,22 @@ import { useT } from "../hooks/i18n";
 import { session } from "../lib/auth/session";
 import { errors } from "../lib/i18n/errors";
 import { landingUrl } from "../lib/urls";
+import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { messages } from "./signOut/messages";
 
 /** Signing out removes what is stored here, so it warns about what was never sent. */
 export function SignOutDialog({
   everywhere = false,
+  passkeys = 0,
+  onPasskeys,
   onClose,
 }: {
   everywhere?: boolean;
+  /** How many open the account afterwards, too. Null: nobody can tell. */
+  passkeys?: number | null;
+  /** On to the list of them. */
+  onPasskeys?: () => void;
   onClose: () => void;
 }) {
   const t = useT(messages);
@@ -42,11 +49,25 @@ export function SignOutDialog({
     <ConfirmDialog
       title={t(everywhere ? "signOutEverywhere" : "signOut")}
       body={
-        unsent > 0
-          ? t("signOutUnsent", { count: unsent })
-          : queue.length > 0
-            ? t("signOutFailed", { count: queue.length })
-            : t(everywhere ? "signOutEverywhereBody" : "signOutBody")
+        <div className="stack-3">
+          <p>
+            {unsent > 0
+              ? t("signOutUnsent", { count: unsent })
+              : queue.length > 0
+                ? t("signOutFailed", { count: queue.length })
+                : t(everywhere ? "signOutEverywhereBody" : "signOutBody")}
+          </p>
+          {passkeys !== 0 && (
+            <div>
+              <p>
+                {passkeys === null
+                  ? t("passkeysMayStay")
+                  : t("passkeysStay", { count: passkeys })}
+              </p>
+              <Button onClick={onPasskeys}>{t("showPasskeys")}</Button>
+            </div>
+          )}
+        </div>
       }
       confirm={t("signOutNow")}
       harmless={queue.length === 0}

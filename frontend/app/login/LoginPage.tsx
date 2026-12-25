@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import {
+  type ComponentProps,
   use,
   useEffect,
   useEffectEvent,
@@ -18,13 +19,20 @@ import { useLeaveDemo } from "../hooks/leaveDemo";
 import { useGo, useTitle } from "../hooks/screen";
 import { announce } from "../lib/announce";
 import { authErrors } from "../lib/auth/messages";
+import {
+  canUsePasskeys,
+  forgetPasskeys,
+  knownPasskey,
+} from "../lib/auth/passkeyMemory";
 import { type Session, session } from "../lib/auth/session";
 import { pushLayer } from "../lib/navigate";
 import { joinUrl, loginUrl, safeNext } from "../lib/urls";
 import { invitedTo } from "../join/invite";
+import type { AfterReset as AfterResetType } from "./AfterReset";
 import { CredentialsForm } from "./CredentialsForm";
 import { LoginSkeleton } from "./LoginSkeleton";
 import { messages } from "./messages";
+import { PasskeyForm } from "./PasskeyForm";
 import {
   afterConfirm,
   afterForgot,
@@ -41,12 +49,37 @@ const loadForgotForm = () =>
 const CodeForm = dynamic(loadCodeForm, { ssr: false });
 const ForgotForm = dynamic(loadForgotForm, { ssr: false });
 
-function ModeLink({ mode, next }: { mode: Mode; next: string | null }) {
+/** The password is changed by now, so a part that cannot be loaded must not stop anybody. */
+function GoOn({ onDone }: { onDone: () => void }) {
+  const goOn = useEffectEvent(onDone);
+  useEffect(() => goOn(), []);
+  return <LoginSkeleton />;
+}
+const loadAfterReset = () =>
+  import("./AfterReset").then(
+    (module) => module.AfterReset,
+    () => GoOn,
+  );
+const AfterReset = dynamic<ComponentProps<typeof AfterResetType>>(
+  loadAfterReset,
+  { ssr: false, loading: () => <LoginSkeleton /> },
+);
+
+function ModeLink({
+  mode,
+  next,
+  onClick,
+}: {
+  mode: Mode;
+  next: string | null;
+  onClick?: () => void;
+}) {
   const t = useT(messages);
   return (
     <AppLink
       href={loginUrl(mode, next ?? undefined)}
       overlay="replace"
+      onClick={onClick}
       className="word"
     >
       {t(mode)}
@@ -72,7 +105,13 @@ function Joining() {
   );
 }
 
-function Steps({ session }: { session: Session }) {
+function Steps({
+  session,
+  onReset,
+}: {
+  session: Session;
+  onReset: (password: string | null) => void;
+}) {
   const t = useT(messages);
   const e = useT(authErrors);
   const params = useSearchParams();
@@ -81,14 +120,27 @@ function Steps({ session }: { session: Session }) {
   const isJoining = safeNext(next) === joinUrl();
   const { ended } = useSyncExternalStore(session.subscribe, session.getState);
   const [email, setEmail] = useState("");
+  /** Of the passkey on this device, until somebody wants to sign in another way. */
+  const [known, setKnown] = useState(() =>
+    canUsePasskeys() ? (knownPasskey()?.email ?? null) : null,
+  );
+  /** "Continue with email" leads to signing up, but whoever has a passkey here has an account. */
+  const [isBack, setIsBack] = useState(mode === "signup" && known !== null);
+  const [startAt, setStartAt] = useState<"email" | "password">();
   /** Set while a code is on its way, or when a code led back to signing in. */
   const [place, setPlace] = useState<Place | null>(null);
   const [placeMode, setPlaceMode] = useState(mode);
   if (placeMode !== mode) {
     setPlaceMode(mode);
     setPlace(null);
+    setIsBack(false);
   }
-  const { step, note } = place ?? { step: mode, note: null };
+  const { step, note } = place ?? {
+    step: isBack ? "signin" : mode,
+    note: null,
+  };
+  // After a code the password is what is asked for.
+  const withPasskey = step === "signin" && !place ? known : null;
   const isCode = step === "confirm" || step === "reset";
   useTitle(t(step));
 
@@ -96,6 +148,9 @@ function Steps({ session }: { session: Session }) {
   useEffect(() => {
     Promise.all([loadCodeForm(), loadForgotForm()]).catch(() => undefined);
   }, []);
+  useEffect(() => {
+    if (mode === "forgot") void loadAfterReset();
+  }, [mode]);
 
   // Back returns from the code to the form before it.
   const leaveCode = useEffectEvent(() =>
@@ -115,7 +170,7 @@ function Steps({ session }: { session: Session }) {
     // The field for the code takes the focus itself.
     if (!isCode) heading.current?.focus();
   }, [step, isCode]);
-  const text = note && t(note, { email });
+  const text = note && (note === "noPasskey" ? e(note) : t(note, { email }));
   useEffect(() => {
     if (text) announce(text);
   }, [text]);
@@ -140,11 +195,35 @@ function Steps({ session }: { session: Session }) {
           onSent={(result) => setPlace(afterForgot(result))}
         />
       )}
-      {(step === "signin" || step === "signup") && (
+      {withPasskey && (
+        <PasskeyForm
+          session={session}
+          email={withPasskey}
+          onGone={() => {
+            setEmail(withPasskey);
+            setStartAt("password");
+            setKnown(null);
+            setPlace({ step: "signin", note: "noPasskey" });
+          }}
+          onPassword={() => {
+            setEmail(withPasskey);
+            setStartAt("password");
+            setKnown(null);
+          }}
+          onOther={() => {
+            forgetPasskeys();
+            setEmail("");
+            setStartAt("email");
+            setKnown(null);
+          }}
+        />
+      )}
+      {(step === "signup" || (step === "signin" && !withPasskey)) && (
         <CredentialsForm
           session={session}
           mode={step}
           email={email}
+          startAt={step === "signin" ? startAt : undefined}
           onEmail={setEmail}
           onCode={() => setPlace({ step: "confirm", note: "sent" })}
         />
@@ -156,6 +235,7 @@ function Steps({ session }: { session: Session }) {
           session={session}
           step={step}
           email={email}
+          onReset={onReset}
           onPasswordNeeded={async () => {
             if (mode === "forgot") await session.forgot(email);
             setPlace(afterConfirm(mode));
@@ -177,11 +257,18 @@ function Steps({ session }: { session: Session }) {
           </>
         ) : step === "signin" ? (
           <div>
+            {!withPasskey && (
+              <p>
+                <ModeLink mode="forgot" next={next} />
+              </p>
+            )}
             <p>
-              <ModeLink mode="forgot" next={next} />
-            </p>
-            <p>
-              {t("noAccount")} <ModeLink mode="signup" next={next} />
+              {t("noAccount")}{" "}
+              <ModeLink
+                mode="signup"
+                next={next}
+                onClick={() => setIsBack(false)}
+              />
             </p>
           </div>
         ) : (
@@ -205,15 +292,31 @@ function WithAccounts({ session }: { session: Session }) {
   const go = useGo();
   const { status } = useSyncExternalStore(session.subscribe, session.getState);
   const isInside = status === "signed-in";
+  /** Just set. Before going on there may be something to say, and then it is gone from the memory. */
+  const [password, setPassword] = useState<string | null>(null);
+  const isReady = isInside && password === null;
   // Never by loading a new page: without "Stay signed in" the session would be gone.
   const enter = useEffectEvent(
     () => void go(safeNext(next), { replace: true }),
   );
   useEffect(() => {
-    if (isInside) enter();
-  }, [isInside]);
+    if (isReady) enter();
+  }, [isReady]);
   useLeaveDemo();
-  return isInside ? <LoginSkeleton /> : <Steps session={session} />;
+  if (isInside && password !== null) {
+    return (
+      <AfterReset
+        session={session}
+        password={password}
+        onDone={() => setPassword(null)}
+      />
+    );
+  }
+  return isInside ? (
+    <LoginSkeleton />
+  ) : (
+    <Steps session={session} onReset={setPassword} />
+  );
 }
 
 function WithoutAccounts() {

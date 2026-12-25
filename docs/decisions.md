@@ -70,6 +70,15 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - Cognito user pool with email sign-in and self sign-up. The Cognito `sub` is the user id. With `fairbuddy:protect` the pool has deletion protection, because a new pool means new ids.
 - **Our own form talks to Cognito directly, with email and password.** Before: authorization code flow with PKCE and the hosted page. Reasons: the hosted page looks foreign, and leaving the site can lose an invitation on the way. There is no other provider that would need redirects. It also needs a domain name that is unique in the whole region, which gets in the way of several stacks. The password goes over HTTPS to Cognito only and is never stored.
 - **Essentials tier.** It has the rotation of refresh tokens and the same free amount as Lite.
+- **Passkeys, and no MFA.** Before: only a password. A passkey needs the device and, every time, a face, a finger or the device code (`user_verification` is `required`), so it is two factors in one step, and a fake site cannot ask for it. A code after the password would cost more taps every time and an email or an app.
+    - The password stays. Cognito adds a passkey only to somebody who is signed in, and with the password and a code by email people get back in when all their devices are gone. So a passkey makes signing in faster and safer for whoever uses it, but it does not close the way with the password: that alone still opens the account.
+    - MFA for passwords can come later without giving up passkeys: Cognito then needs `MULTI_FACTOR_WITH_USER_VERIFICATION` as the `FactorConfiguration` of WebAuthn, and another way than the same mailbox for the second factor, such as an app for codes.
+    - Nobody has to have one. The site offers it once after a sign-in with a password and "Stay signed in", and in Settings. Without that option the device may belong to somebody else, who could then open the account.
+    - Cognito needs the address before it asks for a passkey. The browser remembers the address after the first time, so signing in is one tap; with "Stay signed in" off only if the passkey is on this device.
+    - **A passkey belongs to one domain for good** (`fairbuddy:passkeyDomain`, else the host of `fairbuddy:siteUrl`). On any other address the site offers none, but Settings still lists and removes those of the account, because they open it elsewhere. After a change of the domain everybody has to add theirs again, so the domain is a setting of its own.
+    - Through the API a stranger can tell an account without a passkey from an unknown address, which gets a made-up one. We accept that, because sign-up says anyway that an address is taken.
+    - Passkeys stay when the password changes. Whoever had a stolen session could have added one, so the site then says how many there are. Sessions stay, too, when their passkey is removed; the site ends them after a new password and otherwise offers it.
+    - Settings asks for the password again before a new passkey, when the last sign-in is more than ten minutes old. A borrowed phone must not become a way in for good.
 - **Email addresses are not case-sensitive.** This cannot be changed on an existing pool, so the first deployment replaces the pool of `dev` once.
 - **Passwords have at least 12 characters and no other rules.** Length helps; rules lead to `Passwort1!`.
 - **Tokens stay in memory, unless a person chooses "Stay signed in".** Before: always in memory. Reason: an installed app that asks for the password after every reload is not usable. All Pages sites of the org share the `nobuddy.org` origin and can read its storage, so this is off at first, the refresh token rotates and can be revoked, and [Security](security.md#the-shared-origin) names the remaining risk.
@@ -140,7 +149,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - The scripts act on `$STACK` (default `dev`). The region is `eu-central-1`, pinned in the project config; a stack can override it.
 - The state bucket is `fairbuddy-pulumi-state`; `PULUMI_BACKEND_URL` names another one.
 - The `Stack` workflow deploys, publishes the site or destroys on GitHub. It is started by hand and shows the outputs in its summary. After a deploy that creates the stack anew, the repository variables below need the new outputs.
-- The Pages build reads the repository variables `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID` and `IMAGES_URL` (stack outputs, not secrets). `./buddy.sh pulumi publish-outputs` prints the commands. Before: `LOGIN_URL`, which went with the hosted page.
+- The Pages build reads the repository variables `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID`, `IMAGES_URL` and `PASSKEY_DOMAIN` (stack outputs, not secrets). `./buddy.sh pulumi publish-outputs` prints the commands. Before: `LOGIN_URL`, which went with the hosted page.
 
 ## Changes to `main`
 

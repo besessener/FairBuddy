@@ -3,9 +3,10 @@ import { defineConfig, devices } from "@playwright/test";
 import type { Options } from "./tests/support/test";
 
 /** One browser is enough: these are about the app and its server, or use tools of Chromium. */
-const CHROMIUM_ONLY = /(fullstack|performance|offline|update)\.spec\.ts/;
+const CHROMIUM_ONLY =
+  /(fullstack|passkeys|performance|offline|update)\.spec\.ts/;
 /** What also has to work with a finger, on the layout of a phone. The rest sets its own sizes. */
-const ON_PHONES = /(journeys|split|settle|views|resilience)\.spec\.ts/;
+const ON_PHONES = /(journeys|passkeys|split|settle|views|resilience)\.spec\.ts/;
 
 const launchOptions = { executablePath: process.env.CHROMIUM_PATH };
 

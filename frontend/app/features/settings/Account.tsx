@@ -8,9 +8,11 @@ import { AppLink } from "../../components/AppLink";
 import { useActions, useMode } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
+import { canUsePasskeys } from "../../lib/auth/passkeyMemory";
 import { type Session, session } from "../../lib/auth/session";
 import { common } from "../../lib/i18n/messages";
 import { groupsUrl, loginUrl } from "../../lib/urls";
+import { countPasskeys } from "../passkeys/count";
 import { messages } from "./messages";
 import { Section } from "./Section";
 
@@ -20,6 +22,13 @@ const EmailDialog = dynamic(
 );
 const PasswordDialog = dynamic(
   () => import("./PasswordDialog").then((module) => module.PasswordDialog),
+  { ssr: false },
+);
+const PasskeysDialog = dynamic(
+  () =>
+    import("../passkeys/PasskeysDialog").then(
+      (module) => module.PasskeysDialog,
+    ),
   { ssr: false },
 );
 const DeleteAccountDialog = dynamic(
@@ -44,14 +53,22 @@ const ConfirmDialog = dynamic(
   { ssr: false },
 );
 
-type Open = "email" | "password" | "out" | "everywhere" | "delete";
+type Open = "email" | "password" | "passkeys" | "out" | "everywhere" | "delete";
 
 function SignedIn({ session }: { session: Session }) {
   const t = useT(messages);
   const { guard, blocked, online } = useOnlineOnly();
   const [email, setEmail] = useState("");
+  /** Null when nobody can tell. */
+  const [passkeys, setPasskeys] = useState<number | null>();
   const [open, setOpen] = useState<Open | null>(null);
-  const close = () => setOpen(null);
+  /** Just set, for as long as the dialogs after it are open. */
+  const [password, setPassword] = useState<string>();
+  const close = () => {
+    setOpen(null);
+    setPassword(undefined);
+  };
+  const isLeaving = open === "everywhere";
   /** Without a connection these say so instead. */
   const opens = (what: Open) => ({
     "aria-haspopup": "dialog" as const,
@@ -71,6 +88,17 @@ function SignedIn({ session }: { session: Session }) {
     };
   }, [session, online]);
 
+  // Once more before signing out everywhere: somebody may have added one since.
+  useEffect(() => {
+    let isGone = false;
+    void countPasskeys(session).then(
+      (found) => !isGone && setPasskeys((known) => found ?? known ?? null),
+    );
+    return () => {
+      isGone = true;
+    };
+  }, [session, online, isLeaving]);
+
   return (
     <Section id="account">
       <ActionRow
@@ -84,6 +112,21 @@ function SignedIn({ session }: { session: Session }) {
         title={t("password")}
         aria-label={t("changeOf", { what: t("password") })}
       />
+      {(canUsePasskeys() || Boolean(passkeys)) && (
+        <ActionRow
+          {...opens("passkeys")}
+          title={t("passkeys")}
+          hint={
+            passkeys === undefined
+              ? "…"
+              : passkeys === null
+                ? t("passkeysHint")
+                : passkeys === 0
+                  ? t("noPasskeys")
+                  : t("passkeyCount", { count: passkeys })
+          }
+        />
+      )}
       <ActionRow
         title={t("signOut")}
         aria-haspopup="dialog"
@@ -104,10 +147,32 @@ function SignedIn({ session }: { session: Session }) {
         <EmailDialog session={session} onChanged={setEmail} onClose={close} />
       )}
       {open === "password" && (
-        <PasswordDialog session={session} email={email} onClose={close} />
+        <PasswordDialog
+          session={session}
+          email={email}
+          onPasskeys={(next) => {
+            setPassword(next);
+            setOpen("passkeys");
+          }}
+          onClose={close}
+        />
+      )}
+      {open === "passkeys" && (
+        <PasskeysDialog
+          session={session}
+          password={password}
+          onCount={setPasskeys}
+          onEverywhere={() => setOpen("everywhere")}
+          onClose={close}
+        />
       )}
       {(open === "out" || open === "everywhere") && (
-        <SignOutDialog everywhere={open === "everywhere"} onClose={close} />
+        <SignOutDialog
+          everywhere={isLeaving}
+          passkeys={isLeaving ? passkeys : 0}
+          onPasskeys={() => setOpen("passkeys")}
+          onClose={close}
+        />
       )}
       {open === "delete" && <DeleteAccountDialog onClose={close} />}
     </Section>

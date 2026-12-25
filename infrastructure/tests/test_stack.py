@@ -232,7 +232,7 @@ def test_client_is_public_and_rotates_its_refresh_token(stack):
     client = stack.one("aws:cognito/userPoolClient:UserPoolClient").inputs
 
     assert client["generateSecret"] is False
-    assert client["explicitAuthFlows"] == ["ALLOW_USER_PASSWORD_AUTH"]
+    assert client["explicitAuthFlows"] == ["ALLOW_USER_AUTH", "ALLOW_USER_PASSWORD_AUTH"]
     assert client["refreshTokenRotation"] == {"feature": "ENABLED", "retryGracePeriodSeconds": 30}
     assert client["enableTokenRevocation"] is True
     assert client["preventUserExistenceErrors"] == "ENABLED"
@@ -241,6 +241,29 @@ def test_client_is_public_and_rotates_its_refresh_token(stack):
     assert client["readAttributes"] == ["email", "email_verified"]
     assert client["writeAttributes"] == ["email"]
     assert not any("oauth" in key.lower() or "Url" in key for key in client)
+
+
+def test_a_passkey_counts_as_two_factors_and_a_password_still_works(stack):
+    pool = stack.one("aws:cognito/userPool:UserPool").inputs
+
+    assert pool["signInPolicy"] == {"allowedFirstAuthFactors": ["PASSWORD", "WEB_AUTHN"]}
+    assert pool["webAuthnConfiguration"]["userVerification"] == "required"
+    assert "mfaConfiguration" not in pool
+
+
+@pytest.mark.parametrize(
+    ("config", "domain"),
+    [
+        ({}, "nobuddy.org"),
+        ({"siteUrl": "https://ada.example.com:8443/FairBuddy"}, "ada.example.com"),
+        ({"siteUrl": "https://ada.example.com/FairBuddy", "passkeyDomain": "example.com"}, "example.com"),
+    ],
+)
+def test_passkeys_belong_to_the_host_of_the_site_or_to_the_setting(config, domain):
+    stack = build(**config)
+
+    configured = stack.one("aws:cognito/userPool:UserPool").inputs["webAuthnConfiguration"]
+    assert configured["relyingPartyId"] == stack.outputs["passkey_domain"] == domain
 
 
 def test_ses_is_used_only_when_both_settings_are_there():
@@ -604,6 +627,7 @@ def test_outputs():
         "auth_url": "https://cognito-idp.eu-central-1.amazonaws.com",
         "user_pool_id": "fairbuddy-test-id",
         "user_pool_client_id": "fairbuddy-test-web-id",
+        "passkey_domain": "nobuddy.org",
         "images_url": "https://fairbuddy-test-images.s3.eu-central-1.amazonaws.com",
     }
     assert build(**EVERYTHING).outputs == outputs | {

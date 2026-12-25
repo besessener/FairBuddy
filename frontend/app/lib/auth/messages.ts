@@ -1,7 +1,7 @@
 import { defineMessages } from "../i18n/core";
 import type { AuthErrorCode } from "./errors";
 
-/** One text for every `AuthErrorCode`. */
+/** One text for every `AuthErrorCode` that is an error for the person. */
 export const authErrors = defineMessages(
   {
     credentials: "Email or password is not right.",
@@ -16,9 +16,19 @@ export const authErrors = defineMessages(
     tooMany: "Too many tries. Please wait a little.",
     mailFailed:
       "We cannot send the email right now. Try again tomorrow, or try FairBuddy without an account.",
+    noPasskey: "No passkey for this address on this device. Use your password.",
+    passkeyRefused:
+      "That didn't work with the passkey. Try again or use your password.",
+    passkeyExists: "This device already has a passkey for your account.",
+    passkeyLimit: "You have 20 passkeys, the most there can be.",
+    passkeyExpired: "That took too long. Please try again.",
+    passkeyUnsupported: "This device cannot make a passkey for FairBuddy.",
+    passkeyOff: "Passkeys do not work here at the moment. Use your password.",
+    passwordNeeded:
+      "You signed in a while ago. Enter your password before you add a passkey.",
     offline: "No connection. Nothing was lost.",
     unknown: "Something went wrong. Please try again.",
-  } satisfies Record<AuthErrorCode, string>,
+  } satisfies Record<Exclude<AuthErrorCode, "cancelled">, string>,
   {
     credentials: "E-Mail oder Passwort stimmt nicht.",
     locked:
@@ -33,6 +43,18 @@ export const authErrors = defineMessages(
     tooMany: "Zu viele Versuche. Bitte warte etwas.",
     mailFailed:
       "Die E-Mail kann gerade nicht gesendet werden. Versuche es morgen erneut oder probiere FairBuddy ohne Konto aus.",
+    noPasskey:
+      "Kein Passkey für diese Adresse auf diesem Gerät. Nimm dein Passwort.",
+    passkeyRefused:
+      "Mit dem Passkey hat es nicht geklappt. Versuche es erneut oder nimm dein Passwort.",
+    passkeyExists: "Dieses Gerät hat schon einen Passkey für dein Konto.",
+    passkeyLimit: "Du hast 20 Passkeys, mehr sind nicht möglich.",
+    passkeyExpired: "Das hat zu lange gedauert. Bitte versuche es erneut.",
+    passkeyUnsupported:
+      "Dieses Gerät kann keinen Passkey für FairBuddy erstellen.",
+    passkeyOff: "Passkeys gehen hier gerade nicht. Nimm dein Passwort.",
+    passwordNeeded:
+      "Du hast dich vor einer Weile angemeldet. Gib dein Passwort ein, bevor du einen Passkey hinzufügst.",
     offline: "Keine Verbindung. Es ging nichts verloren.",
     unknown: "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
   },

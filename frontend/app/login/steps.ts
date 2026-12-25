@@ -5,7 +5,7 @@ type Step = Mode | "confirm" | "reset";
 export interface Place {
   step: Step;
   /** What happened on the way here, said above the fields. */
-  note: "sent" | "confirmed" | "secondCode" | "maybeSent" | null;
+  note: "sent" | "confirmed" | "secondCode" | "maybeSent" | "noPasskey" | null;
 }
 
 export function modeOf(params: URLSearchParams): Mode {

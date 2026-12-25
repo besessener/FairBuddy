@@ -56,12 +56,15 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 
 Sign up with email and password, change both, reset the password, sign out here or everywhere, delete the account.
 
+**Passkeys**: after the first sign-in add one, and from then on sign in with face, finger or device code. Settings lists them and removes them, also in a browser that cannot use them. The password stays as the way back.
+
 ## What it does not do, and why
 
 | Not built                                                                         | Reason                                                                                                                                                                                                |
 | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sign-in with Google, Apple or phone                                               | Email only; that is one provider less to trust and to maintain                                                                                                                                        |
-| Codes by email, passkeys                                                          | Codes need an own email sender and protection against somebody registering your address first. Passkeys follow after that                                                                             |
+| Codes by email instead of a password                                              | They need an own email sender and protection against somebody registering your address first                                                                                                          |
+| A second factor after the password (MFA)                                          | It would cost everybody time at every sign-in. Only the sign-in with a [passkey](decisions.md#identity) has two factors; the password alone still opens every account                                 |
 | Notifications by email or push                                                    | They need a verified sender or push keys, a second function and settings per person. Activity with marks and the reminder texts cover the need, and the activity records are a ready source for later |
 | Friend requests, finding people by email                                          | It would tell strangers who has an account                                                                                                                                                            |
 | Moving money, bank connections                                                    | Regulated                                                                                                                                                                                             |

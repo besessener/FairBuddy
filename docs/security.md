@@ -4,22 +4,24 @@ FairBuddy knows who spent what with whom, and the bank details of those who ente
 
 ## Threats and controls
 
-| Threat                                 | Control                                                                                                                                                                                                                      |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reading the group of others            | The only way to a group in the code is its header plus a spot of the caller; otherwise 404. One test walks every route as a stranger and as a former member                                                                  |
-| Acting as somebody else                | Who acts comes only from the token                                                                                                                                                                                           |
-| Using a wrong token                    | API Gateway checks issuer, client and expiry, and asks for a scope that only access tokens have                                                                                                                              |
-| Guessing passwords                     | At least 12 characters; Cognito slows down repeated tries                                                                                                                                                                    |
-| Finding out who has an account         | No search by name or email. Cognito gives the same answer for unknown addresses at sign-in and reset; at sign-up it says that an address is taken                                                                            |
-| Guessing or leaking an invitation      | 128 random bits, 30 days, 5 requests per second. The code stands after `#` in the link, so it reaches no server and no log. The owner can reset it, and it ends by itself when the owner removes somebody who has an account |
-| Collecting bank details                | Only visible to a member who owes the person money at that moment, and only in a group that the person has opened. Never cached, never logged                                                                                |
-| Manipulated payment links and QR codes | No web address is ever stored. Links are built from checked parts: a name of letters and digits, a whole amount, a known currency                                                                                            |
-| Changed bank details                   | The payment screen warns when the details have ever been different                                                                                                                                                           |
-| Hostile input                          | Size limits before parsing, strict types, unknown fields refused, limited lists                                                                                                                                              |
-| Script injection                       | React escapes all text, and a content security policy allows only our own scripts, by hash                                                                                                                                   |
-| Changes that nobody notices            | Every change writes an activity in the same transaction, with the state before it; undo for 30 days                                                                                                                          |
-| Overload and cost                      | Limits per second at the API and for the table, alarms within minutes, and a log that says [which account](runbook.md#find-and-lock-out-an-account) sends the requests                                                       |
-| Stolen developer access                | `main` takes only [signed commits through pull requests](releasing.md#rules-for-main); actions are pinned by hash; secrets are searched for in the whole history                                                             |
+| Threat                                 | Control                                                                                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Reading the group of others            | The only way to a group in the code is its header plus a spot of the caller; otherwise 404. One test walks every route as a stranger and as a former member                                                                                |
+| Acting as somebody else                | Who acts comes only from the token                                                                                                                                                                                                         |
+| Using a wrong token                    | API Gateway checks issuer, client and expiry, and asks for a scope that only access tokens have                                                                                                                                            |
+| Guessing passwords                     | At least 12 characters; Cognito slows down repeated tries. A [passkey](decisions.md#identity) cannot be guessed                                                                                                                            |
+| Fake sign-in pages                     | A passkey works only on our domain. A password can still be given away                                                                                                                                                                     |
+| A stolen session that adds a passkey   | Removing a passkey does not end [the sessions that it has opened](#passkeys), so the site ends them after a new password and otherwise offers it. After ten minutes a new passkey needs the password                                       |
+| Finding out who has an account         | No search by name or email. Cognito gives the same answer for unknown addresses at sign-in with a password and at reset. Sign-up says that an address is taken, and a sign-in with a passkey lets a stranger tell an account that has none |
+| Guessing or leaking an invitation      | 128 random bits, 30 days, 5 requests per second. The code stands after `#` in the link, so it reaches no server and no log. The owner can reset it, and it ends by itself when the owner removes somebody who has an account               |
+| Collecting bank details                | Only visible to a member who owes the person money at that moment, and only in a group that the person has opened. Never cached, never logged                                                                                              |
+| Manipulated payment links and QR codes | No web address is ever stored. Links are built from checked parts: a name of letters and digits, a whole amount, a known currency                                                                                                          |
+| Changed bank details                   | The payment screen warns when the details have ever been different                                                                                                                                                                         |
+| Hostile input                          | Size limits before parsing, strict types, unknown fields refused, limited lists                                                                                                                                                            |
+| Script injection                       | React escapes all text, and a content security policy allows only our own scripts, by hash                                                                                                                                                 |
+| Changes that nobody notices            | Every change writes an activity in the same transaction, with the state before it; undo for 30 days                                                                                                                                        |
+| Overload and cost                      | Limits per second at the API and for the table, alarms within minutes, and a log that says [which account](runbook.md#find-and-lock-out-an-account) sends the requests                                                                     |
+| Stolen developer access                | `main` takes only [signed commits through pull requests](releasing.md#rules-for-main); actions are pinned by hash; secrets are searched for in the whole history                                                                           |
 
 ## Tokens in the browser
 
@@ -40,11 +42,19 @@ When a session ends from outside, for example because the password was changed o
 
 Tokens never go into an address, a log or a message between tabs. Whoever signs in with another account on the same device gets an empty store first.
 
+### Passkeys
+
+A passkey opens the account until it is removed, whatever happens to the password. So the site says how many there are after a new password and before "Sign out everywhere". AWS does not say that removing a passkey ends the sessions that it has opened, so we assume that they go on. Right after a new password the site ends them by itself; at other times it says that they stay and offers "Sign out everywhere".
+
+After somebody adds a passkey or signs in with one, the browser remembers the email address, the account id and the ids of the passkeys in `localStorage`, also with "Stay signed in" off and after signing out, so that the next sign-in is one tap. On [a shared origin](#the-shared-origin) the other sites there can read this, too. With the option off, a passkey of a phone or a security key leaves nothing on the computer. "Another account" on the sign-in page forgets everything.
+
+The home page offers a passkey only with "Stay signed in" on: on a borrowed device it would stay with the owner of the device, who could then open the account.
+
 ### The shared origin
 
-`https://nobuddy.org` is one origin for all sites of the organisation. Browsers separate storage by origin, not by path, so a script on any of these sites could read what FairBuddy stores: the refresh token of "Stay signed in", offline data, and everything in trial mode. The same is true for every `https://<owner>.github.io`.
+`https://nobuddy.org` is one origin for all sites of the organisation. Browsers separate storage by origin, not by path, so a script on any of these sites could read what FairBuddy stores: the refresh token of "Stay signed in", offline data, the email address of somebody with a passkey, and everything in trial mode. The same is true for every `https://<owner>.github.io`.
 
-That is why the option is off at first on such an address, why it says what it does, and why the token can be used only once and can be revoked. This makes the damage smaller but does not remove the cause. The cure is an address that FairBuddy has for itself: [hosting with CloudFront](deployment.md#an-address-of-its-own) or a custom domain. Whoever runs FairBuddy for more than friends should do that.
+That is why the option is off at first on such an address, why it says what it does, and why the token can be used only once and can be revoked. Passkeys belong to the host, too: another site there could ask for one, though the person would have to confirm it. This makes the damage smaller but does not remove the cause. The cure is an address that FairBuddy has for itself: [hosting with CloudFront](deployment.md#an-address-of-its-own) or a custom domain. Whoever runs FairBuddy for more than friends should do that.
 
 Two things do not help. Cookies that scripts cannot read need a server on the same domain. Encrypting the token needs a key, which would lie in the same storage.
 
@@ -65,7 +75,7 @@ A page on GitHub Pages cannot forbid being shown inside a frame, because that ne
 
 | Where          | What                                                                                                                                                     |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cognito        | Email address, password (as a hash), times of sign-in                                                                                                    |
+| Cognito        | Email address, password (as a hash), public keys and names of passkeys, times of sign-in                                                                 |
 | Table          | Name, emoji, payment details if entered, groups, entries, activity                                                                                       |
 | Bucket         | Photos of receipts and groups; the position is removed on the device                                                                                     |
 | Log, 14 days   | Per request the account id, method, status, duration and size; for errors also the route. No path, IP address, name, amount, code, token or bank details |
@@ -77,6 +87,8 @@ There is no tracking and no advertising.
 
 ## What we accept
 
+- The password alone opens an account, also one with passkeys, and so does access to its mailbox. Only the sign-in with a passkey has two factors.
+- A stolen access token can add a passkey within its 30 minutes. The password that Settings asks for stops somebody with a borrowed device, not somebody who talks to Cognito directly, and Cognito sends no email about a new passkey.
 - Every member can change every entry of a group. History and undo make up for it.
 - A member could add an expense just to owe somebody, and then see their payment details. This works only in a group that the person has opened, never in one that somebody has just put them into. The expense stays in the activity, unless somebody deletes the group or removes the person.
 - Whoever has the link of an invitation can take over an open spot. Members see it, and the owner can remove them, which also ends the link.

@@ -10,6 +10,17 @@ export type AuthErrorCode =
   | "passwordWeak"
   | "tooMany"
   | "mailFailed"
+  /** The person has closed the question for a passkey. Nothing to say about it. */
+  | "cancelled"
+  | "noPasskey"
+  | "passkeyRefused"
+  | "passkeyExists"
+  | "passkeyLimit"
+  | "passkeyExpired"
+  | "passkeyUnsupported"
+  | "passkeyOff"
+  /** Before something that opens the account for good, when the last sign-in was a while ago. */
+  | "passwordNeeded"
   | "offline"
   | "unknown";
 

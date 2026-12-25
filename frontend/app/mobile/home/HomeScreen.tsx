@@ -12,6 +12,7 @@ import { GroupMark } from "../../components/GroupMark";
 import { Icon } from "../../components/Icon";
 import { HomeBones } from "../../components/SkeletonRows";
 import { HomeBalance } from "../../features/home/HomeBalance";
+import { PasskeyOffer } from "../../features/passkeys/PasskeyOffer";
 import { useAppState, useHome } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { balanceOf } from "../../lib/balances";
@@ -178,6 +179,7 @@ export function HomeScreen() {
     return (
       <>
         <HomeBalance groups={groups} />
+        {!isAsked && <PasskeyOffer groups={groups} />}
         <div className="mt-6 mb-1 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
           <h2 className="text-head">{t("groups")}</h2>
           <Button

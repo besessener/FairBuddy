@@ -3,6 +3,7 @@ import { type BrowserContextOptions, expect } from "@playwright/test";
 import type { App } from "./app";
 import { demo, DEMO_ENTRY, DEMO_FLAT } from "./demo";
 import { CODE, newEmail, newGroup, newPerson, PASSWORD } from "./people";
+import { givePasskey, pretendSensor, signInWithPassword } from "./passkeys";
 import { complete, type Device, TRIAL } from "./test";
 
 type Size = "phone" | "desktop";
@@ -460,6 +461,119 @@ const ENTRY_SCREENS: Screen[] = [
   },
 ];
 
+/** Signs in by hand as somebody with one group and passkeys on other devices. */
+async function enterWithPasskeys(app: App, count: number): Promise<void> {
+  const ada = await newPerson("Ada");
+  await newGroup(ada, "Cabin", ["Ben"]);
+  for (let number = 0; number < count; number += 1) {
+    await givePasskey(ada, `passkey${number}`);
+  }
+  await pretendSensor(app.page);
+  await app.open("login/");
+  await app.choose(/^Stay signed in/, app.page, "checkbox");
+  await signInWithPassword(app, ada.email);
+  await app.page.waitForURL(/groups/);
+}
+async function openPasskeys(app: App, count: number): Promise<void> {
+  await enterWithPasskeys(app, count);
+  await app.go("Settings");
+  await app.press("Passkeys").click();
+}
+
+const PASSKEY_SCREENS: Screen[] = [
+  {
+    name: "sign in where a passkey was used",
+    shows: "Another account",
+    open: async (app) => {
+      await pretendSensor(app.page);
+      await app.page.addInitScript(() =>
+        localStorage.setItem(
+          "fairbuddy.passkey",
+          JSON.stringify({
+            user: "ada",
+            email: "maximiliane-charlotte.obermeier@mail.example.com",
+            passkeys: [],
+          }),
+        ),
+      );
+      await app.open("login/");
+    },
+  },
+  {
+    name: "no passkey for the address",
+    shows: "No passkey for this address",
+    open: async (app) => {
+      const { email } = await newPerson("Ada");
+      await pretendSensor(app.page);
+      await app.open("login/");
+      await app.page.getByLabel("Email").fill(email);
+      await app.press("Sign in with a passkey").click();
+    },
+  },
+  {
+    name: "offer of a passkey",
+    shows: "Sign in faster next time",
+    open: (app) => enterWithPasskeys(app, 0),
+  },
+  {
+    name: "no passkeys",
+    shows: "No passkeys yet",
+    open: (app) => openPasskeys(app, 0),
+  },
+  {
+    name: "passkeys",
+    shows: "Added on",
+    open: (app) => openPasskeys(app, 2),
+  },
+  {
+    name: "remove a passkey",
+    shows: "Remove this passkey?",
+    open: async (app) => {
+      await openPasskeys(app, 1);
+      await app.press(/^Remove: /, app.dialog).click();
+    },
+  },
+  {
+    name: "a passkey was removed",
+    shows: "signed in stay signed in",
+    open: async (app) => {
+      await openPasskeys(app, 2);
+      await app.press(/^Remove: /, app.dialog).click();
+      await app.press("Remove", app.dialog).click();
+    },
+  },
+  {
+    name: "sign out everywhere with passkeys",
+    shows: "You have 2 passkeys.",
+    open: async (app) => {
+      await enterWithPasskeys(app, 2);
+      await app.go("Settings");
+      await app.press("Sign out everywhere").click();
+    },
+  },
+  {
+    name: "password before a passkey",
+    shows: "You signed in a while ago",
+    open: async (app) => {
+      await openPasskeys(app, 0);
+      await app.page.clock.setSystemTime(Date.now() + 15 * 60_000);
+      await app.press("Add passkey", app.dialog).click();
+    },
+  },
+  {
+    name: "new password with passkeys",
+    shows: "You also have 2 passkeys",
+    open: async (app) => {
+      await enterWithPasskeys(app, 2);
+      await app.go("Settings");
+      await app.press("Change: Password").click();
+      await app.dialog.getByLabel("Current password").fill(PASSWORD);
+      await app.dialog.getByLabel("New password").fill(`${PASSWORD} 2`);
+      await app.press("Change password", app.dialog).click();
+    },
+  },
+];
+
 const VISITOR_SCREENS: Screen[] = (
   [
     { name: "landing", shows: "Try it without an account", open: at("./") },
@@ -608,6 +722,7 @@ const SCREENS: Screen[] = [
   ...GROUP_SCREENS,
   ...ENTRY_SCREENS,
   ...VISITOR_SCREENS,
+  ...PASSKEY_SCREENS,
   ...EMPTY_SCREENS,
   ...ACCOUNT_SCREENS,
 ];

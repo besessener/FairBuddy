@@ -7,6 +7,14 @@ export const messages = defineMessages(
     signOutBody: "Your groups stay in your account.",
     signOutEverywhereBody:
       "Other devices follow within 30 minutes. Your groups stay in your account.",
+    passkeysStay: {
+      one: "You have {count} passkey. It can still sign in. If you don't know it, remove it first.",
+      other:
+        "You have {count} passkeys. They can still sign in. Remove those you don't know first.",
+    },
+    passkeysMayStay:
+      "If you have passkeys, they can still sign in. Remove those you don't know first.",
+    showPasskeys: "Show passkeys",
     signOutUnsent: {
       one: "{count} change has not been sent yet and would be lost. Connect to the internet first to keep it.",
       other:
@@ -25,6 +33,14 @@ export const messages = defineMessages(
     signOutBody: "Deine Gruppen bleiben in deinem Konto.",
     signOutEverywhereBody:
       "Andere Geräte folgen innerhalb von 30 Minuten. Deine Gruppen bleiben in deinem Konto.",
+    passkeysStay: {
+      one: "Du hast {count} Passkey. Damit kann man sich weiter anmelden. Wenn du ihn nicht kennst, entferne ihn zuerst.",
+      other:
+        "Du hast {count} Passkeys. Damit kann man sich weiter anmelden. Entferne zuerst alle, die du nicht kennst.",
+    },
+    passkeysMayStay:
+      "Falls du Passkeys hast, kann man sich damit weiter anmelden. Entferne zuerst alle, die du nicht kennst.",
+    showPasskeys: "Passkeys ansehen",
     signOutUnsent: {
       one: "{count} Änderung ist noch nicht gesendet und ginge verloren. Geh erst online, um sie zu behalten.",
       other:

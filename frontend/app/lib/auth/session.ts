@@ -36,6 +36,21 @@ export interface Session {
   forgot(email: string): Promise<"reset" | "confirm">;
   reset(email: string, code: string, password: string): Promise<void>;
   changePassword(current: string, next: string): Promise<void>;
+  /**
+   * Signs in with the tokens that `ask` gets. For passkeys, whose code is loaded only when somebody uses them.
+   * "cancelled" when `signal` was aborted, or somebody has signed in or out, before they came.
+   */
+  enter(
+    ask: (cognito: Cognito) => Promise<Tokens>,
+    stay: boolean,
+    signal?: AbortSignal,
+  ): Promise<void>;
+  /** Signs the same person in anew. `alone` ends all other sessions first. */
+  renew(password: string, alone?: boolean): Promise<void>;
+  /** Does what needs somebody signed in and has no method here. */
+  run<R>(
+    call: (cognito: Cognito, accessToken: string) => Promise<R>,
+  ): Promise<R>;
   getEmail(): Promise<string>;
   changeEmail(email: string): Promise<void>;
   confirmEmail(code: string): Promise<void>;
@@ -68,13 +83,19 @@ interface Held extends Tokens {
   expiresAt: number;
 }
 
-function userOf(accessToken: string): string | null {
+interface Claims {
+  sub?: string;
+  /** When somebody has proved who they are, in seconds. A refresh keeps it. */
+  auth_time?: number;
+}
+
+export function claimsOf(accessToken: string): Claims {
   try {
     const payload = accessToken.split(".")[1] ?? "";
     const json = atob(payload.replaceAll("-", "+").replaceAll("_", "/"));
-    return (JSON.parse(json) as { sub?: string }).sub ?? null;
+    return (JSON.parse(json) as Claims | null) ?? {};
   } catch {
-    return null;
+    return {};
   }
 }
 
@@ -159,7 +180,7 @@ export function createSession(ports: SessionPorts): Session {
   }
 
   function adopt(tokens: Tokens, stay: boolean): string {
-    const user = userOf(tokens.accessToken);
+    const user = claimsOf(tokens.accessToken).sub ?? null;
     held = { ...tokens, user, expiresAt: ports.now() + tokens.expiresInMs };
     if (stay || isStored) writeStored(stay ? tokens.refreshToken : null);
     markVisit(!isStored);
@@ -350,6 +371,34 @@ export function createSession(ports: SessionPorts): Session {
     await startAgain(email, next, isStored).catch(() => undefined);
   }
 
+  async function enter(
+    ask: (cognito: Cognito) => Promise<Tokens>,
+    stay: boolean,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const before = turn;
+    const tokens = await ask(cognito);
+    if (signal?.aborted || turn !== before) {
+      void cognito.revoke(tokens.refreshToken).catch(() => undefined);
+      throw new AuthError("cancelled");
+    }
+    adopt(tokens, stay);
+  }
+
+  async function renew(password: string, alone = false): Promise<void> {
+    const accessToken = await getAccessToken();
+    const email = await cognito.getEmail(accessToken);
+    if (alone) await cognito.signOutEverywhere(accessToken);
+    try {
+      adopt(await cognito.signIn(email, password), isStored);
+    } catch (error) {
+      // Nobody has typed an address here.
+      const isWrong =
+        error instanceof AuthError && error.code === "credentials";
+      throw isWrong ? new AuthError("currentPassword", error.type) : error;
+    }
+  }
+
   // --------------------------------------------------------------- sign-out
 
   function leave(): void {
@@ -384,6 +433,9 @@ export function createSession(ports: SessionPorts): Session {
     forgot,
     reset,
     changePassword,
+    enter,
+    renew,
+    run: async (call) => call(cognito, await getAccessToken()),
     getEmail: async () => cognito.getEmail(await getAccessToken()),
     changeEmail: async (email) =>
       void (await cognito.changeEmail(await getAccessToken(), clean(email))),

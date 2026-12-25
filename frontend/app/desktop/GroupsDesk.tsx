@@ -14,6 +14,7 @@ import { Icon } from "../components/Icon";
 import { PageBar } from "../components/PageBar";
 import { SkeletonRows, SlabBone } from "../components/SkeletonRows";
 import { HomeBalance } from "../features/home/HomeBalance";
+import { PasskeyOffer } from "../features/passkeys/PasskeyOffer";
 import { nextPayments } from "../features/home/payments";
 import { useAppState, useHome } from "../hooks/data";
 import { useT } from "../hooks/i18n";
@@ -234,6 +235,7 @@ export function GroupsDesk() {
             </Button>
           }
         />
+        {!asked && <PasskeyOffer groups={groups} />}
         <ul className="mt-2 divide-y">
           {active.map((group) => (
             <GroupRow key={group.id} group={group} />

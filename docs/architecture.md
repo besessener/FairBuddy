@@ -21,7 +21,7 @@ flowchart LR
   end
   pages -->|files| worker --> site
   site <--> device
-  site -->|email, password| cognito
+  site -->|password or passkey| cognito
   site -->|access token| gateway
   gateway -->|checks the token| cognito
   gateway --> lambda
@@ -38,7 +38,7 @@ flowchart LR
 | Part              | Job                                                                   | Code                         |
 | ----------------- | --------------------------------------------------------------------- | ---------------------------- |
 | Site              | All screens, all calculation for display, the queue of unsent changes | `frontend/`                  |
-| Cognito           | Accounts, passwords, code emails, tokens                              | `infrastructure/cognito.py`  |
+| Cognito           | Accounts, passwords, public keys of passkeys, code emails, tokens     | `infrastructure/cognito.py`  |
 | API Gateway       | Checks tokens, answers CORS preflights, limits the rate               | `infrastructure/api.py`      |
 | Lambda            | Permissions, validation, money, writing; also the sweep               | `services/api/`              |
 | DynamoDB          | Everything except pictures                                            | `infrastructure/dynamodb.py` |
@@ -66,6 +66,8 @@ sequenceDiagram
   S->>C: GetTokensFromRefreshToken, before the access token ends
   C-->>S: new access token, new refresh token
 ```
+
+With a passkey only the first step differs: `InitiateAuth` gets the address and answers with a challenge, the device signs it after a look at face, finger or code, and `RespondToAuthChallenge` returns the same tokens. The private key never leaves the device or its password manager.
 
 ## Adding an expense
 

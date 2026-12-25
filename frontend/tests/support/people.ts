@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { createCognito } from "../../app/lib/auth/cognito";
+import { type Cognito, createCognito } from "../../app/lib/auth/cognito";
 import type { ApiClient, Entry, Group } from "../../app/lib/client";
 import { createHttpApi } from "../../app/lib/data/http";
 import { ulid } from "../../app/lib/ulid";
@@ -20,6 +20,8 @@ export interface Person {
   name: string;
   email: string;
   api: ApiClient;
+  cognito: Cognito;
+  accessToken: string;
   /** The storage of a browser in which this person is signed in. */
   signedIn: ReturnType<typeof stored>;
 }
@@ -50,7 +52,7 @@ export async function newPerson(name: string): Promise<Person> {
   const signedIn = stored({
     "fairbuddy.session": { v: 1, refreshToken: browser.refreshToken },
   });
-  return { name, email, api, signedIn };
+  return { name, email, api, cognito, accessToken: mine.accessToken, signedIn };
 }
 
 export function newGroup(

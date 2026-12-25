@@ -1,33 +1,56 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useT } from "./translate";
 import { authCodeOf } from "../lib/auth/check";
 import { authErrors } from "../lib/auth/messages";
 
-/** One call to the sign-in service at a time, and the text when it was refused. */
+/**
+ * One call to the sign-in service at a time, and the text when it was refused. The signal is aborted when the
+ * component goes away or `stop` is called; nothing is shown about that call any more.
+ */
 export function useAuthCall() {
   const e = useT(authErrors);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const isCalling = useRef(false);
+  const [wasCancelled, setWasCancelled] = useState(false);
+  const running = useRef<AbortController>(null);
 
-  const call = async (work: () => Promise<unknown>): Promise<boolean> => {
-    if (isCalling.current) return false;
-    isCalling.current = true;
-    setIsBusy(true);
+  useEffect(() => () => running.current?.abort(), []);
+
+  const clear = () => {
     setError(null);
+    setWasCancelled(false);
+  };
+  const stop = () => {
+    running.current?.abort();
+    running.current = null;
+    setIsBusy(false);
+  };
+  const call = async (
+    work: (signal: AbortSignal) => Promise<unknown>,
+  ): Promise<boolean> => {
+    if (running.current) return false;
+    const mine = new AbortController();
+    running.current = mine;
+    setIsBusy(true);
+    clear();
     try {
-      await work();
+      await work(mine.signal);
       return true;
     } catch (reason) {
-      setError(e(authCodeOf(reason)));
+      const code = authCodeOf(reason);
+      if (running.current !== mine) return false;
+      if (code === "cancelled") setWasCancelled(true);
+      else setError(e(code));
       return false;
     } finally {
-      isCalling.current = false;
-      setIsBusy(false);
+      if (running.current === mine) {
+        running.current = null;
+        setIsBusy(false);
+      }
     }
   };
-  return { call, isBusy, error, clear: () => setError(null) };
+  return { call, stop, isBusy, error, wasCancelled, clear };
 }

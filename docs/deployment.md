@@ -68,7 +68,7 @@ It builds the Lambda, creates the stack if it does not exist, shows what will ch
 ./buddy.sh pulumi publish-outputs
 ```
 
-prints four `gh variable set` commands. Run them in your fork, then start the workflow **Deploy Pages**.
+prints five `gh variable set` commands. Run them in your fork, then start the workflow **Deploy Pages**.
 
 | Repository variable   | Stack output          |
 | --------------------- | --------------------- |
@@ -76,8 +76,9 @@ prints four `gh variable set` commands. Run them in your fork, then start the wo
 | `AUTH_URL`            | `auth_url`            |
 | `USER_POOL_CLIENT_ID` | `user_pool_client_id` |
 | `IMAGES_URL`          | `images_url`          |
+| `PASSKEY_DOMAIN`      | `passkey_domain`      |
 
-They are addresses, not secrets. If a deployment replaces the API, the user pool client or the image bucket, set them again.
+They are addresses, not secrets. If a deployment replaces the API, the user pool client or the image bucket, set them again. Without `PASSKEY_DOMAIN` nobody can add a passkey or sign in with one on this site; Settings still lists and removes those that an account has.
 
 ### 6. Check
 
@@ -98,7 +99,7 @@ HOST_SITE=true ./buddy.sh pulumi deploy
 ./buddy.sh pulumi publish-site
 ```
 
-The first command creates everything in one go and prints `site_url`, an address such as `https://d111111abcdef8.cloudfront.net`. The API and the image bucket accept it at once. The second one builds the site for exactly this stack, uploads it and clears the cache. Repeat it for every new version; no repository variables are needed. Sign-in differs in one point: "Stay signed in" is [on at first](security.md#tokens-in-the-browser). The privacy page names Amazon instead of GitHub.
+The first command creates everything in one go and prints `site_url`, an address such as `https://d111111abcdef8.cloudfront.net`. The API and the image bucket accept it at once; for passkeys, [deploy once more](#passkeys) with this address. The second one builds the site for exactly this stack, uploads it and clears the cache. Repeat it for every new version; no repository variables are needed. Sign-in differs in one point: "Stay signed in" is [on at first](security.md#tokens-in-the-browser). The privacy page names Amazon instead of GitHub.
 
 - `HOST_SITE=true` belongs to every later deployment, too. The first one also writes the setting to `infrastructure/Pulumi.<stack>.yaml`; as long as you keep that file, you do not have to repeat it.
 - Do not set it to `false` later without a thought: the address is lost for good, and with it what people stored on their devices under it.
@@ -115,12 +116,26 @@ Set them with `pulumi config set fairbuddy:<name> <value> --stack "$STACK"` in t
 | ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `siteUrl`                       | `https://nobuddy.org/FairBuddy` | Where the site is; its origin may use the API. `SITE_URL` sets it                                                                                          |
 | `hostSite`                      | `false`                         | Host the site with CloudFront. `HOST_SITE` sets it                                                                                                         |
+| `passkeyDomain`                 | Host of `siteUrl`               | Where [passkeys](#passkeys) work. `PASSKEY_DOMAIN` sets it                                                                                                 |
 | `protect`                       | `false`                         | `true` for real data: [nothing important can be deleted](infrastructure.md#what-must-never-be-lost), and `http://localhost:3000` may no longer use the API |
 | `alertEmail`                    | none                            | Where alarms and budget warnings go. Set it with `--secret`; AWS sends a mail that you have to confirm                                                     |
 | `monthlyBudgetUsd`              | `10`                            | Limit for the budget warning                                                                                                                               |
 | `emailIdentityArn`, `emailFrom` | none                            | Send code emails through your own SES sender                                                                                                               |
 
 The region is `aws:region`, `eu-central-1` if you do not set it. It cannot be changed later without starting anew.
+
+### Passkeys
+
+A passkey works only on the domain that it was made for, and on names below it. On any other address the site offers none and only lists and removes those that the account has. For a site on GitHub Pages there is nothing to do: the domain is the host of `SITE_URL`. The address of CloudFront is known only after the first deployment, so name it then:
+
+```bash
+PASSKEY_DOMAIN=d111111abcdef8.cloudfront.net HOST_SITE=true ./buddy.sh pulumi deploy
+./buddy.sh pulumi publish-site
+```
+
+`PASSKEY_DOMAIN` is a host name without `https://` and without a path. Like `HOST_SITE`, it is also written to the settings file of the stack.
+
+Choose the final address before people add passkeys. After a change [everybody has to add theirs again](runbook.md#the-address-of-the-site-changes). With a domain of your own, `example.com` also covers `money.example.com`.
 
 ### More than 50 new accounts a day
 
@@ -157,10 +172,10 @@ The workflow **Stack** deploys, publishes the site or destroys, without anything
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | An access key for this purpose only |
 | `PULUMI_CONFIG_PASSPHRASE`                                         | The passphrase of the stack         |
 
-| Variable                |                                                                         |
-| ----------------------- | ----------------------------------------------------------------------- |
-| `PULUMI_BACKEND_URL`    | `s3://<your state bucket>`; it also turns on the integration test in CI |
-| `SITE_URL`, `HOST_SITE` | As above                                                                |
+| Variable                                  |                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------- |
+| `PULUMI_BACKEND_URL`                      | `s3://<your state bucket>`; it also turns on the integration test in CI |
+| `SITE_URL`, `HOST_SITE`, `PASSKEY_DOMAIN` | As above                                                                |
 
 GitHub does not keep the settings file of a stack. Commit `infrastructure/Pulumi.<stack>.yaml`, or use only the settings that are variables. Otherwise the next run deploys without them: without `HOST_SITE`, for example, it removes the site. The summary of the run shows the outputs and the commands for the repository variables.
 

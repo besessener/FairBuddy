@@ -21,6 +21,11 @@ export const messages = defineMessages(
       "Without it you sign in again after every reload. Not for shared devices.",
     reloaded:
       "You were signed out by the reload. Tick “Stay signed in” to avoid that.",
+    withPasskey: "Sign in with a passkey",
+    passkeyNow: "Sign in with passkey",
+    withPassword: "Use password",
+    another: "Another account",
+    notDone: "Not signed in. You can also use your password.",
     joining: "You need an account to join “{group}”.",
     joiningAny: "You need an account to join the group.",
     toInvite: "Back to the invite",
@@ -68,6 +73,11 @@ export const messages = defineMessages(
       "Sonst meldest du dich nach jedem Neuladen neu an. Nicht für geteilte Geräte.",
     reloaded:
       "Durch das Neuladen wurdest du abgemeldet. Mit „Angemeldet bleiben“ passiert das nicht.",
+    withPasskey: "Mit einem Passkey anmelden",
+    passkeyNow: "Mit Passkey anmelden",
+    withPassword: "Mit Passwort",
+    another: "Anderes Konto",
+    notDone: "Nicht angemeldet. Mit deinem Passwort geht es auch.",
     joining: "Um „{group}“ beizutreten, brauchst du ein Konto.",
     joiningAny: "Um der Gruppe beizutreten, brauchst du ein Konto.",
     toInvite: "Zurück zur Einladung",

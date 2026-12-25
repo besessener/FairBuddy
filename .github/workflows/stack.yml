@@ -73,6 +73,7 @@ jobs:
           PULUMI_BACKEND_URL: ${{ vars.PULUMI_BACKEND_URL }}
           SITE_URL: ${{ vars.SITE_URL }}
           HOST_SITE: ${{ vars.HOST_SITE }}
+          PASSKEY_DOMAIN: ${{ vars.PASSKEY_DOMAIN }}
           NEXT_PUBLIC_SUPPORT_URL: ${{ github.server_url }}/${{ github.repository }}/issues
         run: |
           case "$ACTION" in

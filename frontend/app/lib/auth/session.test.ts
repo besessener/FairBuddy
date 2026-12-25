@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Cognito } from "./cognito";
 import { AuthError, type AuthErrorCode } from "./errors";
-import { createSession, type Session, SESSION_KEY } from "./session";
+import { authCodeOf } from "./check";
+import { claimsOf, createSession, type Session, SESSION_KEY } from "./session";
 
 const EMAIL = "ada@example.com";
 const PASSWORD = "correct horse battery";
@@ -46,6 +47,13 @@ class FakeCognito {
   }
 
   readonly api: Cognito = {
+    // See passkey.test.ts.
+    askPasskey: async () => null,
+    answerPasskey: async (email) => this.issue(email),
+    startPasskey: async () => ({}) as PublicKeyCredentialCreationOptionsJSON,
+    addPasskey: async () => ({}),
+    listPasskeys: async () => [],
+    removePasskey: async () => ({}),
     signIn: async (email, password) => {
       await this.enter("signIn", email, password);
       const account = this.accounts.get(email);
@@ -649,6 +657,137 @@ describe("access tokens", () => {
       status: "signed-in",
       user: null,
     });
+  });
+});
+
+describe("what passkeys need", () => {
+  it.each([true, false])(
+    "signs in with tokens that somebody else gets, stay: %s",
+    async (stay) => {
+      const session = open();
+      await session.enter(
+        (cognito) => cognito.answerPasskey(EMAIL, "", {}),
+        stay,
+      );
+      expect(session.getState()).toEqual({
+        status: "signed-in",
+        user: "ada",
+        ended: false,
+        stays: stay,
+      });
+      expect(stored()).toBe(stay ? `${EMAIL}/refresh1` : null);
+      await session.getAccessToken(true);
+      expect(countOf("refresh")).toBe(1);
+    },
+  );
+
+  it("stays signed out when that fails", async () => {
+    const session = open();
+    const failed = session.enter(async () => {
+      throw new AuthError("cancelled");
+    }, true);
+    expect(await codeOf(failed)).toBe("cancelled");
+    expect(session.getState().status).toBe("signed-out");
+    expect(items.size).toBe(0);
+  });
+
+  it("takes nobody in who has gone another way", async () => {
+    const session = open();
+    const gone = new AbortController();
+    const failed = session.enter(
+      async (cognito) => {
+        gone.abort();
+        return cognito.answerPasskey(EMAIL, "", {});
+      },
+      true,
+      gone.signal,
+    );
+    expect(await codeOf(failed)).toBe("cancelled");
+    expect(session.getState().status).toBe("signed-out");
+    expect(items.size).toBe(0);
+    // Nobody could end these tokens later.
+    expect(cognito.calls).toEqual([`revoke ${EMAIL}/refresh1`]);
+  });
+
+  it("does not take the place of somebody who came in meanwhile", async () => {
+    cognito.accounts.set("ben@example.com", {
+      password: OTHER,
+      isConfirmed: true,
+    });
+    cognito.fail("revoke", "offline");
+    const session = open();
+    let answer = (): void => undefined;
+    const late = session.enter(async (cognito) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return cognito.answerPasskey(EMAIL, "", {});
+    }, true);
+    await session.signIn("ben@example.com", OTHER, false);
+    answer();
+    expect(await codeOf(late)).toBe("cancelled");
+    expect(session.getState()).toMatchObject({ user: "ben", stays: false });
+  });
+
+  it.each([true, false])(
+    "signs in anew with the password, alone: %s",
+    async (alone) => {
+      const other = open();
+      await other.signIn(EMAIL, PASSWORD, false);
+      const session = open();
+      await session.signIn(EMAIL, PASSWORD, true);
+      await session.renew(PASSWORD, alone);
+      expect(session.getState()).toMatchObject({ user: "ada", stays: true });
+      expect(stored()).toBe(`${EMAIL}/refresh3`);
+      expect(await session.getAccessToken(true)).toBe(tokenOf("ada", 4));
+      expect(countOf("signOutEverywhere")).toBe(alone ? 1 : 0);
+      const rest = other.getAccessToken(true).then(() => null, authCodeOf);
+      expect(await rest).toBe(alone ? "sessionEnded" : null);
+    },
+  );
+
+  it("asks for the right password", async () => {
+    const session = open();
+    await session.signIn(EMAIL, PASSWORD, false);
+    expect(await codeOf(session.renew(OTHER))).toBe("currentPassword");
+    cognito.fail("signIn", "locked");
+    expect(await codeOf(session.renew(PASSWORD))).toBe("locked");
+    expect(session.getState()).toMatchObject({ status: "signed-in" });
+    expect(await session.getAccessToken()).toBe(tokenOf("ada", 1));
+  });
+
+  it("says when the others could not be signed out", async () => {
+    const session = open();
+    await session.signIn(EMAIL, PASSWORD, false);
+    cognito.fail("signOutEverywhere", "tooMany");
+    expect(await codeOf(session.renew(PASSWORD, true))).toBe("tooMany");
+    expect(countOf("signIn")).toBe(1);
+  });
+
+  it.each([
+    ["head.bnVsbA.sign", {}],
+    ["opaque", {}],
+    [
+      `head.${base64Url({ sub: "ada", auth_time: 7 })}.sign`,
+      { sub: "ada", auth_time: 7 },
+    ],
+  ])("reads the claims of %s", (token, claims) => {
+    expect(claimsOf(token)).toEqual(claims);
+  });
+
+  it("runs an operation with a token that has not expired", async () => {
+    const session = open();
+    await session.signIn(EMAIL, PASSWORD, false);
+    now += 1_800_000;
+    const token = await session.run(async (_, accessToken) => accessToken);
+    expect(token).toBe(tokenOf("ada", 2));
+    expect(await session.run((cognito) => cognito.listPasskeys(""))).toEqual(
+      [],
+    );
+  });
+
+  it("runs nothing for somebody who is signed out", async () => {
+    const call = vi.fn();
+    expect(await codeOf(open().run(call))).toBe("sessionEnded");
+    expect(call).not.toHaveBeenCalled();
   });
 });
 

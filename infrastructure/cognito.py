@@ -1,7 +1,7 @@
-"""Defines the Cognito user pool and the public web client (email and password, straight from our own form)."""
+"""Defines the Cognito user pool and the public web client: email with a password or a passkey, from our own form."""
 
 import pulumi_aws as aws
-from settings import config, prefix, protect, stateful
+from settings import config, passkey_domain, prefix, protect, stateful
 
 CODE_MAIL = """\
 <p>Your FairBuddy code / Dein FairBuddy-Code:</p>
@@ -43,6 +43,12 @@ pool = aws.cognito.UserPool(
         require_symbols=False,
         temporary_password_validity_days=7,
     ),
+    sign_in_policy=aws.cognito.UserPoolSignInPolicyArgs(allowed_first_auth_factors=["PASSWORD", "WEB_AUTHN"]),
+    # A finger, a face or the code of the device every time: with that a passkey is two factors in one.
+    web_authn_configuration=aws.cognito.UserPoolWebAuthnConfigurationArgs(
+        relying_party_id=passkey_domain,
+        user_verification="required",
+    ),
     verification_message_template=aws.cognito.UserPoolVerificationMessageTemplateArgs(
         default_email_option="CONFIRM_WITH_CODE",
         email_subject="Your FairBuddy code / Dein FairBuddy-Code",
@@ -63,7 +69,7 @@ client = aws.cognito.UserPoolClient(
     user_pool_id=pool.id,
     generate_secret=False,
     # Rotation excludes ALLOW_REFRESH_TOKEN_AUTH: the client refreshes with GetTokensFromRefreshToken.
-    explicit_auth_flows=["ALLOW_USER_PASSWORD_AUTH"],
+    explicit_auth_flows=["ALLOW_USER_AUTH", "ALLOW_USER_PASSWORD_AUTH"],
     refresh_token_rotation=aws.cognito.UserPoolClientRefreshTokenRotationArgs(
         feature="ENABLED",
         retry_grace_period_seconds=30,

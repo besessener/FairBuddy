@@ -1,6 +1,7 @@
 """A stand-in for Cognito: the operations that the site uses, with the settings of infrastructure/cognito.py.
 
-Users live in memory, the code in every email is 123456, and tokens are not signed.
+Users live in memory, the code in every email is 123456, and tokens are not signed. For the same reason the
+signature of a passkey is not checked, only what the browser says it signed: challenge, purpose and origin.
 """
 # ruff: noqa: EM101
 
@@ -12,6 +13,7 @@ import uuid
 from dataclasses import dataclass, field
 from threading import Lock
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -22,6 +24,9 @@ _ACCESS_SECONDS = 30 * 60
 _REFRESH_SECONDS = 90 * 86_400
 _GRACE_SECONDS = 30
 _PASSWORD_LENGTH = 12
+_PASSKEY_DOMAIN = "localhost"
+_PASSKEY_LIMIT = 20
+_CHALLENGE_SECONDS = 3 * 60
 
 type _Json = dict[str, Any]
 
@@ -43,6 +48,10 @@ class _User:
     confirmed: bool = False
     # For what a code was sent and not used yet: "signup", "reset", or the new address.
     codes: set[str] = field(default_factory=set)
+    # What ListWebAuthnCredentials says about each passkey, by its id.
+    passkeys: dict[str, _Json] = field(default_factory=dict)
+    # Of the passkey that is being added.
+    challenge: str = ""
 
 
 @dataclass
@@ -54,15 +63,22 @@ class _Session:
     ended: bool = False
 
 
+def _encode(content: bytes) -> str:
+    return base64.urlsafe_b64encode(content).decode().rstrip("=")
+
+
 def _pack(part: _Json) -> str:
-    return base64.urlsafe_b64encode(json.dumps(part).encode()).decode().rstrip("=")
+    return _encode(json.dumps(part).encode())
+
+
+def _unpack(text: str) -> _Json:
+    return json.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))
 
 
 def read_token(token: str, now: float) -> _Json | None:
     """Return the claims of an access token that has not expired. This is all that API Gateway looks at."""
     try:
-        payload = token.split(".")[1]
-        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        claims = _unpack(token.split(".")[1])
         return claims if claims["exp"] > now and claims["scope"] == SCOPE else None
     except IndexError, KeyError, TypeError, ValueError:
         return None
@@ -79,6 +95,8 @@ class Cognito:
         self._access: dict[str, _Session] = {}
         # A refresh token, and when it was replaced by a newer one.
         self._refresh: dict[str, tuple[_Session, float | None]] = {}
+        # Sign-ins that wait for a passkey: who, the challenge, and until when.
+        self._waiting: dict[str, tuple[_User | None, str, float]] = {}
 
     def call(self, operation: str, request: _Json) -> _Json:
         """Answer one operation. Raises CognitoError."""
@@ -100,7 +118,7 @@ class Cognito:
         token = request["AccessToken"]
         if read_token(token, self._now()) is None:
             raise CognitoError("NotAuthorized", "Invalid Access Token")
-        session = self._access.get(json.loads(base64.urlsafe_b64decode(token.split(".")[1] + "=="))["jti"])
+        session = self._access.get(_unpack(token.split(".")[1])["jti"])
         if session is None or session.ended:
             raise CognitoError("NotAuthorized", "Access Token has been revoked")
         if session.user.email not in self._users:
@@ -132,7 +150,13 @@ class Cognito:
 
     def _tokens(self, session: _Session) -> _Json:
         now, token_id = int(self._now()), str(uuid.uuid4())
-        claims = {"sub": session.user.sub, "exp": now + _ACCESS_SECONDS, "iat": now, "jti": token_id}
+        claims = {
+            "sub": session.user.sub,
+            "auth_time": int(session.ends - _REFRESH_SECONDS),
+            "exp": now + _ACCESS_SECONDS,
+            "iat": now,
+            "jti": token_id,
+        }
         refresh_token = secrets.token_urlsafe(32)
         self._access[token_id] = session
         self._refresh[refresh_token] = (session, None)
@@ -146,6 +170,43 @@ class Cognito:
                 "TokenType": "Bearer",
             },
         }
+
+    def _new_session(self, user: _User) -> _Json:
+        return {**self._tokens(_Session(user, self._now() + _REFRESH_SECONDS)), "ChallengeParameters": {}}
+
+    def _ask_for_passkey(self, user: _User | None, preferred: str) -> _Json:
+        """Start a sign-in with a passkey. An address without an account gets a passkey that nobody has."""
+        session, challenge = secrets.token_urlsafe(32), secrets.token_urlsafe(16)
+        available = ["PASSWORD_SRP", "PASSWORD"]
+        passkeys = {_encode(secrets.token_bytes(32)): ["internal"]}
+        if user:
+            passkeys = {key: passkey["AuthenticatorTransports"] for key, passkey in user.passkeys.items()}
+        if passkeys:
+            available.append("WEB_AUTHN")
+        answer = {"AvailableChallenges": available, "Session": session}
+        if not passkeys or preferred != "WEB_AUTHN":
+            return {**answer, "ChallengeName": "SELECT_CHALLENGE", "ChallengeParameters": {}}
+        self._waiting[session] = (user, challenge, self._now() + _CHALLENGE_SECONDS)
+        options = {
+            "challenge": challenge,
+            "timeout": _CHALLENGE_SECONDS * 1000,
+            "rpId": _PASSKEY_DOMAIN,
+            "allowCredentials": [
+                {"type": "public-key", "id": key, "transports": transports} for key, transports in passkeys.items()
+            ],
+            "userVerification": "required",
+        }
+        parameters = {"CREDENTIAL_REQUEST_OPTIONS": json.dumps(options)}
+        return {**answer, "ChallengeName": "WEB_AUTHN", "ChallengeParameters": parameters}
+
+    @staticmethod
+    def _signed_data(credential: _Json) -> tuple[str, str, bool]:
+        """Return what the browser signed: purpose, challenge, and whether it did so on our site."""
+        try:
+            data = _unpack(credential["response"]["clientDataJSON"])
+            return data["type"], data["challenge"], urlsplit(data["origin"]).hostname == _PASSKEY_DOMAIN
+        except (TypeError, ValueError) as error:
+            raise CognitoError("InvalidParameter", "Invalid credential") from error
 
     # ------------------------------------------------------------ operations
 
@@ -176,15 +237,38 @@ class Cognito:
         return self._sent(request["Username"])
 
     def _initiate_auth(self, request: _Json) -> _Json:
-        if request["AuthFlow"] != "USER_PASSWORD_AUTH":
+        if request["AuthFlow"] not in {"USER_AUTH", "USER_PASSWORD_AUTH"}:
             raise CognitoError("InvalidParameter", f"{request['AuthFlow']} is not enabled for the client.")
         given = request["AuthParameters"]
         user = self._users.get(given["USERNAME"].lower())
+        if request["AuthFlow"] == "USER_AUTH":
+            return self._ask_for_passkey(user, given.get("PREFERRED_CHALLENGE", ""))
         if user is None or user.password != given["PASSWORD"]:
             raise CognitoError("NotAuthorized", "Incorrect username or password.")
         if not user.confirmed:
             raise CognitoError("UserNotConfirmed", "User is not confirmed.")
-        return {**self._tokens(_Session(user, self._now() + _REFRESH_SECONDS)), "ChallengeParameters": {}}
+        return self._new_session(user)
+
+    def _respond_to_auth_challenge(self, request: _Json) -> _Json:
+        if request["ChallengeName"] != "WEB_AUTHN":
+            raise CognitoError("InvalidParameter", f"{request['ChallengeName']} is not a challenge of this pool.")
+        given, now = request["ChallengeResponses"], self._now()
+        user, challenge, ends = self._waiting.pop(request["Session"], (None, "", now))
+        if ends <= now:
+            raise CognitoError("NotAuthorized", "Invalid session for the user, session can only be used once.")
+        try:
+            credential = json.loads(given["CREDENTIAL"])
+        except ValueError as error:
+            raise CognitoError("InvalidParameter", "Invalid credential") from error
+        signed = self._signed_data(credential) == ("webauthn.get", challenge, True)
+        if (
+            user is None
+            or self._users.get(given["USERNAME"].lower()) is not user
+            or credential["id"] not in user.passkeys
+            or not signed
+        ):
+            raise CognitoError("NotAuthorized", "Incorrect username or password.")
+        return self._new_session(user)
 
     def _get_tokens_from_refresh_token(self, request: _Json) -> _Json:
         token, now = request["RefreshToken"], self._now()
@@ -252,6 +336,54 @@ class Cognito:
         self._users[email] = user
         return {}
 
+    def _start_web_authn_registration(self, request: _Json) -> _Json:
+        user = self._signed_in(request).user
+        if len(user.passkeys) >= _PASSKEY_LIMIT:
+            raise CognitoError("LimitExceeded", "Too many passkeys.")
+        user.challenge = secrets.token_urlsafe(16)
+        options = {
+            "rp": {"id": _PASSKEY_DOMAIN, "name": _PASSKEY_DOMAIN},
+            "user": {"id": _encode(user.sub.encode()), "name": user.email, "displayName": user.email},
+            "challenge": user.challenge,
+            "pubKeyCredParams": [{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -257}],
+            "timeout": 60_000,
+            "excludeCredentials": [{"type": "public-key", "id": key} for key in user.passkeys],
+            "authenticatorSelection": {
+                "requireResidentKey": True,
+                "residentKey": "required",
+                "userVerification": "required",
+            },
+        }
+        return {"CredentialCreationOptions": options}
+
+    def _complete_web_authn_registration(self, request: _Json) -> _Json:
+        user, credential = self._signed_in(request).user, request["Credential"]
+        purpose, challenge, ours = self._signed_data(credential)
+        if purpose != "webauthn.create":
+            raise CognitoError("InvalidParameter", "Invalid credential")
+        if not ours:
+            raise CognitoError("WebAuthnOriginNotAllowed", "The origin does not belong to the relying party.")
+        if not user.challenge or challenge != user.challenge:
+            raise CognitoError("WebAuthnChallengeNotFound", "The challenge does not exist.")
+        user.passkeys[credential["id"]] = {
+            "CredentialId": credential["id"],
+            "FriendlyCredentialName": "Device-bound Passkey",
+            "RelyingPartyId": _PASSKEY_DOMAIN,
+            "AuthenticatorAttachment": credential.get("authenticatorAttachment") or "platform",
+            "AuthenticatorTransports": credential["response"].get("transports", []),
+            "CreatedAt": self._now(),
+        }
+        user.challenge = ""
+        return {}
+
+    def _list_web_authn_credentials(self, request: _Json) -> _Json:
+        return {"Credentials": list(self._signed_in(request).user.passkeys.values())}
+
+    def _delete_web_authn_credential(self, request: _Json) -> _Json:
+        if self._signed_in(request).user.passkeys.pop(request["CredentialId"], None) is None:
+            raise CognitoError("ResourceNotFound", "The credential does not exist")
+        return {}
+
     def _revoke_token(self, request: _Json) -> _Json:
         session, _ = self._refresh.get(request["Token"], (None, None))
         if session:
@@ -271,6 +403,7 @@ class Cognito:
 
     _OPERATIONS = {  # noqa: RUF012
         "InitiateAuth": _initiate_auth,
+        "RespondToAuthChallenge": _respond_to_auth_challenge,
         "GetTokensFromRefreshToken": _get_tokens_from_refresh_token,
         "SignUp": _sign_up,
         "ConfirmSignUp": _confirm_sign_up,
@@ -281,6 +414,10 @@ class Cognito:
         "GetUser": _get_user,
         "UpdateUserAttributes": _update_user_attributes,
         "VerifyUserAttribute": _verify_user_attribute,
+        "StartWebAuthnRegistration": _start_web_authn_registration,
+        "CompleteWebAuthnRegistration": _complete_web_authn_registration,
+        "ListWebAuthnCredentials": _list_web_authn_credentials,
+        "DeleteWebAuthnCredential": _delete_web_authn_credential,
         "RevokeToken": _revoke_token,
         "GlobalSignOut": _global_sign_out,
         "DeleteUser": _delete_user,

@@ -78,6 +78,28 @@ People see "We cannot send the email right now" when they sign up or reset a pas
 
 If only one person gets no mail, it is usually in their spam folder, or the address is wrong.
 
+## Somebody lost a device or cannot sign in
+
+People can help themselves, without you:
+
+1. Sign in with email and password on another device. "Forgot password" sends a code to the email address.
+1. In Settings, remove the passkeys of the lost device, then choose "Sign out everywhere". In this order: a passkey that is still there signs in again.
+1. Add a passkey on the new device.
+
+A passkey on a lost device opens only with the face, the finger or the code of its owner. Passkeys that Apple, Google or a password manager keeps are on the new device again after signing in there.
+
+If the person cannot reach the email address either, be sure who is asking. Then set a new password with [`admin-set-user-password`](deployment.md#create-an-account-by-hand), and the person goes on with step 2. Cognito has no command with which you could list or remove passkeys of others. If somebody else might have added one, [lock the account](#find-and-lock-out-an-account) until the person is there.
+
+## The address of the site changes
+
+Passkeys belong to the domain in `fairbuddy:passkeyDomain`. After a move to another one the old ones do not work any more, and nothing can take them along.
+
+1. Tell people before: they need their password once, or "Forgot password".
+1. Set the new `SITE_URL` and `PASSKEY_DOMAIN`, deploy, and [tell the site](deployment.md#5-tell-the-site).
+1. Everybody signs in with the password and adds a passkey again. Old ones that Settings still lists can be removed.
+
+If only the name below the same domain changes, for example from `app.example.com` to `money.example.com`, and `passkeyDomain` is `example.com`, all passkeys go on working.
+
 ## Go back to an earlier version
 
 ```bash
@@ -195,6 +217,7 @@ Some things can only be seen on real AWS. Check them once, and again after large
 1. The API accepts the access token and answers 403 to the ID token.
 1. A preflight gets a 2xx answer although there is no `OPTIONS` route, and 401 and 429 carry CORS headers. `./buddy.sh test load` checks the first part.
 1. Refreshing gives a new refresh token, and the old one fails after 30 seconds. "Forgot password" works for a confirmed, an unconfirmed and an unknown address.
+1. Add a passkey in Settings, sign out, sign in with it, and remove it. If Settings has no "Add passkey", the [domain](deployment.md#passkeys) does not fit the address of the site.
 1. A photo can be attached. The upload form refuses 2 MB, a wrong type, an expired form and a changed key. Attaching an id that was never uploaded answers `image_missing`, not 500.
 1. A second deployment right after the first one shows no changes, above all none for the user pool.
 1. The code mail arrives and is readable in both languages.

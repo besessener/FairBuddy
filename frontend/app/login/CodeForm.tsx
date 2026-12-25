@@ -19,12 +19,15 @@ export function CodeForm({
   step,
   email,
   onPasswordNeeded,
+  onReset,
 }: {
   session: Session;
   step: "confirm" | "reset";
   email: string;
   /** The address is confirmed, but nobody is signed in yet. */
   onPasswordNeeded: () => Promise<void>;
+  /** The new password, before somebody is signed in with it, and null when that fails. */
+  onReset: (password: string | null) => void;
 }) {
   const t = useT(messages);
   const { call, isBusy, error, clear } = useAuthCall();
@@ -45,15 +48,19 @@ export function CodeForm({
     // The next one is typed over it.
     if (!isRight) field.current?.select();
   };
+  const reset = async () => {
+    onReset(password);
+    if (!(await call(() => session.reset(email, code, password)))) {
+      onReset(null);
+    }
+  };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setWasSent(true);
     if (!isWholeCode(code) || (isReset && !isLongEnough(password))) {
       return focusInvalid(event.currentTarget);
     }
-    void (isReset
-      ? call(() => session.reset(email, code, password))
-      : confirm(code));
+    void (isReset ? reset() : confirm(code));
   };
 
   return (

@@ -21,9 +21,43 @@ const refusal = (type: string, message = "") =>
   answer({ __type: `com.amazonaws#${type}`, message }, 400);
 
 type Client = ReturnType<typeof createCognito>;
+const PASSKEY = "9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU";
+const requestOf = (name: string) =>
+  contract.operations.find(({ operation }) => operation === name)!.request;
+const ANSWER = requestOf("RespondToAuthChallenge").ChallengeResponses!;
+const NEW_PASSKEY = requestOf("CompleteWebAuthnRegistration").Credential!;
+
 /** What each operation of the contract is for, and what the app gets from its sample answer. */
 const uses: Record<string, [(client: Client) => Promise<unknown>, unknown]> = {
   InitiateAuth: [(client) => client.signIn(EMAIL, PASSWORD), TOKENS],
+  "InitiateAuth with a passkey": [
+    (client) => client.askPasskey(EMAIL),
+    {
+      session: "session-of-this-sign-in",
+      options: {
+        challenge: "0Q7aZF8rnktn5yMzSPr9aw",
+        timeout: 180_000,
+        rpId: "localhost",
+        allowCredentials: [
+          { type: "public-key", id: PASSKEY, transports: ["internal"] },
+        ],
+        userVerification: "required",
+      },
+    },
+  ],
+  "InitiateAuth without a passkey": [
+    (client) => client.askPasskey(EMAIL),
+    null,
+  ],
+  RespondToAuthChallenge: [
+    (client) =>
+      client.answerPasskey(
+        EMAIL,
+        "session-of-this-sign-in",
+        JSON.parse(ANSWER.CREDENTIAL),
+      ),
+    TOKENS,
+  ],
   GetTokensFromRefreshToken: [(client) => client.refresh("refresh"), TOKENS],
   SignUp: [(client) => client.signUp(EMAIL, PASSWORD), false],
   ConfirmSignUp: [(client) => client.confirm(EMAIL, "123456"), {}],
@@ -45,19 +79,51 @@ const uses: Record<string, [(client: Client) => Promise<unknown>, unknown]> = {
   ],
   RevokeToken: [(client) => client.revoke("refresh"), {}],
   GlobalSignOut: [(client) => client.signOutEverywhere("access"), {}],
+  StartWebAuthnRegistration: [
+    (client) => client.startPasskey("access"),
+    expect.objectContaining({
+      challenge: "rFd5034fcydxO1N_9VOaRA",
+      rp: { id: "localhost", name: "localhost" },
+    }),
+  ],
+  CompleteWebAuthnRegistration: [
+    (client) => client.addPasskey("access", NEW_PASSKEY),
+    {},
+  ],
+  ListWebAuthnCredentials: [
+    (client) => client.listPasskeys("access"),
+    [
+      {
+        id: PASSKEY,
+        name: "Device-bound Passkey",
+        addedAt: 1_798_229_402_619,
+        rpId: "localhost",
+      },
+    ],
+  ],
+  DeleteWebAuthnCredential: [
+    (client) => client.removePasskey("access", PASSKEY),
+    {},
+  ],
 };
+
+/** An operation with several answers has a name for each. */
+const operations = contract.operations.map((each) => ({
+  ...each,
+  name: each.name ?? each.operation,
+}));
 
 describe("the contract with Cognito", () => {
   it("covers every operation", () => {
-    const names = contract.operations.map(({ operation }) => operation);
+    const names = operations.map(({ name }) => name);
     expect(names.sort()).toEqual(Object.keys(uses).sort());
   });
 
-  it.each(contract.operations)(
-    "$operation",
-    async ({ operation, request, response }) => {
+  it.each(operations)(
+    "$name",
+    async ({ name, operation, request, response }) => {
       const fetch = answer(response);
-      const [use, result] = uses[operation]!;
+      const [use, result] = uses[name]!;
       const client = createCognito(URL, "client", fetch);
       expect(await use(client)).toEqual(result);
       expect(fetch).toHaveBeenCalledTimes(1);
@@ -129,6 +195,34 @@ describe("errors", () => {
     const change = (client: Client) => client.changePassword("a", "b", "c");
     const fetch = refusal("NotAuthorizedException");
     expect(await codeOf(change, fetch)).toBe("currentPassword");
+  });
+
+  it("means the passkey when that is refused", async () => {
+    const answerPasskey = (client: Client) =>
+      client.answerPasskey(EMAIL, "session", {});
+    const fetch = refusal(
+      "NotAuthorizedException",
+      "Invalid session for the user, session can only be used once.",
+    );
+    expect(await codeOf(answerPasskey, fetch)).toBe("passkeyRefused");
+  });
+
+  it.each<[string, AuthErrorCode]>([
+    ["WebAuthnChallengeNotFoundException", "passkeyExpired"],
+    ["WebAuthnCredentialNotSupportedException", "passkeyUnsupported"],
+    ["WebAuthnClientMismatchException", "passkeyOff"],
+    ["WebAuthnConfigurationMissingException", "passkeyOff"],
+    ["WebAuthnNotEnabledException", "passkeyOff"],
+    ["WebAuthnOriginNotAllowedException", "passkeyOff"],
+    ["WebAuthnRelyingPartyMismatchException", "passkeyOff"],
+    ["LimitExceededException", "passkeyLimit"],
+    ["TooManyRequestsException", "tooMany"],
+    ["NotAuthorizedException", "sessionEnded"],
+  ])("%s is %s when adding a passkey", async (type, code) => {
+    const start = (client: Client) => client.startPasskey("a");
+    const add = (client: Client) => client.addPasskey("a", {});
+    expect(await codeOf(start, refusal(type))).toBe(code);
+    expect(await codeOf(add, refusal(type))).toBe(code);
   });
 
   it("means the session everywhere else", async () => {

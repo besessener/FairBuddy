@@ -3,3 +3,4 @@ config:
   aws:region: eu-central-1
   fairbuddy:hostSite: "true"
   fairbuddy:siteUrl: https://besessener.github.io/FairBuddy
+  fairbuddy:passkeyDomain: d3c9zvvzsawia4.cloudfront.net

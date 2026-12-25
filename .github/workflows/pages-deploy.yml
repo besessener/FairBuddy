@@ -44,6 +44,7 @@ jobs:
           NEXT_PUBLIC_AUTH_URL: ${{ vars.AUTH_URL }}
           NEXT_PUBLIC_USER_POOL_CLIENT_ID: ${{ vars.USER_POOL_CLIENT_ID }}
           NEXT_PUBLIC_IMAGES_URL: ${{ vars.IMAGES_URL }}
+          NEXT_PUBLIC_PASSKEY_DOMAIN: ${{ vars.PASSKEY_DOMAIN }}
           NEXT_PUBLIC_SUPPORT_URL: ${{ github.server_url }}/${{ github.repository }}/issues
       - run: test -f out/index.html
         working-directory: frontend
