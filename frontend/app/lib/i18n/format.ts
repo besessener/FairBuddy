@@ -5,7 +5,6 @@ import { cached } from "./core";
 
 export interface Format {
   money(amount: Minor, currency: CurrencyCode, signed?: boolean): string;
-  spokenMoney(amount: Minor, currency: CurrencyCode): string;
   /** For copying and inputs: no symbol, no grouping. */
   plain(amount: Minor, currency: CurrencyCode): string;
   /**
@@ -59,16 +58,6 @@ export function createFormat(locale: string): Format {
       signDisplay: sign ? "exceptZero" : "auto",
     });
   });
-  const names = cached((currency: string) => {
-    const digits = exponentOf(currency);
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      currencyDisplay: "name",
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    });
-  });
   const dates = cached(
     (style: keyof typeof DATE_STYLES) =>
       new Intl.DateTimeFormat(locale, {
@@ -100,8 +89,6 @@ export function createFormat(locale: string): Format {
           exact(amount, currency),
         ),
       ),
-    spokenMoney: (amount, currency) =>
-      minus(names(currency).format(exact(amount, currency))),
     plain: (amount, currency) =>
       exact(amount, currency).replace(".", others.separator()),
     date(date, style = "short") {

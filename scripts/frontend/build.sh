@@ -11,6 +11,7 @@ if [ "${1:-}" = "local" ]; then
   export NEXT_PUBLIC_AUTH_URL="http://localhost:4174/auth"
   export NEXT_PUBLIC_IMAGES_URL="http://localhost:4174/images"
   export NEXT_PUBLIC_USER_POOL_CLIENT_ID="local"
+  export SOURCE_MAPS="true"
 fi
 
 NEXT_PUBLIC_VERSION="${NEXT_PUBLIC_VERSION:-$(git describe --tags --always)}"

@@ -40,11 +40,12 @@ export function onDemand<P extends object>(
           if (!isGone) onFail();
         }
       };
-      void start();
-      addEventListener("online", start);
+      const retry = () => void start();
+      retry();
+      addEventListener("online", retry);
       return () => {
         isGone = true;
-        removeEventListener("online", start);
+        removeEventListener("online", retry);
       };
     }, [Part]);
     return Part ? <Part {...props} /> : placeholder?.(props);

@@ -1,0 +1,44 @@
+name: Dependencies
+
+on:
+  pull_request:
+    paths:
+      - uv.lock
+      - frontend/package-lock.json
+      - scripts/security/dependencies.sh
+      - .github/workflows/dependencies.yml
+  # A hole becomes known without a commit here.
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependencies-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  known-holes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install osv-scanner
+        env:
+          OSV_VERSION: v2.8.1
+          OSV_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+        run: |
+          mkdir "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/osv-scanner" "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA256}  $RUNNER_TEMP/bin/osv-scanner" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/bin/osv-scanner"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Look for known holes
+        run: ./buddy.sh security dependencies

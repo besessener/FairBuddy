@@ -57,6 +57,7 @@ for (const [size, viewport] of [
         for (const lang of languages) {
           for (const theme of ["light", "dark"] as const) {
             await setPrefs(app.page, { lang, theme });
+
             await test.step(`${lang}, ${theme}`, () => expectAccessible(app));
           }
         }
@@ -70,6 +71,7 @@ for (const [size, viewport] of [
       for (const accent of ACCENTS) {
         for (const theme of ["light", "dark"] as const) {
           await setPrefs(app.page, { accent, theme });
+
           await test.step(`${accent}, ${theme}`, () => expectAccessible(app));
         }
       }

@@ -84,7 +84,12 @@ jobs:
                 ./buddy.sh pulumi publish-outputs
                 echo '```'
               } >> "$GITHUB_STEP_SUMMARY"
+              ./buddy.sh pulumi smoke api
               ;;
-            publish-site) ./buddy.sh pulumi publish-site ;;
+            publish-site)
+              ./buddy.sh pulumi publish-site
+              # This site, not the one on GitHub Pages.
+              SITE_URL="" ./buddy.sh pulumi smoke
+              ;;
             destroy) ./buddy.sh pulumi destroy ;;
           esac

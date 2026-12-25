@@ -346,7 +346,7 @@ const ENTRY_SCREENS: Screen[] = [
     shows: "Enter an amount first.",
     open: async (app) => {
       await app.open(newEntry);
-      await app.save.click({ force: true });
+      await app.pressAnyway(app.save);
     },
   },
   {

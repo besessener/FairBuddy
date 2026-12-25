@@ -63,7 +63,7 @@ export function Menu({
     const target = step
       ? list[step(index, list.length - 1)]
       : [...list.slice(index + 1), ...list].find((option) =>
-          option.textContent!.toLowerCase().startsWith(event.key.toLowerCase()),
+          option.textContent.toLowerCase().startsWith(event.key.toLowerCase()),
         );
     if (!target || event.key === " ") return;
     event.preventDefault();

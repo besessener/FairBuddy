@@ -18,6 +18,7 @@ const partOf = (file) =>
 const config = {
   testRunner: "vitest",
   mutate: files.filter((file) => partOf(file) === part),
+  reporters: ["clear-text", "progress", "html", "json"],
   incremental: true,
   incrementalFile: "reports/stryker-incremental.json",
   thresholds: { break: 80 },

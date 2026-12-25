@@ -193,9 +193,7 @@ function Form({ preset, onClose }: Props) {
           <div className="min-w-0 flex-[1_1_8rem]">
             <TextField
               data-focus-first=""
-              ref={
-                nameField as React.Ref<HTMLInputElement | HTMLTextAreaElement>
-              }
+              ref={nameField}
               label={t("name")}
               name="group"
               value={name}
@@ -212,11 +210,7 @@ function Form({ preset, onClose }: Props) {
           {!profile && (
             <div className="mt-2 w-full">
               <TextField
-                ref={
-                  myNameField as React.Ref<
-                    HTMLInputElement | HTMLTextAreaElement
-                  >
-                }
+                ref={myNameField}
                 label={t("me")}
                 name="me"
                 value={myName}

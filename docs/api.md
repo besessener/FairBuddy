@@ -10,7 +10,7 @@ JSON over HTTPS, on one HTTP API in front of one Lambda. The exact shape of ever
 - **Ids** are ULIDs, 26 characters in upper case, made by the client. Creating the same id again returns the stored thing with 200 instead of 201, so every request can be repeated.
 - **Changes** carry the `version` that you saw: in the body, for `DELETE` in the query. If it is no longer current you get 409 with the stored version in `current`.
 - **Lists** are pages: `{"items": [...], "next": "..."}`. Pass `next` as `before`. Only `next: null` ends the list; a page may be shorter than `limit`.
-- Answers have `Cache-Control: no-store`. Dates are `YYYY-MM-DD`, times are UTC.
+- Answers have `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. Dates are `YYYY-MM-DD`, times are UTC.
 
 ## Terms
 

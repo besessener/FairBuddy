@@ -152,16 +152,7 @@ def test_a_code_is_reset_while_somebody_joins(world, team):
 
 @pytest.mark.parametrize("what", ["entry", "rule"])
 def test_the_currency_changes_while_something_is_added(world, team, what):
-    template = {
-        "title": "Rent",
-        "note": "",
-        "category": "home",
-        "amount": 100,
-        "payers": {team.spots["Ada"]: 100},
-        "split": {"mode": "equal", "members": [team.spots["Ada"]]},
-    }
-    rule = {"id": world.id("RENT"), "every": "month", "start": "2027-01-01", "end": None, "template": template}
-    rival = {"entry": team.add, "rule": lambda: team.owner.post(f"{team.path}/rules", rule)}[what]
+    rival = {"entry": team.add, "rule": lambda: team.owner.post(f"{team.path}/rules", team.rule())}[what]
     world.meanwhile(rival)
     assert team.owner.call("PATCH", team.path, {"version": 1, "currency": "CHF"}).status == 409
     assert team.read()["currency"] == "EUR"
@@ -257,20 +248,8 @@ def test_what_is_confirmed_is_gone(world, team, ben, rival):
     team.check_counters()
 
 
-def rule_for(world, team, *people):
-    template = {
-        "title": "Rent",
-        "note": "",
-        "category": "home",
-        "amount": 100,
-        "payers": {team.spots["Ada"]: 100},
-        "split": {"mode": "equal", "members": [team.spots[name] for name in people]},
-    }
-    return {"id": world.id("RENT"), "every": "month", "start": "2026-07-01", "end": None, "template": template}
-
-
 def test_somebody_goes_while_a_rule_names_them(world, team):
-    rule = rule_for(world, team, "Ada", "Mia")
+    rule = team.rule(people="Ada Mia")
     world.meanwhile(lambda: team.owner.post(f"{team.path}/rules", rule))
     team.owner.delete(f"{team.path}/members/{team.spots['Mia']}")
     assert team.member("Mia")["archived"] is True
@@ -278,7 +257,7 @@ def test_somebody_goes_while_a_rule_names_them(world, team):
 
 def test_a_rule_names_somebody_who_goes(world, team):
     world.meanwhile(lambda: team.owner.delete(f"{team.path}/members/{team.spots['Mia']}"))
-    answer = team.owner.call("POST", f"{team.path}/rules", rule_for(world, team, "Ada", "Mia"))
+    answer = team.owner.call("POST", f"{team.path}/rules", team.rule(people="Ada Mia"))
     assert answer.fields == {"template.split.members": "unknown_member"}
 
 
@@ -288,7 +267,7 @@ def test_claiming_while_a_rule_creates_something(world, team):
     eve = world.person("Eve")
     team.spots["Eve"] = world.id("MEMB")
     eve.post(f"/invites/{code}/join", {"new": {"id": team.spots["Eve"], "name": "Eve"}}, 200)
-    team.owner.post(f"{team.path}/rules", rule_for(world, team, "Ada", "Eve"))
+    team.owner.post(f"{team.path}/rules", team.rule(people="Ada Eve"))
     claim = f"{team.path}/members/{team.spots['Mia']}/claim"
     world.pass_days(16)
     world.meanwhile(lambda: team.owner.get("/home"))
@@ -301,7 +280,7 @@ def test_claiming_while_a_rule_changes(world, team):
     eve = world.person("Eve")
     team.spots["Eve"] = world.id("MEMB")
     eve.post(f"/invites/{code}/join", {"new": {"id": team.spots["Eve"], "name": "Eve"}}, 200)
-    rule = rule_for(world, team, "Ada", "Eve")
+    rule = team.rule(people="Ada Eve")
     team.owner.post(f"{team.path}/rules", rule)
     changed = {**rule, "every": "week", "status": "active", "version": 1}
     del changed["id"]

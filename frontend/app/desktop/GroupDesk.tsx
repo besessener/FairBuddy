@@ -77,13 +77,13 @@ const SettleDialog = onDemand(() =>
   loadSettle().then((module) => module.SettleDialog),
 );
 
-const VIEWS: GroupViewName[] = [
+const VIEWS = [
   "expenses",
   "insights",
   "recurring",
   "activity",
   "settings",
-];
+] as const satisfies GroupViewName[];
 /** Balances are the inspector here, so that address shows the ledger. */
 const mainView = ({ view }: GroupUrl): GroupViewName =>
   !view || view === "balances" ? "expenses" : view;
@@ -175,7 +175,7 @@ function ViewLinks({ url }: { url: GroupUrl }) {
                   : "text-muted hover:text-ink"
               }`}
             >
-              {t(view as "expenses")}
+              {t(view)}
             </AppLink>
           </li>
         ))}

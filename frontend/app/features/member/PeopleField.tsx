@@ -107,7 +107,7 @@ export function usePeople({
         <div className="flex items-start">
           <div className="min-w-0 flex-1">
             <TextField
-              ref={input as React.Ref<HTMLInputElement | HTMLTextAreaElement>}
+              ref={input}
               label={t("names")}
               name="people"
               value={text}

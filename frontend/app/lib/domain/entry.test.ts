@@ -56,8 +56,8 @@ describe("effect", () => {
       split: { mode: "equal", members } as Split,
     }));
 
-  test("balances always add up to 0, and money back undoes the same expense", () => {
-    fc.assert(
+  test("balances always add up to 0, and money back undoes the same expense", async () => {
+    await fc.assert(
       fc.property(entries, (entry) => {
         const { deltas } = effect(entry);
         const back = effect({ ...entry, kind: "refund" }).deltas;

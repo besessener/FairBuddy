@@ -396,7 +396,7 @@ describe("the rate", () => {
     expect(await statusFor("2026-01-05", "2026-01-08")).toBe("idle");
   });
 
-  it("can fail and be asked for again", async () => {
+  it("can fail and is asked for once, until the day or the currency changes", async () => {
     const { editor, state, getRate, settle } = setUp();
     getRate.mockRejectedValueOnce(new Error("down"));
     editor.set({ currency: "CZK" });
@@ -407,7 +407,7 @@ describe("the rate", () => {
     });
     editor.loadRate();
     expect(getRate).toHaveBeenCalledTimes(1);
-    editor.loadRate(true);
+    editor.set({ date: "2026-06-14" });
     await settle();
     expect(state().draft.rate.by).toBe("service");
   });

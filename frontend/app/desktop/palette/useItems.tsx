@@ -72,12 +72,7 @@ function useEntries(text: string): Item[] {
   );
 }
 
-const COMMANDS: {
-  command: Command;
-  key: keyof typeof messages.en;
-  icon: IconName;
-  keys?: string;
-}[] = [
+const COMMANDS = [
   { command: "new", key: "new", icon: "plus", keys: "N" },
   { command: "settle", key: "settle", icon: "transfer", keys: "S" },
   { command: "search", key: "search", icon: "search", keys: "/" },
@@ -89,7 +84,12 @@ const COMMANDS: {
   { command: "friends", key: "friendsPage", icon: "friends", keys: "G F" },
   { command: "sidebar", key: "sidebar", icon: "sidebar", keys: "B" },
   { command: "help", key: "help", icon: "note", keys: "?" },
-];
+] as const satisfies {
+  command: Command;
+  key: keyof typeof messages.en;
+  icon: IconName;
+  keys?: string;
+}[];
 
 /** Everything the palette offers for this text, best things first. */
 export function useItems(text: string): {
@@ -117,11 +117,11 @@ export function useItems(text: string): {
   const isDark = document.documentElement.dataset.theme === "dark";
   const actions: Item[] = [
     ...COMMANDS.filter(({ command }) => can(command)).map(
-      ({ command, key, icon, keys }) => ({
+      ({ command, key, icon, ...other }) => ({
         key: command,
-        label: t(key as "new"),
+        label: t(key),
         mark: <Icon name={icon} />,
-        keys,
+        ...other,
         run: () => void run(command),
       }),
     ),

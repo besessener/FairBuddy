@@ -43,6 +43,22 @@ export class App {
     await expect(this.heading).toBeAttached();
   }
 
+  /** Until everything is there that somebody may open next: it comes a second after the page. */
+  async loadedAhead(): Promise<void> {
+    const count = () =>
+      this.page.evaluate(() => performance.getEntriesByType("resource").length);
+    let before = -1;
+    const isDone = async () => {
+      const files = await count();
+      const isSame = files === before;
+      before = files;
+      return isSame;
+    };
+    await expect
+      .poll(isDone, { intervals: [2000], timeout: 20_000 })
+      .toBe(true);
+  }
+
   /** With the links of the app: the example forgets what was changed when the page loads again. */
   async go(to: "Groups" | "Activity" | "Friends" | "Settings"): Promise<void> {
     const navigation = this.page.getByRole("navigation", { name: "FairBuddy" });
@@ -78,6 +94,12 @@ export class App {
       .or(scope.getByRole("link", { name, exact }))
       .filter({ visible: true })
       .first();
+  }
+
+  /** For a button that says it is disabled: a click still leads to what is missing. */
+  async pressAnyway(button: Locator): Promise<void> {
+    // eslint-disable-next-line playwright/no-force-option -- Playwright would wait until it is enabled.
+    await button.click({ force: true });
   }
 
   /** Opens the menu of this name and takes one of its lines. */

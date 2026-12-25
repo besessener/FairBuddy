@@ -15,6 +15,7 @@ const RANGES: Record<TextFieldName, readonly [min: number, max: number]> = {
 
 // Control characters, line separators and marks that reverse the direction of what follows.
 const REFUSED =
+  // eslint-disable-next-line no-control-regex -- They are what it looks for.
   /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 
 // An empty Braille cell counts as a symbol and a Hangul filler as a letter, but they show nothing.

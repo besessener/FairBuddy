@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import runpy
 import subprocess
 import sys
@@ -397,6 +398,28 @@ def test_the_role_may_do_exactly_this(stack):
     }
 
 
+def test_no_policy_opens_anything_to_everybody(stack):
+    """What scanners for Terraform look for. None of them reads Pulumi in Python."""
+    policies = [
+        json.loads(resource.inputs[key])
+        for resource in stack.resources
+        for key in ("policy", "assumeRolePolicy")
+        if key in resource.inputs
+    ]
+    allowed = [s for policy in policies for s in policy["Statement"] if s["Effect"] == "Allow"]
+
+    assert len(policies) >= 3  # noqa: PLR2004
+    for statement in allowed:
+        assert set(statement) <= {"Sid", "Effect", "Principal", "Action", "Resource", "Condition"}
+        assert statement.get("Principal", {"Service": ""}).keys() == {"Service"}
+        for key in ("Action", "Resource"):
+            values = statement.get(key, [])
+            for value in [values] if isinstance(values, str) else values:
+                assert not re.fullmatch(r"[\w-]*:?\*", value), statement
+    assert not [resource for resource in stack.resources if "olicyAttachment" in resource.type]
+    assert not [resource for resource in stack.resources if "managedPolicyArns" in resource.inputs]
+
+
 def test_the_sweep_runs_every_five_minutes(stack):
     rule = stack.one("aws:cloudwatch/eventRule:EventRule").inputs
     target = stack.one("aws:cloudwatch/eventTarget:EventTarget").inputs
@@ -541,7 +564,12 @@ def test_security_headers():
     assert headers["frameOptions"]["frameOption"] == "DENY"
     assert headers["strictTransportSecurity"]["accessControlMaxAgeSec"] == 63072000  # noqa: PLR2004
     assert headers["referrerPolicy"]["referrerPolicy"] == "strict-origin-when-cross-origin"
+    assert "contentTypeOptions" in headers
     assert all(header["override"] for header in headers.values())
+    assert {item["header"]: (item["value"], item["override"]) for item in policy["customHeadersConfig"]["items"]} == {
+        "Cross-Origin-Opener-Policy": ("same-origin", True),
+        "Permissions-Policy": ("camera=(), geolocation=(), microphone=()", True),
+    }
 
 
 @pytest.mark.parametrize(

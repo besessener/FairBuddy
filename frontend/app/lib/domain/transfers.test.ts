@@ -44,8 +44,8 @@ function settle(balances: PerMember): PerMember {
   return left;
 }
 
-test("payments settle everybody in fewer steps than people", () => {
-  fc.assert(
+test("payments settle everybody in fewer steps than people", async () => {
+  await fc.assert(
     fc.property(balancesOf(16), (balances) => {
       expect(
         Object.values(settle(balances)).every((value) => value === 0),
@@ -58,8 +58,8 @@ test("payments settle everybody in fewer steps than people", () => {
   );
 });
 
-test("no other way needs fewer payments, up to six people", () => {
-  fc.assert(
+test("no other way needs fewer payments, up to six people", async () => {
+  await fc.assert(
     fc.property(balancesOf(6), (balances) => {
       expect(transfers(balances)).toHaveLength(fewest(Object.values(balances)));
     }),

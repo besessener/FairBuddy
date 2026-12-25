@@ -22,20 +22,6 @@ async function keptOffline({ page }: App): Promise<void> {
   await expect.poll(isKept, { timeout: 15_000 }).toBe(true);
 }
 
-/** A group loads its other parts a second after it has opened. */
-async function loadedAhead({ page }: App): Promise<void> {
-  let before = -1;
-  const isDone = async () => {
-    const files = await page.evaluate(
-      () => performance.getEntriesByType("resource").length,
-    );
-    const isSame = files === before;
-    before = files;
-    return isSame;
-  };
-  await expect.poll(isDone, { intervals: [2000], timeout: 15_000 }).toBe(true);
-}
-
 test("what is added without a connection survives a reload and is sent once", async ({
   device,
   watch,
@@ -80,7 +66,7 @@ test("without an account everything works offline, from the first visit on", asy
   watch.allow(OFFLINE);
   // From the start page, which must not keep other files than the group asks for after a reload.
   await app.startGroup({ name: "Oslo", me: "Robin", people: ["Kim"] });
-  await loadedAhead(app);
+  await app.loadedAhead();
   await keptOffline(app);
   await page.context().setOffline(true);
 

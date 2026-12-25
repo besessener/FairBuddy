@@ -79,7 +79,6 @@ function partsOf(page) {
   );
 }
 
-/* global document, localStorage, sessionStorage, location, matchMedia */
 /** Runs in the page. The conditions are those of `lib/data/app.ts`, `lib/layouts.ts` and `GroupScreen.tsx`. */
 function start(files, folder, origins) {
   const add = (link) => {

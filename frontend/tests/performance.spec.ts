@@ -17,23 +17,6 @@ interface Measured {
   shift: number;
 }
 
-/** Waits until the app has fetched ahead what somebody may open next. */
-async function fetchedAhead(page: Page): Promise<void> {
-  const count = () =>
-    page.evaluate(() => performance.getEntriesByType("resource").length);
-  let before = -1;
-  await expect
-    .poll(
-      async () => {
-        const isQuiet = before === (await count());
-        before = await count();
-        return isQuiet;
-      },
-      { intervals: [2500], timeout: 20_000 },
-    )
-    .toBe(true);
-}
-
 /** Starts to measure how long the page takes to answer, and how far things jump on their own. */
 const measure = (page: Page) =>
   page.evaluate(async (limit) => {
@@ -154,7 +137,7 @@ test.describe("a group with a thousand entries", () => {
 test("opening an entry asks for nothing", async ({ app, page }) => {
   await app.open(demo());
   await app.entry("Souvenirs").waitFor();
-  await fetchedAhead(page);
+  await app.loadedAhead();
   const asked: string[] = [];
   page.on("request", (request) => {
     // The browser looks at its icon again with every new address.
@@ -184,6 +167,7 @@ for (const [size, viewport] of [
     }) => {
       await page.setViewportSize(viewport);
       await app.open(path);
+      // eslint-disable-next-line playwright/no-networkidle -- What comes late is what makes a page jump.
       await page.waitForLoadState("networkidle");
       await complete(page);
       await measure(page);

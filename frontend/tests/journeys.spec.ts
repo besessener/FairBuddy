@@ -186,8 +186,7 @@ test("an empty amount is asked for, and the field has the focus", async ({
   app,
 }) => {
   await app.open(demo({ new: true }));
-  // It says that it is disabled, but a tap still leads to what is missing.
-  await app.save.click({ force: true });
+  await app.pressAnyway(app.save);
   await expect(app.amount).toHaveAccessibleDescription(
     "Enter an amount first.",
   );

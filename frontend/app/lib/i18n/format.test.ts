@@ -38,12 +38,6 @@ describe("money", () => {
     expect(en.money(450, "EUR")).toBe("€4.50");
   });
 
-  it("can be spoken", () => {
-    expect(en.spokenMoney(1250, "EUR")).toBe("12.50 euros");
-    expect(plainSpaces(de.spokenMoney(-1250, "EUR"))).toBe("−12,50 Euro");
-    expect(en.spokenMoney(5, "JPY")).toBe("5 Japanese yen");
-  });
-
   it("can be copied without symbol and grouping", () => {
     expect(en.plain(123450, "EUR")).toBe("1234.50");
     expect(de.plain(123450, "EUR")).toBe("1234,50");

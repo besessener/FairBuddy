@@ -56,7 +56,7 @@ const action: fc.Arbitrary<Action> = fc.oneof(
       rounds: fc.integer({ min: 0, max: 12 }),
     }),
   },
-) as fc.Arbitrary<Action>;
+);
 
 let run = 0;
 
@@ -202,7 +202,7 @@ async function play(actions: Action[]): Promise<void> {
 
 it("never loses or doubles an expense", async () => {
   await fc.assert(
-    fc.asyncProperty(fc.array(action, { minLength: 5, maxLength: 40 }), play),
+    fc.property(fc.array(action, { minLength: 5, maxLength: 40 }), play),
     { numRuns: Number(process.env.CHAOS_RUNS ?? 25) },
   );
 }, 600_000);

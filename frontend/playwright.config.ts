@@ -24,6 +24,7 @@ export default defineConfig<Options>({
       reuseExistingServer: !process.env.CI,
     },
   ],
+  globalSetup: process.env.COVERAGE && "./tests/support/coverage.ts",
   testDir: "./tests",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

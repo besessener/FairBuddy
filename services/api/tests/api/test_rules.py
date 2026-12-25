@@ -8,21 +8,11 @@ from fairbuddy_api import clock, store
 
 
 @pytest.fixture
-def rent(world, team):
-    """Return a function that makes a rule for the group."""
+def rent(team):
+    """Return a function that makes a rule for the group, due since today."""
 
-    def make(start="2026-06-15", people="Ada Ben Mia", payers=None, **changes):
-        members = [team.spots[name] for name in people.split()]
-        template = {
-            "title": "Rent",
-            "note": "",
-            "category": "home",
-            "amount": 3000,
-            "payers": payers or {team.spots["Ada"]: 3000},
-            "split": {"mode": "equal", "members": members},
-        }
-        rule = {"id": world.id("RENT"), "every": "month", "start": start, "end": None, "template": template}
-        return {**rule, **changes}
+    def make(start="2026-06-15", people="", **changes):
+        return team.rule(people=people, start=start, **changes)
 
     return make
 
@@ -323,7 +313,7 @@ def test_people_who_left_are_left_out(world, team, rent):
     [("Ben", "payer_left"), ("Mia", "nobody_left")],
 )
 def test_when_too_many_left_the_rule_pauses(world, team, rent, gone, reason):
-    rule = rent("2026-07-01", people="Mia", payers={team.spots["Ben"]: 3000})
+    rule = rent("2026-07-01", people="Mia", payer="Ben")
     team.owner.post(f"{team.path}/rules", rule)
     team.owner.delete(f"{team.path}/members/{team.spots[gone]}")
     world.pass_days(20)

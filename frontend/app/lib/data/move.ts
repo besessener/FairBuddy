@@ -6,7 +6,6 @@ import type {
   GroupId,
   IsoTime,
   PaymentDetails,
-  PaymentDetailsInput,
   Rule,
 } from "../client";
 import { now } from "../clock";
@@ -17,6 +16,7 @@ import {
   isTooLarge,
   tooLarge,
 } from "../export/backup";
+import { detailsInput } from "../payments/details";
 import { groupChanges } from "./activities";
 import { sameRule, withoutGone } from "./recurring";
 import { ApiError } from "./retry";
@@ -99,15 +99,6 @@ export async function exportGroups(
   };
 }
 
-function inputOf(details: PaymentDetails): PaymentDetailsInput {
-  const { paypal, bank, other } = details;
-  return {
-    paypal: paypal && { handle: paypal.handle },
-    bank: bank && { name: bank.name, iban: bank.iban, bic: bank.bic },
-    other: other && { text: other.text },
-  };
-}
-
 function isEmpty({ paypal, bank, other }: PaymentDetails): boolean {
   return !paypal && !bank && !other;
 }
@@ -122,7 +113,7 @@ async function moveMe(trial: TrialClient, account: ApiClient): Promise<void> {
   const details = await trial.getMyPaymentDetails();
   if (isEmpty(details)) return;
   if (isEmpty(await account.getMyPaymentDetails())) {
-    await account.putMyPaymentDetails(inputOf(details));
+    await account.putMyPaymentDetails(detailsInput(details));
   }
 }
 

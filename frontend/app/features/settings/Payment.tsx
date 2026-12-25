@@ -12,10 +12,11 @@ import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import { useSend } from "../../hooks/send";
 import type { PaymentDetailsInput } from "../../lib/client";
+import { detailsInput } from "../../lib/payments/details";
 import { common } from "../../lib/i18n/messages";
 import { showToast } from "../../lib/toast";
 import { messages } from "./messages";
-import { groupedIban, inputOf, maskedIban, paypalPage } from "./payment";
+import { groupedIban, maskedIban, paypalPage } from "./payment";
 import type { Method } from "./PaymentDialog";
 import { Row, Section } from "./Section";
 
@@ -154,7 +155,7 @@ export function Payment() {
   return (
     <Section id="payment">
       {data ? (
-        <Details details={inputOf(data)} reload={reload} />
+        <Details details={detailsInput(data)} reload={reload} />
       ) : status === "failed" ? (
         online ? (
           <ErrorBlock title={c("loadFailed")} onRetry={reload} />

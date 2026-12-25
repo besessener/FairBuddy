@@ -3,14 +3,17 @@
 | Command                       | Checks                                            | Needs AWS |
 | ----------------------------- | ------------------------------------------------- | --------- |
 | `./buddy.sh test unit`        | API, domain, infrastructure, repository rules     | no        |
-| `./buddy.sh test coverage`    | The same, at least 80 % covered                   | no        |
+| `./buddy.sh test coverage`    | The same, at least 95 % covered                   | no        |
 | `./buddy.sh test mutation`    | Do the Python tests notice when the code changes? | no        |
+| `./buddy.sh test deadcode`    | Python code that nothing uses, or only tests      | no        |
+| `./buddy.sh test imports`     | Who imports whom in the API, declared packages    | no        |
 | `./buddy.sh test frontend`    | Everything about the site, in the order of CI     | no        |
 | `./buddy.sh test precommit`   | Formatting, linting, types, spelling, secrets     | no        |
 | `./buddy.sh test integration` | The table in a real, short-lived stack            | yes       |
 | `./buddy.sh test load`        | Speed and errors of a deployed API                | yes       |
+| `./buddy.sh pulumi smoke`     | Does what is published answer as it should?       | a stack   |
 
-The parts of `test frontend` are commands of their own: `./buddy.sh frontend typecheck`, `lint`, `knip`, `unit`, `mutation`, `build`, `e2e` and `lighthouse`.
+The parts of `test frontend` are commands of their own: `./buddy.sh frontend typecheck`, `lint`, `knip`, `unit`, `mutation`, `build`, `e2e`, `coverage` and `lighthouse`. [Security](#security-scans) has its own: `./buddy.sh security codeql`, `dependencies`, `opengrep`, `secrets` and `zap`.
 
 ## Layers
 
@@ -23,11 +26,54 @@ The parts of `test frontend` are commands of their own: `./buddy.sh frontend typ
 | Infrastructure      | pytest with Pulumi mocks                 | Permissions, origins, protection, hosting                                           |
 | Repository          | pytest                                   | Workflows use `buddy.sh`, documentation links lead somewhere, required checks exist |
 
+### Coverage
+
+Coverage says what no test runs. Whether a test would notice a mistake there is what the [mutation tests](#mutation-tests) say.
+
+| Command                        | Counts                                          | At least                               |
+| ------------------------------ | ----------------------------------------------- | -------------------------------------- |
+| `./buddy.sh test coverage`     | Python, lines and branches together             | 95 %                                   |
+| `./buddy.sh frontend unit`     | With `--coverage`: `app/**/*.ts`, without texts | `frontend/vitest.config.mts`           |
+| `./buddy.sh frontend coverage` | What the browser tests reach of the built site  | `LEAST` in `tests/support/coverage.ts` |
+
+The last one needs `./buddy.sh frontend build local`, which puts source maps into `frontend/maps`. Monocart counts what the pages ran in Chromium and writes a report into `frontend/reports/browser-coverage`. The speed test is left out, because counting makes a page slower.
+
+### Security scans
+
+| Command                            | Finds                                                                             | Needs                   |
+| ---------------------------------- | --------------------------------------------------------------------------------- | ----------------------- |
+| `./buddy.sh security codeql`       | Input that reaches a dangerous place, across functions and files; weak randomness | CodeQL, about 4 minutes |
+| `./buddy.sh security dependencies` | Known holes in `uv.lock` and `package-lock.json`                                  | osv-scanner             |
+| `./buddy.sh security zap`          | Missing headers, leaks and errors in answers, while it attacks the local API      | Docker, about 5 minutes |
+| `./buddy.sh security opengrep`     | Dangerous patterns in one place                                                   | opengrep                |
+
+- **ZAP** reads every file of the built site and plays a [story](#golden-vectors) of requests, then changes each of them into attacks. It starts the site and the API itself, so ports 4173 and 4174 have to be free. Instead of Docker, `ZAP=/path/to/zap.sh` uses an installed one. It never sees AWS; do not point it there. `.zap/` says what it does, and why a rule is off.
+- **osv-scanner** loads the whole database and compares here, so nobody learns what we use. A hole becomes known without a commit, so the workflow **Dependencies** looks every day, and in a pull request only when a lock file changes. If there is no fixed version, write the id with a reason and an `ignoreUntil` into `osv-scanner.toml` beside the lock file.
+- **Infrastructure** has no scanner: none reads Pulumi in Python. `infrastructure/tests/test_stack.py` checks what they would.
+
+### Smoke test
+
+```bash
+STACK=home ./buddy.sh pulumi smoke
+```
+
+It asks the site for its pages and the API for its refusals: no token, a wrong one, a stranger's origin, an unknown invitation. It creates nothing and needs no account. The addresses come from the stack, or from `SITE_URL`, `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID` and `IMAGES_URL`; then it needs no AWS. The workflows **Deploy Pages** and **Stack** run it after they have published something.
+
+### Unused code and imports
+
+vulture looks at Python, Knip at the site. Both run twice, the second time without the tests, to find what only a test still uses. Code that something else calls by name (a route, a hook of Pulumi) is listed with its reason in `pyproject.toml` under `tool.vulture`. Do not lower the confidence instead: that hides real finds.
+
+Knip also finds packages that are missing, not needed or only meant for development, and circular imports. An `import()` does not count as one: parts of the site load each other that way on purpose. Neither tool sees texts in `messages.ts` that nobody shows any more. Before you delete one, remember that some keys are put together while the site runs. The type check finds a missing text only if the key has its true type, so ESLint forbids `t(key as ...)`.
+
+import-linter keeps the [layers of the API](decisions.md#quality), deptry finds Python packages that are imported but not declared, or declared but not imported. lockfile-lint, a [hook](development.md#hooks), makes sure that every npm package comes from npm, under its own name and with a checksum.
+
+### Property tests
+
+Hypothesis and fast-check make up their own cases: shares always add up, transfers always bring every balance to 0. `fc.assert` returns a promise: write `await fc.assert(...)`. Otherwise the test itself passes, whatever the property says. ESLint reports every promise that nobody waits for.
+
 ### Golden vectors
 
 The rules for money exist in Python for the server and in TypeScript for the browser. `tests/vectors/*.json` keeps them equal: both sides solve the same cases. Add a case there when you find a mistake in the maths. `scenario.json` plays a whole story of requests against the API, against trial mode and against the HTTP client.
-
-Property tests with Hypothesis and fast-check add random cases: shares always add up, transfers always bring every balance to 0.
 
 ### Mutation tests
 
@@ -77,7 +123,7 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 
 `chromium` runs all of them; `mobile` runs `journeys`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad. Firefox and WebKit leave out `fullstack`, `offline`, `update` and `performance`.
 
-`frontend/tests/support` holds what the specs share. Import `test` from `support/test`: it brings `app` (what people do, such as `app.addExpense("48.60", "Pizza")`) and `device()` for a second person. `support/screens.ts` lists every screen, dialog, empty state and error once. A new screen needs one line there, and `accessibility` and `reflow` check it.
+`frontend/tests/support` holds what the specs share. Import `test` from `support/test`: it brings `app` (what people do, such as `app.addExpense("48.60", "Pizza")`) and `device()` for a second person. Wait for something to appear, never for a time or a quiet network: ESLint reports both. `support/screens.ts` lists every screen, dialog, empty state and error once. A new screen needs one line there, and `accessibility` and `reflow` check it.
 
 The example group forgets its changes when the page is loaded again, so tests move inside the app with `app.go` and `app.goToGroup`.
 
@@ -118,17 +164,19 @@ When a page gets slow, look at these first:
 
 A pull request runs everything except the tests against AWS, which wait until the rest is green and are skipped in a fork without a state bucket. Each browser has a job of its own; `chromium` includes `mobile`. The browser tests and Lighthouse use one build for the local API; the published site is built separately with the real addresses.
 
-| Job                                 | When it is red                                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `static-analysis`                   | Run `./buddy.sh security opengrep`                                                                     |
-| `prek-check`                        | Run `./buddy.sh test precommit`; for a secret in the history `./buddy.sh security secrets`             |
-| `services-checks`                   | Run `./buddy.sh test coverage`                                                                         |
-| `mutation-testing`                  | The summary of the run lists the changes that no test noticed                                          |
-| `frontend-mutation`                 | The log lists the changes that no test noticed. Out of time: run it again, it goes on where it stopped |
-| `frontend-checks`, `frontend-build` | Run the command that the red step names                                                                |
-| `frontend-e2e`                      | Download `playwright-report` from the run: it has screenshots and traces                               |
-| `lighthouse`                        | The log names the page and the value                                                                   |
-| `integration-tests`                 | Look for a stack `test-...` that was left behind and destroy it                                        |
+| Job                                 | When it is red                                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `static-analysis`                   | Run `./buddy.sh security opengrep`                                                                         |
+| `prek-check`                        | Run `./buddy.sh test precommit`; for a secret in the history `./buddy.sh security secrets`                 |
+| `services-checks`                   | Run `./buddy.sh test coverage`                                                                             |
+| `mutation-testing`                  | The summary of the run lists the changes that no test noticed                                              |
+| `frontend-mutation`                 | The summary lists the changes that no test noticed. Out of time: run it again, it goes on where it stopped |
+| `frontend-checks`, `frontend-build` | Run the command that the red step names                                                                    |
+| `frontend-e2e`                      | Download `playwright-report` from the run: it has screenshots and traces                                   |
+| `codeql`                            | Run `./buddy.sh security codeql`; the tab **Security** shows the way of the data                           |
+| `zap`                               | Download `zap` from the run: it names the request and the answer                                           |
+| `lighthouse`                        | The summary has the values of all pages, the log names the one that is too high                            |
+| `integration-tests`                 | Look for a stack `test-...` that was left behind and destroy it                                            |
 
 ## Load test
 

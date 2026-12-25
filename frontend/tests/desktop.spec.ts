@@ -256,7 +256,7 @@ test("a phone loads nothing of the desktop", async ({ app, page }) => {
   });
   await app.open(demo());
   await app.entry("Souvenirs").waitFor();
-  await page.waitForLoadState("networkidle");
+  await app.loadedAhead();
   expect(scripts.length).toBeGreaterThan(5);
   expect(scripts.filter((code) => code.includes("ledger-root"))).toEqual([]);
   await expect(page.getByTestId("ledger-root")).toHaveCount(0);

@@ -17,8 +17,8 @@ const sum = (values: Record<string, number>) =>
   Object.values(values).reduce((a, b) => a + b, 0);
 
 describe("allocate", () => {
-  test("adds up, is never negative and at most one unit from the exact share", () => {
-    fc.assert(
+  test("adds up, is never negative and at most one unit from the exact share", async () => {
+    await fc.assert(
       fc.property(amounts, weights, turns, (total, parts, turn) => {
         const shares = allocate(total, parts, turn);
         const whole = Object.values(parts).reduce((a, b) => a + BigInt(b), 0n);

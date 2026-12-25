@@ -60,7 +60,7 @@ const SIGNS = new Map(
 /** Also `2x18,50`, because no keyboard has a ×, and `12,-` for a whole amount. */
 const NUMBER = String.raw`\d[\d.,'’]*(?:[+×*x]\d[\d.,]*)*(?:(?<=[.,])[-–—]{1,2})?`;
 const SIGN = [...SIGNS.keys()]
-  .map((sign) => sign.replace("$", String.raw`\$`))
+  .map((sign) => sign.replaceAll("$", String.raw`\$`))
   .join("|");
 const AMOUNT = new RegExp(
   `^(${SIGN}|[a-z]{3})?(${NUMBER})(${SIGN}|[a-z]{3})?$`,

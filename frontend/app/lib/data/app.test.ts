@@ -138,7 +138,7 @@ class Device {
 
   /** Asks for a token before every call, like the real one. */
   private cloud({ getToken, onReach }: Omit<HttpPorts, "baseUrl">): ApiClient {
-    return new Proxy(this.server("").api as ApiClient, {
+    return new Proxy(this.server("").api, {
       get: (_target, name: keyof ApiClient) => {
         if (name === "kind") return "cloud";
         // A promise that gives this client asks whether it is a promise too.

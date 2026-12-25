@@ -16,6 +16,8 @@ It asks before each step: Homebrew, the tools in `.brewfile`, opengrep, Python, 
 | Node.js 26         | The site                                 |
 | Pulumi             | Deployments                              |
 | opengrep, gitleaks | Static analysis, search for secrets      |
+| CodeQL             | Static analysis across files             |
+| osv-scanner        | Known holes in dependencies              |
 | k6                 | Load test                                |
 | act                | The GitHub workflows on your machine     |
 | gh                 | Repository variables, rules and releases |
@@ -88,7 +90,7 @@ The browser tests use the same server, together with a real build:
 
 ## Hooks
 
-[prek](https://prek.j178.dev) runs the checks of `.pre-commit-config.yaml`: formatting, linting, types, secrets, workflows, spelling. `boot.sh` installs them; by hand it is `uv run prek install`.
+[prek](https://prek.j178.dev) runs the checks of `.pre-commit-config.yaml`: formatting, linting, types, [unused code](testing.md#unused-code-and-imports), imports, where the npm packages come from, secrets, workflows, spelling. `boot.sh` installs them; by hand it is `uv run prek install`.
 
 | When           | What                                                       |
 | -------------- | ---------------------------------------------------------- |

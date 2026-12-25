@@ -308,7 +308,7 @@ describe("entries", () => {
       deletedAt: null,
     });
     const before = state;
-    run(change({ ...make } as never));
+    run(change({ ...make }));
     expect(state).toBe(before);
 
     const entryId = idOf(make);

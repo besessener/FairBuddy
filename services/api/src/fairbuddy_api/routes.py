@@ -45,7 +45,7 @@ def _send(status: int, body: dict[str, Any] | None, headers: dict[str, str] | No
         status_code=status,
         content_type=content_types.APPLICATION_JSON if text else None,
         body=text,
-        headers={"Cache-Control": "no-store", **(headers or {})},
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", **(headers or {})},
         compress=text is not None and len(text) >= _COMPRESS_FROM,
     )
 

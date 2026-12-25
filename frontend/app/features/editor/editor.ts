@@ -371,7 +371,7 @@ export class Editor {
   }
 
   /** Again when the currency or the day has changed. */
-  loadRate(isRetry = false): void {
+  loadRate(): void {
     const { draft } = this.state;
     const main = this.world.group.currency;
     const key = this.keyOf(draft);
@@ -381,7 +381,7 @@ export class Editor {
       if (this.state.rateStatus !== "idle") this.update({ rateStatus: "idle" });
       return;
     }
-    if (key === this.rateKey && !isRetry) return;
+    if (key === this.rateKey) return;
     this.rateKey = key;
     this.update({ rateStatus: "loading" });
     const isCurrent = () =>

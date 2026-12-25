@@ -52,14 +52,14 @@ describe("the next occurrence", () => {
     expect(nextDue({ ...rule, end: "2026-06-07" }, "2026-06-02")).toBeNull();
   });
 
-  it("is always the first one that is not earlier", () => {
+  it("is always the first one that is not earlier", async () => {
     const day = fc
       .integer({ min: 0, max: 5000 })
       .map((number) =>
         new Date(Date.UTC(2020, 0, 1 + number)).toISOString().slice(0, 10),
       );
     const every = fc.constantFrom("week", "month", "year");
-    fc.assert(
+    await fc.assert(
       fc.property(day, day, every, (start, notBefore, interval) => {
         const due = nextDue({ start, every: interval, end: null }, notBefore)!;
         expect(due.day).toBe(occurrence(start, interval, due.number));

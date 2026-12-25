@@ -99,7 +99,7 @@ export function change(mutation: Without<Mutation>): Mutation {
       : mutation.kind === "group.create"
         ? mutation.group.id
         : mutation.groupId;
-  return { ...mutation, id: ulid(), scope } as Mutation;
+  return { ...mutation, id: ulid(), scope };
 }
 
 export const JPEG = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])], {

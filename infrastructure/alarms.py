@@ -18,7 +18,7 @@ if email:
     topic = aws.sns.Topic(f"{prefix}-alarms")
     aws.sns.TopicSubscription(f"{prefix}-alarms", topic=topic.arn, protocol="email", endpoint=email)
 
-    drift = aws.cloudwatch.LogMetricFilter(
+    aws.cloudwatch.LogMetricFilter(
         f"{prefix}-balance-drift",
         log_group_name=log_group.name,
         pattern='"balance_drift"',

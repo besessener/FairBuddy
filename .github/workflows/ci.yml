@@ -43,6 +43,38 @@ jobs:
         with:
           sarif_file: opengrep-results.sarif
 
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install CodeQL
+        env:
+          CODEQL_VERSION: v2.27.7
+          CODEQL_SHA256: 929faa2683c903257ba137f4433611ba7780993fa323286173211949cf6cf29e
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/codeql.tar.zst" "https://github.com/github/codeql-action/releases/download/codeql-bundle-${CODEQL_VERSION}/codeql-bundle-linux64.tar.zst"
+          echo "${CODEQL_SHA256}  $RUNNER_TEMP/codeql.tar.zst" | sha256sum --check --strict
+          tar --zstd -xf "$RUNNER_TEMP/codeql.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/codeql" >> "$GITHUB_PATH"
+
+      - name: Follow the data
+        run: ./buddy.sh security codeql
+
+      - name: Upload SARIF to code scanning
+        if: ${{ always() && !env.ACT }}
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3
+        with:
+          sarif_file: reports/codeql
+
   prek-check:
     runs-on: ubuntu-latest
 
@@ -208,7 +240,7 @@ jobs:
         run: ./buddy.sh frontend knip
 
       - name: Unit tests
-        run: ./buddy.sh frontend unit
+        run: ./buddy.sh frontend unit --coverage
 
   frontend-mutation:
     runs-on: ubuntu-latest
@@ -256,6 +288,10 @@ jobs:
         timeout-minutes: 75
         run: ./buddy.sh frontend mutation "$PART"
 
+      - name: Add the result to the job summary
+        if: ${{ !cancelled() }}
+        run: cat frontend/reports/mutation-summary.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Keep the results for the next run
         if: ${{ always() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -286,7 +322,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: site-for-tests
-          path: frontend/out
+          path: |
+            frontend/out
+            frontend/maps
           include-hidden-files: true
           retention-days: 7
 
@@ -336,14 +374,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: site-for-tests
-          path: frontend/out
+          path: frontend
 
       - name: Run Playwright tests
         env:
           BROWSER: ${{ matrix.browser }}
         run: |
           case "$BROWSER" in
-            chromium) ./buddy.sh frontend e2e --project=chromium --project=mobile ;;
+            chromium) ./buddy.sh frontend coverage ;;
             *) ./buddy.sh frontend e2e --project="$BROWSER" ;;
           esac
 
@@ -352,6 +390,17 @@ jobs:
         with:
           name: playwright-report-${{ matrix.browser }}
           path: frontend/playwright-report/
+          retention-days: 30
+
+      - name: Add the coverage to the job summary
+        if: ${{ !cancelled() && matrix.browser == 'chromium' }}
+        run: cat frontend/reports/browser-coverage/coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() && !env.ACT && matrix.browser == 'chromium' }}
+        with:
+          name: browser-coverage
+          path: frontend/reports/browser-coverage/
           retention-days: 30
 
       - name: Publish Playwright Test Results
@@ -386,10 +435,50 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: site-for-tests
-          path: frontend/out
+          path: frontend
 
       - name: Lighthouse
         run: ./buddy.sh frontend lighthouse
+
+      - name: Add the results to the job summary
+        if: ${{ !cancelled() }}
+        run: cat frontend/reports/lighthouse-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+  zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    needs:
+      - frontend-build
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.x'
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: site-for-tests
+          path: frontend
+
+      - name: Scan the site and attack the API
+        run: ./buddy.sh security zap
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() && !env.ACT }}
+        with:
+          name: zap
+          path: reports/zap/*.md
+          retention-days: 30
 
   integration-tests:
     # A fork without a state bucket of its own has no stack to test against.
@@ -398,11 +487,13 @@ jobs:
 
     environment: ci
     needs:
+      - codeql
       - frontend-checks
       - frontend-e2e
       - frontend-mutation
       - lighthouse
       - mutation-testing
+      - zap
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

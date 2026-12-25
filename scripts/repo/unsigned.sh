@@ -12,7 +12,7 @@ to="${PRE_COMMIT_TO_REF:-HEAD}"
 # Not `git log --format=%G?`: that says "no signature" for SSH signatures too, unless signers are configured.
 unsigned=0
 for commit in $(git rev-list "$from..$to"); do
-  if ! git cat-file commit "$commit" | sed '/^$/q' | grep -q '^gpgsig'; then
+  if [[ "$(git cat-file commit "$commit" | sed '/^$/q')" != *$'\n'gpgsig* ]]; then
     git --no-pager log -1 --format='%h %s' "$commit"
     unsigned=1
   fi

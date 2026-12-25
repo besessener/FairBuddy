@@ -119,7 +119,11 @@ export function PictureDrop({ url }: { url: GroupUrl | null }) {
   }, [rowId]);
 
   if (!over) return null;
-  const words = { row: "dropRow", editor: "dropEditor", group: "dropGroup" };
+  const words = {
+    row: "dropRow",
+    editor: "dropEditor",
+    group: "dropGroup",
+  } as const;
   return (
     <div
       aria-hidden="true"
@@ -127,7 +131,7 @@ export function PictureDrop({ url }: { url: GroupUrl | null }) {
     >
       <p className="flex min-h-14 w-full items-center justify-center gap-3 bg-ink text-go text-ground">
         <Icon name="camera" />
-        {t(words[over.kind] as "dropRow")}
+        {t(words[over.kind])}
       </p>
     </div>
   );

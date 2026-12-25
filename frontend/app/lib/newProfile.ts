@@ -13,8 +13,7 @@ const ANIMALS =
 export function newProfile(name: string, locales: readonly string[]): Profile {
   return {
     name,
-    emoji:
-      ANIMALS[crypto.getRandomValues(new Uint32Array(1))[0]! % ANIMALS.length]!,
+    emoji: ANIMALS[Math.floor(Math.random() * ANIMALS.length)]!,
     color: defaultColor(ulid()),
     currency: currencyOfLocales(locales),
     hidden: [],

@@ -28,7 +28,6 @@ function Code({
   const all = (code?.size ?? 37) + QUIET * 2;
   return (
     <svg
-      data-testid="qr-svg"
       role="img"
       aria-label={label}
       viewBox={`-${QUIET} -${QUIET} ${all} ${all}`}

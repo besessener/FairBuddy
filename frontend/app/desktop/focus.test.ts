@@ -76,7 +76,7 @@ it("goes to the heading of a panel unless told to stay, once", () => {
   expect(active).toBe(body);
   enterPanel(true);
   expect(active).toBe(heading);
-  expect(heading!.setAttribute).toHaveBeenCalledWith("tabindex", "-1");
+  expect(heading.setAttribute).toHaveBeenCalledWith("tabindex", "-1");
 });
 
 it("goes back to the row when a panel closes, else to the title", () => {

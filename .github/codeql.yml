@@ -1,0 +1,19 @@
+queries:
+  - uses: security-extended
+
+# Tests and tools never reach a visitor; the other checks cover them.
+paths-ignore:
+  - "**/tests/**"
+  - "**/*.test.ts"
+  - "**/node_modules/**"
+  - "**/reports/**"
+  - .venv/**
+  - build/**
+  - frontend/.next/**
+  - frontend/out/**
+
+query-filters:
+  # The only listener is that of the service worker, and only pages of its own origin can write to it. There is no
+  # window that takes messages from others.
+  - exclude:
+      id: js/missing-origin-check

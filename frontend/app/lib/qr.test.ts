@@ -9,6 +9,7 @@ const SCALE = 4;
 /** Black rectangles on white, as a browser would show them. */
 function picture(side: number) {
   const data = new Uint8ClampedArray(side * side * 4).fill(255);
+  const pixels = new Uint32Array(data.buffer);
   return {
     data,
     fill(
@@ -19,8 +20,11 @@ function picture(side: number) {
       value: number,
     ) {
       for (let y = top; y < top + height; y++)
-        data.fill(value, (y * side + left) * 4, (y * side + left + width) * 4);
-      for (let alpha = 3; alpha < data.length; alpha += 4) data[alpha] = 255;
+        pixels.fill(
+          0xff000000 + value * 0x010101,
+          y * side + left,
+          y * side + left + width,
+        );
     },
   };
 }

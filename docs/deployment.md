@@ -81,7 +81,11 @@ They are addresses, not secrets. If a deployment replaces the API, the user pool
 
 ### 6. Check
 
-Go through the [checklist](runbook.md#after-the-first-deployment) once.
+```bash
+./buddy.sh pulumi smoke
+```
+
+asks every address whether it [answers as it should](testing.md#smoke-test). Then go through the [checklist](runbook.md#after-the-first-deployment) once.
 
 ## An address of its own
 

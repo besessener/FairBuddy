@@ -451,7 +451,7 @@ function fakeClient() {
     async updateRule(groupId: string, ruleId: string, update: object) {
       calls.push(["updateRule", groupId, ruleId, update]);
       rules = rules.map((rule) =>
-        rule.id === ruleId ? ({ ...rule, ...update } as Rule) : rule,
+        rule.id === ruleId ? { ...rule, ...update } : rule,
       );
       return { rule: rules[0], group: bump({}) };
     },

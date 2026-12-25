@@ -1,6 +1,10 @@
 [tool.uv.workspace]
 members = ["infrastructure", "services/api"]
 
+[tool.uv]
+# awscli holds on to a version with known holes, for `aws help` alone. It works with the current one.
+override-dependencies = ["docutils>=0.23.1"]
+
 [dependency-groups]
 dev = [
   "pytest>=9.2.0",
@@ -15,6 +19,9 @@ dev = [
   "commitizen>=4.21.1",
   "hypothesis>=6.178.0",
   "pyyaml>=6.0.3",
+  "vulture>=2.16",
+  "import-linter>=2.18",
+  "deptry>=0.25.1",
 ]
 
 [tool.pytest.ini_options]
@@ -37,6 +44,46 @@ ignore = ["D203", "D213", "CPY001"]
 [tool.ruff.lint.per-file-ignores]
 "**/test_*.py" = ["ANN", "D", "S101", "INP001", "TC002"]
 "scripts/**" = ["INP001"]
+
+[tool.vulture]
+paths = ["infrastructure", "scripts", "services"]
+ignore_decorators = [
+  "@_route",
+  "@app.exception_handler",
+  "@app.not_found",
+  "@model_validator",
+  "@pytest.fixture",
+]
+ignore_names = [
+  # Called or read by http.server, Pydantic and Pulumi.
+  "daemon_threads", "do_*", "log_message", "model_config", "new_resource", "protocol_version",
+  # What Powertools reads from the context of Lambda.
+  "aws_request_id", "function_name", "invoked_function_arn", "memory_limit_in_mb",
+  # Fields that only pass through: they come from the request and go into the table.
+  "baseAmount", "baseCurrency", "base_amount", "default_split", "handle", "joinedAt",
+  "note", "paypal", "pinned", "price", "title",
+]
+
+[tool.importlinter]
+root_package = "fairbuddy_api"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The modules of the API depend on each other in one direction only"
+type = "acyclic_siblings"
+ancestors = ["fairbuddy_api"]
+
+[[tool.importlinter.contracts]]
+name = "The domain knows nothing of AWS, HTTP or the rest of the API"
+type = "forbidden"
+source_modules = ["fairbuddy_api.domain"]
+forbidden_modules = ["fairbuddy_api.*", "aws_lambda_powertools", "botocore", "pydantic"]
+
+[[tool.importlinter.contracts]]
+name = "Only the store talks to the table; images and accounts have services of their own"
+type = "protected"
+protected_modules = ["fairbuddy_api.aws"]
+allowed_importers = ["fairbuddy_api.images", "fairbuddy_api.profile", "fairbuddy_api.store"]
 
 [tool.commitizen]
 name = "cz_conventional_commits"

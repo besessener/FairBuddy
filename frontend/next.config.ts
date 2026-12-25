@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   output: "export",
   basePath,
   trailingSlash: true,
+  // For the coverage of the browser tests. `scripts/build-maps.mjs` takes them out of the site again.
+  productionBrowserSourceMaps: process.env.SOURCE_MAPS === "true",
   // Only where a component says "use memo": compiled code is a fifth larger, and most screens are small.
   reactCompiler: { compilationMode: "annotation" },
   // `next dev` would write an AGENTS.md into the repository.

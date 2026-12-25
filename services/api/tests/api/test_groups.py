@@ -196,7 +196,7 @@ def test_null_is_not_a_setting(team):
     assert team.owner.call("PATCH", team.path, {"version": 1, "name": None}).fields == {"name": "type"}
 
 
-def test_the_currency_is_locked_by_entries_and_rules(world, team):
+def test_the_currency_is_locked_by_entries_and_rules(team):
     def change(version, currency="CHF"):
         return team.owner.call("PATCH", team.path, {"version": version, "currency": currency})
 
@@ -206,16 +206,7 @@ def test_the_currency_is_locked_by_entries_and_rules(world, team):
     assert change(1).body["currency"] == "CHF"
     answer = team.owner.call("POST", f"{team.path}/entries/{entry['id']}/restore")
     assert (answer.status, answer.code) == (409, "currency_locked")
-    template = {
-        "title": "Rent",
-        "note": "",
-        "category": "home",
-        "amount": 100,
-        "payers": {team.spots["Ada"]: 100},
-        "split": {"mode": "equal", "members": [team.spots["Ada"]]},
-    }
-    rule = {"id": world.id("RENT"), "every": "month", "start": "2027-01-01", "end": None, "template": template}
-    team.owner.post(f"{team.path}/rules", rule)
+    team.owner.post(f"{team.path}/rules", team.rule())
     assert change(3, "EUR").code == "currency_locked"
 
 

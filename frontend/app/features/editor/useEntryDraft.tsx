@@ -68,7 +68,6 @@ export interface DraftApi {
   isSaving: boolean;
   photoStatus: PhotoStatus;
   pickPhoto(file: File): Promise<void>;
-  retryRate(): void;
   /** Before saving, ask whether all future expenses of the rule change too. */
   asksFuture: boolean;
 }
@@ -258,7 +257,6 @@ export function useEntryDraft(group: Group, source: DraftSource): DraftApi {
     isSaving: state.isSaving,
     photoStatus: state.photoStatus,
     pickPhoto: editor.pickPhoto,
-    retryRate: () => editor.loadRate(true),
     asksFuture: changesRule(draft, resolved),
   };
 }

@@ -1,4 +1,4 @@
-import type { FieldCode } from "../client";
+import type { FieldCode, PaymentDetails, PaymentDetailsInput } from "../client";
 import { isPlain } from "../domain/text";
 import {
   ibanError,
@@ -18,6 +18,19 @@ function sized(value: string, max: number, valid: boolean): Checked {
   if (value === "") return { error: "required" };
   if (Array.from(value).length > max) return { error: "length" };
   return valid ? { value } : { error: "characters" };
+}
+
+/** What the server takes: the stored details without what it adds itself. */
+export function detailsInput({
+  paypal,
+  bank,
+  other,
+}: PaymentDetails): PaymentDetailsInput {
+  return {
+    paypal: paypal && { handle: paypal.handle },
+    bank: bank && { name: bank.name, iban: bank.iban, bic: bank.bic },
+    other: other && { text: other.text },
+  };
 }
 
 /** The server's checks for one payment detail. `handle` takes the bare name: see `parsePaypalHandle`. */

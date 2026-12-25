@@ -30,6 +30,7 @@
         "strict_required_status_checks_policy": false,
         "required_status_checks": [
           { "context": "static-analysis" },
+          { "context": "codeql" },
           { "context": "prek-check" },
           { "context": "services-checks" },
           { "context": "mutation-testing (domain)" },
@@ -49,7 +50,8 @@
           { "context": "frontend-e2e (chromium)" },
           { "context": "frontend-e2e (firefox)" },
           { "context": "frontend-e2e (webkit)" },
-          { "context": "lighthouse" }
+          { "context": "lighthouse" },
+          { "context": "zap" }
         ]
       }
     }

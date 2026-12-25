@@ -81,6 +81,31 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
 
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: deploy
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Ask the published addresses
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.url }}
+          API_URL: ${{ vars.API_URL }}
+          AUTH_URL: ${{ vars.AUTH_URL }}
+          USER_POOL_CLIENT_ID: ${{ vars.USER_POOL_CLIENT_ID }}
+          IMAGES_URL: ${{ vars.IMAGES_URL }}
+        run: |
+          # Without an API there is only the site.
+          if [ -n "$API_URL" ]; then part=all; else part=site; fi
+          ./buddy.sh pulumi smoke "$part"

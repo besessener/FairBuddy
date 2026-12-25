@@ -100,6 +100,33 @@ repos:
         language: system
         pass_filenames: false
         stages: [pre-commit]
+      - id: deadcode
+        name: Unused Python code
+        entry: scripts/test/deadcode.sh
+        language: system
+        files: (\.py|^pyproject\.toml)$
+        pass_filenames: false
+      - id: imports
+        name: Python imports
+        entry: scripts/test/imports.sh
+        language: system
+        files: (\.py|pyproject\.toml|^uv\.lock)$
+        pass_filenames: false
+      - id: knip
+        name: Knip
+        entry: scripts/frontend/knip.sh
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+      - id: lockfile-lint
+        name: Lockfile Lint
+        entry: >-
+          lockfile-lint --path frontend/package-lock.json --type npm --allowed-hosts npm
+          --validate-https --validate-integrity --validate-integrity-strict --validate-package-names
+        language: node
+        additional_dependencies: ["lockfile-lint@5.1.1"]
+        files: ^frontend/package-lock\.json$
+        pass_filenames: false
       - id: unsigned-commits
         name: Signed commits
         entry: scripts/repo/unsigned.sh

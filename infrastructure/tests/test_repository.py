@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).parents[2]
 WORKFLOWS = {path.name: yaml.safe_load(path.read_text()) for path in (ROOT / ".github/workflows").glob("*.yml")}
 DOCS = [*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md")]
-ONLY_THROUGH_BUDDY = {"npm", "npx", "pulumi", "k6", "opengrep", "gitleaks"}
+ONLY_THROUGH_BUDDY = {"npm", "npx", "pulumi", "k6", "opengrep", "gitleaks", "codeql", "osv-scanner", "docker"}
 README_LINES = 80
 
 

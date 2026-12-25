@@ -23,6 +23,17 @@ def test_what_is_json_but_no_object(ada, raw):
     assert (answer.status, answer.code, answer.fields) == (422, "invalid", {"": "type"})
 
 
+@pytest.mark.parametrize(("path", "status"), [("/home", 200), ("/nowhere", 404)])
+def test_no_answer_is_kept_or_taken_for_something_else(ada, path, status):
+    answer = ada.call("GET", path)
+    assert answer.status == status
+    assert answer.headers == {
+        "Cache-Control": "no-store",
+        "Content-Type": "application/json",
+        "X-Content-Type-Options": "nosniff",
+    }
+
+
 def test_a_body_in_base64(ada):
     profile = {"name": "Zoë", "emoji": "🦊", "color": "sky", "currency": "EUR", "hidden": []}
     event = {

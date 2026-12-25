@@ -21,7 +21,7 @@ async function signUp(app: App, email: string, stay = true): Promise<void> {
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page
     .getByRole("checkbox", { name: /^Stay signed in/ })
-    .setChecked(stay, { force: true });
+    .setChecked(stay);
   await app.press("Create account", page.getByRole("main")).click();
   await page.getByLabel("Code from the email").fill(CODE);
 }
@@ -251,9 +251,7 @@ test("the way into a group names it, and knows who is there already", async ({
   await expect(app.press("Try it without an account")).toBeHidden();
   await signUp(app, newEmail("tom"));
 
-  await page
-    .getByRole("radio", { name: "I'm new here" })
-    .check({ force: true });
+  await app.choose("I'm new here");
   await page.getByLabel("Your name in this group").fill("tom");
   await app.press("Yes, that's me").click();
   await expect(page.getByRole("radio", { name: "Tom" })).toBeChecked();

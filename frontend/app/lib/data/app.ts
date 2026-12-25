@@ -140,7 +140,7 @@ function newestFirst(entries: Record<EntryId, Entry>): Entry[] {
 type Plain<M> = M extends Mutation ? Omit<M, "id" | "scope"> : never;
 
 function mutationOf(scope: GroupId | "me", plain: Plain<Mutation>): Mutation {
-  return { ...plain, id: ulid(), scope } as Mutation;
+  return { ...plain, id: ulid(), scope };
 }
 
 /** One per tab. The screens read from it and act through it; `hooks/data.tsx` connects it to React. */

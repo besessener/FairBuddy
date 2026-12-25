@@ -46,7 +46,7 @@ def _copy_item(item: Item) -> Item:
     return twin
 
 
-def _copy_table(self: Table, memo: dict[int, Any]) -> Table:  # noqa: ARG001
+def _copy_table(self: Table, _memo: dict[int, Any]) -> Table:
     """Copy only what can change: the lists of items and their attributes, whose values never do so in place."""
     twin = copy(self)
     twin.items = defaultdict(dict)
@@ -314,6 +314,20 @@ class Team:
             "method": "cash",
         }
         return {**self.expense(amount, payer), **shape, **changes}
+
+    def rule(self, payer: str = "Ada", people: str = "", **changes: object) -> dict[str, Any]:
+        """Return a monthly rule that is not due yet, by default for everybody."""
+        names = people.split() or list(self.spots)
+        template = {
+            "title": "Rent",
+            "note": "",
+            "category": "home",
+            "amount": 3000,
+            "payers": {self.spots[payer]: 3000},
+            "split": {"mode": "equal", "members": [self.spots[name] for name in names]},
+        }
+        rule = {"id": self.world.id("RENT"), "every": "month", "start": "2026-07-01", "end": None, "template": template}
+        return {**rule, **changes}
 
     def add(self, entry: dict[str, Any] | None = None, by: Person | None = None) -> dict[str, Any]:
         """Send an entry and return it as it is stored."""

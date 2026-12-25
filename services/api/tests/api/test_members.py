@@ -9,16 +9,8 @@ def leave(person, team, name):
     return person.delete(f"{team.path}/members/{team.spots[name]}", 204)
 
 
-def future_rule(world, team, payer, people):
-    template = {
-        "title": "Rent",
-        "note": "",
-        "category": "home",
-        "amount": 3000,
-        "payers": {team.spots[payer]: 3000},
-        "split": {"mode": "equal", "members": [team.spots[name] for name in people]},
-    }
-    rule = {"id": world.id("RENT"), "every": "month", "start": "2026-07-01", "end": None, "template": template}
+def future_rule(team, payer, people):
+    rule = team.rule(payer, people)
     team.owner.post(f"{team.path}/rules", rule)
     return rule
 
@@ -230,7 +222,7 @@ def test_removing_an_account_without_a_link(world, team):
 @pytest.mark.parametrize("name", ["Mia", "Ben"])
 def test_whoever_a_rule_names_is_archived(world, team, name):
     team.join("Ben")
-    rule = future_rule(world, team, "Ada", ["Ada", name])
+    rule = future_rule(team, "Ada", f"Ada {name}")
     path = f"{team.path}/members/{team.spots[name]}"
     team.owner.delete(path)
     spot = team.member(name)
@@ -248,8 +240,8 @@ def test_claiming_takes_the_rules_along(world, team):
     team.spots["New"] = world.id("MEMB")
     code = team.owner.post(f"{team.path}/invite", {"reset": False}, 200)["code"]
     ben.post(f"/invites/{code}/join", {"new": {"id": team.spots["New"], "name": "Ben"}}, 200)
-    rule = future_rule(world, team, "New", ["Ada", "New"])
-    other = future_rule(world, team, "Ada", ["Ada", "Mia"])
+    rule = future_rule(team, "New", "Ada New")
+    other = future_rule(team, "Ada", "Ada Mia")
     ben.post(f"{team.path}/members/{team.spots['Ben']}/claim", status=200)
     rules = {each["id"]: each for each in ben.get(f"{team.path}/rules")["items"]}
     template = rules[rule["id"]]["template"]
@@ -264,7 +256,7 @@ def test_claiming_takes_the_rules_along(world, team):
 
 def test_a_rule_that_names_both_spots(world, team):
     ben = team.join("Ben")
-    future_rule(world, team, "Ada", ["Ben", "Mia"])
+    future_rule(team, "Ada", "Ben Mia")
     before = world.dump()
     answer = ben.call("POST", f"{team.path}/members/{team.spots['Mia']}/claim")
     assert (answer.status, answer.code) == (409, "spot_in_use")

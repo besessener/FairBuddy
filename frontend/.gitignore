@@ -1,6 +1,7 @@
 /node_modules
 /.next/
 /out/
+/maps/
 *.pem
 npm-debug.log*
 .env*

@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type Ref, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { Slab } from "../../components/Slab";
@@ -67,7 +67,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
           </span>
           <div className="min-w-0 flex-1">
             <TextField
-              ref={field as Ref<HTMLInputElement | HTMLTextAreaElement>}
+              ref={field}
               label={t("name")}
               name="name"
               value={profile.name}

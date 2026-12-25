@@ -153,8 +153,8 @@ describe("parseAmount", () => {
     expect(minor("0.005")).toBe(1);
   });
 
-  test("reads every amount back that is written with decimals", () => {
-    fc.assert(
+  test("reads every amount back that is written with decimals", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 100_000_000_000 }),
         fc.constantFrom("EUR", "JPY", "KWD"),
@@ -175,8 +175,8 @@ describe("parseAmount", () => {
     );
   });
 
-  test("never fails on other text", () => {
-    fc.assert(
+  test("never fails on other text", async () => {
+    await fc.assert(
       fc.property(
         fc.string({ unit: fc.constantFrom(..."0123456789.,+-×÷ €x") }),
         (text) => {
