@@ -51,6 +51,44 @@ for (const screen of screensFor("phone")) {
   });
 }
 
+/** Common phones: the page without the bars of the browser, and what gestures and the camera cover at the edges. */
+const PHONES = [
+  { width: 360, height: 640, top: 0, bottom: 0 },
+  { width: 360, height: 746, top: 0, bottom: 24 },
+  { width: 390, height: 844, top: 47, bottom: 34 },
+  { width: 412, height: 892, top: 0, bottom: 24 },
+  { width: 440, height: 956, top: 62, bottom: 34 },
+];
+
+for (const [name, path] of Object.entries({
+  "a new expense": demo({ new: true }),
+  "editing an expense": demo({ e: DEMO_ENTRY, edit: true }),
+  "recording a payment": demo({ settle: true }),
+})) {
+  test(`${name} fits on a phone, so there is nothing to scroll`, async ({
+    device,
+  }) => {
+    const { page } = await device({ viewport: PHONE });
+    const cdp = await page.context().newCDPSession(page);
+    for (const { width, height, top, bottom } of PHONES) {
+      await page.setViewportSize({ width, height });
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+        insets: { top, bottom, left: 0, right: 0 },
+      });
+      await page.goto(path);
+      await expect(page.locator("main .slab")).toBeVisible();
+      await expect
+        .soft(async () => {
+          const hidden = await page.evaluate(
+            () => document.documentElement.scrollHeight - innerHeight,
+          );
+          expect(hidden).toBe(0);
+        }, `${width} x ${height}`)
+        .toPass({ timeout: 3000 });
+    }
+  });
+}
+
 for (const [name, path] of Object.entries({
   home: "groups/?demo=1",
   group: demo(),

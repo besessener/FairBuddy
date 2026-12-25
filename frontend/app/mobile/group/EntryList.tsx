@@ -71,8 +71,8 @@ export function EntryList({
   const waiting = new Set(online ? [] : queue.map(({ entryId }) => entryId));
 
   return (
-    // The room at the end lets the last row, just saved, stay clear of the toast.
-    <div className="pb-20 md:pb-0">
+    // While there is a toast, the last row can be scrolled clear of it.
+    <div className="max-md:[body:has(.toast)_&]:pb-20">
       {sectionsOf(entries, sort, rows).map(({ month, total, entries }) => (
         <section
           key={month}

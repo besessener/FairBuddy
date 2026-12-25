@@ -72,10 +72,12 @@ export function GroupPage() {
       className={
         beside
           ? "mx-auto grid max-w-250 grid-cols-[minmax(0,1fr)_18.75rem]"
-          : ""
+          : isTask(url)
+            ? "task flex flex-1 flex-col"
+            : ""
       }
     >
-      <Column>
+      <Column isTask={isTask(url)}>
         <GroupScreen />
       </Column>
       {beside && (

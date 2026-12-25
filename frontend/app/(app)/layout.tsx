@@ -23,7 +23,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <OfflineLine />
           {/* Before the page: a long list would otherwise stand between it and "New expense". */}
           <TabBar />
-          <main id="main" tabIndex={-1} className="flex-1 outline-none">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="flex-1 flex-col outline-none has-[>.task]:flex"
+          >
             <Gate>{children}</Gate>
           </main>
         </div>

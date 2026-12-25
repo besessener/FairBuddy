@@ -126,7 +126,7 @@ function TitleField({
             event.preventDefault();
             onSave();
           }}
-          className="field-line field min-h-11 min-w-0 flex-1 border-0 focus-visible:[box-shadow:none] tall:min-h-12"
+          className="field-line field min-h-11 min-w-0 flex-1 border-0 focus-visible:[box-shadow:none] roomy:min-h-12"
         />
       </div>
       <Problems api={api} field="title" />
@@ -321,7 +321,7 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
       }
       onFocus={onFocus}
       onBlur={() => setIsTyping(false)}
-      className={hasPad ? "pb-[19rem]" : "pb-4"}
+      className="flex flex-1 flex-col"
     >
       <EditorBar
         group={group}
@@ -353,10 +353,10 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
           )
         )}
       </div>
-      <div className="mt-2 tall:mt-5">
+      <div className="mt-2 roomy:mt-5">
         <WhoAndHow group={group} api={api} onOpen={setSheet} />
       </div>
-      <div className="tall:mt-5">
+      <div className="pb-3 roomy:mt-5">
         <ExtraFields group={group} api={api} look="words" />
         <Problems api={api} field="date" />
         <Problems api={api} field="note" />
@@ -364,11 +364,7 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
 
       <div
         ref={dock}
-        className={`${
-          hasRoom
-            ? "fixed inset-x-0 bottom-0 md:left-18"
-            : "bleed sticky bottom-0 mt-4"
-        } z-10 foot border-t bg-ground`}
+        className="bleed foot sticky bottom-0 z-10 mt-auto border-t bg-ground"
       >
         {hasPad && !isTyping && (
           <Keypad

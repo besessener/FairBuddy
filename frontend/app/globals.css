@@ -10,6 +10,8 @@
 @custom-variant short (@media (height < 44rem) and (width < 64rem));
 /* A phone with room to spare. */
 @custom-variant tall (@media (height >= 46.25rem));
+/* The editor with large keys and gaps fits without scrolling. */
+@custom-variant roomy (@media (height >= 60rem));
 @custom-variant compact (&:where([data-density="compact"] *));
 /* Shares side by side, as soon as their place is wide enough for what stands in them; see `stripOf`. */
 @custom-variant tiles {

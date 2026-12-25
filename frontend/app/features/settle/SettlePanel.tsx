@@ -555,13 +555,7 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
   };
 
   return (
-    <div
-      className={
-        wide
-          ? ""
-          : "-mb-[calc(6rem+env(safe-area-inset-bottom))] flex min-h-dvh flex-col md:-mb-12"
-      }
-    >
+    <div className={wide ? "" : "flex flex-1 flex-col"}>
       {!wide && (
         <div className="bleed sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-ground px-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)]">
           <IconButton icon="back" label={c("back")} onClick={onClose} />

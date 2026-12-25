@@ -34,7 +34,7 @@ export function AvatarStrip({
     <div
       role="group"
       aria-label={t("takesPart")}
-      className="run-off mt-0.5 px-0 tall:mt-1.5 md:mx-0"
+      className="run-off mt-0.5 px-0 roomy:mt-1.5 md:mx-0"
     >
       {people.map((member) => {
         const isIn = inIt.includes(member.id);

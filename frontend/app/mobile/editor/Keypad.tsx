@@ -21,7 +21,7 @@ const NAMES = {
 const HOLD_MS = 400;
 
 const LOOK =
-  "grid min-h-12 place-items-center leading-none select-none active:bg-wash focus-visible:-outline-offset-3 tall:min-h-14";
+  "grid min-h-12 place-items-center leading-none select-none active:bg-wash focus-visible:-outline-offset-3 roomy:min-h-14";
 
 export function Keypad({
   currency,

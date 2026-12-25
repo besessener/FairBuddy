@@ -119,7 +119,7 @@ export function AmountField({
       </label>
       <div
         id="amount-line"
-        className="flex min-h-5 items-center tall:mt-1 tall:min-h-6"
+        className="flex min-h-5 items-center roomy:mt-1 roomy:min-h-6"
       >
         {line()}
       </div>
