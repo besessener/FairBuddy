@@ -107,7 +107,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 ## Resilience
 
-- pyresilience is not used (ticket 62). All calls of the Lambda go through botocore, which already retries with backoff and a limit. Circuit breakers and rate limiters keep their state in one process, which Lambda throws away.
+- pyresilience is not used (ticket 62). All calls of the Lambda go through botocore, which already retries with backoff and a limit; a second layer would multiply the attempts. Circuit breakers and rate limiters keep their state in one process, which Lambda throws away, or in Redis, which would be one more service to run and pay for. It is worth another look once the Lambda calls services other than AWS.
 - Instead: short timeouts that fit into the 10 seconds, ids from the client with conditional writes, versions against lost updates, repeated transactions with a random delay, and in the browser timeouts, backoff and a queue that survives a reload.
 
 ## Not now
@@ -145,6 +145,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 ## Changes to `main`
 
 - Only signed commits, only through pull requests, squash only, all checks green. A [ruleset](releasing.md#rules-for-main) on GitHub enforces it; an admin applies it.
+- Small updates of tools merge themselves, nothing else does. Reason: the tests can judge a tool, but not whether new code in the app or with the right to deploy is honest. [What that covers](releasing.md#updates-from-dependabot).
 - The local hook reads the signature header of a commit instead of Git's own verdict (`%G?`): Git calls SSH signatures missing as long as no list of signers is set up.
 - Releases are tags with notes made from the commits. No changelog file and no release pull request, because `main` takes only pull requests, and those of GitHub's own token run no CI.
 

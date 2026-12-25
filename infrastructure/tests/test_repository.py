@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shlex
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -113,6 +114,26 @@ def job_names(jobs):
             yield from (f"{name} ({value})" for value in values)
         else:
             yield name
+
+
+def test_updates_that_merge_themselves_cannot_reach_the_lambda():
+    packages = {package["name"]: package for package in tomllib.loads((ROOT / "uv.lock").read_text())["package"]}
+
+    def needs(name: str) -> set[str]:
+        found: set[str] = set()
+        waiting = [name]
+        while waiting:
+            if (package := waiting.pop()) not in found:
+                found.add(package)
+                waiting += [dependency["name"] for dependency in packages[package].get("dependencies", [])]
+        return found
+
+    updates = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())["updates"]
+    [tools] = [update["groups"]["tools"]["patterns"] for update in updates if update["package-ecosystem"] == "uv"]
+    in_the_lambda = needs("fairbuddy-api")
+
+    assert "pydantic" in in_the_lambda
+    assert {tool: needs(tool) & in_the_lambda for tool in tools if needs(tool) & in_the_lambda} == {}
 
 
 def test_the_ruleset_requires_checks_that_exist_and_signatures():

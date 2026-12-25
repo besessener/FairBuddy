@@ -50,3 +50,15 @@ It asks before it does anything. It never runs in CI.
 A pull request with unsigned commits can be blocked although the merge itself would be signed. [How to sign them](../CONTRIBUTING.md#signed-commits).
 
 If a job in `ci.yml` gets another name, change it in the ruleset as well: a test compares the two, and after the merge somebody has to apply it again.
+
+## Updates from Dependabot
+
+Dependabot opens pull requests once a week, for versions that are at least a week old. Small updates (minor and patch) of our tools merge themselves once all required checks are green: the groups `tools` in `.github/dependabot.yml`, the workflow **Auto-merge**.
+
+Everything else waits for a person:
+
+- whatever ends up in the app, builds the site or shares a package with the Lambda. A test computes the last from `uv.lock`
+- GitHub Actions, because some of them run with the right to deploy
+- major versions and security updates
+
+It works only after `./buddy.sh repo ruleset`, which also allows auto-merge in the repository. Without required checks GitHub would merge at once, so the workflow then stops with an error. Such a merge starts no run on `main`; its checks ran in the pull request, and the site does not change.
