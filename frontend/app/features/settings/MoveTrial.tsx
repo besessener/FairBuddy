@@ -50,6 +50,7 @@ export function MoveTrial({
 
   return (
     <Dialog
+      size="ask"
       title={t("title", { count })}
       onClose={progress ? onClose : onLater}
       footer={

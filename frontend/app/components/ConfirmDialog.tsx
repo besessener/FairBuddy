@@ -45,6 +45,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog
+      size="ask"
       title={title}
       onClose={onClose}
       footer={

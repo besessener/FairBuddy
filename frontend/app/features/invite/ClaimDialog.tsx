@@ -46,6 +46,7 @@ export function ClaimDialog({
 
   return (
     <Dialog
+      size="ask"
       title={t("claimTitle", { name: member.name })}
       onClose={onClose}
       footer={

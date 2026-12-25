@@ -76,7 +76,8 @@ for (const [name, path] of Object.entries({
         insets: { top, bottom, left: 0, right: 0 },
       });
       await page.goto(path);
-      await expect(page.locator("main .slab")).toBeVisible();
+      // Below it is the slab of the group, until the task covers it.
+      await expect(page.locator("main .slab").last()).toBeVisible();
       await expect
         .soft(async () => {
           const hidden = await page.evaluate(
@@ -88,6 +89,45 @@ for (const [name, path] of Object.entries({
     }
   });
 }
+
+test("a menu fills the phone, a question only its lower edge", async ({
+  device,
+}) => {
+  const app = await device({ viewport: PHONE });
+  const { page } = app;
+  const dialog = page.getByRole("dialog");
+  const box = () =>
+    dialog.evaluate((element) => {
+      const { top, height } = element.getBoundingClientRect();
+      const last = [...element.querySelectorAll(".slab, .foot")].at(-1)!;
+      return {
+        top,
+        height,
+        foot: Math.round(last.getBoundingClientRect().bottom),
+      };
+    });
+  const filled = { top: 0, height: PHONE.height, foot: PHONE.height };
+
+  await app.open(demo({ view: "settings" }));
+  for (const name of [
+    "Change emoji, colour and photo",
+    "Usual split",
+    "Invite",
+  ]) {
+    await page.getByRole("button", { name }).first().click();
+    await expect
+      .soft(async () => expect(await box()).toEqual(filled), name)
+      .toPass({ timeout: 3000 });
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await page.getByRole("button", { name: "Delete group" }).click();
+  await expect(async () => {
+    const { top, height } = await box();
+    expect(top + height).toBe(PHONE.height);
+    expect(height).toBeLessThan(PHONE.height / 2);
+  }).toPass({ timeout: 3000 });
+});
 
 for (const [name, path] of Object.entries({
   home: "groups/?demo=1",

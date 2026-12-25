@@ -119,10 +119,19 @@ export function currentLanguage(): Language {
 export function applyPrefs(): void {
   const { theme, accent, density, nav } = getPrefs();
   const root = document.documentElement;
-  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const isDark =
+    theme === "system"
+      ? matchMedia("(prefers-color-scheme: dark)").matches
+      : theme === "dark";
 
   root.lang = currentLanguage();
-  root.dataset.theme = theme === "system" ? (dark ? "dark" : "light") : theme;
+  root.dataset.theme = isDark ? "dark" : "light";
+  // The bar of the phone above the page. The tags follow only the system.
+  for (const tag of document.querySelectorAll<HTMLMetaElement>(
+    "meta[name=theme-color]",
+  )) {
+    tag.content = isDark ? "#0a0a0b" : "#ffffff";
+  }
   root.dataset.accent = accent;
   root.dataset.density = density;
   if (nav) root.dataset.nav = nav;

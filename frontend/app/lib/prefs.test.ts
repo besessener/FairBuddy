@@ -18,6 +18,7 @@ function browser({
   const storage = new Map(Object.entries(items));
   if (stored !== null) storage.set("fairbuddy.prefs", stored);
   const root = { lang: "", dataset: {} as Record<string, string | undefined> };
+  const bars = [{ content: "#ffffff" }, { content: "#0a0a0b" }];
   const scheme = {
     matches: dark,
     addEventListener: vi.fn(),
@@ -25,7 +26,11 @@ function browser({
   };
   const replace = vi.fn();
   const globals = {
-    document: { documentElement: root },
+    document: {
+      documentElement: root,
+      querySelectorAll: (selector: string) =>
+        selector === "meta[name=theme-color]" ? bars : [],
+    },
     navigator: { languages },
     matchMedia: vi.fn(() => scheme),
     location: { pathname: path, search, replace },
@@ -43,7 +48,7 @@ function browser({
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   };
-  return { globals, root, scheme, storage, replace };
+  return { globals, root, bars, scheme, storage, replace };
 }
 
 type Options = Parameters<typeof browser>[0];
@@ -179,6 +184,21 @@ describe("changing", () => {
     expect(root.lang).toBe("de");
   });
 });
+
+it.each([
+  ["system", false, "#ffffff"],
+  ["system", true, "#0a0a0b"],
+  ["light", true, "#ffffff"],
+  ["dark", false, "#0a0a0b"],
+])(
+  "colours the bar of the phone for %s, dark system: %s",
+  async (theme, dark, colour) => {
+    const stored = JSON.stringify({ theme });
+    const { prefs, bars } = await load({ stored, dark });
+    prefs.applyPrefs();
+    expect(bars).toEqual([{ content: colour }, { content: colour }]);
+  },
+);
 
 describe("watching", () => {
   it("follows the system theme until stopped", async () => {

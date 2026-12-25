@@ -747,6 +747,15 @@
     border-radius: 0;
     animation: sheet-in 240ms var(--ease-sheet);
   }
+  @media (width < 48rem) {
+    .sheet:not(.ask) {
+      height: 100dvh;
+      max-height: none;
+      border: 0 !important;
+      --raised: var(--ground);
+      padding-top: env(safe-area-inset-top);
+    }
+  }
   .sheet::backdrop {
     background: var(--backdrop);
     animation: fade-in 240ms ease-out;

@@ -391,7 +391,11 @@ function Editor({
         <button type="submit" hidden />
       </form>
       {asking && (
-        <Dialog title={t("futureTitle")} onClose={() => setAsking(null)}>
+        <Dialog
+          size="ask"
+          title={t("futureTitle")}
+          onClose={() => setAsking(null)}
+        >
           <p className="mb-2">{t("futureBody")}</p>
           <div className="flex flex-wrap gap-x-6">
             <Button variant="main" onClick={() => void saveNow(asking)}>

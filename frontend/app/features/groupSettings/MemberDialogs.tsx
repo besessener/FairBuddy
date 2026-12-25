@@ -51,6 +51,7 @@ export function RenameDialog({ group, member, onClose }: Props) {
 
   return (
     <Dialog
+      size="ask"
       title={t("renameTitle", { name: member.name })}
       onClose={onClose}
       footer={
@@ -90,6 +91,7 @@ export function SettleFirstDialog({ group, member, onClose }: Props) {
   const payment = paymentOf(group, member.id);
   return (
     <Dialog
+      size="ask"
       title={t("settleFirst", { name })}
       onClose={onClose}
       footer={

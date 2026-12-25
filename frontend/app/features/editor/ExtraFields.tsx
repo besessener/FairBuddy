@@ -283,6 +283,7 @@ function Words({ group, api }: Props) {
       {photoError && <FieldError text={photoError} isAlert />}
       {sheet && (
         <Dialog
+          size="ask"
           title={t(sheet)}
           onClose={close}
           footer={

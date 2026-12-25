@@ -206,6 +206,7 @@ export function EditorSheet({
     case "future":
       return (
         <Dialog
+          size="ask"
           title={t("futureTitle")}
           onClose={onClose}
           footer={

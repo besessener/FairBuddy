@@ -67,6 +67,7 @@ export function useDeleteEntry(
       }),
     dialog: asked && (
       <Dialog
+        size="ask"
         title={t("repeatTitle")}
         onClose={() => setAsked(null)}
         footer={

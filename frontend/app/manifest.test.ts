@@ -19,14 +19,14 @@ it("belongs to the base path", () => {
   ]);
 });
 
-it("opens like an app, on the ground of the light theme", () => {
+it("opens like an app, with a dark strip under it", () => {
   expect(manifest()).toMatchObject({
     name: "FairBuddy",
     short_name: "FairBuddy",
     description: "Split expenses with friends.",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#ffffff",
+    background_color: "#0a0a0b",
+    theme_color: "#0a0a0b",
     categories: ["finance", "lifestyle"],
   });
 });

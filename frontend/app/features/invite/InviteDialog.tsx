@@ -34,9 +34,11 @@ function NeedsAccount({ onAdd }: { onAdd: () => void }) {
   const t = useT(messages);
   const c = useT(common);
   return (
-    <div className="stack-3">
-      <p>{t("byName")}</p>
-      <p>{t(session ? "byLink" : "noAccounts")}</p>
+    <div className="flex min-h-full flex-col">
+      <div className="stack-3 flex-1">
+        <p>{t("byName")}</p>
+        <p>{t(session ? "byLink" : "noAccounts")}</p>
+      </div>
       <StickyFoot
         words={
           session && (
@@ -97,24 +99,26 @@ function Link({
   const canShare = hasShareSheet();
 
   return (
-    <div className="stack-4">
-      {member && <p>{t("spot", { name: member.name })}</p>}
-      <QrCode
-        data={url}
-        label={t("code", { group: group.name })}
-        caption={t("scan")}
-        width={12}
-      />
-      <div>
-        <p>
-          {t("until", {
-            date: format.date(invite.expiresAt.slice(0, 10), "long"),
-          })}
-        </p>
-        <p className="mt-1 text-meta wrap-anywhere text-muted select-all">
-          {url}
-        </p>
-        {isOwner && <Button onClick={onReset}>{t("reset")}</Button>}
+    <div className="flex min-h-full flex-col">
+      <div className="stack-4 flex-1">
+        {member && <p>{t("spot", { name: member.name })}</p>}
+        <QrCode
+          data={url}
+          label={t("code", { group: group.name })}
+          caption={t("scan")}
+          width={12}
+        />
+        <div>
+          <p>
+            {t("until", {
+              date: format.date(invite.expiresAt.slice(0, 10), "long"),
+            })}
+          </p>
+          <p className="mt-1 text-meta wrap-anywhere text-muted select-all">
+            {url}
+          </p>
+          {isOwner && <Button onClick={onReset}>{t("reset")}</Button>}
+        </div>
       </div>
       <StickyFoot
         words={

@@ -13,8 +13,9 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "FairBuddy",
     description: "Split expenses with friends.",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#ffffff",
+    // Android paints the strip under an installed app in this colour, whatever the theme. Dark is calm below both.
+    background_color: "#0a0a0b",
+    theme_color: "#0a0a0b",
     categories: ["finance", "lifestyle"],
     icons: [
       {
