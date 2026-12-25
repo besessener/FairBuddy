@@ -24,7 +24,8 @@ export type Minor = number;
 /** Decimal string such as `0.040808`. */
 export type RateString = string;
 
-export type Color = "marigold" | "coral" | "rose" | "lilac" | "sky" | "mint" | "lime" | "sand";
+export type Color =
+  "marigold" | "coral" | "rose" | "lilac" | "sky" | "mint" | "lime" | "sand";
 export type Category =
   | "food"
   | "groceries"
@@ -247,6 +248,11 @@ export interface EntryInput {
 }
 export interface NewEntry extends EntryInput {
   id: EntryId;
+  /**
+   * The group's main currency when the entry was made. If it has changed since, `baseAmount` means nothing any more
+   * and the entry is refused with `currency_locked`. `useActions().createEntry` fills it in.
+   */
+  baseCurrency?: CurrencyCode;
 }
 export interface EntryUpdate extends EntryInput {
   version: number;
@@ -305,7 +311,10 @@ export interface EntryQuery {
 // ---------------------------------------------------------------- rules
 
 export type RuleInterval = "week" | "month" | "year";
-export type RuleTemplate = Pick<EntryInput, "title" | "note" | "amount" | "payers" | "split"> & {
+export type RuleTemplate = Pick<
+  EntryInput,
+  "title" | "note" | "amount" | "payers" | "split"
+> & {
   category: Category;
 };
 export interface Rule {
@@ -395,9 +404,22 @@ export interface Activity {
   type: ActivityType;
   /** Null when a rule acted. */
   actor: Actor | null;
-  entry: { id: EntryId; kind: EntryKind; title: string; category: Category | null; amount: Minor; currency: CurrencyCode } | null;
+  entry: {
+    id: EntryId;
+    kind: EntryKind;
+    title: string;
+    category: Category | null;
+    amount: Minor;
+    currency: CurrencyCode;
+  } | null;
   member: Actor | null;
-  rule: { id: RuleId; title: string; category: Category; amount: Minor; currency: CurrencyCode } | null;
+  rule: {
+    id: RuleId;
+    title: string;
+    category: Category;
+    amount: Minor;
+    currency: CurrencyCode;
+  } | null;
   changes: ActivityChange[];
   /** Number of entries for "entries.imported". */
   count: number | null;
@@ -428,7 +450,8 @@ export interface InviteDetails extends InvitePreview {
   spots: { id: MemberId; name: string }[];
   joinedGroupId: GroupId | null;
 }
-export type JoinInput = { claim: MemberId } | { new: { id: MemberId; name: string } };
+export type JoinInput =
+  { claim: MemberId } | { new: { id: MemberId; name: string } };
 export interface JoinResult {
   groupId: GroupId;
   memberId: MemberId;
@@ -529,7 +552,11 @@ export interface ApiClient {
   updateGroupLink(group: GroupId, patch: GroupLinkPatch): Promise<void>;
   /** requestUpload plus the upload itself. */
   uploadImage(group: GroupId, jpeg: Blob): Promise<ImageId>;
-  getImageUrl(group: GroupId, image: ImageId, signal?: AbortSignal): Promise<{ url: string; expiresAt: IsoTime }>;
+  getImageUrl(
+    group: GroupId,
+    image: ImageId,
+    signal?: AbortSignal,
+  ): Promise<{ url: string; expiresAt: IsoTime }>;
   setGroupImage(group: GroupId, image: ImageId): Promise<Group>;
   deleteGroupImage(group: GroupId): Promise<Group>;
 
@@ -538,37 +565,77 @@ export interface ApiClient {
   /** Null when I left. */
   removeMember(group: GroupId, member: MemberId): Promise<Group | null>;
   claimMember(group: GroupId, member: MemberId): Promise<Group>;
-  getMemberPaymentDetails(group: GroupId, member: MemberId, signal?: AbortSignal): Promise<PaymentDetails>;
+  getMemberPaymentDetails(
+    group: GroupId,
+    member: MemberId,
+    signal?: AbortSignal,
+  ): Promise<PaymentDetails>;
 
   getInvite(group: GroupId, reset: boolean): Promise<Invite>;
   previewInvite(code: string, signal?: AbortSignal): Promise<InvitePreview>;
   openInvite(code: string, signal?: AbortSignal): Promise<InviteDetails>;
   joinInvite(code: string, input: JoinInput): Promise<JoinResult>;
 
-  listEntries(group: GroupId, query: EntryQuery, signal?: AbortSignal): Promise<Page<Entry>>;
+  listEntries(
+    group: GroupId,
+    query: EntryQuery,
+    signal?: AbortSignal,
+  ): Promise<Page<Entry>>;
   createEntry(group: GroupId, entry: NewEntry): Promise<EntryResult>;
   importEntries(group: GroupId, entries: NewEntry[]): Promise<ImportResult>;
-  getEntry(group: GroupId, entry: EntryId, signal?: AbortSignal): Promise<EntryDetail>;
-  updateEntry(group: GroupId, entry: EntryId, update: EntryUpdate): Promise<EntryResult>;
-  deleteEntry(group: GroupId, entry: EntryId, version: number): Promise<EntryResult>;
+  getEntry(
+    group: GroupId,
+    entry: EntryId,
+    signal?: AbortSignal,
+  ): Promise<EntryDetail>;
+  updateEntry(
+    group: GroupId,
+    entry: EntryId,
+    update: EntryUpdate,
+  ): Promise<EntryResult>;
+  deleteEntry(
+    group: GroupId,
+    entry: EntryId,
+    version: number,
+  ): Promise<EntryResult>;
   restoreEntry(group: GroupId, entry: EntryId): Promise<EntryResult>;
   confirmEntry(group: GroupId, entry: EntryId): Promise<EntryResult>;
-  setEntryImage(group: GroupId, entry: EntryId, image: ImageId): Promise<EntryResult>;
+  setEntryImage(
+    group: GroupId,
+    entry: EntryId,
+    image: ImageId,
+  ): Promise<EntryResult>;
   deleteEntryImage(group: GroupId, entry: EntryId): Promise<EntryResult>;
 
   listRules(group: GroupId, signal?: AbortSignal): Promise<Rule[]>;
   createRule(group: GroupId, rule: RuleInput): Promise<RuleResult>;
-  updateRule(group: GroupId, rule: RuleId, update: RuleUpdate): Promise<RuleResult>;
+  updateRule(
+    group: GroupId,
+    rule: RuleId,
+    update: RuleUpdate,
+  ): Promise<RuleResult>;
   deleteRule(group: GroupId, rule: RuleId, version: number): Promise<Group>;
 
-  listGroupActivity(group: GroupId, query: ActivityQuery, signal?: AbortSignal): Promise<Page<Activity>>;
-  listActivity(query: ActivityQuery, signal?: AbortSignal): Promise<Page<Activity>>;
+  listGroupActivity(
+    group: GroupId,
+    query: ActivityQuery,
+    signal?: AbortSignal,
+  ): Promise<Page<Activity>>;
+  listActivity(
+    query: ActivityQuery,
+    signal?: AbortSignal,
+  ): Promise<Page<Activity>>;
 }
 
 /** Not part of the FairBuddy API: the public exchange rate service. */
 export interface RateSource {
   /** `date` is the day the rate is from; it can be earlier than the day asked for. */
-  getRate(from: CurrencyCode, to: CurrencyCode, date: IsoDate, signal?: AbortSignal): Promise<{ rate: RateString; date: IsoDate }>;
+  getRate(
+    from: CurrencyCode,
+    to: CurrencyCode,
+    date: IsoDate,
+    signal?: AbortSignal,
+  ): Promise<{ rate: RateString; date: IsoDate }>;
 }
 
 // ---------------------------------------------------------------- client state
@@ -597,13 +664,33 @@ export type Mutation = MutationBase &
     | { kind: "group.link"; groupId: GroupId; patch: GroupLinkPatch }
     | { kind: "group.image"; groupId: GroupId; blobId: Ulid | null }
     | { kind: "member.add"; groupId: GroupId; member: NewMember }
-    | { kind: "member.rename"; groupId: GroupId; memberId: MemberId; name: string }
+    | {
+        kind: "member.rename";
+        groupId: GroupId;
+        memberId: MemberId;
+        name: string;
+      }
     | { kind: "entry.create"; groupId: GroupId; entry: NewEntry }
-    | { kind: "entry.update"; groupId: GroupId; entryId: EntryId; update: EntryUpdate }
-    | { kind: "entry.delete"; groupId: GroupId; entryId: EntryId; version: number }
+    | {
+        kind: "entry.update";
+        groupId: GroupId;
+        entryId: EntryId;
+        update: EntryUpdate;
+      }
+    | {
+        kind: "entry.delete";
+        groupId: GroupId;
+        entryId: EntryId;
+        version: number;
+      }
     | { kind: "entry.restore"; groupId: GroupId; entry: Entry }
     | { kind: "entry.confirm"; groupId: GroupId; entryId: EntryId }
-    | { kind: "entry.image"; groupId: GroupId; entryId: EntryId; blobId: Ulid | null }
+    | {
+        kind: "entry.image";
+        groupId: GroupId;
+        entryId: EntryId;
+        blobId: Ulid | null;
+      }
   );
 export type MutationKind = Mutation["kind"];
 

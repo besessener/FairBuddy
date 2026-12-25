@@ -1,0 +1,71 @@
+"""Lists of what happened."""
+# ruff: noqa: PLR2004
+
+
+def read(person, path, **query):
+    """Read all pages and return the ids."""
+    found = []
+    while True:
+        page = person.get(path, **query)
+        assert len(page["items"]) <= query["limit"]
+        found += [item["id"] for item in page["items"]]
+        if page["next"] is None:
+            return found
+        assert page["next"] == found[-1]
+        query["before"] = page["next"]
+
+
+def test_pages_of_one_group(world, team):
+    for _ in range(4):
+        team.add()
+        world.ms += 1
+    ids = [item["id"] for item in team.owner.get(f"{team.path}/activity")["items"]]
+    assert len(ids) == 5
+    assert ids == sorted(ids, reverse=True)
+    for limit in (1, 2, 4, 5, 6):
+        assert read(team.owner, f"{team.path}/activity", limit=limit) == ids
+
+
+def test_records_sort_even_within_a_millisecond(team):
+    for _ in range(5):
+        team.add()
+    records = team.owner.get(f"{team.path}/activity")["items"]
+    assert [record["type"] for record in records] == ["entry.created"] * 5 + ["group.created"]
+
+
+def test_pages_of_all_groups(world, team):
+    teams = [team, world.group(team.owner, "Ben"), world.group(team.owner, "Mia")]
+    for one in (0, 1, 1, 0, 2, 1, 0, 0):
+        world.ms += 1
+        teams[one].add()
+    every = [item["id"] for one in teams for item in team.owner.get(f"{one.path}/activity")["items"]]
+    for limit in (2, 5, 11):
+        assert read(team.owner, "/activity", limit=limit) == sorted(every, reverse=True)
+    items = team.owner.get("/activity", limit=2)["items"]
+    assert [item["groupId"] for item in items] == [teams[0].id] * 2
+
+
+def test_only_my_groups_that_are_there(world, team):
+    ben = team.join("Ben")
+    other = world.group(team.owner)
+    assert {item["groupId"] for item in ben.get("/activity")["items"]} == {team.id}
+    team.owner.delete(team.path, 204, version=team.read()["version"])
+    assert ben.get("/activity") == {"items": [], "next": None}
+    assert {item["groupId"] for item in team.owner.get("/activity")["items"]} == {other.id}
+
+
+def test_a_record_has_every_field(team):
+    entry = team.add()
+    record = team.owner.get("/activity")["items"][0]
+    assert record == {
+        "id": team.read()["lastActivityId"],
+        "groupId": team.id,
+        "at": "2026-06-15T12:00:00Z",
+        "type": "entry.created",
+        "actor": {"id": team.spots["Ada"], "name": "Ada"},
+        "entry": {key: entry[key] for key in ("id", "kind", "title", "category", "amount", "currency")},
+        "member": None,
+        "rule": None,
+        "changes": [],
+        "count": None,
+    }

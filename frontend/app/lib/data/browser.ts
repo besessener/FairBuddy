@@ -1,0 +1,57 @@
+import { session } from "../auth/session";
+import { App } from "./app";
+import { exclusiveIn, openChannel } from "./tabs";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+
+async function download(url: string): Promise<Blob> {
+  const response = await fetch(url, { credentials: "omit" });
+  if (!response.ok) throw new Error(`picture: ${response.status}`);
+  return response.blob();
+}
+
+/** Connects the app with this browser and opens what it was left with. */
+function startApp(): App {
+  const app = new App({
+    session,
+    createCloud: async (ports) => {
+      const { createHttpApi } = await import("./http");
+      return createHttpApi({ baseUrl: API_URL, ...ports });
+    },
+    // Reading the property itself can throw when storage is blocked.
+    local: {
+      getItem: (key) => localStorage.getItem(key),
+      setItem: (key, value) => localStorage.setItem(key, value),
+      removeItem: (key) => localStorage.removeItem(key),
+    },
+    tab: {
+      getItem: (key) => sessionStorage.getItem(key),
+      setItem: (key, value) => sessionStorage.setItem(key, value),
+      removeItem: (key) => sessionStorage.removeItem(key),
+    },
+    search: location.search,
+    isOnline: () => navigator.onLine,
+    now: () => Date.now(),
+    exclusive: exclusiveIn("fairbuddy.queue"),
+    channel: openChannel("fairbuddy.data"),
+    persist: () => void navigator.storage?.persist?.().catch(() => undefined),
+    download,
+  });
+
+  const refresh = () => void app.refresh();
+  window.addEventListener("online", refresh);
+  window.addEventListener("offline", refresh);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refresh();
+  });
+  window.addEventListener("focus", refresh);
+  window.addEventListener("beforeunload", (event) => {
+    if (app.hasUnsaved()) event.preventDefault();
+  });
+  void app.start();
+  return app;
+}
+
+/** Null while a page is prerendered. */
+export const app: App | null =
+  typeof window === "undefined" ? null : startApp();

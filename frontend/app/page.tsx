@@ -1,19 +1,47 @@
-import Image from "next/image";
-
+import { PageFooter } from "./components/PageFooter";
+import { Wordmark } from "./components/Wordmark";
+import { Pieces } from "./landing/Pieces";
+import { Receipt } from "./landing/Receipt";
+import { StartLinks } from "./landing/StartLinks";
+import { hero } from "./landing/messages";
+import { bilingual } from "./landing/words";
 import { withBasePath } from "./lib/basePath";
 
-export default function Home() {
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-2">
-      <Image
-        src={withBasePath("/logo.webp")}
-        alt="FairBuddy logo"
-        width={60}
-        height={60}
-      />
+const say = bilingual(hero);
 
-      <h1 className="text-4xl font-bold">FairBuddy</h1>
-      <p className="text-gray-600 dark:text-gray-400">Coming soon…</p>
-    </main>
+export default function Landing() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 pt-[max(2rem,env(safe-area-inset-top))] lg:px-6 lg:pt-20">
+      <main id="main">
+        <div className="mx-auto grid max-w-md gap-7 lg:max-w-none lg:grid-cols-2 lg:gap-x-20 lg:gap-y-10">
+          <div className="text-center lg:self-end lg:text-left">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={withBasePath("/logo.webp")}
+              alt=""
+              width={64}
+              height={64}
+              className="mx-auto mb-3 size-14 lg:mx-0 lg:size-16"
+            />
+            <h1>
+              <Wordmark size="hero" />
+            </h1>
+            <p className="mt-3 text-label text-muted-foreground">
+              {say((t) => t("claim"))}
+            </p>
+          </div>
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
+            <Receipt />
+          </div>
+          <div className="lg:max-w-sm lg:self-start">
+            <StartLinks />
+          </div>
+        </div>
+        <div className="mx-auto mt-14 max-w-md md:max-w-none lg:mt-24">
+          <Pieces />
+        </div>
+      </main>
+      <PageFooter />
+    </div>
   );
 }

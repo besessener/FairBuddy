@@ -2,6 +2,7 @@ name: Deploy Pages
 
 on:
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,14 +19,12 @@ jobs:
       contents: read
       pages: read
 
-    defaults:
-      run:
-        working-directory: frontend
-
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          # The version in Settings comes from the latest tag.
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -37,20 +36,34 @@ jobs:
         id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      - run: npm ci
-      - run: npm run build
+      - run: ./buddy.sh frontend install
+      - run: ./buddy.sh frontend build
         env:
           PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
           NEXT_PUBLIC_API_URL: ${{ vars.API_URL }}
-          NEXT_PUBLIC_LOGIN_URL: ${{ vars.LOGIN_URL }}
+          NEXT_PUBLIC_AUTH_URL: ${{ vars.AUTH_URL }}
           NEXT_PUBLIC_USER_POOL_CLIENT_ID: ${{ vars.USER_POOL_CLIENT_ID }}
+          NEXT_PUBLIC_IMAGES_URL: ${{ vars.IMAGES_URL }}
+          NEXT_PUBLIC_SUPPORT_URL: ${{ github.server_url }}/${{ github.repository }}/issues
       - run: test -f out/index.html
+        working-directory: frontend
       - run: touch out/.nojekyll
+        working-directory: frontend
 
+      # Started by hand, there was no mutation test in this run, and so there is no badge.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: mutation-badge
-          path: frontend/out/badges
+          pattern: mutation-badge-*
+          merge-multiple: true
+          path: badges
+
+      - name: Show the lower of the two mutation scores
+        run: |
+          lowest="$(find badges -name 'mutation-badge-*.svg' 2> /dev/null | sort | head -n 1)"
+          if [ -n "$lowest" ]; then
+            mkdir -p frontend/out/badges
+            cp "$lowest" frontend/out/badges/mutation-badge.svg
+          fi
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:

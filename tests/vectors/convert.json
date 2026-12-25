@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "function": "convert",
+  "cases": [
+    {"name": "dollars to euros", "input": {"amount": 5000, "rate": "0.8533", "from": "USD", "to": "EUR"}, "output": 4267},
+    {"name": "yen to euros", "input": {"amount": 12345, "rate": "0.0061", "from": "JPY", "to": "EUR"}, "output": 7530},
+    {"name": "euros to yen", "input": {"amount": 1000, "rate": "163.27", "from": "EUR", "to": "JPY"}, "output": 1633},
+    {"name": "half rounds up to 1", "input": {"amount": 1, "rate": "0.5", "from": "USD", "to": "EUR"}, "output": 1},
+    {"name": "half rounds up, not to even", "input": {"amount": 5, "rate": "0.5", "from": "USD", "to": "EUR"}, "output": 3},
+    {"name": "just below half rounds down", "input": {"amount": 1, "rate": "0.499999999999", "from": "USD", "to": "EUR"}, "output": 0},
+    {"name": "no floating point error at 1.005", "input": {"amount": 100, "rate": "1.005", "from": "USD", "to": "EUR"}, "output": 101},
+    {"name": "no floating point error at 1.115", "input": {"amount": 100, "rate": "1.115", "from": "USD", "to": "EUR"}, "output": 112},
+    {"name": "whole rate", "input": {"amount": 250, "rate": "3", "from": "EUR", "to": "PLN"}, "output": 750},
+    {"name": "rate with leading zeros", "input": {"amount": 250, "rate": "003.10", "from": "EUR", "to": "PLN"}, "output": 775},
+    {"name": "rate of 1", "input": {"amount": 99, "rate": "1", "from": "USD", "to": "EUR"}, "output": 99},
+    {"name": "dinars with three decimals to euros", "input": {"amount": 1234, "rate": "2.7512", "from": "KWD", "to": "EUR"}, "output": 339},
+    {"name": "euros to dinars with three decimals", "input": {"amount": 1000, "rate": "0.363478", "from": "EUR", "to": "KWD"}, "output": 3635},
+    {"name": "yen to dinars", "input": {"amount": 1000, "rate": "0.0021", "from": "JPY", "to": "KWD"}, "output": 2100},
+    {"name": "dinars to yen", "input": {"amount": 1500, "rate": "478.35", "from": "KWD", "to": "JPY"}, "output": 718},
+    {"name": "dinars to dinars", "input": {"amount": 1000, "rate": "1.2267", "from": "KWD", "to": "BHD"}, "output": 1227},
+    {"name": "won to yen", "input": {"amount": 15000, "rate": "0.1063", "from": "KRW", "to": "JPY"}, "output": 1595},
+    {"name": "forint has two decimals", "input": {"amount": 125050, "rate": "0.00248", "from": "HUF", "to": "EUR"}, "output": 310},
+    {"name": "tiny rate with 12 decimals", "input": {"amount": 100000000000, "rate": "0.000000000001", "from": "USD", "to": "EUR"}, "output": 0},
+    {"name": "largest amount with 12 decimals", "input": {"amount": 100000000000, "rate": "1.234567890123", "from": "USD", "to": "EUR"}, "output": 123456789012},
+    {"name": "product beyond 2^53", "input": {"amount": 99999999999, "rate": "999.999999999999", "from": "USD", "to": "EUR"}, "output": 99999999999000},
+    {"name": "dong to euros", "input": {"amount": 2500000, "rate": "0.0000327", "from": "VND", "to": "EUR"}, "output": 8175}
+  ]
+}

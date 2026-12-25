@@ -1,0 +1,111 @@
+"use client";
+
+import { useT } from "../hooks/i18n";
+import { type BalanceRow, balanceRows } from "../lib/balances";
+import type { CurrencyCode, Group, Member, MemberId } from "../lib/client";
+import { common } from "../lib/i18n/messages";
+import { Avatar } from "./Avatar";
+import { Icon } from "./Icon";
+import { messages } from "./messages";
+import { Money } from "./Money";
+
+/** "Gets back" grows right from the centre line, "owes" grows left. */
+function Bar({ side, percent }: Pick<BalanceRow, "side" | "percent">) {
+  return (
+    <span aria-hidden="true" className="relative grid h-4 grid-cols-2">
+      <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-foreground" />
+      <span
+        style={{ width: `${percent}%` }}
+        className={`bar my-auto h-2.5 ${
+          side === "back"
+            ? "col-start-2 rounded-r-[3px] bg-positive"
+            : "justify-self-end rounded-l-[3px] bg-negative"
+        }`}
+      />
+    </span>
+  );
+}
+
+/** Reads on from the name in the same row: "Mia" "gets back €4". */
+function Balance({
+  member: { balance },
+  mine,
+  currency,
+}: {
+  member: Member;
+  mine: boolean;
+  currency: CurrencyCode;
+}) {
+  const t = useT(messages);
+  const c = useT(common);
+  if (balance === 0) {
+    return (
+      <span className="text-small text-muted-foreground">{c("settled")}</span>
+    );
+  }
+  const words =
+    balance > 0
+      ? t(mine ? "meBack" : "otherBack")
+      : t(mine ? "meOwe" : "otherOwes");
+  return (
+    <span className={balance > 0 ? "text-positive" : "text-negative"}>
+      <span className="text-small">{words}</span>{" "}
+      <Money
+        amount={Math.abs(balance)}
+        currency={currency}
+        className="text-row"
+      />
+    </span>
+  );
+}
+
+export function BalanceLine({
+  group,
+  onSelect,
+}: {
+  group: Group;
+  onSelect?: (member: MemberId) => void;
+}) {
+  const t = useT(common);
+  return (
+    <ul className="@container divide-y">
+      {balanceRows(group).map(({ member, side, percent }) => {
+        const mine = member.id === group.me;
+        const balance = (
+          <Balance member={member} mine={mine} currency={group.currency} />
+        );
+        const row = (
+          <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1.5 py-3 text-left @lg:grid-cols-[10rem_1fr_11rem] @lg:items-center">
+            <span className="flex items-center gap-3">
+              <Avatar {...member} size={28} />
+              <span className="min-w-0 flex-1 truncate font-semibold">
+                {mine ? t("you") : member.name}
+              </span>
+              <span className="text-right @lg:hidden">{balance}</span>
+            </span>
+            <Bar side={side} percent={percent} />
+            <span className="hidden text-right @lg:block">{balance}</span>
+          </span>
+        );
+        return (
+          <li key={member.id}>
+            {onSelect ? (
+              <button
+                type="button"
+                onClick={() => onSelect(member.id)}
+                className="flex w-full items-center gap-2 focus-visible:-outline-offset-2"
+              >
+                {row}
+                <span className="text-muted-foreground">
+                  <Icon name="forward" size={16} />
+                </span>
+              </button>
+            ) : (
+              <span className="flex">{row}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

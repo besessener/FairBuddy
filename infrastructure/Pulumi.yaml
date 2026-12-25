@@ -7,3 +7,5 @@ runtime:
     virtualenv: .venv
 backend:
   url: s3://fairbuddy-pulumi-state
+config:
+  aws:region: eu-central-1

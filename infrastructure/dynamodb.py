@@ -1,8 +1,7 @@
 """Defines the single DynamoDB table."""
 
-import pulumi
 import pulumi_aws as aws
-from settings import prefix, protect
+from settings import prefix, protect, stateful
 
 table = aws.dynamodb.Table(
     prefix,
@@ -22,5 +21,5 @@ table = aws.dynamodb.Table(
     billing_mode="PAY_PER_REQUEST",
     point_in_time_recovery=aws.dynamodb.TablePointInTimeRecoveryArgs(enabled=True),
     deletion_protection_enabled=protect,
-    opts=pulumi.ResourceOptions(protect=protect),
+    opts=stateful,
 )

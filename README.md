@@ -1,5 +1,9 @@
 # FairBuddy
 
+<img src="frontend/public/logo.webp" alt="" width="96">
+
+**Add an expense in seconds. Nobody else needs an account. Settle with the fewest payments.**
+
 ![Python](https://img.shields.io/badge/python-3.14%2B-blue?logo=python&logoColor=white)
 ![UV](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Onyx-Nostalgia/uv/8b198970a10b3dd9abd284715349abb855019dc2/assets/badge/v0.json)
 ![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)
@@ -17,121 +21,51 @@
 ![GitHub stars](https://img.shields.io/github/stars/nobuddyorg/FairBuddy?style=social)
 [![License](https://img.shields.io/github/license/nobuddyorg/FairBuddy)](https://github.com/nobuddyorg/FairBuddy/blob/main/LICENSE)
 
-To install the dependencies, run:
+![The start page: a pizza for 48 euros, split between four friends](docs/screenshot.png)
+
+FairBuddy splits what a group spends: trips, shared flats, dinners. It runs in the browser on phone and desktop, in English and German, and installs like an app.
+
+- Add an expense with two taps and typing: equal, by shares, amounts, percent or item by item.
+- Add people by name. They can owe, pay and be paid back, and take over their spot later with a link.
+- See who pays whom, with as few payments as possible, and pay with PayPal or a bank QR code.
+- Undo everything, see every change, work offline, take your data with you.
+
+All features are in [docs/features.md](docs/features.md).
+
+## Try it
+
+Open <https://nobuddy.org/FairBuddy>. It works without an account: the data then stays on your device, and you can move it to an account later.
+
+## Work on it
+
+You need macOS, Linux or WSL2.
 
 ```bash
-./boot.sh
+./boot.sh                      # asks before each step: tools, Python, Node, browsers, hooks
+./buddy.sh service start       # the whole cloud side on your machine, no AWS needed
+./buddy.sh frontend start      # the site on http://localhost:3000
+./buddy.sh test unit           # the Python tests
+./buddy.sh --help              # every command
 ```
 
-_**Note**: This bootstrap script is designed for Unix-like environments (Linux/macOS) and relies on common tools such as bash and standard CLI utilities. Supporting native Windows (e.g., PowerShell) would introduce additional maintenance overhead and platform-specific complexity. Since this bootstrap is intended for developer use only and not part of the end-user product, Linux/macOS are the primary supported environments. Windows users are encouraged to use WSL2 as a compatible execution environment._
+[docs/development.md](docs/development.md) explains the setup, [CONTRIBUTING.md](CONTRIBUTING.md) the way to a pull request.
 
-## Architecture
+## Run your own
 
-The decisions are in [docs/decisions.md](docs/decisions.md). The diagrams are in [docs/architecture.drawio](docs/architecture.drawio).
+A fork gets a working site on GitHub Pages without any account at AWS; it then keeps the data on each device. With an AWS account, one command adds sign-in and shared groups, and a second one can host the site as well. See [docs/deployment.md](docs/deployment.md) and [docs/costs.md](docs/costs.md).
 
-![User flow](docs/architecture-user.png)
+## Read more
 
-![Deployment](docs/architecture-deployment.png)
+|                                                                      |                                   |
+| -------------------------------------------------------------------- | --------------------------------- |
+| [Architecture](docs/architecture.md), [decisions](docs/decisions.md) | How it is built, and why          |
+| [API](docs/api.md)                                                   | Routes, shapes, errors, limits    |
+| [Testing](docs/testing.md)                                           | What is checked, and how          |
+| [Security](docs/security.md)                                         | Threats, controls, what we accept |
+| [Runbook](docs/runbook.md)                                           | What to do when an alarm goes off |
 
-## Run FairBuddy
+Found a security problem? Please report it privately: [SECURITY.md](SECURITY.md).
 
-Use `./buddy.sh` in CLI to gain access to all features.
-With `./buddy.sh --help` you will get the complete usage overview (auto-generated).
+## License
 
-E.g. run:
-
-```bash
-./buddy.sh test unit
-```
-
-for a unit test execution.
-
-## Pre-commit Hooks
-
-This project uses [prek](https://prek.j178.dev/) to enforce code quality before each commit.
-
-### Setup
-
-The hooks are installed automatically by `boot.sh`. To install them manually:
-
-```bash
-uv run prek install
-uv run prek install --hook-type commit-msg
-```
-
-They can always be run by:
-
-```bash
-uv run prek run --all-files
-```
-
-or
-
-```bash
-./buddy.sh test precommit
-```
-
-The same check is done remotely during PullRequest action runs.
-
-### Commit Message Format
-
-Commit messages must follow Conventional Commits:
-
-```text
-feat: add expense splitting
-fix: correct DynamoDB table name
-docs: update README with setup instructions
-chore: bump ruff to 0.15.1
-```
-
-## Docker Desktop Installation (for macOS)
-
-This is required to run GitHub Actions locally with act.
-
-You can install Docker Desktop using their own installer from [https://www.docker.com/products/docker-desktop/](https://www.docker.com/products/docker-desktop/) or using HomeBrew.
-
-- Install Docker Desktop via Homebrew Cask:
-
-    ```bash
-    brew install --cask docker
-    ```
-
-- Open Docker Desktop from `/Applications`.
-
-    Wait until the whale icon says “Docker is running”.
-
-- Verify installation:
-
-    ```bash
-    docker info
-    docker run hello-world
-    ```
-
-## Running GitHub Actions Locally (act)
-
-Once Docker Desktop is running:
-
-- act is installed by `./boot.sh` (see `.brewfile`).
-
-- Create a `.secrets` file if your workflow uses secrets:
-
-    ```config
-    AWS_ACCESS_KEY_ID=your_aws_access_key_id_here
-    AWS_SECRET_ACCESS_KEY=your_aws_secret_access_key_here
-    AWS_DEFAULT_REGION=your_default_region_here
-    PULUMI_CONFIG_PASSPHRASE=your_pulumi_passphrase_here
-    ```
-
-- Run the Pull Request workflow:
-
-    ```bash
-    act pull_request --secret-file .secrets
-    ```
-
-    or
-
-    ```bash
-    ./buddy.sh test action
-    ```
-
-Choose `medium`-Image if asked.
+[MIT](LICENSE)

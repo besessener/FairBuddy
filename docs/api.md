@@ -1,0 +1,227 @@
+# API
+
+JSON over HTTPS, on one HTTP API in front of one Lambda. The exact shape of every body is in [`frontend/app/lib/client.ts`](../frontend/app/lib/client.ts); the operation names below are the methods of `ApiClient` there. `services/api/src/fairbuddy_api/schemas.py` checks the same shapes on the server.
+
+## Basics
+
+- Send `Authorization: Bearer <access token>` from Cognito. The ID token is refused.
+- Bodies are camelCase JSON. Unknown fields are refused. Integers are strict: `12.0` and `"12"` fail.
+- **Money** is an integer in the smallest unit of the currency: `1250` is 12.50 EUR, and 1250 JPY.
+- **Ids** are ULIDs, 26 characters in upper case, made by the client. Creating the same id again returns the stored thing with 200 instead of 201, so every request can be repeated.
+- **Changes** carry the `version` that you saw: in the body, for `DELETE` in the query. If it is no longer current you get 409 with the stored version in `current`.
+- **Lists** are pages: `{"items": [...], "next": "..."}`. Pass `next` as `before`. Only `next: null` ends the list; a page may be shorter than `limit`.
+- Answers have `Cache-Control: no-store`. Dates are `YYYY-MM-DD`, times are UTC.
+
+## Terms
+
+| Term          | Meaning                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Member, spot  | A place in a group. An account is optional; without one it is an open spot                                         |
+| Entry         | An `expense`, a `refund` ("Money back") or a `payment`                                                             |
+| Balance       | Paid minus own share, in the currency of the group. Positive: gets money back. All balances of a group add up to 0 |
+| Rule          | A template with a schedule that creates expenses                                                                   |
+| Main currency | The currency of the group. Every entry also has its amount in it, `baseAmount`                                     |
+
+## Routes
+
+"Member" means: has an account on a spot of a group that is not deleted. Everybody else gets 404, so nobody can find out which groups exist.
+
+### Me
+
+| Operation             | Route                     | Answer           | Notes                                                                        |
+| --------------------- | ------------------------- | ---------------- | ---------------------------------------------------------------------------- |
+| `getHome`             | `GET /home`               | `Home`           | `profile` is null at the first visit. Creates recurring entries that are due |
+| `putProfile`          | `PUT /me`                 | `Profile`        | Name, emoji and colour are copied to my spots                                |
+| `deleteAccount`       | `DELETE /me`              | 204              | [Deleting an account](security.md#personal-data); can be repeated            |
+| `getMyPaymentDetails` | `GET /me/payment-details` | `PaymentDetails` |                                                                              |
+| `putMyPaymentDetails` | `PUT /me/payment-details` | `PaymentDetails` | Null removes a method. `changed` says that it ever held another value        |
+
+### Groups
+
+| Operation         | Route                            | Answer             | Notes                                                                                                                                   |
+| ----------------- | -------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `createGroup`     | `POST /groups`                   | 201 `Group`        | Needs a profile. `known` adds the account behind a spot of a group we share                                                             |
+| `getGroup`        | `GET /groups/{g}?entries=1..200` | `GroupView`        | With suggested payments and the first page of entries                                                                                   |
+| `getGroup`        | `GET /groups/{g}?known=&since=`  | 204 or `GroupView` | 204: nothing changed since revision `known`. Else what changed since the activity `since`; `changes: null` means load the entries again |
+| `updateGroup`     | `PATCH /groups/{g}`              | `Group`            | The currency only while there is no entry and no rule                                                                                   |
+| `deleteGroup`     | `DELETE /groups/{g}?version=`    | 204                | Owner; purged after 30 days                                                                                                             |
+| `restoreGroup`    | `POST /groups/{g}/restore`       | `Group`            | Owner, within 30 days                                                                                                                   |
+| `updateGroupLink` | `PATCH /groups/{g}/me`           | 204                | For me alone: seen, pinned, archived                                                                                                    |
+
+### Pictures
+
+| Operation          | Route                                  | Answer                  | Notes                                                                                |
+| ------------------ | -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------ |
+| `uploadImage`      | `POST /groups/{g}/images`              | 201 `{imageId, upload}` | Then post all `upload.fields` and the `file`, last, to `upload.url` within 5 minutes |
+| `getImageUrl`      | `GET /groups/{g}/images/{imageId}`     | `{url, expiresAt}`      | Signed for 1 hour                                                                    |
+| `setGroupImage`    | `PUT /groups/{g}/image`                | `Group`                 | `{imageId}`                                                                          |
+| `deleteGroupImage` | `DELETE /groups/{g}/image`             | `Group`                 |                                                                                      |
+| `setEntryImage`    | `PUT /groups/{g}/entries/{e}/image`    | `EntryResult`           | `{imageId}`. Never conflicts with an edit                                            |
+| `deleteEntryImage` | `DELETE /groups/{g}/entries/{e}/image` | `EntryResult`           |                                                                                      |
+
+Only JPEG, at most 1 MiB. An upload that is never attached disappears after a day.
+
+### Members
+
+| Operation                 | Route                                         | Answer                    | Notes                                                            |
+| ------------------------- | --------------------------------------------- | ------------------------- | ---------------------------------------------------------------- |
+| `addMember`               | `POST /groups/{g}/members`                    | 201 `Group`               |                                                                  |
+| `renameMember`            | `PATCH /groups/{g}/members/{m}`               | `Group`                   | Myself or an open spot                                           |
+| `removeMember`            | `DELETE /groups/{g}/members/{m}`              | `Group`; 204 if it was me | Myself, any open spot, or as the owner anybody                   |
+| `claimMember`             | `POST /groups/{g}/members/{m}/claim`          | `Group`                   | "That's me": I take an open spot and give up my unused one       |
+| `getMemberPaymentDetails` | `GET /groups/{g}/members/{m}/payment-details` | `PaymentDetails`          | Only while I owe money in the group and the other gets some back |
+
+What happens to a spot when its account leaves:
+
+| The spot                 | Result                          |
+| ------------------------ | ------------------------------- |
+| is in no entry           | It is deleted                   |
+| is in entries, balance 0 | It is archived                  |
+| has a balance            | It stays open, with the balance |
+
+If the owner leaves, the member who joined first takes over. If the last account leaves, the group is deleted.
+
+### Invitations
+
+| Operation       | Route                        | Answer          | Notes                                                                          |
+| --------------- | ---------------------------- | --------------- | ------------------------------------------------------------------------------ |
+| `getInvite`     | `POST /groups/{g}/invite`    | `Invite`        | The current code, or a new one. `{"reset": true}` ends the old one; owner only |
+| `previewInvite` | `GET /public/invites/{code}` | `InvitePreview` | **Without sign-in**; at most 5 requests per second                             |
+| `openInvite`    | `GET /invites/{code}`        | `InviteDetails` | With the open spots                                                            |
+| `joinInvite`    | `POST /invites/{code}/join`  | `JoinResult`    | `{"claim": memberId}` or `{"new": {"id", "name"}}`                             |
+
+A code has 128 random bits and is valid for 30 days. Links are `<site>/join/#<code>`; what follows `#` is never sent to a server.
+
+### Entries
+
+| Operation       | Route                                                 | Answer            | Notes                                                             |
+| --------------- | ----------------------------------------------------- | ----------------- | ----------------------------------------------------------------- |
+| `listEntries`   | `GET /groups/{g}/entries?from&to&before&limit=1..200` | Page of `Entry`   | Newest date first; default 50                                     |
+| `createEntry`   | `POST /groups/{g}/entries`                            | 201 `EntryResult` |                                                                   |
+| `importEntries` | `POST /groups/{g}/entries/batch`                      | `ImportResult`    | `{"entries": [...]}`, 1 to 50, all or none; known ids are skipped |
+| `getEntry`      | `GET /groups/{g}/entries/{e}`                         | `EntryDetail`     | With the newest 50 changes; also for deleted entries              |
+| `updateEntry`   | `PUT /groups/{g}/entries/{e}`                         | `EntryResult`     |                                                                   |
+| `deleteEntry`   | `DELETE /groups/{g}/entries/{e}?version=`             | `EntryResult`     | Purged after 30 days                                              |
+| `restoreEntry`  | `POST /groups/{g}/entries/{e}/restore`                | `EntryResult`     |                                                                   |
+| `confirmEntry`  | `POST /groups/{g}/entries/{e}/confirm`                | `EntryResult`     | The receiver of a payment. Changes no balance                     |
+
+Every member may change every entry; the activity shows who did.
+
+A new entry may name the `baseCurrency` that its `baseAmount` was worked out in. When the group has another main currency by now, for example because the phone was offline meanwhile, the answer is `currency_locked` and nothing is stored. Without it, the main currency of the group is assumed.
+
+### Rules and activity
+
+| Operation           | Route                                          | Answer              | Notes                                                              |
+| ------------------- | ---------------------------------------------- | ------------------- | ------------------------------------------------------------------ |
+| `listRules`         | `GET /groups/{g}/rules`                        | `{"items": Rule[]}` |                                                                    |
+| `createRule`        | `POST /groups/{g}/rules`                       | 201 `RuleResult`    | Expenses in the main currency only. What is due is created at once |
+| `updateRule`        | `PUT /groups/{g}/rules/{r}`                    | `RuleResult`        | Entries of the past never change                                   |
+| `deleteRule`        | `DELETE /groups/{g}/rules/{r}?version=`        | `Group`             |                                                                    |
+| `listGroupActivity` | `GET /groups/{g}/activity?before&limit=1..100` | Page of `Activity`  | Default 30                                                         |
+| `listActivity`      | `GET /activity?before&limit=1..100`            | Page of `Activity`  | All my groups                                                      |
+
+## An example
+
+```http
+POST /groups/01JGGR0VP00000000000000001/entries
+Authorization: Bearer <access token>
+Content-Type: application/json
+```
+
+```json
+{
+  "id": "01JGENTRY00000000000000001",
+  "kind": "expense",
+  "title": "Dinner",
+  "category": "food",
+  "note": "",
+  "date": "2026-06-12",
+  "amount": 1000,
+  "currency": "EUR",
+  "rate": null,
+  "baseAmount": 1000,
+  "payers": { "01JGMEMBER000000000000ADA0": 1000 },
+  "split": {
+    "mode": "equal",
+    "members": [
+      "01JGMEMBER000000000000ADA0",
+      "01JGMEMBER000000000000BEN0",
+      "01JGMEMBER000000000000CAR0"
+    ]
+  },
+  "method": null
+}
+```
+
+The answer has the entry with everybody's share, here 333, 334 and 333, and the new balances of the group.
+
+## How amounts are worked out
+
+- **Split**: `equal` names members, `shares` whole numbers, `percent` hundredths of a percent that add up to 10000, `exact` amounts that add up to `amount`, `items` a list of prices with the units per member. An itemised bill is spread over its items, so a tip or a discount is simply the difference to `amount`.
+- **Rounding**: everybody gets the whole part of their share. Left-over cents go to the largest remainders; among equal ones the turn comes from the last two characters of the entry id. So the result is always the same, and nobody is always the one who pays more.
+- **Other currency**: `rate` is a decimal string, main currency for one unit of the entry's currency, and `baseAmount` is the result rounded half up. With `rate: null` any `baseAmount` is accepted: it is what your bank charged.
+- **A payment** from A to B is `payers: {A: X}` with `split: {"mode": "exact", "values": {B: X}}`, no category and a `method`.
+- **Suggested payments** are at most one fewer than people with an open balance, and the smallest possible number for up to 12 of them.
+- **A rule** counts from its start date: monthly from 31 January is 28 February, then 31 March.
+
+The reference is `services/api/src/fairbuddy_api/domain/`; `tests/vectors/` has the examples that both languages must solve.
+
+## Errors
+
+```json
+{
+  "error": {
+    "code": "invalid",
+    "message": "The request is not valid.",
+    "fields": [{ "path": "payers", "code": "payer_sum" }],
+    "current": null
+  }
+}
+```
+
+`message` is for developers. `fields` names the place and the reason, never the value.
+
+| Status | Codes                                                                                                                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 400    | `bad_json`                                                                                                                                                                                       |
+| 401    | No valid access token; answered by API Gateway in its own format                                                                                                                                 |
+| 403    | `owner_only`, `not_yours`, `not_owing`                                                                                                                                                           |
+| 404    | `not_found`, `invite_invalid` (unknown, expired and reset codes look the same)                                                                                                                   |
+| 409    | `version_conflict` and `entry_deleted` (both with `current`), `id_taken`, `profile_required`, `spot_taken`, `spot_in_use`, `already_member`, `currency_locked`, `limit_reached`, `image_missing` |
+| 410    | `account_deleted`                                                                                                                                                                                |
+| 413    | `too_large`                                                                                                                                                                                      |
+| 422    | `invalid`, with `fields`                                                                                                                                                                         |
+| 429    | Too many requests; answered by API Gateway                                                                                                                                                       |
+| 500    | `internal`                                                                                                                                                                                       |
+| 503    | `busy`; wait as long as `Retry-After` says and repeat                                                                                                                                            |
+
+| Field code                                                                                                | Meaning                                   |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `required`, `unknown_field`, `type`, `range`, `length`, `characters`, `format`                            | The value itself                          |
+| `unknown_member`, `archived_member`, `known_person`                                                       | People                                    |
+| `payer_sum`, `exact_sum`, `percent_sum`, `weight_sum`, `item_sum`, `conversion_mismatch`, `payment_shape` | The parts of an entry do not fit together |
+| `iban_checksum`, `iban_length`, `iban_country`, `bic_required`                                            | Bank details                              |
+| `groups`, `members`, `entries`, `rules`                                                                   | Which limit was reached                   |
+
+## Limits
+
+| What                                                                | Limit                                           |
+| ------------------------------------------------------------------- | ----------------------------------------------- |
+| Group name 60, names of people 40, title and item name 80, note 500 | Characters after trimming                       |
+| Amount                                                              | 1 to 100000000000                               |
+| Active members 50; all spots 100                                    | Per group                                       |
+| Entries 5000; rules 50                                              | Per group                                       |
+| Groups                                                              | 100 per account                                 |
+| Items                                                               | 60 per entry, 1 to 99 units                     |
+| Shares                                                              | 0 to 99                                         |
+| Date                                                                | 2000-01-01 to 366 days from today               |
+| Body                                                                | 128 KB; import 512 KB                           |
+| Picture                                                             | JPEG, 1 MiB                                     |
+| Requests                                                            | 50 per second, bursts of 100, for the whole API |
+
+A backup or a trial group is restored with everybody in it, also those who have left. With more than 50 people that is refused, because they count as active until the end.
+
+**Categories**: `food groceries transport lodging activities shopping home health gifts other`.
+**Colours**: `marigold coral rose lilac sky mint lime sand`.
+**Currencies**: all of ISO 4217 that are in daily use, with 0, 2 or 3 decimals; the list is `tests/vectors/currencies.json`.
+**Payment details**: a PayPal.Me name of 1 to 20 letters and digits; an IBAN with a valid check digit, with a BIC for countries that need one; or one line of up to 60 characters without a web address.

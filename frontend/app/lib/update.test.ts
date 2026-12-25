@@ -1,0 +1,272 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+type Module = typeof import("./update");
+
+class FakeWorker extends EventTarget {
+  posted: unknown[] = [];
+  constructor(public state = "installing") {
+    super();
+  }
+  postMessage(message: unknown) {
+    this.posted.push(message);
+  }
+  become(state: string) {
+    this.state = state;
+    this.dispatchEvent(new Event("statechange"));
+  }
+}
+
+class FakeRegistration extends EventTarget {
+  installing: FakeWorker | null = null;
+  waiting: FakeWorker | null = null;
+  update = vi.fn(async () => {});
+  find(worker: FakeWorker) {
+    this.installing = worker;
+    this.dispatchEvent(new Event("updatefound"));
+  }
+}
+
+class FakeContainer extends EventTarget {
+  controller: object | null = {};
+  known: FakeRegistration | undefined;
+  registration = new FakeRegistration();
+  getRegistration = vi.fn(async (scope: string) =>
+    scope === "/base/" ? this.known : undefined,
+  );
+  register = vi.fn<(...sent: unknown[]) => Promise<FakeRegistration>>(
+    async () => this.registration,
+  );
+}
+
+let container: FakeContainer;
+let page: EventTarget;
+let reload: ReturnType<typeof vi.fn>;
+let update: Module;
+let ready: ReturnType<typeof vi.fn<() => void>>;
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  vi.stubEnv("NEXT_PUBLIC_VERSION", "1.2.3");
+  vi.doMock("./basePath", () => ({
+    withBasePath: (path: string) => `/base${path}`,
+  }));
+  container = new FakeContainer();
+  page = new EventTarget();
+  reload = vi.fn();
+  vi.stubGlobal("navigator", { serviceWorker: container });
+  vi.stubGlobal("location", { reload, pathname: "/base/group/" });
+  vi.stubGlobal("document", { readyState: "complete" });
+  vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
+  update = await import("./update");
+  ready = vi.fn<() => void>();
+  update.subscribeUpdate(ready);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.doUnmock("./basePath");
+});
+
+const fire = (target: EventTarget, name: string) =>
+  target.dispatchEvent(new Event(name));
+
+describe("startUpdates", () => {
+  it("registers the worker without the cache of the browser", async () => {
+    await update.startUpdates();
+    expect(container.register).toHaveBeenCalledExactlyOnceWith("/base/sw.js", {
+      scope: "/base/",
+      updateViaCache: "none",
+    });
+    expect(update.updateReady()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("does nothing where there are no workers", async () => {
+    vi.stubGlobal("navigator", {});
+    await expect(update.startUpdates()).resolves.toBeUndefined();
+  });
+
+  it("waits until the page is loaded", async () => {
+    vi.stubGlobal("document", { readyState: "interactive" });
+    const started = update.startUpdates();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(container.register).not.toHaveBeenCalled();
+    fire(page, "load");
+    await started;
+    expect(container.register).toHaveBeenCalledOnce();
+  });
+
+  it("starts a version that was waiting already", async () => {
+    const waiting = new FakeWorker("installed");
+    container.known = container.registration;
+    container.registration.waiting = waiting;
+    await update.startUpdates();
+    expect(waiting.posted).toEqual(["activate"]);
+    // It may take until the old version is done, so the person can ask again.
+    expect(update.updateReady()).toBe(true);
+    fire(container, "controllerchange");
+    fire(container, "controllerchange");
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("does not reload under somebody who may be typing", async () => {
+    container.known = container.registration;
+    container.registration.waiting = new FakeWorker("installed");
+    await update.startUpdates();
+    vi.advanceTimersByTime(3000);
+    fire(container, "controllerchange");
+    expect(reload).not.toHaveBeenCalled();
+    expect(update.updateReady()).toBe(true);
+  });
+
+  it("leaves a waiting version alone when nothing is in charge", async () => {
+    const waiting = new FakeWorker("installed");
+    container.known = container.registration;
+    container.registration.waiting = waiting;
+    container.controller = null;
+    await update.startUpdates();
+    expect(waiting.posted).toEqual([]);
+    expect(update.updateReady()).toBe(false);
+  });
+
+  it("tells when a new version is installed", async () => {
+    await update.startUpdates();
+    const worker = new FakeWorker();
+    container.registration.find(worker);
+    worker.become("activating");
+    expect(update.updateReady()).toBe(false);
+    worker.become("installed");
+    expect(update.updateReady()).toBe(true);
+    expect(ready).toHaveBeenCalledOnce();
+  });
+
+  it("follows a version that is installing already", async () => {
+    const worker = new FakeWorker();
+    container.registration.installing = worker;
+    await update.startUpdates();
+    worker.become("installed");
+    expect(update.updateReady()).toBe(true);
+  });
+
+  it("says nothing on the first visit", async () => {
+    container.controller = null;
+    const worker = new FakeWorker();
+    container.registration.installing = worker;
+    await update.startUpdates();
+    worker.become("installed");
+    fire(container, "controllerchange");
+    expect(update.updateReady()).toBe(false);
+  });
+
+  it("tells when another tab has started the new version", async () => {
+    await update.startUpdates();
+    fire(container, "controllerchange");
+    expect(update.updateReady()).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("stops telling who has left", async () => {
+    const leave = update.subscribeUpdate(ready);
+    leave();
+    await update.startUpdates();
+    fire(container, "controllerchange");
+    expect(ready).not.toHaveBeenCalled();
+  });
+
+  it("looks for a new version on focus, at most hourly", async () => {
+    const { registration } = container;
+    registration.update.mockRejectedValue(new Error("offline"));
+    await update.startUpdates();
+    const hour = 60 * 60 * 1000;
+    vi.advanceTimersByTime(hour - 1);
+    fire(page, "focus");
+    expect(registration.update).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    fire(page, "focus");
+    fire(page, "focus");
+    expect(registration.update).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(hour);
+    fire(page, "focus");
+    expect(registration.update).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("applyUpdate", () => {
+  it("starts the waiting version and reloads once it is in charge", async () => {
+    await update.startUpdates();
+    const waiting = new FakeWorker("installed");
+    container.registration.waiting = waiting;
+    update.applyUpdate();
+    expect(waiting.posted).toEqual(["activate"]);
+    expect(reload).not.toHaveBeenCalled();
+    fire(container, "controllerchange");
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("reloads anyway when the old version does not end", async () => {
+    await update.startUpdates();
+    container.registration.waiting = new FakeWorker("installed");
+    update.applyUpdate();
+    vi.advanceTimersByTime(2999);
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("only reloads when another tab was faster", async () => {
+    await update.startUpdates();
+    update.applyUpdate();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("reloads without a registration", () => {
+    update.applyUpdate();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe("after a deploy", () => {
+  const missing = Object.assign(new Error("gone"), { name: "ChunkLoadError" });
+
+  it("knows a missing file", () => {
+    expect(update.isChunkError(missing)).toBe(true);
+    expect(update.isChunkError(new Error("ChunkLoadError"))).toBe(false);
+    expect(update.isChunkError({ name: "ChunkLoadError" })).toBe(false);
+  });
+
+  it("reloads once per version", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+    });
+    expect(update.reloadOnce()).toBe(true);
+    expect(kept).toEqual(new Map([["fairbuddy.reloaded", "1.2.3"]]));
+    expect(update.reloadOnce()).toBe(false);
+    expect(reload).toHaveBeenCalledOnce();
+    vi.stubEnv("NEXT_PUBLIC_VERSION", "1.2.4");
+    expect(update.reloadOnce()).toBe(true);
+  });
+
+  it("does not reload when it could not remember that", () => {
+    vi.stubGlobal("sessionStorage", {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+    });
+    expect(update.reloadOnce()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+it("describes a crash without private data", () => {
+  expect(update.crashDetails(new TypeError("x is null"))).toBe(
+    "FairBuddy 1.2.3\n/base/group/\nTypeError: x is null",
+  );
+  expect(update.crashDetails("secret")).toBe(
+    "FairBuddy 1.2.3\n/base/group/\nUnknown error",
+  );
+});

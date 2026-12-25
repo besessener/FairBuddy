@@ -1,0 +1,13 @@
+[cosmic-ray]
+module-path = ["services/api/src/fairbuddy_api"]
+timeout = 60.0
+excluded-modules = ["services/api/src/fairbuddy_api/domain/**"]
+test-command = "python -m pytest services/api/tests -x -q"
+
+[cosmic-ray.distributor]
+name = "local"
+
+[cosmic-ray.badge]
+label = "mutation score"
+format = "%.1f%%"
+thresholds = { 50 = "red", 60 = "orange", 80 = "yellow", 100 = "green" }

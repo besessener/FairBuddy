@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   static-analysis:
     runs-on: ubuntu-latest
@@ -21,11 +25,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run static analysis
+      - name: Install opengrep
+        env:
+          OPENGREP_VERSION: v2.2.0
+          OPENGREP_COMMIT: 9978e7fc9109cad51f34b7ee1aa6e856e5e9f348
         run: |
-          curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh -o /tmp/install.sh
-          bash /tmp/install.sh
-          "$HOME/.opengrep/cli/latest/opengrep" --config auto --error --sarif-output=opengrep-results.sarif
+          curl -fsSL -o "$RUNNER_TEMP/install.sh" "https://raw.githubusercontent.com/opengrep/opengrep/$OPENGREP_COMMIT/install.sh"
+          bash "$RUNNER_TEMP/install.sh" -v "$OPENGREP_VERSION"
+          echo "$HOME/.opengrep/cli/latest" >> "$GITHUB_PATH"
+
+      - name: Run static analysis
+        run: ./buddy.sh security opengrep
 
       - name: Upload SARIF to code scanning
         if: ${{ always() && !env.ACT }}
@@ -35,7 +45,6 @@ jobs:
 
   prek-check:
     runs-on: ubuntu-latest
-
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -50,10 +59,12 @@ jobs:
         run: |
           curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
-          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          mkdir "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/bin" gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Scan history for secrets
-        run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner .'
+        run: ./buddy.sh security secrets
 
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
@@ -67,20 +78,15 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install Node dependencies
-        working-directory: frontend
-        run: |
-          npm ci
+        run: ./buddy.sh frontend install
 
-      - name: Run Prek (pre-commit)
-        uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2
-        with:
-          extra-args: "--all-files"
+      - name: Run all hooks
+        run: ./buddy.sh test precommit
         env:
           SKIP: no-commit-to-branch,opengrep-check,gitleaks
 
   services-checks:
     runs-on: ubuntu-latest
-
 
     environment: ci
 
@@ -99,7 +105,7 @@ jobs:
           enable-cache: true
 
       - name: Run tests
-        run: ./scripts/test/coverage.sh
+        run: ./buddy.sh test coverage
 
       - name: Publish Test Results
         uses: EnricoMi/publish-unit-test-result-action/linux@da5b7be67623cd59bbbd1a0ce4f022050a55605f
@@ -123,7 +129,7 @@ jobs:
         with:
           files: reports/coverage.xml
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: nobuddyorg/FairBuddy
+          slug: ${{ github.repository }}
         if: ${{ !env.ACT }}
 
       - name: Add Coverage to Job Summary
@@ -131,15 +137,17 @@ jobs:
 
   mutation-testing:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 350
 
     needs:
       - prek-check
       - services-checks
       - static-analysis
 
-    permissions:
-      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [domain, api]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -152,33 +160,28 @@ jobs:
           enable-cache: true
 
       - name: Run mutation testing
-        run: ./scripts/test/mutation.sh 80
+        env:
+          PART: ${{ matrix.part }}
+        run: ./buddy.sh test mutation 80 "$PART"
 
       - name: Add Mutation Testing to Job Summary
         if: ${{ !cancelled() }}
-        run: cat reports/mutation-summary.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat reports/mutation-summary-*.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: mutation-badge
-          path: reports/mutation-badge.svg
+          name: mutation-badge-${{ matrix.part }}
+          path: reports/mutation-badge-*.svg
 
-  frontend-tests:
-    permissions:
-      checks: write
-      contents: read
+  frontend-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     needs:
       - prek-check
       - services-checks
       - static-analysis
 
-    defaults:
-      run:
-        working-directory: frontend
-
-    timeout-minutes: 60
-    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -191,35 +194,120 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: ./buddy.sh frontend install
 
       - name: Type check
-        run: npm run typecheck
+        run: ./buddy.sh frontend typecheck
+
+      - name: Lint
+        run: ./buddy.sh frontend lint
 
       - name: Knip
-        run: npm run knip
+        run: ./buddy.sh frontend knip
 
       - name: Unit tests
-        run: npm run test:unit
+        run: ./buddy.sh frontend unit
+
+      - name: Restore earlier mutation results
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: frontend/reports/stryker-incremental.json
+          key: stryker-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            stryker-${{ github.ref_name }}-
+            stryker-main-
 
       - name: Mutation tests
-        run: npm run test:mutation
+        run: ./buddy.sh frontend mutation
 
-      - name: Install Playwright Browsers
-        run: npx playwright install --with-deps
+  frontend-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.x'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: ./buddy.sh frontend install
+
+      - name: Build for the local API and check the budgets
+        run: ./buddy.sh frontend build local
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: site-for-tests
+          path: frontend/out
+          include-hidden-files: true
+          retention-days: 7
+
+  frontend-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    permissions:
+      checks: write
+      contents: read
+
+    needs:
+      - frontend-build
+      - prek-check
+      - services-checks
+      - static-analysis
+
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.x'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: ./buddy.sh frontend install
+
+      - name: Install the browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: ./buddy.sh frontend browsers "$BROWSER"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: site-for-tests
+          path: frontend/out
 
       - name: Run Playwright tests
-        run: npm run test:e2e
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          case "$BROWSER" in
+            chromium) ./buddy.sh frontend e2e --project=chromium --project=mobile ;;
+            *) ./buddy.sh frontend e2e --project="$BROWSER" ;;
+          esac
 
-      - name: Build static export
-        run: npm run build
-
-      - name: Lighthouse
-        run: npm run lighthouse
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ !cancelled() && !env.ACT }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: frontend/playwright-report/
           retention-days: 30
 
@@ -227,17 +315,49 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action/linux@da5b7be67623cd59bbbd1a0ce4f022050a55605f
         if: ${{ always() && !env.ACT }}
         with:
-          check_name: "Playwright UI Tests"
+          check_name: "Playwright UI Tests (${{ matrix.browser }})"
           comment_mode: off
           files: ./frontend/results/junit.xml
 
-  integration-tests:
+  lighthouse:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
+    needs:
+      - frontend-build
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.x'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: ./buddy.sh frontend install
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: site-for-tests
+          path: frontend/out
+
+      - name: Lighthouse
+        run: ./buddy.sh frontend lighthouse
+
+  integration-tests:
+    # A fork without a state bucket of its own has no stack to test against.
+    if: ${{ github.repository == 'nobuddyorg/FairBuddy' || vars.PULUMI_BACKEND_URL != '' }}
+    runs-on: ubuntu-latest
 
     environment: ci
     needs:
-      - frontend-tests
+      - frontend-checks
+      - frontend-e2e
+      - lighthouse
       - mutation-testing
 
     steps:
@@ -261,12 +381,12 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
-        run: |
-          pulumi login s3://fairbuddy-pulumi-state
-          uv run pytest -m integration infrastructure/tests
+          PULUMI_BACKEND_URL: ${{ vars.PULUMI_BACKEND_URL }}
+        run: ./buddy.sh test integration
 
   pages-deploy:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # Also after a skipped integration test, but never after a failed job.
+    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     needs:
       - integration-tests
     permissions:

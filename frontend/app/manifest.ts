@@ -1,0 +1,45 @@
+import type { MetadataRoute } from "next";
+
+import { withBasePath } from "./lib/basePath";
+
+export const dynamic = "force-static";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    id: withBasePath("/"),
+    scope: withBasePath("/"),
+    start_url: withBasePath("/groups/"),
+    name: "FairBuddy",
+    short_name: "FairBuddy",
+    description: "Split expenses with friends.",
+    display: "standalone",
+    background_color: "#f2f3ec",
+    theme_color: "#f2f3ec",
+    categories: ["finance", "lifestyle"],
+    icons: [
+      {
+        src: withBasePath("/icon-192.png"),
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        src: withBasePath("/icon-512.png"),
+        sizes: "512x512",
+        type: "image/png",
+      },
+      {
+        src: withBasePath("/icon-maskable-512.png"),
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
+    ],
+    shortcuts: [
+      {
+        name: "Add expense",
+        url: withBasePath("/groups/?new=1"),
+        icons: [{ src: withBasePath("/icon-192.png"), sizes: "192x192" }],
+      },
+    ],
+  };
+}

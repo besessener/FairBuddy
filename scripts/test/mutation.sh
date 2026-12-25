@@ -1,35 +1,53 @@
 #!/usr/bin/env bash
-# Description: Run mutation testing, gate on the kill rate, and write a report and badge.
+# Description: Run mutation testing with a minimum kill rate (default 80) for all of the API, or only "domain" or "api".
 
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-MIN_KILL_RATE="${1:-80}"
-MAX_SURVIVAL_RATE=$((100 - MIN_KILL_RATE))
+min_kill_rate="${1:-80}"
 
-mkdir -p reports
-session_file="reports/mutation-session.sqlite"
-rm -f "$session_file"
+run() {
+  local name="$1" config="$2"
+  local session="reports/mutation-$name.sqlite"
+  local rate score report
 
-uv run cosmic-ray init cosmic-ray.toml "$session_file"
-uv run cr-filter-pragma "$session_file"
-uv run cosmic-ray baseline cosmic-ray.toml
-uv run cosmic-ray exec cosmic-ray.toml "$session_file"
+  mkdir -p reports
+  rm -f "$session" reports/mutation-badge-*-"$name".svg
+  uv run cosmic-ray init "$config" "$session"
+  uv run cr-filter-pragma "$session"
+  uv run cosmic-ray baseline "$config"
+  uv run cosmic-ray exec "$config" "$session"
 
-report_output="$(uv run cr-report --surviving-only --no-show-output --no-show-diff "$session_file")"
-echo "$report_output"
+  report="$(uv run cr-report --surviving-only --no-show-output --no-show-diff "$session")"
+  echo "$report"
+  {
+    echo "## Mutation Testing: $name"
+    echo
+    echo '```'
+    echo "$report"
+    echo '```'
+    echo
+    echo "Minimum required kill rate: **${min_kill_rate}%**"
+  } > "reports/mutation-summary-$name.md"
 
-{
-  echo "## Mutation Testing"
-  echo
-  echo '```'
-  echo "$report_output"
-  echo '```'
-  echo
-  echo "Minimum required kill rate: **${MIN_KILL_RATE}%**"
-} > reports/mutation-summary.md
+  # The score comes first in the name, so that sorting the files finds the lowest one.
+  rate="$(uv run cr-rate "$session")"
+  score="$(printf '%05.1f' "$(uv run python -c "print(100 - $rate)")")"
+  uv run cr-badge "$config" "reports/mutation-badge-$score-$name.svg" "$session"
 
-uv run cr-badge cosmic-ray.toml reports/mutation-badge.svg "$session_file"
+  uv run cr-rate "$session" --fail-over "$((100 - min_kill_rate))"
+}
 
-uv run cr-rate "$session_file" --fail-over "$MAX_SURVIVAL_RATE"
+case "${2:-all}" in
+  domain) run domain cosmic-ray.toml ;;
+  api) run api cosmic-ray-api.toml ;;
+  all)
+    run domain cosmic-ray.toml
+    run api cosmic-ray-api.toml
+    ;;
+  *)
+    echo "Usage: $0 [minimum] [domain|api]" >&2
+    exit 1
+    ;;
+esac

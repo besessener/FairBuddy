@@ -1,0 +1,185 @@
+"""Keeps workflows, scripts, ruleset and documentation in step with each other."""
+
+import json
+import os
+import re
+import shlex
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).parents[2]
+WORKFLOWS = {path.name: yaml.safe_load(path.read_text()) for path in (ROOT / ".github/workflows").glob("*.yml")}
+DOCS = [*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md")]
+ONLY_THROUGH_BUDDY = {"npm", "npx", "pulumi", "k6", "opengrep", "gitleaks"}
+README_LINES = 80
+
+
+def run_blocks():
+    for name, workflow in WORKFLOWS.items():
+        for job in workflow["jobs"].values():
+            for step in job.get("steps", []):
+                if "run" in step:
+                    yield name, step["run"]
+
+
+def commands(script: str):
+    """Yield the words of every simple command, without variable assignments in front."""
+    # A backtick may stand in quotes in a workflow; the other operators end a command.
+    lexer = shlex.shlex(script.replace("\\\n", " ").replace("\n", " ; "), posix=True, punctuation_chars="();<>|&{}")
+    words: list[str] = []
+    for token in [*lexer, ";"]:
+        if set(token) <= set("();|&{}") or token in {"then", "do", "else", "if", "!"}:
+            if words:
+                yield words
+            words = []
+        elif words or not re.fullmatch(r"\w+=.*", token):
+            words.append(token)
+
+
+def bypasses_buddy(words: list[str]) -> bool:
+    program = Path(words[0])
+    return program.name in ONLY_THROUGH_BUDDY or words[:2] == ["uv", "run"] or "scripts" in program.parts
+
+
+def test_workflows_only_use_buddy():
+    offenders = [
+        (name, " ".join(words)) for name, script in run_blocks() for words in commands(script) if bypasses_buddy(words)
+    ]
+
+    assert not offenders
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "npm ci",
+        "cd frontend && npx playwright install",
+        "CI=1 uv run pytest",
+        "if true; then\n  pulumi up\nfi",
+        './scripts/test/unit.sh "x"',
+        '"$RUNNER_TEMP/gitleaks" git',
+        "echo a | (k6 run x)",
+    ],
+)
+def test_the_buddy_check_sees_direct_calls(script):
+    assert any(bypasses_buddy(words) for words in commands(script))
+
+
+def test_every_buddy_call_names_a_script_that_exists():
+    files = [*DOCS, ROOT / "boot.sh", *ROOT.glob("scripts/*/*.sh"), *(ROOT / ".github/workflows").glob("*.yml")]
+    calls = {
+        (path.name, group, command)
+        for path in files
+        for group, command in re.findall(r"\./buddy\.sh ([a-z][\w-]*) ([a-z][\w-]*)", path.read_text())
+    }
+
+    assert calls
+    assert {call for call in calls if not (ROOT / "scripts" / call[1] / f"{call[2]}.sh").is_file()} == set()
+
+
+@pytest.mark.parametrize(
+    "script",
+    sorted(ROOT.glob("scripts/*/*.sh")),
+    ids=lambda path: f"{path.parent.name}-{path.stem}",
+)
+def test_scripts_can_run_and_appear_in_the_help(script):
+    lines = script.read_text().splitlines()
+
+    assert os.access(script, os.X_OK)
+    assert lines[0] == "#!/usr/bin/env bash"
+    assert lines[1].startswith("# Description: ")
+    assert "set -euo pipefail" in lines
+
+
+def test_actions_are_pinned_by_hash():
+    uses = [
+        step["uses"]
+        for workflow in WORKFLOWS.values()
+        for job in workflow["jobs"].values()
+        for step in job.get("steps", [])
+        if "uses" in step
+    ]
+
+    assert [name for name in uses if not re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", name)] == []
+
+
+def job_names(jobs):
+    for name, job in jobs.items():
+        matrix = job.get("strategy", {}).get("matrix")
+        if matrix:
+            ((_, values),) = matrix.items()
+            yield from (f"{name} ({value})" for value in values)
+        else:
+            yield name
+
+
+def test_the_ruleset_requires_checks_that_exist_and_signatures():
+    ruleset = json.loads((ROOT / ".github/rulesets/main.json").read_text())
+    rules = {rule["type"]: rule.get("parameters") for rule in ruleset["rules"]}
+    contexts = {check["context"] for check in rules["required_status_checks"]["required_status_checks"]}
+
+    assert (ruleset["enforcement"], ruleset["bypass_actors"]) == ("active", [])
+    assert ruleset["conditions"]["ref_name"]["include"] == ["~DEFAULT_BRANCH"]
+    assert set(rules) == {
+        "deletion",
+        "non_fast_forward",
+        "required_signatures",
+        "pull_request",
+        "required_status_checks",
+    }
+    assert rules["pull_request"]["allowed_merge_methods"] == ["squash"]
+    # The other two need AWS or main, so a pull request from a fork never has them.
+    assert contexts == set(job_names(WORKFLOWS["ci.yml"]["jobs"])) - {"integration-tests", "pages-deploy"}
+
+
+# Documentation
+
+
+def anchors(text: str) -> set[str]:
+    headings = re.findall(
+        r"^#{1,6} (.+)$",
+        re.sub(r"^```.*?^```", "", text, flags=re.MULTILINE | re.DOTALL),
+        re.MULTILINE,
+    )
+    return {re.sub(r"[^\w\- ]", "", heading.lower()).strip().replace(" ", "-") for heading in headings}
+
+
+@pytest.mark.parametrize("path", DOCS, ids=lambda path: path.name)
+def test_links_lead_somewhere(path):
+    text = re.sub(r"```.*?```|`[^`\n]*`", "", path.read_text(), flags=re.DOTALL)
+    broken = []
+    for link in re.findall(r"\]\(([^)\s]+)\)", text):
+        if re.match(r"[a-z]+:", link):
+            continue
+        file, _, anchor = link.partition("#")
+        target = (path.parent / file).resolve() if file else path
+        if not target.exists() or (anchor and anchor not in anchors(target.read_text())):
+            broken.append(link)
+
+    assert broken == []
+
+
+def test_every_page_is_in_the_index():
+    index = (ROOT / "docs/README.md").read_text()
+
+    assert [
+        path.name for path in (ROOT / "docs").glob("*.md") if path.name != "README.md" and f"({path.name})" not in index
+    ] == []
+
+
+def test_the_readme_stays_short():
+    assert len((ROOT / "README.md").read_text().splitlines()) < README_LINES
+
+
+def test_every_setting_is_documented():
+    settings = {
+        name
+        for path in (ROOT / "infrastructure").glob("*.py")
+        for name in re.findall(r'config\.get\w*\("(\w+)"\)', path.read_text())
+    }
+    deployment = (ROOT / "docs/deployment.md").read_text()
+
+    assert settings
+    assert {name for name in settings if f"`{name}`" not in deployment} == set()

@@ -1,0 +1,54 @@
+"use client";
+
+import { useState } from "react";
+
+import { useActions, useSync } from "../hooks/data";
+import { useT } from "../hooks/i18n";
+import { session } from "../lib/auth/session";
+import { errors } from "../lib/i18n/errors";
+import { landingUrl } from "../lib/urls";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { messages } from "./messages";
+
+/** Signing out removes what is stored here, so it warns about what was never sent. */
+export function SignOutDialog({
+  everywhere = false,
+  onClose,
+}: {
+  everywhere?: boolean;
+  onClose: () => void;
+}) {
+  const t = useT(messages);
+  const e = useT(errors);
+  const { queue } = useSync();
+  const actions = useActions();
+  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
+
+  const leave = async () => {
+    setState("busy");
+    try {
+      await session?.signOut(everywhere);
+      await actions.signedOut();
+      // A fresh page, so nothing of this account stays in memory.
+      location.replace(landingUrl());
+    } catch {
+      setState("failed");
+    }
+  };
+
+  return (
+    <ConfirmDialog
+      title={t("signOut")}
+      body={
+        queue.length > 0
+          ? t("signOutUnsent", { count: queue.length })
+          : t("signOutBody")
+      }
+      confirm={t("signOutNow")}
+      busy={state === "busy"}
+      error={state === "failed" ? e("failed") : undefined}
+      onConfirm={leave}
+      onClose={onClose}
+    />
+  );
+}

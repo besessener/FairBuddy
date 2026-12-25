@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# Description: Run the integration tests.
+# Description: Run the integration tests against AWS in a stack of their own.
 
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-if [ -z "${PULUMI_CONFIG_PASSPHRASE:-}" ]; then
+if [ -z "${PULUMI_CONFIG_PASSPHRASE:-}" ] && [ -t 0 ]; then
   read -rsp "Enter PULUMI_CONFIG_PASSPHRASE: " PULUMI_CONFIG_PASSPHRASE
   echo
   export PULUMI_CONFIG_PASSPHRASE
-
-  echo "Tip: exporting PULUMI_CONFIG_PASSPHRASE in your shell profile makes this easier."
 fi
 
-pulumi login s3://fairbuddy-pulumi-state
+export PULUMI_BACKEND_URL="${PULUMI_BACKEND_URL:-s3://fairbuddy-pulumi-state}"
+
 uv run pytest -m integration infrastructure/tests

@@ -4,18 +4,24 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "What to do with the dev stack"
+        description: "What to do"
         type: choice
         options:
           - deploy
+          - publish-site
           - destroy
+        required: true
+      stack:
+        description: "Name of the stack"
+        type: string
+        default: dev
         required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: stack-dev
+  group: stack-${{ inputs.stack }}
   cancel-in-progress: false
 
 jobs:
@@ -24,13 +30,14 @@ jobs:
     environment: ci
 
     env:
-      STACK: dev
+      STACK: ${{ inputs.stack }}
       PULUMI_SKIP_CONFIRMATIONS: "true"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
@@ -45,22 +52,39 @@ jobs:
           uv python install
           uv sync --all-packages
 
-      - name: Deploy
-        if: ${{ inputs.action == 'deploy' }}
-        env:
-          AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
-        run: |
-          scripts/pulumi/deploy.sh
-          { echo '```'; scripts/pulumi/outputs.sh; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: ${{ inputs.action == 'publish-site' }}
+        with:
+          node-version: '26.x'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
-      - name: Destroy
-        if: ${{ inputs.action == 'destroy' }}
+      - name: Install the frontend dependencies
+        if: ${{ inputs.action == 'publish-site' }}
+        run: ./buddy.sh frontend install
+
+      - name: Run
         env:
+          ACTION: ${{ inputs.action }}
           AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
-        run: scripts/pulumi/destroy.sh
+          PULUMI_BACKEND_URL: ${{ vars.PULUMI_BACKEND_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          HOST_SITE: ${{ vars.HOST_SITE }}
+          NEXT_PUBLIC_SUPPORT_URL: ${{ github.server_url }}/${{ github.repository }}/issues
+        run: |
+          case "$ACTION" in
+            deploy)
+              ./buddy.sh pulumi deploy
+              {
+                echo '```'
+                ./buddy.sh pulumi outputs
+                ./buddy.sh pulumi publish-outputs
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            publish-site) ./buddy.sh pulumi publish-site ;;
+            destroy) ./buddy.sh pulumi destroy ;;
+          esac

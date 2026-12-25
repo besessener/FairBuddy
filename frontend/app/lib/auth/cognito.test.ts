@@ -1,0 +1,198 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { createCognito } from "./cognito";
+import { AuthError, type AuthErrorCode } from "./errors";
+import contract from "./cognito.contract.json";
+
+const URL = "https://cognito-idp.eu-central-1.amazonaws.com";
+const EMAIL = "ada@example.com";
+const PASSWORD = "correct horse battery";
+const TOKENS = {
+  accessToken: "access",
+  refreshToken: "refresh",
+  expiresInMs: 1_800_000,
+};
+
+function answer(body: unknown, status = 200) {
+  const text = body === "" ? "" : JSON.stringify(body);
+  return vi.fn<typeof fetch>(async () => new Response(text, { status }));
+}
+const refusal = (type: string, message = "") =>
+  answer({ __type: `com.amazonaws#${type}`, message }, 400);
+
+type Client = ReturnType<typeof createCognito>;
+/** What each operation of the contract is for, and what the app gets from its sample answer. */
+const uses: Record<string, [(client: Client) => Promise<unknown>, unknown]> = {
+  InitiateAuth: [(client) => client.signIn(EMAIL, PASSWORD), TOKENS],
+  GetTokensFromRefreshToken: [(client) => client.refresh("refresh"), TOKENS],
+  SignUp: [(client) => client.signUp(EMAIL, PASSWORD), false],
+  ConfirmSignUp: [(client) => client.confirm(EMAIL, "123456"), {}],
+  ResendConfirmationCode: [(client) => client.resend(EMAIL), {}],
+  ForgotPassword: [(client) => client.forgot(EMAIL), {}],
+  ConfirmForgotPassword: [
+    (client) => client.reset(EMAIL, "123456", PASSWORD),
+    {},
+  ],
+  ChangePassword: [
+    (client) => client.changePassword("access", "old horse battery", PASSWORD),
+    {},
+  ],
+  GetUser: [(client) => client.getEmail("access"), EMAIL],
+  UpdateUserAttributes: [(client) => client.changeEmail("access", EMAIL), {}],
+  VerifyUserAttribute: [
+    (client) => client.confirmEmail("access", "123456"),
+    {},
+  ],
+  RevokeToken: [(client) => client.revoke("refresh"), {}],
+  GlobalSignOut: [(client) => client.signOutEverywhere("access"), {}],
+};
+
+describe("the contract with Cognito", () => {
+  it("covers every operation", () => {
+    const names = contract.operations.map(({ operation }) => operation);
+    expect(names.sort()).toEqual(Object.keys(uses).sort());
+  });
+
+  it.each(contract.operations)(
+    "$operation",
+    async ({ operation, request, response }) => {
+      const fetch = answer(response);
+      const [use, result] = uses[operation]!;
+      const client = createCognito(URL, "client", fetch);
+      expect(await use(client)).toEqual(result);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      const [url, init] = fetch.mock.calls[0]!;
+      expect(url).toBe(`${URL}/`);
+      expect(init).toMatchObject({
+        method: "POST",
+        credentials: "omit",
+        keepalive: operation === "RevokeToken",
+        headers: {
+          "content-type": "application/x-amz-json-1.1",
+          "x-amz-target": `AWSCognitoIdentityProviderService.${operation}`,
+        },
+      });
+      expect(JSON.parse(String(init?.body))).toEqual(request);
+    },
+  );
+});
+
+describe("errors", () => {
+  const codeOf = async (
+    run: (client: Client) => Promise<unknown>,
+    fetch: typeof globalThis.fetch,
+  ) => {
+    const error = await run(createCognito(URL, "client", fetch)).catch(
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(AuthError);
+    return (error as AuthError).code;
+  };
+  const signIn = (client: Client) => client.signIn(EMAIL, PASSWORD);
+  const refresh = (client: Client) => client.refresh("refresh");
+
+  it.each<[string, AuthErrorCode]>([
+    ["NotAuthorizedException", "credentials"],
+    ["UserNotFoundException", "credentials"],
+    ["TooManyFailedAttemptsException", "locked"],
+    ["UserNotConfirmedException", "unconfirmed"],
+    ["UsernameExistsException", "emailTaken"],
+    ["AliasExistsException", "emailTaken"],
+    ["CodeMismatchException", "codeWrong"],
+    ["ExpiredCodeException", "codeExpired"],
+    ["InvalidPasswordException", "passwordWeak"],
+    ["LimitExceededException", "tooMany"],
+    ["TooManyRequestsException", "tooMany"],
+    ["CodeDeliveryFailureException", "mailFailed"],
+    ["InternalErrorException", "unknown"],
+  ])("%s is %s", async (type, code) => {
+    expect(await codeOf(signIn, refusal(type))).toBe(code);
+  });
+
+  it("tells too many tries from a wrong password by the text", async () => {
+    const type = "NotAuthorizedException";
+    const locked = refusal(type, "Password attempts exceeded");
+    expect(await codeOf(signIn, locked)).toBe("locked");
+  });
+
+  it("means the current password when changing it", async () => {
+    const change = (client: Client) => client.changePassword("a", "b", "c");
+    const fetch = refusal("NotAuthorizedException");
+    expect(await codeOf(change, fetch)).toBe("currentPassword");
+  });
+
+  it("means the session everywhere else", async () => {
+    const fetch = refusal("NotAuthorizedException");
+    expect(await codeOf((client) => client.getEmail("a"), fetch)).toBe(
+      "sessionEnded",
+    );
+  });
+
+  it.each([
+    "NotAuthorizedException",
+    "RefreshTokenReuseException",
+    "UserNotFoundException",
+  ])("%s ends the session on refresh", async (type) => {
+    expect(await codeOf(refresh, refusal(type))).toBe("sessionEnded");
+  });
+
+  it("does not end the session for other reasons", async () => {
+    expect(await codeOf(refresh, refusal("TooManyRequestsException"))).toBe(
+      "tooMany",
+    );
+    expect(await codeOf(refresh, refusal("Something"))).toBe("unknown");
+    expect(await codeOf(refresh, answer({}, 500))).toBe("unknown");
+  });
+
+  it("is offline without an answer, or with one that is not from Cognito", async () => {
+    const down = async () => Promise.reject(new TypeError("failed"));
+    expect(await codeOf(signIn, down)).toBe("offline");
+    const hotel = async () => new Response("<html>Welcome</html>");
+    expect(await codeOf(signIn, hotel)).toBe("offline");
+  });
+
+  it("does not know challenges", async () => {
+    const challenge = answer({ ChallengeName: "SMS_MFA" });
+    expect(await codeOf(signIn, challenge)).toBe("unknown");
+  });
+
+  it("keeps the name of the error but never its text", async () => {
+    const fetch = refusal("InvalidParameterException", "User ada is confirmed");
+    const error = (await createCognito(URL, "client", fetch)
+      .resend(EMAIL)
+      .catch((reason: unknown) => reason)) as AuthError;
+    expect(error).toMatchObject({
+      name: "AuthError",
+      type: "InvalidParameterException",
+      message: "unknown",
+    });
+  });
+});
+
+it("gives up after ten seconds", async () => {
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  await createCognito(URL, "client", answer({})).resend(EMAIL);
+  expect(timeout).toHaveBeenCalledWith(10_000);
+  timeout.mockRestore();
+});
+
+it("accepts an answer without a body, and an address that ends in a slash", async () => {
+  const fetch = answer("");
+  expect(
+    await createCognito(`${URL}/`, "client", fetch).signOutEverywhere("a"),
+  ).toEqual({});
+  expect(fetch.mock.calls[0]?.[0]).toBe(`${URL}/`);
+});
+
+it("has no email when Cognito does not tell one", async () => {
+  const fetch = answer({ UserAttributes: [] });
+  expect(await createCognito(URL, "client", fetch).getEmail("a")).toBe("");
+});
+
+it("uses the browser's own fetch", async () => {
+  const fetch = answer({});
+  vi.stubGlobal("fetch", fetch);
+  await createCognito(URL, "client").resend(EMAIL);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
+});

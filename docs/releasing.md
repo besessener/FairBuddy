@@ -1,0 +1,52 @@
+# Releasing
+
+Every merge to `main` is deployed. A release does not hold anything back: it gives a point in the history a number and notes.
+
+|                 |                                                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Number          | [Semantic versioning](https://semver.org), made from the [commit messages](../CONTRIBUTING.md#commit-messages) since the last tag |
+| Tag             | `v1.2.3`                                                                                                                          |
+| Notes           | On the page **Releases** of the repository; there is no changelog file                                                            |
+| Shown to people | In Settings, for example `v0.3.0`, or `v0.3.0-4-g1a2b3c4` for four commits later                                                  |
+
+As long as the first number is 0, a change that breaks something raises the second one. Version 1.0.0 is a decision: turn off `major_version_zero` in `pyproject.toml` for it.
+
+## Look first
+
+```bash
+git fetch --tags
+./buddy.sh release version    # the next number; fails if there is nothing to release
+./buddy.sh release notes      # its notes
+```
+
+Both only read. The first release is `v0.1.0`.
+
+## Make a release
+
+Start the workflow **Release** on `main`. It checks that CI is green for the latest commit, works out number and notes, and creates the tag and the release. It stops if there is no `feat`, `fix`, `perf` or `refactor` since the last one.
+
+The next deployment of the site shows the new number. To show it at once, start **Deploy Pages**.
+
+There is no pull request for a release and no committed changelog, because `main` takes only pull requests, and pull requests that GitHub's own token opens do not start CI.
+
+## Rules for `main`
+
+`.github/rulesets/main.json` describes them. Files cannot enforce rules, so an admin of the repository has to apply them, once and after each change:
+
+```bash
+./buddy.sh repo ruleset
+```
+
+It asks before it does anything. It never runs in CI.
+
+| Rule                            | Effect                                                                                  |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| Signed commits                  | GitHub refuses commits without a verified signature. Squash merges are signed by GitHub |
+| Pull requests only, squash only | One commit per change, with the title of the pull request as its message                |
+| Required checks                 | All jobs of CI that run in a fork, too                                                  |
+| No force push, no deletion      | The history stays                                                                       |
+| No exceptions                   | Also for admins                                                                         |
+
+A pull request with unsigned commits can be blocked although the merge itself would be signed. [How to sign them](../CONTRIBUTING.md#signed-commits).
+
+If a job in `ci.yml` gets another name, change it in the ruleset as well: a test compares the two, and after the merge somebody has to apply it again.

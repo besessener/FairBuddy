@@ -1,0 +1,102 @@
+# Testing
+
+| Command                       | Checks                                            | Needs AWS |
+| ----------------------------- | ------------------------------------------------- | --------- |
+| `./buddy.sh test unit`        | API, domain, infrastructure, repository rules     | no        |
+| `./buddy.sh test coverage`    | The same, at least 80 % covered                   | no        |
+| `./buddy.sh test mutation`    | Do the Python tests notice when the code changes? | no        |
+| `./buddy.sh test frontend`    | Everything about the site, in the order of CI     | no        |
+| `./buddy.sh test precommit`   | Formatting, linting, types, spelling, secrets     | no        |
+| `./buddy.sh test integration` | The table in a real, short-lived stack            | yes       |
+| `./buddy.sh test load`        | Speed and errors of a deployed API                | yes       |
+
+The parts of `test frontend` are commands of their own: `./buddy.sh frontend typecheck`, `lint`, `knip`, `unit`, `mutation`, `build`, `e2e` and `lighthouse`.
+
+## Layers
+
+| Layer               | Tool                                     | Proves                                                                              |
+| ------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| Domain, twice       | pytest and vitest                        | Money, splits, balances, transfers, schedules, text and payment data                |
+| API                 | pytest with an emulated table and bucket | Routes, permissions, conflicts, retries, purging, what is logged                    |
+| Site logic          | vitest                                   | Store, queue, offline copy, sign-in, parsers, exports                               |
+| Site in the browser | Playwright                               | Whole journeys in Chromium, Firefox and WebKit, by touch, mouse and keyboard        |
+| Infrastructure      | pytest with Pulumi mocks                 | Permissions, origins, protection, hosting                                           |
+| Repository          | pytest                                   | Workflows use `buddy.sh`, documentation links lead somewhere, required checks exist |
+
+### Golden vectors
+
+The rules for money exist in Python for the server and in TypeScript for the browser. `tests/vectors/*.json` keeps them equal: both sides solve the same cases. Add a case there when you find a mistake in the maths. `scenario.json` plays a whole story of requests against the API, against trial mode and against the HTTP client.
+
+Property tests with Hypothesis and fast-check add random cases: shares always add up, transfers always bring every balance to 0.
+
+### Mutation tests
+
+They change the code in many small ways and expect a test to fail each time. At least 80 % of the changes must be noticed.
+
+| Part            | Tool       | Settings                                                                |
+| --------------- | ---------- | ----------------------------------------------------------------------- |
+| Domain          | cosmic-ray | `cosmic-ray.toml`; run with `./buddy.sh test mutation 80 domain`        |
+| Rest of the API | cosmic-ray | `cosmic-ray-api.toml`; run with `./buddy.sh test mutation 80 api`       |
+| Site logic      | Stryker    | `frontend/stryker.config.json`; run with `./buddy.sh frontend mutation` |
+
+The only files left out are the text catalogues (`messages.ts`): they are data, and a test of their own checks them. The badge in the README shows the lower of the two Python scores.
+
+### Browser tests
+
+They run on the built site under `/FairBuddy`, never on the development server, together with the [local API](development.md#the-local-api). Build first:
+
+```bash
+./buddy.sh frontend build local
+./buddy.sh frontend e2e                                    # everything
+./buddy.sh frontend e2e --project=firefox accessibility    # one browser, one file
+```
+
+Tests find elements by role and name, as a screen reader does. Any error in the console, any violation of the content security policy and any request to an unknown host fails the test. If a browser is already installed elsewhere, name it in `CHROMIUM_PATH`.
+
+### Accessibility
+
+axe checks every screen in both languages and themes. Other tests walk the main journeys with the keyboard only, at 320 pixels, at 400 % zoom, with 200 % text, with reduced motion and with forced colours. A unit test computes the contrast of every colour pair.
+
+### Lighthouse and budgets
+
+`./buddy.sh frontend lighthouse` measures the built site. Accessibility, best practices and SEO have to reach 100. The build itself fails when a page gets too heavy.
+
+| Compressed size                                                | Limit                                 |
+| -------------------------------------------------------------- | ------------------------------------- |
+| JavaScript of the start page, privacy page and 404             | 155 kB, of which the framework is 142 |
+| JavaScript of sign-in and join                                 | 165 kB                                |
+| JavaScript of a group; other pages                             | 200 kB; 195 kB                        |
+| Added for desktop; for the editor; any other part loaded later | 25 kB; 15 kB; 10 kB                   |
+| All CSS; one HTML file                                         | 14 kB; 12 kB                          |
+| Fonts loaded first; everything stored for offline use          | 36 kB; 550 kB                         |
+
+| Speed                                                                 | Start page          | App                 |
+| --------------------------------------------------------------------- | ------------------- | ------------------- |
+| Lighthouse performance, phone; desktop                                | 95; 95              | 85; 95              |
+| Largest content; blocking time; layout shift                          | 1.8 s; 200 ms; 0.02 | 3.8 s; 300 ms; 0.02 |
+| Response to a tap with 1,000 entries and a CPU slowed down four times |                     | 200 ms              |
+
+The times are those of Lighthouse's slow phone on a first visit with an empty cache. The app shows data that only the device or the API has, so nothing of it can be in the HTML: a page with the framework and one line of text already needs 2.8 seconds there. On later visits everything comes from the service worker.
+
+## In CI
+
+A pull request runs everything except the tests against AWS, which wait until the rest is green and are skipped in a fork without a state bucket. The browser tests and Lighthouse use one build for the local API; the published site is built separately with the real addresses.
+
+| Job                                 | When it is red                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| `static-analysis`                   | Run `./buddy.sh security opengrep`                                                         |
+| `prek-check`                        | Run `./buddy.sh test precommit`; for a secret in the history `./buddy.sh security secrets` |
+| `services-checks`                   | Run `./buddy.sh test coverage`                                                             |
+| `mutation-testing`                  | The summary of the run lists the changes that no test noticed                              |
+| `frontend-checks`, `frontend-build` | Run the command that the red step names                                                    |
+| `frontend-e2e`                      | Download `playwright-report` from the run: it has screenshots and traces                   |
+| `lighthouse`                        | The log names the page and the value                                                       |
+| `integration-tests`                 | Look for a stack `test-...` that was left behind and destroy it                            |
+
+## Load test
+
+```bash
+API_URL=https://... ./buddy.sh test load
+```
+
+It sends requests without a token, so it measures API Gateway and the authorizer and creates no data. `ORIGIN` names the site if it is not `https://nobuddy.org`. The workflow **Load Test** does the same from GitHub. Do not run it against the stack of somebody else.

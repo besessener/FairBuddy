@@ -1,3 +1,6 @@
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
     rev: 0.13.15
@@ -53,6 +56,8 @@ repos:
     rev: v1.53.0
     hooks:
       - id: typos
+        # Report only: its corrections are English and would change German texts and currency codes.
+        args: [--force-exclude]
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.11.0.1
@@ -95,3 +100,10 @@ repos:
         language: system
         pass_filenames: false
         stages: [pre-commit]
+      - id: unsigned-commits
+        name: Signed commits
+        entry: scripts/repo/unsigned.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

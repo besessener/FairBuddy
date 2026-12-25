@@ -1,12 +1,25 @@
 import { defineConfig, devices } from "@playwright/test";
 
+/** These need one browser only: they are about the app and its server, or use tools of Chromium. */
+const CHROMIUM_ONLY = /(fullstack|performance|offline|update)\.spec\.ts/;
+
+const launchOptions = { executablePath: process.env.CHROMIUM_PATH };
+
 export default defineConfig({
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-  },
+  // The built site as GitHub Pages serves it: run `./buddy.sh frontend build local` first.
+  webServer: [
+    {
+      command: "npm run serve",
+      url: "http://localhost:4173/FairBuddy/",
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: "./buddy.sh service start",
+      cwd: "..",
+      port: 4174,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
   testDir: "./tests",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -18,12 +31,28 @@ export default defineConfig({
     ["html", { open: "never" }],
   ],
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: "http://localhost:4173/FairBuddy/",
     trace: "on-first-retry",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    {
+      name: "mobile",
+      testIgnore: CHROMIUM_ONLY,
+      use: { ...devices["Pixel 7"], launchOptions },
+    },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], launchOptions },
+    },
+    {
+      name: "firefox",
+      testIgnore: CHROMIUM_ONLY,
+      use: { ...devices["Desktop Firefox"] },
+    },
+    {
+      name: "webkit",
+      testIgnore: CHROMIUM_ONLY,
+      use: { ...devices["Desktop Safari"] },
+    },
   ],
 });

@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
-# Description: Build the static frontend export.
+# Description: Build the static site into frontend/out; with "local" for the local API, as the browser tests need it.
 
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../frontend"
 
-npm ci
+if [ "${1:-}" = "local" ]; then
+  export PAGES_BASE_URL="http://localhost:4173/FairBuddy"
+  export NEXT_PUBLIC_API_URL="http://localhost:4174"
+  export NEXT_PUBLIC_AUTH_URL="http://localhost:4174/auth"
+  export NEXT_PUBLIC_IMAGES_URL="http://localhost:4174/images"
+  export NEXT_PUBLIC_USER_POOL_CLIENT_ID="local"
+fi
+
+NEXT_PUBLIC_VERSION="${NEXT_PUBLIC_VERSION:-$(git describe --tags --always)}"
+export NEXT_PUBLIC_VERSION
+
 npm run build
