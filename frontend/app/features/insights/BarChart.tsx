@@ -22,7 +22,8 @@ export interface BarRow {
 }
 
 const FILLS = [
-  "bg-foreground",
+  // Without this, paper would show no bars at all.
+  "bg-foreground [print-color-adjust:exact]",
   "border-2 border-l-0 border-foreground bg-card",
 ] as const;
 
@@ -153,7 +154,7 @@ export function BarChart({
           </ul>
         </>
       )}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 pt-2">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 pt-2 print:hidden">
         <button
           type="button"
           onClick={() => setIsTable(!isTable)}

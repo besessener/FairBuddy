@@ -6,7 +6,7 @@ import { useResource } from "../hooks/data";
 import { useT } from "../hooks/i18n";
 import { common } from "../lib/i18n/messages";
 import { Button } from "./Button";
-import { messages } from "./messages";
+import { messages } from "./photo/messages";
 
 /** Asks for a signed address. It expires, so a picture that fails can be loaded again. */
 export function Photo({

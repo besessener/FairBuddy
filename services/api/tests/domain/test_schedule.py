@@ -3,7 +3,15 @@
 from datetime import date
 
 import pytest
-from fairbuddy_api.domain.schedule import Template, check_schedule, next_due, parse_date, template_for
+from fairbuddy_api.domain.schedule import (
+    Template,
+    check_schedule,
+    named_in,
+    next_due,
+    parse_date,
+    template_for,
+    template_renamed,
+)
 
 START = date(2027, 1, 31)
 TEMPLATE: Template = {
@@ -140,3 +148,27 @@ def test_a_rule_goes_on_without_those_who_left(change, active, expected):
 )
 def test_a_rule_pauses_when_nobody_is_left(split, active, reason):
     assert template_for({**TEMPLATE, "split": split}, active) == reason
+
+
+@pytest.mark.parametrize(
+    ("split", "expected"),
+    [
+        ({"mode": "equal", "members": ["C", "A", "B"]}, {"mode": "equal", "members": ["C", "X", "B"]}),
+        ({"mode": "shares", "values": {"A": 2, "B": 1}}, {"mode": "shares", "values": {"X": 2, "B": 1}}),
+        ({"mode": "exact", "values": {"B": 1000}}, {"mode": "exact", "values": {"B": 1000}}),
+        (
+            {"mode": "items", "members": ["B", "A"], "items": [{"name": "Tea", "price": 5, "units": {"A": 2, "B": 1}}]},
+            {"mode": "items", "members": ["B", "X"], "items": [{"name": "Tea", "price": 5, "units": {"X": 2, "B": 1}}]},
+        ),
+    ],
+)
+def test_somebody_changes_the_spot(split, expected):
+    template: Template = {**TEMPLATE, "payers": {"A": 400, "B": 600}, "split": split}
+    renamed = template_renamed(template, "A", "X")
+    assert renamed == {**template, "payers": {"X": 400, "B": 600}, "split": expected}
+    assert "A" not in named_in(renamed)
+
+
+@pytest.mark.parametrize("split", [{"mode": "shares", "values": {"B": 1, "C": 0}}])
+def test_everybody_a_template_names(split):
+    assert named_in({**TEMPLATE, "payers": {"A": 1000}, "split": split}) == {"A", "B", "C"}

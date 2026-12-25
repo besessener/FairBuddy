@@ -25,9 +25,10 @@ export function toCsv(
     value.includes(separator) || /["\r\n]/.test(value)
       ? `"${value.replaceAll('"', '""')}"`
       : value;
-  // A leading apostrophe keeps spreadsheets from running text as a formula.
+  // An apostrophe keeps spreadsheets from running text as a formula. In the middle too: a program that expects another
+  // separator starts a new cell there.
   const text = (value: string) =>
-    quote(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value);
+    quote(value.replace(/^(?=[=+\-@\t\r])|[;,\t] *(?=[=+\-@])/g, "$&'"));
   const number = (value: string) => quote(value.replace(".", point));
   const money = (amount: Minor, currency: string) =>
     number(toDecimal(amount, exponentOf(currency)));

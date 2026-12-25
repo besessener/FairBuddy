@@ -33,7 +33,7 @@ type Part = { group: Group; found: Insights; range: Range };
 function Figures({ group, found }: Part) {
   const t = useT(messages);
   return (
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3">
+    <dl className="grid grid-cols-1 gap-3 @min-[17.75rem]:grid-cols-2 @min-[36.25rem]:grid-cols-4">
       {(["spent", "share", "paid", "perDay"] as const).map((key) => (
         <div
           key={key}
@@ -197,7 +197,7 @@ function Largest({ group, found }: Part) {
               </span>
               <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
                 <span className="min-w-0 flex-[1_1_7rem]">
-                  <span className="block truncate text-row">
+                  <span className="block text-row wrap-anywhere">
                     {entry.title || c(entry.category ?? "other")}
                   </span>
                   <span className="block text-small text-muted-foreground">
@@ -253,13 +253,17 @@ export function InsightsPanel({
   const hasMonths = found.months.length > 1;
   return (
     <div className="@container space-y-3">
-      <ChoiceGroup
-        legend={t("period")}
-        hideLegend
-        value={period}
-        onChange={(value) => setPeriod(value as Period)}
-        options={PERIODS.map((value) => ({ value, label: t(value) }))}
-      />
+      <div className="print:hidden">
+        <ChoiceGroup
+          legend={t("period")}
+          hideLegend
+          value={period}
+          onChange={(value) => setPeriod(value as Period)}
+          options={PERIODS.map((value) => ({ value, label: t(value) }))}
+        />
+      </div>
+      {/* On paper the choice is gone, but it still matters. */}
+      <p className="hidden text-row print:block">{t(period)}</p>
       <p role="status" className="text-small text-muted-foreground">
         {!complete && t("loading")}
       </p>

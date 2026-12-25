@@ -6,7 +6,7 @@ import { useT } from "../hooks/translate";
 import { describedBy, FieldFrame } from "./FieldFrame";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
-import { messages } from "./messages";
+import { messages } from "./field/messages";
 
 export function TextField({
   label,

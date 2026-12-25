@@ -186,7 +186,10 @@ def test_data_can_always_be_restored(stack):
 def test_all_names_come_from_the_stack_name(stack):
     assert all(resource.name.startswith("fairbuddy-test") for resource in stack.resources)
     explicit = {resource.inputs["name"] for resource in stack.resources if "name" in resource.inputs}
-    assert explicit - {"$default", "BalanceDrift"} == {"/aws/lambda/fairbuddy-test-api"}
+    assert explicit - {"$default", "BalanceDrift"} == {
+        "/aws/lambda/fairbuddy-test-api",
+        "/aws/vendedlogs/fairbuddy-test-access",
+    }
 
 
 @pytest.mark.parametrize("name", ["Dev", "my_stack", "-dev", "x" * 31])
@@ -291,6 +294,39 @@ def test_throttles(stack):
     assert stage["defaultRouteSettings"] == {"throttlingRateLimit": 50, "throttlingBurstLimit": 100}
     assert stage["routeSettings"] == [
         {"routeKey": "GET /public/invites/{code}", "throttlingRateLimit": 5, "throttlingBurstLimit": 10},
+    ]
+
+
+def test_the_access_log_names_the_account_but_no_path_and_no_address(stack):
+    settings = stack.one("aws:apigatewayv2/stage:Stage").inputs["accessLogSettings"]
+
+    assert settings["destinationArn"] == "arn:aws:aws:cloudwatch/logGroup:LogGroup:fairbuddy-test-access"
+    assert json.loads(settings["format"]) == {
+        "account": "$context.authorizer.claims.sub",
+        "route": "$context.routeKey",
+        "status": "$context.status",
+        "ms": "$context.responseLatency",
+        "bytes": "$context.responseLength",
+    }
+
+
+def test_logs_are_kept_for_two_weeks(stack):
+    groups = stack.all("aws:cloudwatch/logGroup:LogGroup")
+
+    assert [group.inputs["retentionInDays"] for group in groups] == [14, 14]
+
+
+# Table
+
+
+def test_the_table_and_its_index_have_a_limit(stack):
+    table = stack.one("aws:dynamodb/table:Table").inputs
+    limit = {"maxReadRequestUnits": 3000, "maxWriteRequestUnits": 1000}
+
+    assert table["billingMode"] == "PAY_PER_REQUEST"
+    assert table["onDemandThroughput"] == limit
+    assert [(index["name"], index["onDemandThroughput"]) for index in table["globalSecondaryIndexes"]] == [
+        ("gsi1", limit),
     ]
 
 
@@ -403,6 +439,7 @@ def test_abandoned_uploads_and_old_versions_expire(stack):
     assert all(rule["status"] == "Enabled" for rule in rules)
     uploads, versions = rules
     assert (uploads["filter"], uploads["expiration"]) == ({"prefix": "pending/"}, {"days": 1})
+    assert uploads["noncurrentVersionExpiration"] == {"noncurrentDays": 1}
     assert versions["filter"] == {"prefix": ""}
     assert versions["expiration"] == {"expiredObjectDeleteMarker": True}
     assert versions["noncurrentVersionExpiration"] == {"noncurrentDays": 30}
@@ -429,8 +466,11 @@ def test_alarms():
         ("AWS/Lambda", "Throttles", 1, 300),
         ("AWS/ApiGateway", "5xx", 5, 300),
         ("AWS/ApiGateway", "4xx", 500, 300),
+        ("AWS/DynamoDB", "ConsumedWriteCapacityUnits", 60_000, 300),
         ("fairbuddy-test", "BalanceDrift", 1, 300),
     }
+    writes = stack.one("aws:cloudwatch/metricAlarm:MetricAlarm", "-writes").inputs
+    assert (writes["dimensions"], writes["statistic"]) == ({"TableName": "fairbuddy-test"}, "Sum")
     drift = stack.one("aws:cloudwatch/logMetricFilter:LogMetricFilter").inputs
     assert drift["logGroupName"] == "/aws/lambda/fairbuddy-test-api"
     assert drift["pattern"] == '"balance_drift"'

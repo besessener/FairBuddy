@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useAppState } from "../hooks/data";
@@ -16,14 +15,12 @@ import { expectField, keepKey } from "./early";
 import { createKeymap } from "./keymap";
 import { PictureDrop } from "./PictureDrop";
 import { useCommands } from "./useCommands";
-import { loadPalette, preload } from "./preload";
+import { onDemand } from "./onDemand";
+import { loadPalette, loadShortcuts, preload } from "./preload";
 
-const Palette = dynamic(() => loadPalette().then((module) => module.Palette), {
-  ssr: false,
-});
-const Shortcuts = dynamic(
-  () => import("./Shortcuts").then((module) => module.Shortcuts),
-  { ssr: false },
+const Palette = onDemand(() => loadPalette().then((module) => module.Palette));
+const Shortcuts = onDemand(() =>
+  loadShortcuts().then((module) => module.Shortcuts),
 );
 
 /** A menu or a filter closes by itself with Escape. */

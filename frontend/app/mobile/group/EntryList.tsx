@@ -71,9 +71,12 @@ export function EntryList({
       {sectionsOf(entries, sort, rows).map(({ month, total, entries }) => (
         <section key={month} aria-labelledby={month ? `m${month}` : undefined}>
           {month && (
-            <div className="mb-2 flex items-baseline justify-between gap-3 text-label text-muted-foreground">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-label text-muted-foreground">
               <h2 id={`m${month}`}>{format.date(`${month}-01`, "month")}</h2>
-              <Money amount={total} currency={group.currency} />
+              <span>
+                <span className="sr-only">{t("total")} </span>
+                <Money amount={total} currency={group.currency} />
+              </span>
             </div>
           )}
           <ul className="divide-y overflow-hidden rounded-card bg-card card-lift">

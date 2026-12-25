@@ -1,3 +1,5 @@
+import type { Language } from "./i18n/core";
+
 type Pressed = Pick<
   KeyboardEvent,
   | "key"
@@ -42,6 +44,10 @@ export function inField(target: EventTarget | null): boolean {
 }
 
 /** How the keyboard names the key that `mod` stands for. */
-export function modKey(platform: string): "\u2318" | "Ctrl" {
-  return /mac|iphone|ipad/i.test(platform) ? "\u2318" : "Ctrl";
+export function modKey(
+  platform: string,
+  language: Language,
+): "\u2318" | "Ctrl" | "Strg" {
+  if (/mac|iphone|ipad/i.test(platform)) return "\u2318";
+  return language === "de" ? "Strg" : "Ctrl";
 }

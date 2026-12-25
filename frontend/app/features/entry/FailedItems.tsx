@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { Button } from "../../components/Button";
@@ -14,9 +15,11 @@ import { useT } from "../../hooks/i18n";
 import type { Group } from "../../lib/client";
 import { errorKey, errors } from "../../lib/i18n/errors";
 import { common } from "../../lib/i18n/messages";
-import { ConflictDialog } from "./ConflictDialog";
+import { loadConflict } from "./loadConflict";
 import { messages } from "./messages";
 import { useEntryWords } from "./words/useEntryWords";
+
+const ConflictDialog = dynamic(loadConflict, { ssr: false });
 
 const CONFLICTS = ["version_conflict", "entry_deleted"];
 

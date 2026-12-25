@@ -14,11 +14,22 @@ export interface Receipt {
   total: Minor | null;
 }
 
-/** Lines about the whole bill and how it was paid, in English and German. */
+/** Lines about the whole bill, in the languages somebody may travel with. */
 const TOTAL =
-  /^(?:grand |order |bill )?(?:total|amount due|balance due|to pay|summe|gesamt(?:betrag|summe)?|zu zahlen|endbetrag|rechnungsbetrag|betrag)\b/i;
+  /^(?:(?:grand |order |bill )?(?:totale?|totaal|amount due|balance due|to pay|summe|suma|summa|gesamt(?:betrag|summe)?|zu zahlen|endbetrag|rechnungsbetrag|zahlbetrag|betrag|importe|montant|celkem|razem)|[aà] (?:payer|pagar)|da pagare)(?!\p{L})/iu;
+/** Sums on the way, taxes and how it was paid. */
 const NOT_AN_ITEM =
-  /\b(?:sub-?total|zwischensumme|netto?|brutto|gross|vat|tax|mwst|ust|steuer|change|cash|card|visa|mastercard|maestro|girocard|ec|karte|bar|gegeben|ruckgeld|rückgeld|tel|phone|date|datum|uhr|receipt|invoice|rechnung|beleg|bon|table|tisch|iban)\b/i;
+  /(?<!\p{L})(?:sub-?totale?|zwischensumme|netto?|brutto|gross|vat|tax|mwst|ust|\p{L}*steuer|iva|tva|change|cash|card|visa|mastercard|maestro|girocard|\p{L}*kartenzahlung|barzahlung|kreditkarte|ec|(?:ec-?)?karte|gegeben|ruckgeld|rückgeld|tel|phone|date|datum|uhr|receipt|invoice|rechnung|beleg|bon|table|tisch|iban)(?!\p{L})/iu;
+/** Words that can be part of a dish as well, so they count only at the start: "Carta 49,50", but "Risotto à la carte". */
+const PAID_WITH =
+  /^(?:bar|carta|contanti|bancomat|efectivo|tarjeta|carte|cb|esp[eè]ces|resto|cambio|rendu)(?!\p{L})/iu;
+
+/** "A 19% 54,03 10,27": the letter of a tax rate and its sums, but no word. */
+function isTaxLine(name: string): boolean {
+  const sums = name.match(/\d[.,]\d{2}(?!\d)/g) ?? [];
+  const isRate = /^\p{L}\s*[=:]?\s*\d{1,2}(?:[.,]\d+)?\s*%/u.test(name);
+  return isRate || (sums.length > 1 && !/\p{L}{3}/u.test(name));
+}
 
 /** A number at the end of a line, with a currency or the letter of a tax rate around it. */
 const PRICE =
@@ -48,6 +59,16 @@ function tidy(name: string): string {
     .slice(0, LIMITS.itemName);
 }
 
+/** In a language we don't know, the total equals everything above it, and is repeated with how it was paid. */
+function findTotal(sums: Minor[]): number {
+  return sums.findLastIndex(
+    (sum, index) =>
+      index > 1 &&
+      sum === sums[index + 1] &&
+      sum === sums.slice(0, index).reduce((all, each) => all + each, 0),
+  );
+}
+
 /**
  * Text copied from a photo of a receipt. The last number of a line is its price. Names and prices that
  * were copied as two columns are put together again. The person checks the result.
@@ -64,13 +85,27 @@ export function readReceipt(text: string, currency: CurrencyCode): Receipt {
   const mustBeExact = lines.some(({ price }) => price && isExact(price));
 
   const items: ReceiptItem[] = [];
+  const sums: Minor[] = [];
   let total: Minor | null = null;
-  const add = (name: string, price: string) => {
+  const add = (text: string, price: string) => {
     const parsed = parseAmount(price, currency);
     if (!("minor" in parsed)) return;
-    if (TOTAL.test(name.trim())) total = parsed.minor;
-    else if (!NOT_AN_ITEM.test(name) && /\p{L}/u.test(name))
-      items.push({ name: tidy(name), price });
+    const { minor } = parsed;
+    const name = text.trim();
+    if (TOTAL.test(name)) {
+      total = minor;
+      return;
+    }
+    const isItem =
+      /\p{L}/u.test(name) &&
+      !NOT_AN_ITEM.test(name) &&
+      !PAID_WITH.test(name) &&
+      !isTaxLine(name) &&
+      // Behind the total, the same amount once more is how it was paid.
+      minor !== total;
+    if (!isItem) return;
+    items.push({ name: tidy(name), price });
+    sums.push(minor);
   };
 
   let names: string[] = [];
@@ -92,6 +127,11 @@ export function readReceipt(text: string, currency: CurrencyCode): Receipt {
       names = [];
       index = end;
     }
+  }
+  const last = total === null ? findTotal(sums) : -1;
+  if (last >= 0) {
+    total = sums[last]!;
+    items.length = last;
   }
   return { items: items.slice(0, LIMITS.items), total };
 }

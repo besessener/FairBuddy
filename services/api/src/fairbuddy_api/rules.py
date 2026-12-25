@@ -10,7 +10,15 @@ from fairbuddy_api.domain import limits
 from fairbuddy_api.domain.entry import Group as EntryGroup
 from fairbuddy_api.domain.entry import NewEntry, validate_entry
 from fairbuddy_api.domain.problems import Code, Problem
-from fairbuddy_api.domain.schedule import Template, check_schedule, next_due, occurrence_id, template_for
+from fairbuddy_api.domain.schedule import (
+    Template,
+    check_schedule,
+    named_in,
+    next_due,
+    occurrence_id,
+    template_for,
+    template_renamed,
+)
 from fairbuddy_api.errors import ApiError, Refusal, check, limit_reached
 from fairbuddy_api.ledger import Edit, Group, load, load_group
 from fairbuddy_api.store import ChangedError
@@ -80,7 +88,7 @@ def _set_next_due(edit: Edit, rules: list[Item]) -> None:
 # ---------------------------------------------------------------- creating what is due
 
 
-def _create(group: Group, rules: list[Item], rule: Item) -> tuple[Group, list[Item]]:
+def _create(group: Group, rules: list[Item], rule: Item, first_of: str | None) -> tuple[Group, list[Item]]:
     """Create one occurrence and move its rule on, or pause the rule when nobody is left to pay."""
     data, day = rule["data"], date.fromisoformat(rule["next"])
     template = template_for(data["template"], group.active())
@@ -102,7 +110,9 @@ def _create(group: Group, rules: list[Item], rule: Item) -> tuple[Group, list[It
         entry_id = occurrence_id(rule_id, cast("Due", _next(data, day)).number, day)
         if store.get(store.entry_key(group.id, entry_id)) is None:
             entry = _entry(template, group.settings["currency"], rule["next"], entry_id)
-            entries.tell_created(edit, entries.add(edit, entry, rule_id))
+            # What comes with a new rule is made by whoever adds it.
+            actor = group.actor() if rule_id == first_of else None
+            entries.tell_created(edit, entries.add(edit, entry, actor, rule_id))
     rules = [new if other is rule else other for other in rules]
     _set_next_due(edit, rules)
     return edit.save(), rules
@@ -121,28 +131,64 @@ def _first_due(rules: list[Item], first_of: str | None) -> Item | None:
 
 
 def create_due(group: Group, most: int = MOST_AT_ONCE, first_of: str | None = None) -> Group:
-    """Create what is due, oldest first. A failure is logged and never spoils the read around it."""
+    """Create what is due, oldest first. A failure is logged and never spoils the read around it.
+
+    `first_of` is the rule that this very request adds.
+    """
     if first_of is None and group.header.get("nextDue", "~") > clock.today().isoformat():
         return group
     try:
-        rules = _read_rules(group.id)
+        rules = _read_rules(group)
         for _ in range(most):
             rule = _first_due(rules, first_of)
             if rule is None or group.header["entries"] >= limits.ENTRIES:
                 break
             try:
-                group, rules = _create(group, rules, rule)
+                group, rules = _create(group, rules, rule, first_of)
             except ChangedError:
                 # Somebody else was faster or changed something. Look again.
                 group = load_group(group.id, group.user)
-                rules = _read_rules(group.id)
+                rules = _read_rules(group)
     except Exception:
         logger.exception("recurring_failed", group_id=group.id)
     return group
 
 
-def _read_rules(group_id: str) -> list[Item]:
-    return list(store.of_group(group_id, "RULE"))
+def _without_gone(rule: Item, group: Group) -> Item:
+    """Leave out people who are no longer in the group. Spots that rules name stay, but they have not always done so."""
+    template = rule["data"]["template"]
+    if named_in(template) <= group.members.keys():
+        return rule
+    left = template_for(template, group.members)
+    return rule if isinstance(left, str) else {**rule, "data": {**rule["data"], "template": left}}
+
+
+def _read_rules(group: Group) -> list[Item]:
+    if not group.header["rules"]:
+        return []
+    return [_without_gone(rule, group) for rule in store.of_group(group.id, "RULE")]
+
+
+# ---------------------------------------------------------------- people who go or change their spot
+
+
+def count_naming(group: Group, member_id: str) -> int:
+    """Return how many rules name somebody."""
+    return sum(1 for rule in _read_rules(group) if member_id in named_in(rule["data"]["template"]))
+
+
+def hand_over(edit: Edit, old: str, new: str) -> None:
+    """Let all rules name another spot instead of one. Refused when a rule names both."""
+    for rule in _read_rules(edit.group):
+        data = rule["data"]
+        people = named_in(data["template"])
+        if old not in people:
+            continue
+        if new in people:
+            raise ApiError(Refusal.SPOT_IN_USE)
+        changes = {"data": {**data, "template": template_renamed(data["template"], old, new)}}
+        seen = {"next": rule.get("next")}
+        edit.actions.append(store.update_item(store.key_of(rule), changes, rule["version"], seen=seen))
 
 
 # ---------------------------------------------------------------- operations
@@ -150,12 +196,14 @@ def _read_rules(group_id: str) -> list[Item]:
 
 def list_rules(group_id: str, user: str) -> dict[str, Any]:
     """Return all rules of a group."""
-    load_group(group_id, user)
-    return {"items": [view(rule) for rule in _read_rules(group_id)]}
+    group = load_group(group_id, user)
+    return {"items": [view(rule) for rule in _read_rules(group)]}
 
 
 def _check_template(template: Template, group: Group, stored: Template | None) -> list[Problem]:
     """Check a template like the expense it stands for. Archived members may stay in one that names them already."""
+    if template == stored:
+        return []
     today, currency = clock.today(), group.settings["currency"]
     entry, old = (_entry(each, currency, today.isoformat(), "") if each else None for each in (template, stored))
     known = EntryGroup(currency, group.active(), group.archived())
@@ -174,7 +222,7 @@ def _check(wanted: RuleInput | RuleUpdate, begin: date, group: Group, stored: Te
 
 def _result(group: Group, rule_id: str) -> dict[str, Any]:
     rule = cast("Item", store.get(store.rule_key(group.id, rule_id)))
-    return {"rule": view(rule), "group": group.view()}
+    return {"rule": view(_without_gone(rule, group)), "group": group.view()}
 
 
 @store.until_unchanged
@@ -184,7 +232,7 @@ def _add_rule(group_id: str, user: str, wanted: RuleInput) -> tuple[Group, bool]
         return group, False
     begin = wanted.begin or wanted.start
     template = _check(wanted, date.fromisoformat(begin), group)
-    rules = _read_rules(group_id)
+    rules = _read_rules(group)
     if len(rules) >= limits.RULES:
         raise limit_reached(Code.RULES)
     data = {
@@ -218,10 +266,10 @@ def create_rule(group_id: str, user: str, wanted: RuleInput) -> tuple[dict[str, 
     return _result(group, wanted.id), is_new
 
 
-def _go_on(rule: Item, wanted: RuleUpdate) -> date:
+def _go_on(rule: Item, wanted: RuleUpdate, begin: str) -> date:
     """Return the first day on which a changed rule may create something.
 
-    It never repeats what it has created, and resuming after a pause does not fill the gap.
+    It never repeats what it has created, and going on after a pause or after the end does not fill the gap.
     """
     data, today = rule["data"], clock.today()
     is_same_schedule = (data["every"], data["start"]) == (wanted.every, wanted.start)
@@ -231,9 +279,9 @@ def _go_on(rule: Item, wanted: RuleUpdate) -> date:
         day = date.fromisoformat(data["last"]) + _ONE_DAY
     else:
         # Nothing was created yet. A start long ago must not create years of expenses.
-        first = date.fromisoformat(max(data["from"], wanted.start))
+        first = date.fromisoformat(max(begin, wanted.start))
         day = max(first, today - timedelta(days=limits.DAYS_BACK))
-    is_resumed = data["status"] == "paused" and wanted.status == "active"
+    is_resumed = data["status"] != "active" and wanted.status == "active"
     return max(day, today) if is_resumed else day
 
 
@@ -242,6 +290,7 @@ def _change_rule(group_id: str, user: str, rule_id: str, wanted: RuleUpdate) -> 
     group, (rule,) = load(group_id, user, store.rule_key(group_id, rule_id))
     if rule is None:
         raise ApiError(Refusal.NOT_FOUND)
+    rule = _without_gone(rule, group)
     old = rule["data"]
     given = wanted.data()
     if all(old[key] == given[key] for key in ("every", "start", "end", "status", "template")):
@@ -249,8 +298,10 @@ def _change_rule(group_id: str, user: str, rule_id: str, wanted: RuleUpdate) -> 
     if wanted.version != rule["version"]:
         raise ApiError(Refusal.VERSION_CONFLICT, current=view(rule))
     template = _check(wanted, clock.today(), group, old["template"])
-    data = {**old, "every": wanted.every, "start": wanted.start, "end": wanted.end, "template": template}
-    following = _next_day(data, _go_on(rule, wanted))
+    # Unless it was set apart, the day on which a rule begins to create something moves with its start.
+    begin = wanted.start if old["from"] == old["start"] else old["from"]
+    data = {**old, "every": wanted.every, "start": wanted.start, "end": wanted.end, "from": begin, "template": template}
+    following = _next_day(data, _go_on(rule, wanted, begin))
     data |= {"status": wanted.status if following else "ended", "reason": None}
     changes = {"next": following, "data": data}
     new = {**rule, **changes}
@@ -258,7 +309,7 @@ def _change_rule(group_id: str, user: str, rule_id: str, wanted: RuleUpdate) -> 
     edit.add["version"] = 1
     seen = {"next": rule.get("next")}
     edit.actions.append(store.update_item(store.key_of(rule), changes, rule["version"], seen=seen))
-    _set_next_due(edit, [new if store.id_of(other) == rule_id else other for other in _read_rules(group_id)])
+    _set_next_due(edit, [new if store.id_of(other) == rule_id else other for other in _read_rules(group)])
     edit.tell("rule.updated", group.actor(), rule=_about(new, group))
     return edit.save()
 
@@ -275,10 +326,10 @@ def delete_rule(group_id: str, user: str, rule_id: str, version: int) -> dict[st
     if rule is None:
         return group.view()
     if version != rule["version"]:
-        raise ApiError(Refusal.VERSION_CONFLICT, current=view(rule))
+        raise ApiError(Refusal.VERSION_CONFLICT, current=view(_without_gone(rule, group)))
     edit = Edit(group)
     edit.add.update({"version": 1, "rules": -1})
     edit.actions.append(store.delete_item(store.key_of(rule), version))
-    _set_next_due(edit, [other for other in _read_rules(group_id) if store.id_of(other) != rule_id])
+    _set_next_due(edit, [other for other in _read_rules(group) if store.id_of(other) != rule_id])
     edit.tell("rule.deleted", group.actor(), rule=_about(rule, group))
     return edit.save().view()

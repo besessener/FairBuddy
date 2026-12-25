@@ -11,12 +11,14 @@ import type {
   MemberId,
   Minor,
   RateSource,
+  Rule,
+  RuleInput,
   RuleTemplate,
   SplitMode,
 } from "../../lib/client";
 import { now, todayLocal, todayUtc } from "../../lib/clock";
 import { sameEntry } from "../../lib/domain/entry";
-import { addDays, occurrenceId } from "../../lib/domain/schedule";
+import { addDays, occurrence, occurrenceId } from "../../lib/domain/schedule";
 import {
   asDefault,
   copyOf,
@@ -56,6 +58,8 @@ export interface EditorPorts {
   separator: Separator;
   rates: RateSource;
   prepareImage(file: File): Promise<Blob>;
+  /** Lets the screen show what has just changed. */
+  shown(): Promise<void>;
   actions: Pick<
     Actions,
     | "createEntry"
@@ -125,6 +129,32 @@ const isRecent = (last: LastCurrency | null | undefined) =>
 function templateOf(input: EntryInput): RuleTemplate {
   const { title, note, category, amount, payers, split } = input;
   return { title, note, category: category ?? "other", amount, payers, split };
+}
+
+/** What an earlier try made, or a rule that somebody has changed since? */
+function isSameRule(
+  rule: Rule,
+  wanted: Omit<RuleInput, "id">,
+  input: EntryInput,
+): boolean {
+  const { every, start, end, template } = wanted;
+  return (
+    rule.every === every &&
+    rule.start === start &&
+    rule.end === end &&
+    sameEntry({ ...input, ...rule.template }, { ...input, ...template })
+  );
+}
+
+/** The expenses a rule has created since it was made to begin with `from`. */
+function madeBy({ id, every, start, end, next }: Rule, from: IsoDate) {
+  const made: EntryId[] = [];
+  const stop = next ?? addDays(end!, 1);
+  for (let k = 0; ; k += 1) {
+    const day = occurrence(start, every, k);
+    if (day >= stop) return made;
+    if (day >= from) made.push(occurrenceId(id, k, day));
+  }
 }
 
 /** One open editor: its draft, what it waits for, and saving. */
@@ -212,6 +242,8 @@ export class Editor {
         this.update({ waiting: kept.draft });
       return;
     }
+    // Drafts of earlier versions have none.
+    if (kept) kept.draft.ruleId ??= ulid();
     if (kept && goesOn(kept, now())) {
       this.isTouched = true;
       this.replace(kept.draft);
@@ -291,6 +323,13 @@ export class Editor {
     this.set({
       split: toggled(this.state.draft, member, this.world.group).split,
     });
+  };
+
+  /** Shows what is wrong with a field before somebody saves. */
+  reject = (field: Problem["field"]): void => {
+    const { problems } = resolve(this.state.draft, this.world.group);
+    const problem = problems.find((each) => each.field === field);
+    if (problem) this.update({ problem });
   };
 
   resume = (): void => {
@@ -375,6 +414,8 @@ export class Editor {
     if (this.state.isSaving) return { kind: "busy" };
     this.update({ isSaving: true });
     try {
+      // The button answers first: with many entries the rest takes a moment.
+      await this.ports.shown();
       if (this.state.rateStatus === "loading") await this.rateLoad;
       return await this.check(options);
     } catch (error) {
@@ -464,6 +505,33 @@ export class Editor {
     return { entryId: draft.id, undo };
   }
 
+  /** Saving again finds the rule of a try whose answer was lost. One with something else in it is replaced. */
+  private async makeRule(
+    wanted: Omit<RuleInput, "id">,
+    input: EntryInput,
+  ): Promise<Rule> {
+    const { actions } = this.ports;
+    const { id: groupId } = this.world.group;
+    const create = async () => {
+      const { ruleId: id } = this.state.draft;
+      const { rule } = await actions.run(
+        (client) => client.createRule(groupId, { ...wanted, id }),
+        groupId,
+      );
+      return rule;
+    };
+    const rule = await create();
+    if (isSameRule(rule, wanted, input)) return rule;
+    await actions.run(
+      (client) => client.deleteRule(groupId, rule.id, rule.version),
+      groupId,
+    );
+    const made = madeBy(rule, wanted.from ?? rule.start);
+    if (made.length > 0) actions.deleteEntries(groupId, made);
+    this.update({ draft: { ...this.state.draft, ruleId: ulid() } });
+    return create();
+  }
+
   /** The rule makes the first expense itself, if it is due by tomorrow. */
   private async saveRule(
     { date, repeat }: Draft,
@@ -474,18 +542,15 @@ export class Editor {
     const { actions } = this.ports;
     const { id: groupId } = this.world.group;
     const { every, end } = repeat!;
-    const id = ulid();
-    const { rule } = await actions.run(
-      (client) =>
-        client.createRule(groupId, {
-          id,
-          every,
-          end,
-          start: date,
-          ...(from && { from }),
-          template: templateOf(input),
-        }),
-      groupId,
+    const { id, version } = await this.makeRule(
+      {
+        every,
+        end,
+        start: date,
+        ...(from && { from }),
+        template: templateOf(input),
+      },
+      input,
     );
     const isLater = date > addDays(todayUtc(), 1);
     const entryId = occurrenceId(id, 0, date);
@@ -496,10 +561,7 @@ export class Editor {
       repeat: { every, isLater },
       undo: () => {
         void actions
-          .run(
-            (client) => client.deleteRule(groupId, id, rule.version),
-            groupId,
-          )
+          .run((client) => client.deleteRule(groupId, id, version), groupId)
           .then(() => {
             if (!from && !isLater) actions.deleteEntries(groupId, [entryId]);
           })

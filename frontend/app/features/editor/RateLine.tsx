@@ -56,7 +56,7 @@ export function RateLine({
       type="button"
       data-field="rate"
       onClick={onOpen}
-      className={`${look} -my-2.5 min-h-11 rounded-control px-2 text-left`}
+      className={`${look} relative min-h-6 rounded-control px-2 text-left after:absolute after:inset-x-0 after:-inset-y-2.5`}
     >
       {content}
     </button>

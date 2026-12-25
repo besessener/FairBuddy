@@ -23,6 +23,7 @@ import {
   knownMember,
   me,
   merge,
+  waitsForMe,
   without,
 } from "./rules";
 import { timeOf } from "../domain/ids";
@@ -406,6 +407,56 @@ describe("entries", () => {
     run(confirm(idOf(toBen)), plain, confirm(idOf(plain)));
     expect(held(idOf(plain)).confirmed).toBeNull();
     expect(before.groups[G]?.revision).toBe(group().revision - 1);
+  });
+});
+
+describe("payments that wait for me", () => {
+  const waiting = () => {
+    const make = create(payment(BEN, ADA, 100));
+    run(make);
+    const id = idOf(make);
+    const entries = {
+      ...state.entries,
+      [G]: { ...state.entries[G], [id]: { ...held(id), confirmed: false } },
+    };
+    const groups = { [G]: { ...group(), toConfirm: 1 } };
+    state = { ...state, entries, groups };
+    return id;
+  };
+
+  it("are counted until they are confirmed, changed or deleted", () => {
+    const start = state;
+    for (const kind of ["entry.confirm", "entry.delete"] as const) {
+      state = start;
+      const entryId = waiting();
+      const done = { kind, groupId: G, entryId, version: 1 };
+      run(change(done));
+      expect(group().toConfirm, kind).toBe(0);
+    }
+    expect(waitsForMe(null, ADA)).toBe(false);
+  });
+
+  it("are counted when the server tells about one", () => {
+    const entryId = waiting();
+    const told = (confirmed: boolean | null, revision: number) =>
+      merge(state, {
+        entry: {
+          groupId: G,
+          result: {
+            entry: { ...held(entryId), id: ulid(), confirmed },
+            balances: { revision, members: {} },
+          },
+        },
+      });
+    expect(told(false, 90).groups[G]?.toConfirm).toBe(2);
+    expect(told(true, 90).groups[G]?.toConfirm).toBe(1);
+  });
+
+  it("are no concern of others", () => {
+    const entry = held(waiting());
+    expect(waitsForMe(entry, ADA)).toBe(true);
+    expect(waitsForMe(entry, BEN)).toBe(false);
+    expect(waitsForMe({ ...entry, confirmed: true }, ADA)).toBe(false);
   });
 });
 

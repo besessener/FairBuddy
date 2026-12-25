@@ -1,4 +1,4 @@
-import type { Entry, EntryId, Group } from "../../lib/client";
+import type { Entry, EntryId } from "../../lib/client";
 import type { Filters } from "../../lib/ledger";
 
 export const FIRST_ROWS = 60;
@@ -17,8 +17,4 @@ export function rowsFor(
 ): number {
   const index = entries.findIndex((entry) => entry.id === shown);
   return Math.max(limit, index + 1);
-}
-
-export function isSettled({ members }: Pick<Group, "members">): boolean {
-  return members.every(({ balance }) => balance === 0);
 }

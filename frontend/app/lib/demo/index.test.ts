@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { ApiClient, GroupView } from "../client";
 import { setClock, todayUtc } from "../clock";
@@ -28,7 +28,10 @@ beforeEach(async () => {
   await fillDemo(database);
   api = createTrialApi(database, demoOptions);
 });
-afterEach(() => setClock(null));
+afterEach(() => {
+  setClock(null);
+  vi.unstubAllGlobals();
+});
 
 it("opens with me and two groups", async () => {
   expect(todayUtc()).toBe("2026-06-15");
@@ -137,4 +140,61 @@ it("can be used like a trial", async () => {
   expect(entry.confirmed).toBe(true);
   const ben = group.members[1]!;
   expect(ben.used).toBe(true);
+});
+
+it("has a payment that waits for me to confirm it", async () => {
+  const { group, page } = await view(DEMO_GROUP);
+  const waiting = page!.items.filter(
+    ({ kind, confirmed, split }) =>
+      kind === "payment" &&
+      confirmed === false &&
+      split.mode === "exact" &&
+      group.me in split.values,
+  );
+  expect(waiting).toHaveLength(1);
+  expect(group.toConfirm).toBe(1);
+  expect((await view(DEMO_FLAT)).group.toConfirm).toBe(0);
+
+  const { id, version } = waiting[0]!;
+  await api.deleteEntry(DEMO_GROUP, id, version);
+  expect((await view(DEMO_GROUP)).group.toConfirm).toBe(0);
+  const last = async () =>
+    (await api.listGroupActivity(DEMO_GROUP, {})).items[0]!;
+  expect(await last()).toMatchObject({
+    type: "entry.deleted",
+    changes: [{ field: "confirmed", from: false, to: null }],
+    entry: { payee: { id: group.me }, payer: { name: expect.any(String) } },
+  });
+  // Deleting any other entry says nothing of the kind.
+  await api.deleteEntry(DEMO_GROUP, DEMO_ENTRY, 1);
+  expect((await last()).changes).toEqual([]);
+});
+
+it("speaks German, with the same money and the same ids", () => {
+  const words = () => {
+    const found = new Set<string>();
+    const plain = JSON.stringify(demoGroups(), (key, value: unknown) => {
+      if (typeof value !== "string" || !/^(title|name|note)$/.test(key))
+        return value;
+      if (value) found.add(value);
+      return "";
+    });
+    return { found, plain };
+  };
+  const english = words();
+  vi.stubGlobal("navigator", { languages: ["de-DE"] });
+  const german = words();
+  expect(german.plain).toBe(english.plain);
+  const same = [...english.found].filter((text) => german.found.has(text));
+  // Names, and words that are German too.
+  expect(same.sort()).toMatchInlineSnapshot(`
+    [
+      "Ada",
+      "Ben",
+      "Jonas",
+      "Mia",
+      "Pastéis de nata",
+      "Souvenirs",
+    ]
+  `);
 });

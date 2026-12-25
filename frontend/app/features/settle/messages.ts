@@ -25,6 +25,7 @@ export const messages = defineMessages(
     tooMuch: "{amount} more than is open. {name} would then owe it back.",
     tooMuchMe: "{amount} more than is open. You would then owe it back.",
     nothingOpen: "Nothing is open here. You can record it anyway.",
+    changedOpen: "The balance has changed: {amount} is open now.",
     howPay: "How do you pay?",
     howGet: "How do you get it?",
     howOther: "How was it paid?",
@@ -60,6 +61,11 @@ export const messages = defineMessages(
     noBank: "{name} hasn't added an IBAN.",
     noOther: "{name} hasn't added another way.",
     noDetails: "{name} hasn't added payment details.",
+    notOpened:
+      "{name} has not opened this group yet, so the details are not shown.",
+    openGroup: "Send {name} the link",
+    openGroupText:
+      "Hi {name}, I'd like to pay you {amount} for {group}. Please open the group once, then I can see where to send it: {link}",
     askDetails: "Ask {name}",
     askText:
       "Hi {name}, I'd like to pay you {amount} for {group}. Where should I send it? You can add PayPal or your IBAN in FairBuddy: {link}",
@@ -106,13 +112,13 @@ export const messages = defineMessages(
     youPay: "Du zahlst an {name}",
     paysYou: "{name} zahlt an dich",
     pays: "{a} zahlt an {b}",
-    who: "Wer hat wem bezahlt?",
+    who: "Wer hat an wen gezahlt?",
     whoHint: "Für Geld, das außerhalb von FairBuddy geflossen ist.",
     from: "Von",
     to: "An",
     date: "Datum",
     choose: "Auswählen",
-    noPair: "Wähle, wer wem bezahlt hat.",
+    noPair: "Wähle, wer an wen gezahlt hat.",
     amount: "Betrag",
     editAmount: "Betrag ändern",
     part: "Wie viel",
@@ -124,6 +130,7 @@ export const messages = defineMessages(
     tooMuch: "{amount} mehr, als offen ist. Das schuldet {name} dann zurück.",
     tooMuchMe: "{amount} mehr, als offen ist. Das schuldest du dann zurück.",
     nothingOpen: "Hier ist nichts offen. Du kannst es trotzdem eintragen.",
+    changedOpen: "Der Saldo hat sich geändert: Jetzt sind {amount} offen.",
     howPay: "Wie zahlst du?",
     howGet: "Wie bekommst du es?",
     howOther: "Wie wurde bezahlt?",
@@ -153,12 +160,17 @@ export const messages = defineMessages(
     pictureName: "FairBuddy Überweisung",
     otherWay: "So möchte es {name}",
     myOtherWay: "Das sehen andere hier",
-    cashPay: "Gib das Geld ab und markiere es dann als bezahlt.",
+    cashPay: "Übergib das Geld und markiere es dann als bezahlt.",
     cashGet: "Das Geld ist in deiner Hand? Dann bist du hier fertig.",
     noPaypal: "{name} hat PayPal nicht hinterlegt.",
     noBank: "{name} hat keine IBAN hinterlegt.",
     noOther: "{name} hat keinen anderen Weg hinterlegt.",
     noDetails: "{name} hat noch keine Zahlungsdaten hinterlegt.",
+    notOpened:
+      "{name} hat diese Gruppe noch nicht geöffnet, deshalb siehst du die Zahlungsdaten noch nicht.",
+    openGroup: "{name} den Link schicken",
+    openGroupText:
+      "Hallo {name}, ich möchte dir {amount} für {group} zahlen. Öffne die Gruppe bitte einmal, dann sehe ich, wohin: {link}",
     askDetails: "{name} fragen",
     askText:
       "Hallo {name}, ich möchte dir {amount} für {group} zahlen. Wohin soll ich es schicken? PayPal oder deine IBAN kannst du in FairBuddy hinterlegen: {link}",
@@ -206,10 +218,9 @@ export const messages = defineMessages(
 /** What is sent. Its language is chosen in the dialog, because friends may speak another one. */
 export const texts = defineMessages(
   {
-    friendly: "Hi {name}, for {group} it's {amount} from you to me.",
+    friendly: "Hi {name}, there's still {amount} open for {group}.",
     short: "{group}: {amount} from you to me.",
-    funny:
-      "Hi {name}, my wallet misses {amount} from {group}. Bring them home?",
+    funny: "Hi {name}, my wallet misses {amount} from {group}. Bring it home?",
     payHere: "You can pay here: {link}",
     iban: "IBAN: {iban} ({name})",
     thanks: "Thanks, {me}",
@@ -218,15 +229,15 @@ export const texts = defineMessages(
     settled: "{group}: all settled up. Nobody owes anybody.",
   },
   {
-    friendly: "Hallo {name}, für {group} sind es {amount} von dir an mich.",
+    friendly: "Hallo {name}, für {group} sind noch {amount} offen.",
     short: "{group}: {amount} von dir an mich.",
     funny:
-      "Hallo {name}, mein Geldbeutel vermisst {amount} aus {group}. Bringst du sie nach Hause?",
+      "Hallo {name}, mein Geldbeutel vermisst {amount} aus {group}. Bringst du sie zurück?",
     payHere: "Hier kannst du bezahlen: {link}",
     iban: "IBAN: {iban} ({name})",
     thanks: "Danke, {me}",
     open: "Offene Zahlungen in {group}:",
-    pays: "{a} zahlt {b} {amount}",
+    pays: "{a} zahlt {amount} an {b}",
     settled: "{group}: alles ausgeglichen. Niemand schuldet etwas.",
   },
 );

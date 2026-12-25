@@ -6,6 +6,7 @@ import {
   newEmail,
   newExpense,
   newGroup,
+  newPayment,
   newPerson,
   PASSWORD,
 } from "./support/people";
@@ -14,13 +15,13 @@ import { DESKTOP, expect, PHONE, test, TRIAL } from "./support/test";
 
 const PAYPAL = "RobinExample";
 
-async function signUp(app: App, email: string): Promise<void> {
+async function signUp(app: App, email: string, stay = true): Promise<void> {
   const { page } = app;
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page
     .getByRole("checkbox", { name: /^Stay signed in/ })
-    .setChecked(true, { force: true });
+    .setChecked(stay, { force: true });
   await app.press("Create account", page.getByRole("main")).click();
   await page.getByLabel("Code from the email").fill(CODE);
 }
@@ -89,12 +90,16 @@ test("a friend scans the invite, makes an account and takes over the spot", asyn
   await guest.choose(/^Ben/);
   await guest.press("Join group").click();
   await expect(guest.heading).toHaveText("Cabin");
-  await expect(guest.entry("Firewood")).toContainText(`you owe ${money(3000)}`);
+  await expect(guest.entry("Firewood")).toContainText(
+    `lent to you ${money(3000)}`,
+  );
 
   // What one adds, the other one sees.
   await guest.addExpense("30", "Lamp oil");
   await host.page.reload();
-  await expect(host.entry("Lamp oil")).toContainText(`you owe ${money(1000)}`);
+  await expect(host.entry("Lamp oil")).toContainText(
+    `lent to you ${money(1000)}`,
+  );
 });
 
 test("an invite that does not work says so", async ({ app, page, watch }) => {
@@ -222,12 +227,88 @@ test("a deleted account leaves its name, and the others go on", async ({
   await staying.open(groupPath({ g: group.id }));
   await expect(staying.entry("Firewood")).toContainText("Ben paid");
   await expect(staying.entry("Firewood")).toContainText(
-    `you owe ${money(2000)}`,
+    `lent to you ${money(2000)}`,
   );
+});
+
+test("the way into a group names it, and knows who is there already", async ({
+  app,
+  page,
+}) => {
+  const ada = await newPerson("Ada");
+  const group = await newGroup(ada, "Cabin", ["Tom"]);
+  const { code } = await ada.api.getInvite(group.id, false);
+  await app.open(`join/#${code}`);
+  await app.press("Continue with email").click();
+  const main = page.getByRole("main");
+  await expect(main).toContainText("You need an account to join “Cabin”.");
+  await expect(app.press("Try it without an account")).toBeHidden();
+  await signUp(app, newEmail("tom"));
+
+  await page
+    .getByRole("radio", { name: "I'm new here" })
+    .check({ force: true });
+  await page.getByLabel("Your name in this group").fill("tom");
+  await app.press("Yes, that's me").click();
+  await expect(page.getByRole("radio", { name: "Tom" })).toBeChecked();
+  await app.press("Join group").click();
+  await expect(app.message).toContainText("You are in “Cabin” now.");
+  expect((await ada.api.getGroup(group.id))!.group.members).toHaveLength(2);
+});
+
+test("whoever pays reads that the money never arrived", async ({ device }) => {
+  const ada = await newPerson("Ada");
+  const ben = await newPerson("Ben");
+  const { id } = await newGroup(ada, "Cabin");
+  await joinGroup(ben, ada, id);
+  await newPayment(ben, id, "Ada", 1500);
+
+  const host = await device({ storageState: ada.signedIn, viewport: PHONE });
+  await host.open(groupPath({ g: id }));
+  await host.press("Not received").click();
+  await expect(host.message).toContainText("Ben will see this");
+
+  const payer = await device({ storageState: ben.signedIn, viewport: PHONE });
+  await expect(async () => {
+    await payer.open("activity/");
+    await expect(payer.page.getByRole("main")).toContainText(
+      "Ada did not receive your payment",
+      { timeout: 2000 },
+    );
+  }).toPass();
+});
+
+test("activity leads to an entry that this device has not loaded yet", async ({
+  device,
+}) => {
+  const ada = await newPerson("Ada");
+  const { id } = await newGroup(ada, "Cabin");
+  await newExpense(ada, id, 9000, "Firewood");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  await app.open("activity/");
+  await app.press("You added Firewood").click();
+  await expect(app.details("Firewood")).toBeVisible();
 });
 
 test.describe("somebody who started without an account", () => {
   test.use({ storageState: TRIAL });
+
+  test("comes from the invite to an account with the same group", async ({
+    app,
+    page,
+  }) => {
+    await app.startGroup({ name: "Oslo", me: "Robin", people: ["Kim"] });
+    await app.press("Invite").click();
+    await app.press("Create account", app.dialog).click();
+    await signUp(app, newEmail("robin"), false);
+    await app.press("Move", app.dialog).click();
+    await app.goToGroup("Oslo");
+
+    await page.reload();
+    await expect(page.getByRole("main")).toContainText(
+      "You were signed out by the reload.",
+    );
+  });
 
   test("takes the groups along", async ({ app, device, page }) => {
     await app.startGroup({ name: "Oslo", me: "Robin", people: ["Kim"] });

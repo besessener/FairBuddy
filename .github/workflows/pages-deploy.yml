@@ -57,7 +57,7 @@ jobs:
           merge-multiple: true
           path: badges
 
-      - name: Show the lower of the two mutation scores
+      - name: Show the lowest mutation score
         run: |
           lowest="$(find badges -name 'mutation-badge-*.svg' 2> /dev/null | sort | head -n 1)"
           if [ -n "$lowest" ]; then

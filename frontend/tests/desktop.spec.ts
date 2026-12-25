@@ -73,7 +73,7 @@ test("an entry opens beside the list, with the one before and after", async ({
   await app.openEntry("Castle tickets");
   await expect(app.entry("Souvenirs")).toBeVisible();
   await app.press("Next entry").click();
-  await expect(app.details("Boat tour")).toBeVisible();
+  await expect(app.details("Dinner at the harbour")).toBeVisible();
   await app.press("Previous entry").click();
   await expect(app.details("Castle tickets")).toBeVisible();
   await page.goBack();
@@ -86,6 +86,7 @@ test("several entries are counted, deleted and brought back together", async ({
 }) => {
   const titles = [
     "Castle tickets",
+    "Dinner at the harbour",
     "Boat tour",
     "Tram day tickets",
     "Pastéis de nata",
@@ -102,7 +103,7 @@ test("several entries are counted, deleted and brought back together", async ({
   await box(titles.at(-1)!).click({ modifiers: ["Shift"] });
   await expect(
     page
-      .getByText(`4 selected, ${money(sum)}`)
+      .getByText(`${titles.length} selected, ${money(sum)}`)
       .filter({ visible: true })
       .first(),
   ).toBeVisible();
@@ -138,6 +139,72 @@ test("one line is enough for an expense", async ({ app, page }) => {
   await line.press("Enter");
   await expect(app.entry(/^Taxi$/i)).toContainText(money(1850));
   await expect(app.entry(/^Taxi$/i)).toContainText("Ben");
+});
+
+test("a date in the line is the day of the expense", async ({ app, page }) => {
+  await app.open(demo());
+  const line = page.getByRole("combobox", {
+    name: "Add an expense in one line",
+  });
+  await line.fill("museum 12 yesterday");
+  // Seen before it is saved.
+  await expect(page.getByRole("option", { name: /Museum/ })).toContainText(
+    "Yesterday",
+  );
+  await line.press("Enter");
+  const row = page.getByRole("row", { name: /Museum/ });
+  await expect(row).toContainText("Yesterday");
+  await expect(row).toContainText(money(1200));
+});
+
+test("the keyboard leads from the search into the list", async ({
+  app,
+  page,
+}) => {
+  await app.open(demo());
+  await app.entry("Souvenirs").waitFor();
+  const search = page.getByRole("searchbox", { name: /^Search/ });
+
+  await page.keyboard.press("/");
+  await page.keyboard.type("castle");
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("link", { name: "Castle tickets", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("/");
+  await page.keyboard.press("Enter");
+  await expect(app.details("Castle tickets")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("/");
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).not.toBeFocused();
+});
+
+test("of several pictures one is taken, and that is said", async ({
+  app,
+  page,
+}) => {
+  await app.open(demo());
+  await app.entry("Souvenirs").waitFor();
+  await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve),
+    );
+    const dataTransfer = new DataTransfer();
+    for (const name of ["a.png", "b.png", "c.png"])
+      dataTransfer.items.add(new File([blob!], name, { type: "image/png" }));
+    document
+      .querySelector("h1")!
+      .dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer }));
+  });
+  await expect(app.message).toContainText("2 others were not added");
+  await expect(app.press("Enlarge the photo")).toBeInViewport();
+  await expect(app.amount).toBeFocused();
 });
 
 test("the statement on paper has every entry and no buttons", async ({

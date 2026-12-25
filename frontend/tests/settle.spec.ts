@@ -153,9 +153,8 @@ test("a payment that never arrived is open again", async ({ app }) => {
 test("every suggested payment says why", async ({ app, page }) => {
   await app.open(demo());
   await app.showBalances();
-  const row = page.getByRole("listitem").filter({ hasText: "You pay Mia" });
-  await row.getByText("Why this?").click();
-  await expect(row).toContainText(
+  await page.getByText("Why these payments?").first().click();
+  await expect(page.getByRole("main")).toContainText(
     `You owe ${money(-memberCalled("Ada").balance)} in total, Mia gets back ${money(memberCalled("Mia").balance)}.`,
   );
 });
@@ -174,7 +173,9 @@ test.describe("when friends owe me", () => {
     const handle = app.dialog.getByRole("textbox", { name: /^PayPal/ });
     await handle.fill("robin@example.com");
     await app.press("Save", app.dialog).click();
-    await expect(handle).toHaveAccessibleDescription(/up to 20 letters/);
+    await expect(handle).toHaveAccessibleDescription(
+      /This is an email address\./,
+    );
     await handle.fill("https://www.paypal.com/paypalme/RobinExample");
     await app.press("Save", app.dialog).click();
     await expect(app.dialog).toBeHidden();
@@ -190,7 +191,7 @@ test.describe("when friends owe me", () => {
     await app.press("Send a reminder").click();
     const message = page.getByRole("textbox", { name: "Message" });
     await expect(message).toHaveValue(
-      /^Hi Kim, for Cabin it's \$12\.50 from you to me\..*RobinExample/s,
+      /^Hi Kim, there's still \$12\.50 open for Cabin\..*RobinExample/s,
     );
     await app.choose("Funny");
     await expect(message).toHaveValue(/my wallet misses \$12\.50/);

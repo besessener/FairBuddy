@@ -37,13 +37,13 @@ export const messages = defineMessages(
     system: "System",
     light: "Light",
     dark: "Dark",
-    accent: "Accent color",
+    accent: "Accent colour",
     density: "List spacing",
     comfortable: "Comfortable",
     compact: "Compact",
     food: "Pizza night",
     groceries: "Groceries",
-    sampleNote: "Ada paid",
+    sampleNote: "You paid",
 
     languageName: "Language",
     currency: "Currency for new groups",
@@ -79,7 +79,6 @@ export const messages = defineMessages(
 
     email: "Email",
     password: "Password",
-    passwordHint: "At least 12 characters",
     signOut: "Sign out",
     everywhere: "Sign out everywhere",
     everywhereHint: "Other devices follow within 30 minutes.",
@@ -140,7 +139,7 @@ export const messages = defineMessages(
     compact: "Kompakt",
     food: "Pizzaabend",
     groceries: "Einkauf",
-    sampleNote: "Ada hat bezahlt",
+    sampleNote: "Du hast bezahlt",
 
     languageName: "Sprache",
     currency: "Währung für neue Gruppen",
@@ -177,7 +176,6 @@ export const messages = defineMessages(
 
     email: "E-Mail",
     password: "Passwort",
-    passwordHint: "Mindestens 12 Zeichen",
     signOut: "Abmelden",
     everywhere: "Überall abmelden",
     everywhereHint: "Andere Geräte folgen innerhalb von 30 Minuten.",

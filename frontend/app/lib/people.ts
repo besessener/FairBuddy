@@ -78,13 +78,18 @@ export function people(groups: Group[], hidden: string[]): Person[] {
     .sort((a, b) => a.name.localeCompare(b.name) || byAscii(a.key, b.key));
 }
 
-const ANIMALS = "🦊 🐻 🐼 🦉 🐸 🐙 🐱 🐶 🦁 🐝 🦄 🐢".split(" ");
+/** Many, so that the people of a group rarely get the same one. */
+const ANIMALS =
+  "🦊 🐻 🐼 🦉 🐸 🐙 🐱 🐶 🦁 🐝 🦄 🐢 🐨 🐯 🐰 🐹 🐧 🐤 🦆 🦅 🐺 🐴 🦋 🐞 🦀 🐠 🐬 🐳 🦈 🐘 🦒 🦓 🦔 🦦 🦥 🦩 🦜 🦚 🦌 🦘 🦙 🐊 🦎 🐡 🦑 🐲 🦖 🦝".split(
+    " ",
+  );
 
-/** The profile somebody starts with when only the name is known: two new people rarely look the same. */
+/** The profile somebody starts with when only the name is known. */
 export function newProfile(name: string, locales: readonly string[]): Profile {
   return {
     name,
-    emoji: ANIMALS[crypto.getRandomValues(new Uint8Array(1))[0]! % 12]!,
+    emoji:
+      ANIMALS[crypto.getRandomValues(new Uint32Array(1))[0]! % ANIMALS.length]!,
     color: defaultColor(ulid()),
     currency: currencyOfLocales(locales),
     hidden: [],

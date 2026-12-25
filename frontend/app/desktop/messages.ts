@@ -40,7 +40,7 @@ export const messages = defineMessages(
     byTitle: "Title, A to Z",
     byPayer: "Paid by, A to Z",
     density: "Rows",
-    comfortable: "Roomy",
+    comfortable: "Comfortable",
     compact: "Compact",
     exportCsv: "Export CSV",
     print: "Print",
@@ -91,6 +91,10 @@ export const messages = defineMessages(
     nothingFor: "Nothing matches “{query}”",
     nothingBody: "Try fewer words or remove a filter.",
     clearSearch: "Clear search",
+    allShown: {
+      one: "No filter, {count} entry",
+      other: "No filter, all {count} entries",
+    },
     searching: "Searching older entries…",
 
     balances: "Balances",
@@ -108,7 +112,6 @@ export const messages = defineMessages(
 
     draft: "Draft: {title}",
     draftUntitled: "Draft: new expense",
-    draftContinue: "Continue",
     draftDiscard: "Discard draft",
     draftGone: "Draft discarded.",
     dropRow: "Add it to this entry",
@@ -123,8 +126,18 @@ export const messages = defineMessages(
     paysYou: "{a} pays you",
     onlyPictures: "Pictures only, please.",
     photoAdded: "Photo added.",
+    onePicture: {
+      one: "One photo per expense: {count} other was not added.",
+      other: "One photo per expense: {count} others were not added.",
+    },
+    photo: "Photo",
+    enlargePhoto: "Enlarge the photo",
     photoFailed: "This picture could not be read.",
 
+    toConfirm: {
+      one: "{count} payment to confirm",
+      other: "{count} payments to confirm",
+    },
     newGroup: "New group",
     archived: "Archived ({count})",
     noFriend: "You and your friends",
@@ -151,7 +164,7 @@ export const messages = defineMessages(
     expenses: "Ausgaben",
     insights: "Auswertung",
     recurring: "Wiederholt",
-    activity: "Aktivität",
+    activity: "Aktivitäten",
     settings: "Einstellungen",
     friends: "Freunde",
     groups: "Gruppen",
@@ -237,6 +250,10 @@ export const messages = defineMessages(
     nothingFor: "Nichts passt zu „{query}“",
     nothingBody: "Versuch es mit weniger Wörtern oder entferne einen Filter.",
     clearSearch: "Suche leeren",
+    allShown: {
+      one: "Kein Filter, {count} Eintrag",
+      other: "Kein Filter, alle {count} Einträge",
+    },
     searching: "Ältere Einträge werden durchsucht …",
 
     balances: "Salden",
@@ -254,7 +271,6 @@ export const messages = defineMessages(
 
     draft: "Entwurf: {title}",
     draftUntitled: "Entwurf: neue Ausgabe",
-    draftContinue: "Weiter",
     draftDiscard: "Entwurf verwerfen",
     draftGone: "Entwurf verworfen.",
     dropRow: "Zu diesem Eintrag hinzufügen",
@@ -269,8 +285,18 @@ export const messages = defineMessages(
     paysYou: "{a} zahlt dir",
     onlyPictures: "Bitte nur Bilder.",
     photoAdded: "Foto hinzugefügt.",
+    onePicture: {
+      one: "Ein Foto pro Ausgabe: {count} weiteres wurde nicht hinzugefügt.",
+      other: "Ein Foto pro Ausgabe: {count} weitere wurden nicht hinzugefügt.",
+    },
+    photo: "Foto",
+    enlargePhoto: "Foto vergrößern",
     photoFailed: "Dieses Bild lässt sich nicht lesen.",
 
+    toConfirm: {
+      one: "{count} Zahlung bestätigen",
+      other: "{count} Zahlungen bestätigen",
+    },
     newGroup: "Neue Gruppe",
     archived: "Archiviert ({count})",
     noFriend: "Du und deine Freunde",

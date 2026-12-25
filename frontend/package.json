@@ -13,7 +13,7 @@
     "test:unit": "vitest run",
     "test:e2e": "NODE_OPTIONS=--disable-warning=DEP0205 playwright test",
     "test:mutation": "stryker run",
-    "lighthouse": "lhci autorun && lhci autorun --config=lighthouserc.all.json && lhci autorun --config=lighthouserc.desktop.json"
+    "lighthouse": "lhci autorun"
   },
   "dependencies": {
     "lean-qr": "^2.7.4",

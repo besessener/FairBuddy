@@ -211,3 +211,128 @@ def test_rivals_who_never_stop(world, team):
     answer = team.owner.call("POST", f"{team.path}/entries", team.expense())
     assert (answer.status, answer.code, answer.headers["Retry-After"]) == (503, "busy", "1")
     assert team.read()["entryCount"] == 0
+
+
+@pytest.mark.parametrize("path", ["confirm", "delete", "change", "restore"])
+def test_a_confirmation_counts_once(world, team, ben, path):
+    """It leaves the version alone, so the others have to notice it by itself."""
+    payment = team.payment("Ada", "Ben", 500)
+    team.add(payment)
+    team.add(team.payment("Ada", "Ben", 100))
+    where = f"{team.path}/entries/{payment['id']}"
+    assert team.waiting(ben) == (2, 2)
+    if path == "restore":
+        team.owner.delete(where, version=1)
+        world.meanwhile(lambda: ben.call("POST", f"{where}/confirm"))
+        team.owner.post(f"{where}/restore", status=200)
+        assert team.waiting(ben) == (2, 2)
+    else:
+        world.meanwhile(lambda: ben.post(f"{where}/confirm", status=200))
+        if path == "confirm":
+            ben.post(f"{where}/confirm", status=200)
+        elif path == "delete":
+            ben.delete(where, version=1)
+            assert team.last_record()["changes"] == []
+        else:
+            changed = {**team.payment("Ada", "Ben", 900), "version": 1}
+            del changed["id"]
+            team.owner.put(where, changed)
+        assert team.waiting(ben) == ((2, 2) if path == "change" else (1, 1))
+    team.check_counters()
+
+
+@pytest.mark.parametrize("rival", ["change", "delete"])
+def test_what_is_confirmed_is_gone(world, team, ben, rival):
+    payment = team.payment("Ada", "Ben", 500)
+    team.add(payment)
+    where = f"{team.path}/entries/{payment['id']}"
+    changed = {**team.payment("Ada", "Mia", 900), "version": 1}
+    del changed["id"]
+    world.meanwhile(
+        lambda: team.owner.put(where, changed) if rival == "change" else team.owner.delete(where, version=1),
+    )
+    code = {"change": "not_yours", "delete": "entry_deleted"}[rival]
+    assert ben.call("POST", f"{where}/confirm").code == code
+    assert team.waiting(ben) == (0, 0)
+    team.check_counters()
+
+
+def rule_for(world, team, *people):
+    template = {
+        "title": "Rent",
+        "note": "",
+        "category": "home",
+        "amount": 100,
+        "payers": {team.spots["Ada"]: 100},
+        "split": {"mode": "equal", "members": [team.spots[name] for name in people]},
+    }
+    return {"id": world.id("RENT"), "every": "month", "start": "2026-07-01", "end": None, "template": template}
+
+
+def test_somebody_goes_while_a_rule_names_them(world, team):
+    rule = rule_for(world, team, "Ada", "Mia")
+    world.meanwhile(lambda: team.owner.post(f"{team.path}/rules", rule))
+    team.owner.delete(f"{team.path}/members/{team.spots['Mia']}")
+    assert team.member("Mia")["archived"] is True
+
+
+def test_a_rule_names_somebody_who_goes(world, team):
+    world.meanwhile(lambda: team.owner.delete(f"{team.path}/members/{team.spots['Mia']}"))
+    answer = team.owner.call("POST", f"{team.path}/rules", rule_for(world, team, "Ada", "Mia"))
+    assert answer.fields == {"template.split.members": "unknown_member"}
+
+
+def test_claiming_while_a_rule_creates_something(world, team):
+    """Ben claims a spot, and at this moment somebody opens the group and the rule names his old one in an entry."""
+    code = team.owner.post(f"{team.path}/invite", {"reset": False}, 200)["code"]
+    eve = world.person("Eve")
+    team.spots["Eve"] = world.id("MEMB")
+    eve.post(f"/invites/{code}/join", {"new": {"id": team.spots["Eve"], "name": "Eve"}}, 200)
+    team.owner.post(f"{team.path}/rules", rule_for(world, team, "Ada", "Eve"))
+    claim = f"{team.path}/members/{team.spots['Mia']}/claim"
+    world.pass_days(16)
+    world.meanwhile(lambda: team.owner.get("/home"))
+    assert eve.call("POST", claim).code == "spot_in_use"
+    team.check_counters()
+
+
+def test_claiming_while_a_rule_changes(world, team):
+    code = team.owner.post(f"{team.path}/invite", {"reset": False}, 200)["code"]
+    eve = world.person("Eve")
+    team.spots["Eve"] = world.id("MEMB")
+    eve.post(f"/invites/{code}/join", {"new": {"id": team.spots["Eve"], "name": "Eve"}}, 200)
+    rule = rule_for(world, team, "Ada", "Eve")
+    team.owner.post(f"{team.path}/rules", rule)
+    changed = {**rule, "every": "week", "status": "active", "version": 1}
+    del changed["id"]
+    world.meanwhile(lambda: team.owner.put(f"{team.path}/rules/{rule['id']}", changed))
+    eve.post(f"{team.path}/members/{team.spots['Mia']}/claim", status=200)
+    (stored,) = team.owner.get(f"{team.path}/rules")["items"]
+    assert (stored["every"], stored["version"]) == ("week", 3)
+    assert stored["template"]["split"]["members"] == [team.spots["Ada"], team.spots["Mia"]]
+
+
+@pytest.mark.usefixtures("sign_in_deleted")
+@pytest.mark.parametrize("what", ["member", "group"])
+def test_adding_somebody_who_deletes_their_account(world, team, ben, what):
+    other = world.group(team.owner)
+    known = {"groupId": team.id, "memberId": team.spots["Ben"]}
+    member = {"id": world.id("MEMB"), "name": "Ben", "known": known}
+    group = {"id": world.id("GRQP"), "name": "Flat", "emoji": "🏠", "color": "sky", "currency": "EUR"}
+    group |= {"me": {"id": world.id("MEMB"), "name": "Ada"}, "members": [member]}
+    path, sent = {"member": (f"{other.path}/members", member), "group": ("/groups", group)}[what]
+    world.meanwhile(lambda: ben.delete("/me", 204))
+    answer = team.owner.call("POST", path, sent)
+    assert (answer.status, list(answer.fields.values())) == (422, ["known_person"])
+    assert world.items(f"USER#{ben.user}") == [f"USER#{ben.user} PROFILE"]
+
+
+def test_the_link_is_renewed_while_somebody_is_removed(world, team, ben):
+    """Ben resets nothing, but asks for the code at the very moment. The one he gets stops working as well."""
+    world.pass_days(31)
+    codes = []
+    world.meanwhile(lambda: codes.append(ben.post(f"{team.path}/invite", {"reset": False}, 200)["code"]))
+    team.owner.delete(f"{team.path}/members/{team.spots['Ben']}")
+    answer = ben.call("POST", f"/invites/{codes[0]}/join", {"claim": team.spots["Mia"]})
+    assert answer.code == "invite_invalid"
+    assert world.items("INVITE#") == []

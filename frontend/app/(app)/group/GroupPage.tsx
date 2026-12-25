@@ -6,7 +6,8 @@ import { browser } from "react-dom";
 
 import { useActions, useAppState } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
-import { useGroupUrl, useLayout, useTitle } from "../../hooks/screen";
+import { isTask, useGroupUrl, useLayout, useTitle } from "../../hooks/screen";
+import { common, kinds } from "../../lib/i18n/messages";
 import { getDesktop } from "../../lib/layouts";
 import { GroupScreen } from "../../mobile/group/GroupScreen";
 import { Column } from "../Column";
@@ -21,13 +22,35 @@ const BalancePanel = dynamic(
   { ssr: false },
 );
 
+/**
+ * What is on top comes first, so that tabs and steps in the history can be told apart. Only here: under an overlay
+ * the group and its views stay in the page.
+ */
+function useGroupTitle(): string {
+  const t = useT(messages);
+  const c = useT(common);
+  const kind = useT(kinds);
+  const url = useGroupUrl();
+  const group = useAppState((state) => (url ? state.groups[url.g] : undefined));
+  const entry = useAppState((state) =>
+    url?.e ? state.entries[url.g]?.[url.e] : undefined,
+  );
+  if (!url || !group) return t("home");
+  const { view } = url;
+  let top = view && view !== "expenses" ? t(view) : null;
+  if (entry) top = entry.title || kind(entry.kind);
+  if (entry && url.edit) top = `${c("edit")}: ${top}`;
+  if (url.settle) top = t("settle");
+  if (url.new) top = t("newExpense");
+  return top ? `${top} · ${group.name}` : group.name;
+}
+
 export function GroupPage() {
   use(browser());
-  const t = useT(messages);
   const layout = useLayout();
   const url = useGroupUrl();
   const group = useAppState((state) => (url ? state.groups[url.g] : undefined));
-  useTitle(group?.name ?? t("home"));
+  useTitle(useGroupTitle());
 
   const known = group?.id;
   const { writeLast } = useActions();
@@ -41,8 +64,7 @@ export function GroupPage() {
     return <GroupDesk />;
   }
 
-  const beside =
-    group && url && !url.view && !url.new && !url.edit && !url.settle;
+  const beside = group && !url?.view && !isTask(url);
   return (
     <div
       className={

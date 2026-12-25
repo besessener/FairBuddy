@@ -42,6 +42,10 @@ function codeOf(
       : (CODES[type] ?? "unknown");
   }
   if (type === "UserNotFoundException") return "credentials";
+  // The mails of the whole site are used up for today; the same type also means too many tries of one person.
+  if (type === "LimitExceededException" && /email limit/i.test(message)) {
+    return "mailFailed";
+  }
   if (type !== "NotAuthorizedException") return CODES[type] ?? "unknown";
   if (/attempts exceeded/i.test(message)) return "locked";
   return NOT_AUTHORIZED[operation] ?? "sessionEnded";

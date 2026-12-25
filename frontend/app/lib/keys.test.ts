@@ -51,10 +51,11 @@ it("knows whether somebody types", () => {
 });
 
 it.each([
-  ["MacIntel", "\u2318"],
-  ["iPhone", "\u2318"],
-  ["Win32", "Ctrl"],
-  ["Linux x86_64", "Ctrl"],
-])("names the command key on %s", (platform, name) => {
-  expect(modKey(platform)).toBe(name);
+  ["MacIntel", "de", "\u2318"],
+  ["iPhone", "en", "\u2318"],
+  ["Win32", "en", "Ctrl"],
+  ["Linux x86_64", "en", "Ctrl"],
+  ["Win32", "de", "Strg"],
+] as const)("names the command key on %s in %s", (platform, language, name) => {
+  expect(modKey(platform, language)).toBe(name);
 });

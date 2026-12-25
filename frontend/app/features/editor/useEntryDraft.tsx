@@ -7,12 +7,13 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { useActions, useAppState, useSync } from "../../hooks/data";
+import { useActions, useHeldGroup, useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Group, MemberId, SplitMode } from "../../lib/client";
 import {
   changesRule,
   type Draft,
+  hasReceipt,
   isChanged,
   percentText,
   type Problem,
@@ -23,7 +24,6 @@ import { clearHandover } from "../../lib/forms/handoff";
 import { markSaved } from "../../lib/forms/saved";
 import { haptic } from "../../lib/haptics";
 import { common } from "../../lib/i18n/messages";
-import { sortEntries } from "../../lib/ledger";
 import { rates } from "../../lib/rates";
 import { showToast } from "../../lib/toast";
 import {
@@ -49,6 +49,8 @@ export interface DraftApi {
   set(change: Partial<Draft>): void;
   setMode(mode: SplitMode): void;
   toggle(member: MemberId): void;
+  /** Marks what is wrong with a field before anything is saved, and moves the focus there. */
+  reject(field: Problem["field"]): void;
   /** Saves and returns true, or reports problems, moves focus and returns false. */
   save(options?: SaveOptions): Promise<boolean>;
   /** Forgets the draft. Leaving without it keeps the draft for the next time. */
@@ -76,14 +78,30 @@ function isStillOpen(): boolean {
 }
 
 /** The control of a field carries its `name` or `data-field`. One in an open dialog comes first. */
-export function focusField(field: Problem["field"]): void {
+export function focusField(
+  field: Problem["field"],
+  other: string = field,
+): void {
+  const before = document.activeElement;
   requestAnimationFrame(() => {
+    // Whoever is in another field by now would go on typing in this one.
+    const now = document.activeElement;
+    if (now !== before && now?.matches("input, select, textarea")) return;
     const place = document.querySelector("dialog[open]") ?? document;
     place
-      .querySelector<HTMLElement>(`[data-field="${field}"], [name="${field}"]`)
+      .querySelector<HTMLElement>(
+        `[data-field="${field}"], [name="${field}"], [name="${other}"]`,
+      )
       ?.focus();
   });
 }
+
+/** After the next frame. A page in the background has none, so there it does not wait for long. */
+const shown = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve));
+    setTimeout(resolve, 100);
+  });
 
 function useSaveToast(group: Group) {
   const t = useT(messages);
@@ -123,11 +141,11 @@ export function useEntryDraft(group: Group, source: DraftSource): DraftApi {
   const format = useFormat();
   const actions = useActions();
   const { online } = useSync();
-  const held = useAppState((state) => state.entries[group.id]);
   const toastSaved = useSaveToast(group);
 
-  const entries = sortEntries(Object.values(held ?? {}), "-date", group);
-  const world = { group, entries, isOnline: online };
+  const { entries } = useHeldGroup(group.id);
+  // After a request that got lost, only the next one can tell that the server is there again: saving tries it.
+  const world = { group, entries, isOnline: online || navigator.onLine };
   const [editor] = useState(
     () =>
       new Editor(
@@ -136,6 +154,7 @@ export function useEntryDraft(group: Group, source: DraftSource): DraftApi {
           rates,
           prepareImage: async (file) =>
             (await import("../../lib/image")).prepareImage(file, "receipt"),
+          shown,
           actions,
         },
         world,
@@ -181,9 +200,9 @@ export function useEntryDraft(group: Group, source: DraftSource): DraftApi {
         status: status.word === "fits" ? t("fits") : t(status.word, { amount }),
       });
     }
-    const isUnpriced =
-      draft.split.mode === "items" && problem.field === "split";
-    return t(isUnpriced && key === "partUnreadable" ? "itemUnpriced" : key);
+    if (key !== "partUnreadable" || problem.field !== "split") return t(key);
+    if (draft.split.mode !== "items") return t(key);
+    return t(hasReceipt(draft.split) ? "pasteOpen" : "itemUnpriced");
   };
 
   async function save(options?: SaveOptions): Promise<boolean> {
@@ -219,6 +238,11 @@ export function useEntryDraft(group: Group, source: DraftSource): DraftApi {
     set: editor.set,
     setMode: editor.setMode,
     toggle: editor.toggle,
+    reject: (field) => {
+      haptic("rejected");
+      editor.reject(field);
+      focusField(field);
+    },
     save,
     discard: editor.discard,
     waiting: state.waiting,

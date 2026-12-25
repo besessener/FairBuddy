@@ -202,7 +202,7 @@ class _Expressions:
             return f"attribute_not_exists({name})"
         if isinstance(seen, Below):
             return f"{name} < {self.value(seen.limit)}"
-        if seen == 0:
+        if seen == 0 and seen is not False:
             return f"(attribute_not_exists({name}) OR {name} = {self.value(0)})"
         return f"{name} = {self.value(seen)}"
 
@@ -267,13 +267,18 @@ def remove_item(key: Key, seen: Mapping[str, object] | None = None) -> Action:
     return Action("Delete", {**expressions.request(expressions.conditions(seen)), "Key": _key(key)})
 
 
-def delete_item(key: Key, version: int, changes: Item | None = None) -> Action:
+def delete_item(
+    key: Key,
+    version: int,
+    changes: Item | None = None,
+    seen: Mapping[str, object] | None = None,
+) -> Action:
     """Delete an item of this version. An entry is only marked, and can come back until the sweep purges it."""
     if not key.sk.startswith("EXP#"):
         return remove_item(key, {"version": version})
     group_id, entry_id = key.pk.removeprefix("GROUP#"), key.sk.removeprefix("EXP#")
     marks = {"deletedAt": clock.now(), **purge_after(KEEP_DAYS, f"EXP#{group_id}#{entry_id}")}
-    return update_item(key, {**marks, **(changes or {})}, version, seen={"deletedAt": None})
+    return update_item(key, {**marks, **(changes or {})}, version, seen={"deletedAt": None, **(seen or {})})
 
 
 def check_item(key: Key, seen: Mapping[str, object]) -> Action:
@@ -348,15 +353,25 @@ def batch_get(keys: Sequence[Key]) -> list[Item | None]:
     return [found.get(key) for key in keys]
 
 
-def query(
+class Part(NamedTuple):
+    """What one request returns: as many items as were asked for, but at most 1 MB of them."""
+
+    items: list[Item]
+    goes_on: bool
+
+
+def query_parts(
     pk: str,
     between: tuple[str, str] = (_FIRST, _LAST),
     *,
     index: bool = False,
     newest_first: bool = False,
     page: int | None = None,
-) -> Iterator[Item]:
-    """Read items by sort key, page after page as long as the caller takes more. The index may lag a moment."""
+) -> Iterator[Part]:
+    """Read items by sort key, one request after the other as long as the caller takes more.
+
+    The index may lag a moment.
+    """
     prefix = "gsi1" if index else ""
     request: dict[str, Any] = {
         "TableName": _TABLE,
@@ -368,10 +383,17 @@ def query(
     }
     while True:
         answer = client.query(**request)
-        yield from map(_decode, answer["Items"])
-        if "LastEvaluatedKey" not in answer:
+        last = answer.get("LastEvaluatedKey")
+        yield Part([_decode(attributes) for attributes in answer["Items"]], last is not None)
+        if last is None:
             return
-        request["ExclusiveStartKey"] = answer["LastEvaluatedKey"]
+        request["ExclusiveStartKey"] = last
+
+
+def query(pk: str, between: tuple[str, str] = (_FIRST, _LAST), **options: Any) -> Iterator[Item]:  # noqa: ANN401
+    """Read items by sort key, with the options of `query_parts` and only as far as the caller takes them."""
+    for part in query_parts(pk, between, **options):
+        yield from part.items
 
 
 def of_group(group_id: str, kind: str, **options: Any) -> Iterator[Item]:  # noqa: ANN401

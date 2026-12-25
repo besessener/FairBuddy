@@ -1,15 +1,17 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import type { RuleInput, RuleTemplate, Split } from "../client";
+import type { Rule, RuleInput, RuleTemplate, Split } from "../client";
 import { occurrence } from "../domain/schedule";
 import { ADA, BEN, FakeServer, MIA } from "./fixtures.mjs";
 import {
   dayAfter,
   entryOfTemplate,
   nextDue,
+  sameRule,
   templateFor,
   validateRule,
+  withoutGone,
 } from "./recurring";
 
 const template: RuleTemplate = {
@@ -190,4 +192,36 @@ describe("what is wrong with a rule", async () => {
     expect(errors.length).toBeGreaterThan(0);
     for (const { path } of errors) expect(path).toMatch(/^template\./);
   });
+});
+
+describe("people who are no longer in the group", () => {
+  it("are left out, and those who are only archived stay", () => {
+    expect(withoutGone(template, [ADA, BEN, MIA])).toBe(template);
+    expect(withoutGone(template, [ADA, BEN])).toEqual({
+      ...template,
+      split: { mode: "equal", members: [ADA, BEN] },
+    });
+  });
+
+  it("leave nothing when nobody pays or takes part", () => {
+    expect(withoutGone(template, [BEN, MIA])).toBeNull();
+    const split: Split = { mode: "exact", values: { [BEN]: 900 } };
+    expect(withoutGone({ ...template, split }, [ADA])).toBeNull();
+  });
+});
+
+it("tells whether two rules say the same, whatever they have created", () => {
+  const rule = {
+    ...{ id: "R", version: 1, every: "month", start: "2026-06-01", end: null },
+    ...{ status: "active", next: "2026-07-01", template },
+  } as Rule;
+  const same = (change: Partial<Rule>) =>
+    sameRule(rule, { ...rule, ...change });
+  const other = { version: 4, next: null, status: "ended" } as const;
+  expect(same({ ...other, template: { ...template } })).toBe(true);
+  expect(same({ status: "paused" })).toBe(false);
+  expect(same({ every: "week" })).toBe(false);
+  expect(same({ start: "2026-06-02" })).toBe(false);
+  expect(same({ end: "2027-06-01" })).toBe(false);
+  expect(same({ template: { ...template, amount: 901 } })).toBe(false);
 });

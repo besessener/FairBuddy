@@ -1,8 +1,10 @@
 """Making, changing, deleting and bringing back groups."""
 # ruff: noqa: PLR2004
 
+from itertools import batched
+
 import pytest
-from fairbuddy_api import ledger, members, store
+from fairbuddy_api import clock, ledger, members, store
 
 
 def new_group(world, **changes):
@@ -72,9 +74,19 @@ def test_at_most_fifty_people(world, ada):
     assert answer.body["error"]["fields"] == [{"path": "", "code": "members"}]
 
 
+def fill(world, person, count, **changes):
+    """Put somebody into many groups and return the links."""
+    links = [members.new_link(person.user, world.id("GRQP"), world.id("MEMB"), 1) for _ in range(count)]
+    for part in batched(links, 50, strict=False):
+        headers = [
+            store.new_item(store.header_key(store.id_of(link)), data={"members": {}}, **changes) for link in part
+        ]
+        store.transact([store.add_item(item) for item in (*part, *headers)])
+    return links
+
+
 def test_at_most_a_hundred_groups(world, ada):
-    links = [members.new_link(ada.user, world.id("GRQP"), world.id("MEMB"), 1) for _ in range(99)]
-    store.transact([store.add_item(link) for link in links])
+    links = fill(world, ada, 99)
     ada.post("/groups", new_group(world))
     answer = ada.call("POST", "/groups", new_group(world))
     assert (answer.status, answer.code) == (409, "limit_reached")
@@ -83,8 +95,47 @@ def test_at_most_a_hundred_groups(world, ada):
     code = team.owner.post(f"{team.path}/invite", {"reset": False}, 200)["code"]
     answer = ada.call("POST", f"/invites/{code}/join", {"claim": team.spots["Mia"]})
     assert answer.body["error"]["fields"] == [{"path": "", "code": "groups"}]
-    store.remove_all([store.key_of(links[0])])
+    store.transact([store.update_item(store.header_key(store.id_of(links[0])), {"deletedAt": clock.now()})])
     ada.post(f"/invites/{code}/join", {"claim": team.spots["Mia"]}, 200)
+
+
+def test_deleted_groups_leave_room_but_not_endlessly(world, team):
+    ben = team.join("Ben")
+    known = {"groupId": team.id, "memberId": team.spots["Ben"]}
+
+    def add_ben():
+        member = {"id": world.id("MEMB"), "name": "Ben", "known": known}
+        answer = team.owner.call("POST", "/groups", new_group(world, members=[member]))
+        return answer.body["error"]["fields"] if answer.status == 409 else answer.status
+
+    fill(world, ben, 98, deletedAt=clock.now())
+    assert add_ben() == 201
+    assert add_ben() == [{"path": "", "code": "groups"}]
+    fill(world, ben, 199, deletedAt=clock.now())
+    ben.post("/groups", new_group(world))
+    assert ben.call("POST", "/groups", new_group(world)).code == "limit_reached"
+
+
+def test_a_group_with_many_people_i_know(world, ada, monkeypatch):
+    """A transaction has at most 100 actions."""
+    crowd = [world.person(f"P{k}") for k in range(49)]
+    spots = {f"{person.user}": world.id("MEMB") for person in crowd}
+    big = world.group(ada)
+    settings = world.stored(store.header_key(big.id))["data"]
+    for user, spot in spots.items():
+        settings["members"][spot] = {**members.open_spot(spot, "X"), "user": user}
+    store.transact([store.update_item(store.header_key(big.id), {"data": settings})])
+    known = [
+        {"id": world.id("MEMB"), "name": "X", "known": {"groupId": big.id, "memberId": spot}} for spot in spots.values()
+    ]
+    write, sizes = store.transact, []
+    monkeypatch.setattr(store, "transact", lambda actions: sizes.append(len(actions)) or write(actions))
+    answer = ada.call("POST", "/groups", new_group(world, members=known))
+    assert (answer.status, answer.code) == (409, "limit_reached")
+    assert answer.body["error"]["fields"] == [{"path": "", "code": "members"}]
+    group = ada.post("/groups", new_group(world, members=known[:48]))
+    assert sum(member["account"] for member in group["members"]) == 49
+    assert sizes == [100]
 
 
 @pytest.mark.parametrize(

@@ -6,8 +6,8 @@ export const messages = defineMessages(
       one: "Move {count} group to your account?",
       other: "Move {count} groups to your account?",
     },
-    body: "You made them on this device before you had an account. Moved, you find them on all your devices and can invite friends.",
-    entries: "Everything in them comes along.",
+    body: "Made on this device before you had an account. In your account you find everything on all your devices and can invite friends.",
+    entries: "All entries come along.",
     move: "Move",
     later: "Not now",
     progress: "Moving",
@@ -18,15 +18,15 @@ export const messages = defineMessages(
       one: "{count} group is in your account now.",
       other: "{count} groups are in your account now.",
     },
-    laterDone: "You find them in the settings when you change your mind.",
+    laterDone: "If you change your mind: Settings, “Your data”.",
   },
   {
     title: {
       one: "{count} Gruppe in dein Konto übernehmen?",
       other: "{count} Gruppen in dein Konto übernehmen?",
     },
-    body: "Du hast sie auf diesem Gerät angelegt, bevor du ein Konto hattest. Im Konto findest du sie auf allen Geräten und kannst Freunde einladen.",
-    entries: "Alles darin kommt mit.",
+    body: "Auf diesem Gerät angelegt, bevor du ein Konto hattest. Im Konto findest du alles auf allen Geräten und kannst Freunde einladen.",
+    entries: "Alle Einträge kommen mit.",
     move: "Übernehmen",
     later: "Nicht jetzt",
     progress: "Wird übernommen",
@@ -38,6 +38,6 @@ export const messages = defineMessages(
       other: "{count} Gruppen sind jetzt in deinem Konto.",
     },
     laterDone:
-      "In den Einstellungen findest du sie, wenn du es dir anders überlegst.",
+      "Falls du es dir anders überlegst: Einstellungen, „Deine Daten“.",
   },
 );

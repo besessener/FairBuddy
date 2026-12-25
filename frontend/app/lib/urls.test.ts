@@ -7,6 +7,7 @@ import {
   groupsUrl,
   groupUrl,
   inviteUrl,
+  joinUrl,
   landingUrl,
   loginUrl,
   parseGroupUrl,
@@ -99,7 +100,8 @@ it("builds the other addresses", () => {
   expect(privacyUrl()).toBe("/FairBuddy/privacy/");
   expect(landingUrl()).toBe("/FairBuddy/");
   expect(loginUrl()).toBe("/FairBuddy/login/?mode=signin");
-  expect(loginUrl("signup", "/FairBuddy/join/")).toBe(
+  expect(joinUrl()).toBe("/FairBuddy/join/");
+  expect(loginUrl("signup", joinUrl())).toBe(
     "/FairBuddy/login/?mode=signup&next=%2FFairBuddy%2Fjoin%2F",
   );
 });

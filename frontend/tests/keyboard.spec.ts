@@ -92,6 +92,21 @@ test("the list: move, open, edit, close, delete", async ({ app, page }) => {
   await expect(app.message).toContainText("deleted");
 });
 
+test("the focus is on the entry again after its deletion is undone", async ({
+  app,
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await app.open(demo());
+  await app.entry("Souvenirs").getByRole("link").focus();
+  await page.keyboard.press("Enter");
+  await app.press("More options").press("Enter");
+  await page.getByRole("menuitem", { name: "Delete" }).press("Enter");
+  await expect(app.entry("Souvenirs")).toBeHidden();
+  await app.message.getByRole("button", { name: "Undo" }).press("Enter");
+  await expect(app.entry("Souvenirs").getByRole("link")).toBeFocused();
+});
+
 test("the palette adds an expense from one line", async ({ app, page }) => {
   await app.open(demo());
   await page.keyboard.press("Control+k");

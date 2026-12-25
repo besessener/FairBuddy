@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AppLink } from "../../components/AppLink";
 import { BalanceDisplay } from "../../components/BalanceDisplay";
@@ -20,14 +20,13 @@ import type { Group } from "../../lib/client";
 import { sortGroups } from "../../lib/groupList";
 import { common } from "../../lib/i18n/messages";
 import { closeOverlay } from "../../lib/navigate";
+import { preloadLater } from "../../lib/preload";
 import { groupsUrl, groupUrl } from "../../lib/urls";
 import { messages } from "./messages";
 
+const loadNewGroup = () => import("../../features/newGroup/NewGroupDialog");
 const NewGroupDialog = dynamic(
-  () =>
-    import("../../features/newGroup/NewGroupDialog").then(
-      (module) => module.NewGroupDialog,
-    ),
+  () => loadNewGroup().then((module) => module.NewGroupDialog),
   { ssr: false },
 );
 
@@ -45,10 +44,10 @@ function GroupRow({ group }: { group: Group }) {
     <li>
       <AppLink
         href={groupUrl({ g: group.id })}
-        className="flex min-h-18 items-center gap-3 px-4 py-3 focus-visible:-outline-offset-2 active:bg-muted"
+        className="flex min-h-18 flex-wrap items-center gap-3 px-4 py-3 focus-visible:-outline-offset-2 active:bg-muted"
       >
         <GroupMark group={group} />
-        <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+        <span className="flex min-w-0 flex-[1_1_8rem] flex-wrap items-center justify-between gap-x-3">
           <span className="min-w-0 flex-[1_1_8rem]">
             <span className="block text-body font-semibold wrap-anywhere">
               {group.name}
@@ -66,6 +65,12 @@ function GroupRow({ group }: { group: Group }) {
               {t("people", { count })}
               {group.pinned && <Icon name="pin" size={16} />}
             </span>
+            {group.toConfirm > 0 && (
+              <span className="flex items-center gap-1 text-small font-medium">
+                <Icon name="clock" size={16} />
+                {t("toConfirm", { count: group.toConfirm })}
+              </span>
+            )}
           </span>
           <span className="ml-auto text-right *:flex *:flex-col *:items-end">
             <BalanceText
@@ -127,6 +132,7 @@ export function HomeScreen() {
   /** Undefined: the dialog is closed. */
   const [preset, setPreset] = useState<Preset | null | undefined>();
   const { active, archived } = sortGroups(groups);
+  useEffect(() => preloadLater([loadNewGroup], [], 1000), []);
 
   const close = () => {
     setPreset(undefined);
@@ -144,13 +150,13 @@ export function HomeScreen() {
     return (
       <>
         <BalanceDisplay totals={sumTotals(groups)} />
-        <div className="mt-6 mb-1 flex min-h-11 items-center justify-between">
+        <div className="mt-6 mb-1 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
           <h2 className="text-label text-muted-foreground">{t("groups")}</h2>
           <Button
             variant="quiet"
             icon="plus"
             onClick={() => setPreset(null)}
-            className="-mr-3"
+            className="-mr-3 ml-auto"
           >
             {t("newGroup")}
           </Button>

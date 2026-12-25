@@ -65,6 +65,7 @@ beforeEach(async () => {
       path === kept && "ignoreSearch" in options ? {} : undefined,
   });
   vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
+  vi.stubGlobal("removeEventListener", page.removeEventListener.bind(page));
   update = await import("./update");
   ready = vi.fn<() => void>();
   update.subscribeUpdate(ready);
@@ -347,6 +348,22 @@ describe("after a deploy", () => {
     expect(update.reloadOnce()).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
+});
+
+it("gets what was missing offline once the connection is back", () => {
+  let isTyping = false;
+  vi.stubGlobal("document", { activeElement: { matches: () => isTyping } });
+  const stop = update.reloadWhenOnline();
+  expect(reload).not.toHaveBeenCalled();
+  isTyping = true;
+  fire(page, "online");
+  expect(reload).not.toHaveBeenCalled();
+  isTyping = false;
+  fire(page, "online");
+  expect(reload).toHaveBeenCalledOnce();
+  stop();
+  fire(page, "online");
+  expect(reload).toHaveBeenCalledOnce();
 });
 
 it("describes a crash without private data", () => {

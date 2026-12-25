@@ -67,6 +67,11 @@ class Group(NamedTuple):
         """Return how many entries name somebody, deleted ones included until they are purged."""
         return self.header.get(f"use#{member_id}", 0)
 
+    @property
+    def to_confirm(self) -> int:
+        """How many payments to me wait for my confirmation. Those from before this was counted can make it negative."""
+        return max(0, self.header.get(f"wait#{self.me}", 0))
+
     def is_balanced(self) -> bool:
         """Tell whether all balances add up to 0. If not, a counter is wrong: see docs/runbook.md."""
         return not sum(value for name, value in self.header.items() if name.startswith("bal#"))
@@ -109,6 +114,7 @@ class Group(NamedTuple):
             "lastActivityAt": header["lastActAt"],
             "lastActivityId": header["lastAct"],
             "unread": max(0, header["acts"] - link["seen"]),
+            "toConfirm": self.to_confirm,
             "pinned": link["pinned"],
             "archived": link["archived"],
             "createdAt": settings["createdAt"],

@@ -81,6 +81,15 @@ describe("removeMember", () => {
     expect(after.defaultSplit).toEqual({ mode: "equal" });
   });
 
+  test("a spot that only a recurring expense names is archived", () => {
+    const before = group([account("A"), spot("B")], shares({ A: 1, B: 1 }));
+    const after = removeMember(before, "B", true);
+    expect(find(after, "B")).toEqual(spot("B", { archived: true }));
+    expect(after.defaultSplit).toEqual(shares({ A: 1 }));
+    expect(removeMember(after, "B", true)).toBe(after);
+    expect(find(removeMember(after, "B"), "B")).toBeUndefined();
+  });
+
   test("an open balance keeps the spot open", () => {
     const split: DefaultSplit = {
       mode: "percent",

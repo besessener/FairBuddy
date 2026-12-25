@@ -24,17 +24,19 @@ export function DraftOffer({ group, api }: { group: Group; api: DraftApi }) {
     <div
       role="group"
       aria-label={t("draftLabel")}
-      className="flex min-h-11 items-center rounded-control bg-muted pr-1 pl-3"
+      className="flex min-h-11 flex-wrap items-center rounded-control bg-muted pr-1 pl-3"
     >
-      <p className="min-w-0 flex-1 truncate text-small font-medium">
+      <p className="mr-auto min-w-0 pt-1 pr-2 pb-1 text-small font-medium wrap-anywhere">
         {waiting.stored ? t("draftChanges") : t("draft", { amount: what })}
       </p>
-      <button type="button" onClick={api.resume} className={ACTION}>
-        {t("continue")}
-      </button>
-      <button type="button" onClick={api.startNew} className={ACTION}>
-        {t("startNew")}
-      </button>
+      <span className="ml-auto flex flex-wrap justify-end">
+        <button type="button" onClick={api.resume} className={ACTION}>
+          {t("continue")}
+        </button>
+        <button type="button" onClick={api.startNew} className={ACTION}>
+          {t(waiting.stored ? "discardChanges" : "startNew")}
+        </button>
+      </span>
     </div>
   );
 }

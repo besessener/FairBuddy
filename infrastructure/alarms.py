@@ -2,11 +2,14 @@
 
 import pulumi_aws as aws
 from api import api
+from dynamodb import WRITE_UNITS, table
 from function import function, log_group
 from settings import config, prefix
 
 FIVE_MINUTES = 300
 DRIFT_METRIC = "BalanceDrift"
+# A fifth of what the table takes. At the limit itself the API answers with 503, and the alarm "5xx" sees that.
+MANY_WRITES = WRITE_UNITS * FIVE_MINUTES // 5
 
 email = config.get_secret("alertEmail")
 budget_usd = config.get_int("monthlyBudgetUsd") or 10
@@ -31,6 +34,14 @@ if email:
         ("throttles", "AWS/Lambda", "Throttles", {"FunctionName": function.name}, 1, "Lambda ran out of concurrency."),
         ("5xx", "AWS/ApiGateway", "5xx", {"ApiId": api.id}, 5, "The API answers with server errors."),
         ("4xx", "AWS/ApiGateway", "4xx", {"ApiId": api.id}, 500, "Many refused requests: an attack or a broken build."),
+        (
+            "writes",
+            "AWS/DynamoDB",
+            "ConsumedWriteCapacityUnits",
+            {"TableName": table.name},
+            MANY_WRITES,
+            "Somebody writes a lot, which costs money.",
+        ),
         ("balance-drift", prefix, DRIFT_METRIC, None, 1, "The balances of a group do not add up to 0."),
     ):
         aws.cloudwatch.MetricAlarm(

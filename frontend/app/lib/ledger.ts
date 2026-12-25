@@ -7,7 +7,7 @@ import type {
   MemberId,
   Minor,
 } from "./client";
-import { membersOf } from "./domain/entry";
+import { byNewest, membersOf } from "./domain/entry";
 import { byAscii } from "./domain/ids";
 
 export interface Filters {
@@ -41,7 +41,10 @@ function namesOf(group: Group): Map<MemberId, string> {
   return new Map(group.members.map(({ id, name }) => [id, name]));
 }
 
-/** Every word of the search must appear in the title, note, category, items or names of the people involved. */
+/**
+ * Every word of the search must appear in the title, note, category, items or in the name of who paid. The others are
+ * left out: in a group that splits equally, any name would find everything. A payment has two sides, and both count.
+ */
 export function filterEntries(
   entries: Entry[],
   filters: Filters,
@@ -60,7 +63,10 @@ export function filterEntries(
         ...(entry.split.mode === "items"
           ? entry.split.items.map((item) => item.name)
           : []),
-        ...membersOf(entry).map((id) => names.get(id) ?? ""),
+        ...(entry.kind === "payment"
+          ? membersOf(entry)
+          : Object.keys(entry.payers)
+        ).map((id) => names.get(id) ?? ""),
       ].join("\n"),
     );
   return entries.filter((entry) => {
@@ -88,7 +94,7 @@ export function spending(entry: Pick<Entry, "kind">): 1 | 0 | -1 {
   return entry.kind === "refund" ? -1 : 1;
 }
 
-/** Equal rows stay in the order of the list: newest date first, then newest id. */
+/** Equal rows stay in the order of the list, the newest first. */
 export function sortEntries(
   entries: Entry[],
   sort: Sort,
@@ -102,17 +108,15 @@ export function sortEntries(
       .join(", ");
   const text = (a: string, b: string) =>
     a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
-  const newest = (a: Entry, b: Entry) =>
-    byAscii(b.date, a.date) || byAscii(b.id, a.id);
   const orders: Record<string, (a: Entry, b: Entry) => number> = {
-    date: (a, b) => -newest(a, b),
+    date: (a, b) => -byNewest(a, b),
     amount: (a, b) => a.baseAmount - b.baseAmount,
     title: (a, b) => text(a.title, b.title),
     payer: (a, b) => text(payer(a), payer(b)),
   };
-  const order = orders[sort.replace("-", "")] ?? newest;
+  const order = orders[sort.replace("-", "")] ?? byNewest;
   const sign = sort.startsWith("-") ? -1 : 1;
-  return [...entries].sort((a, b) => sign * order(a, b) || newest(a, b));
+  return [...entries].sort((a, b) => sign * order(a, b) || byNewest(a, b));
 }
 
 /** Entries by `YYYY-MM` in the order they come, each month with what was spent in it. */

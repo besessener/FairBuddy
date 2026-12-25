@@ -1,13 +1,22 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  memo,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useFormat, useT } from "../hooks/i18n";
 import type { Entry, EntryId, Group } from "../lib/client";
-import { type Section, sectionsOf, type Sort } from "../lib/ledger";
+import { byMonth, type Section, sectionsOf, type Sort } from "../lib/ledger";
+import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { LedgerRow, type RowActions } from "./LedgerRow";
 import { EFFECT, PAYER, SPLIT } from "./looks";
 import { messages } from "./messages";
+import { moneyRoom } from "./room";
 import { type Column, directionOf, nextSort } from "./view";
 
 const FIRST = 60;
@@ -133,20 +142,28 @@ function More({ onMore }: { onMore: () => void }) {
   );
 }
 
-export function Ledger({
+/** All that the rows show of a group. New balances alone leave it as it was, and so all rows but the saved one. */
+function useShown(group: Group): Group {
+  const [shown, setShown] = useState(group);
+  const isSame = (["id", "me", "members", "currency"] as const).every(
+    (key) => shown[key] === group[key],
+  );
+  if (!isSame) setShown(group);
+  return isSame ? shown : group;
+}
+
+/** Many rows: it renders only when something about them changes, whatever else happens on the page. */
+export const Ledger = memo(function Ledger({
   group,
   entries,
   sort,
   onSort,
   view,
-  openId,
+  url,
   freshId,
   waiting,
   picked,
   onPickAll,
-  top,
-  pinned,
-  hrefOf,
   overlay,
   ...actions
 }: {
@@ -156,18 +173,13 @@ export function Ledger({
   onSort: (sort: Sort) => void;
   /** Changes with filter and order: then the list starts from the top. */
   view: string;
-  openId: EntryId | undefined;
+  url: GroupUrl;
   /** The row that has just been saved. */
   freshId: EntryId | null;
   /** Not sent yet. */
   waiting: ReadonlySet<EntryId>;
   picked: readonly EntryId[];
   onPickAll: () => void;
-  /** A row above all others, for the draft. */
-  pinned?: ReactNode;
-  /** Above the head. */
-  top?: ReactNode;
-  hrefOf: (id: EntryId, action?: "edit" | "copy") => string;
   overlay: "push" | "replace";
 } & RowActions) {
   "use memo";
@@ -176,6 +188,12 @@ export function Ledger({
   const limit = shown.view === view ? shown.limit : FIRST;
   const table = useRef<HTMLTableElement>(null);
   const picks = new Set(picked);
+  const base = withoutOverlay(url);
+  const ofRows = useShown(group);
+  const format = useFormat();
+  const sections = sectionsOf(entries, sort, limit);
+  const totals = byMonth(entries).map(({ total }) => total);
+  const room = moneyRoom(entries, totals, group, format.money);
 
   // The title is the real link; the rest of its row only makes the target larger.
   useEffect(() => {
@@ -192,104 +210,106 @@ export function Ledger({
   }, []);
 
   return (
+    // Longer amounts make their columns wider. The list then counts as narrower by just that, and so has fewer columns.
     <div
       data-ledger
-      className="@container/ledger rounded-card bg-card card-lift"
+      style={{ "--room": `${room}rem` } as CSSProperties}
+      className="@container/ledger pr-[calc(var(--room)*2)]"
     >
-      {top}
-      <table
-        ref={table}
-        data-testid="ledger-root"
-        className="w-full table-fixed border-separate [border-spacing:0]"
-      >
-        <caption className="sr-only">
-          {t("ledger", { group: group.name })}
-        </caption>
-        <thead className="@min-[32rem]/ledger:sticky top-(--ledger-top) z-10 text-label text-muted-foreground">
-          <tr className="[&>th]:h-10 [&>th]:border-b [&>th]:bg-card [&>th]:font-medium">
-            <th scope="col" className="w-11">
-              <AllBox
-                picked={picked.length}
-                count={entries.length}
-                onToggle={onPickAll}
-              />
-            </th>
-            <SortHead
-              column="date"
-              sort={sort}
-              onSort={onSort}
-              className="w-22 text-left"
-            >
-              {t("date")}
-            </SortHead>
-            <SortHead
-              column="title"
-              sort={sort}
-              onSort={onSort}
-              className="text-left"
-            >
-              {t("colTitle")}
-            </SortHead>
-            <SortHead
-              column="payer"
-              sort={sort}
-              onSort={onSort}
-              className={`${PAYER} w-32 text-left`}
-            >
-              {t("payer")}
-            </SortHead>
-            <th scope="col" className={`${SPLIT} w-24 px-2 text-left`}>
-              {t("colSplit")}
-            </th>
-            <SortHead
-              column="amount"
-              sort={sort}
-              onSort={onSort}
-              className="w-28 text-right"
-            >
-              {t("colAmount")}
-            </SortHead>
-            <th
-              scope="col"
-              className={`${EFFECT} w-28 px-2 text-right whitespace-nowrap`}
-            >
-              {t("colEffect")}
-            </th>
-            <th scope="col" className="w-12">
-              <span className="sr-only">{t("colActions")}</span>
-            </th>
-          </tr>
-        </thead>
-        {pinned && <tbody>{pinned}</tbody>}
-        {sectionsOf(entries, sort, limit).map((block) => (
-          <tbody key={block.month ?? "all"}>
-            {block.month && <MonthHead group={group} block={block} />}
-            {block.entries.map((entry) => (
-              <LedgerRow
-                key={entry.id}
-                group={group}
-                entry={entry}
-                inMonth={block.month !== null}
-                isOpen={entry.id === openId}
-                isFresh={entry.id === freshId}
-                isPicked={picks.has(entry.id)}
-                isWaiting={waiting.has(entry.id)}
-                href={hrefOf(entry.id)}
-                editHref={hrefOf(entry.id, "edit")}
-                copyHref={hrefOf(entry.id, "copy")}
-                overlay={overlay}
-                {...actions}
-              />
-            ))}
-          </tbody>
-        ))}
-      </table>
-      {entries.length > limit && (
-        <More
-          key={limit}
-          onMore={() => setShown({ view, limit: limit + STEP })}
-        />
-      )}
+      <div className="-mr-[calc(var(--room)*2)]">
+        <table
+          ref={table}
+          data-testid="ledger-root"
+          className="w-full table-fixed border-separate [border-spacing:0]"
+        >
+          <caption className="sr-only">
+            {t("ledger", { group: group.name })}
+          </caption>
+          <thead className="@min-[32rem]/ledger:sticky top-(--ledger-top) z-10 text-label text-muted-foreground">
+            <tr className="[&>th]:h-10 [&>th]:border-b [&>th]:bg-card [&>th]:font-medium">
+              <th scope="col" className="w-11">
+                <AllBox
+                  picked={picked.length}
+                  count={entries.length}
+                  onToggle={onPickAll}
+                />
+              </th>
+              <SortHead
+                column="date"
+                sort={sort}
+                onSort={onSort}
+                className="w-22 text-left"
+              >
+                {t("date")}
+              </SortHead>
+              <SortHead
+                column="title"
+                sort={sort}
+                onSort={onSort}
+                className="text-left"
+              >
+                {t("colTitle")}
+              </SortHead>
+              <SortHead
+                column="payer"
+                sort={sort}
+                onSort={onSort}
+                className={`${PAYER} w-32 text-left`}
+              >
+                {t("payer")}
+              </SortHead>
+              <th scope="col" className={`${SPLIT} w-24 px-2 text-left`}>
+                {t("colSplit")}
+              </th>
+              <SortHead
+                column="amount"
+                sort={sort}
+                onSort={onSort}
+                className="w-[calc(7rem+var(--room))] text-right"
+              >
+                {t("colAmount")}
+              </SortHead>
+              <th
+                scope="col"
+                className={`${EFFECT} w-[calc(7rem+var(--room))] px-2 text-right whitespace-nowrap`}
+              >
+                {t("colEffect")}
+              </th>
+              <th scope="col" className="w-12">
+                <span className="sr-only">{t("colActions")}</span>
+              </th>
+            </tr>
+          </thead>
+          {sections.map((block) => (
+            <tbody key={block.month ?? "all"}>
+              {block.month && <MonthHead group={group} block={block} />}
+              {block.entries.map((entry) => (
+                <LedgerRow
+                  key={entry.id}
+                  group={ofRows}
+                  entry={entry}
+                  inMonth={block.month !== null}
+                  isOpen={entry.id === url.e}
+                  isFresh={entry.id === freshId}
+                  isPicked={picks.has(entry.id)}
+                  isWaiting={waiting.has(entry.id)}
+                  href={groupUrl({ ...base, e: entry.id })}
+                  editHref={groupUrl({ ...base, e: entry.id, edit: true })}
+                  copyHref={groupUrl({ ...base, new: true, copy: entry.id })}
+                  overlay={overlay}
+                  {...actions}
+                />
+              ))}
+            </tbody>
+          ))}
+        </table>
+        {entries.length > limit && (
+          <More
+            key={limit}
+            onMore={() => setShown({ view, limit: limit + STEP })}
+          />
+        )}
+      </div>
     </div>
   );
-}
+});

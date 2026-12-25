@@ -1,11 +1,16 @@
 """Limits and value rules that the vectors do not reach."""
 
+import contextlib
+import time
+from functools import partial
+
 import pytest
 from fairbuddy_api.domain import limits
 from fairbuddy_api.domain.payment_details import check_detail, needs_bic
 from fairbuddy_api.domain.problems import InvalidValueError
-from fairbuddy_api.domain.text import check_text
+from fairbuddy_api.domain.text import WHITE_SPACE, check_text
 
+SECONDS = 2
 IBAN_LENGTHS = {
     "AD": 24,
     "AL": 28,
@@ -107,3 +112,19 @@ def test_limits_are_those_of_the_contract():
         "food groceries transport lodging activities shopping home health gifts other"
     )
     assert " ".join(limits.COLORS) == "marigold coral rose lilac sky mint lime sand"
+
+
+@pytest.mark.parametrize("text", ["a" + " " * 200_000 + "b", " " * 200_000 + "a\n", "\u200b" * 200_000])
+def test_long_texts_are_refused_at_once(text):
+    """The time for this must not grow with the square of the length: this one would take minutes."""
+    end = time.perf_counter() + SECONDS
+    for check in (partial(check_text, "name"), partial(check_detail, "other"), partial(check_detail, "accountName")):
+        with contextlib.suppress(InvalidValueError):
+            check(text)
+    assert time.perf_counter() < end
+
+
+def test_white_space_is_what_it_is_in_javascript():
+    names = [f"{code:04x}" for code in range(0x10000) if chr(code) in WHITE_SPACE]
+    expected = "0009 000a 000b 000c 000d 0020 00a0 1680 2028 2029 202f 205f 3000 feff"
+    assert names == sorted([*expected.split(), *(f"20{k:02x}" for k in range(11))])

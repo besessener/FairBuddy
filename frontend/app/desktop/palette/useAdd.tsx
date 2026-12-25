@@ -33,10 +33,10 @@ export interface Item {
   mark: ReactNode;
   /** The shortcut that does the same. */
   keys?: string | undefined;
-  /** Chosen: this text goes into the field, and the palette stays. */
+  /** Without `line` and `run` it only says something. */
   line?: string;
   run?: () => void;
-  /** With Shift. */
+  /** With Shift. An expense without this opens in the editor in any case. */
   edit?: () => void;
 }
 export interface Section {
@@ -67,8 +67,14 @@ function useTarget(): { group: Group | null; isOpen: boolean } {
   };
 }
 
-/** The expense a line stands for, or what its last word can become. */
-export function useAdd(text: string): Section[] {
+/**
+ * The expense a line stands for, or what its last word can become. `completion`: the line with that word finished,
+ * also when it is understood already.
+ */
+export function useAdd(text: string): {
+  sections: Section[];
+  completion?: string | undefined;
+} {
   const t = useT(messages);
   const c = useT(common);
   const category = useT(categories);
@@ -80,7 +86,7 @@ export function useAdd(text: string): Section[] {
   const byId = useAppState(
     (state) => state.entries[group?.id ?? ""] ?? NO_ENTRIES,
   );
-  if (!group || !text) return [];
+  if (!group || !text) return { sections: [] };
   const entries = Object.values(byId);
   const active = group.members.filter(({ archived }) => !archived);
   const nameOf = (id: string) =>
@@ -113,11 +119,16 @@ export function useAdd(text: string): Section[] {
       return <Avatar name={name} emoji={emoji} color={color} size={28} />;
     },
   );
-  const quick = parseQuickAdd(text, { group, self: SELF, categoryNames });
+  const today = todayLocal();
+  const quick = parseQuickAdd(text, {
+    group,
+    today,
+    self: SELF,
+    categoryNames,
+  });
   /** A finished line with only one meaning can be saved as it is. */
   const isOpenWord = (options: Item[]) =>
     options.length > 1 || (options.length === 1 && !quick?.clear);
-  if (isOpenWord(payers)) return [{ title: t("payer"), items: payers }];
   const tags = asItems(
     completions(
       text,
@@ -130,10 +141,15 @@ export function useAdd(text: string): Section[] {
     ),
     (id) => CATEGORY_EMOJI[id],
   );
-  if (isOpenWord(tags)) return [{ title: t("category"), items: tags }];
+  const line = [...payers, ...tags][0]?.line;
+  const isFinished = line?.trim().toLowerCase() === text.toLowerCase();
+  const completion = isFinished ? undefined : line;
+  if (isOpenWord(payers))
+    return { sections: [{ title: t("payer"), items: payers }], completion };
+  if (isOpenWord(tags))
+    return { sections: [{ title: t("category"), items: tags }], completion };
 
-  if (!quick) return [];
-  const today = todayLocal();
+  if (!quick) return { sections: [], completion };
   const { separator } = format;
   const made = entryOf(quick, group, entries, { today, separator });
   const preset = presetOf(quick, entries);
@@ -178,30 +194,25 @@ export function useAdd(text: string): Section[] {
       : t("usual"),
     !isOpen && t("inGroup", { group: group.name }),
   ].filter(Boolean);
-  return [
-    {
-      title: t("add"),
-      items: [
-        {
-          key: "add",
-          label: made
-            ? t("addThis", {
-                title: name,
-                amount: amountText(quick, format.money),
-              })
-            : t("check", { title: name }),
-          detail: made
-            ? `${parts.join(", ")}.`
-            : [amountText(quick, format.money), t("inEditor")]
-                .filter(Boolean)
-                .join(" · "),
-          mark: CATEGORY_EMOJI[preset.category ?? "other"],
-          run: save,
-          edit,
-        },
-      ],
-    },
-  ];
+  const day = quick.date && quick.date !== today && format.date(quick.date);
+  const item: Item = {
+    key: "add",
+    label: made
+      ? t("addThis", { title: name, amount: amountText(quick, format.money) })
+      : t("check", { title: name }),
+    detail: [
+      day,
+      ...(made
+        ? [`${parts.join(", ")}.`]
+        : [amountText(quick, format.money), t("inEditor")]),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    mark: CATEGORY_EMOJI[preset.category ?? "other"],
+    run: save,
+    ...(made && { edit }),
+  };
+  return { sections: [{ title: t("add"), items: [item] }], completion };
 }
 
 function amountText(

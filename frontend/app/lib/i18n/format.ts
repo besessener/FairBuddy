@@ -28,6 +28,13 @@ const DATE_STYLES = {
   month: { month: "long", year: "numeric" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
+/** Those that browsers do not know yet; they give the code back. */
+const NEW_CURRENCIES: Record<CurrencyCode, Record<"en" | "de", string>> = {
+  SLE: { en: "Sierra Leonean Leone", de: "Sierra-leonischer Leone" },
+  XCG: { en: "Caribbean Guilder", de: "Karibischer Gulden" },
+  ZWG: { en: "Zimbabwe Gold", de: "Simbabwe-Gold" },
+};
+
 const DAY = 86_400_000;
 
 function cached<V>(make: (key: string) => V): (key: string) => V {
@@ -106,7 +113,14 @@ export function createFormat(locale: string): Format {
     },
     time: (at) => times.format(new Date(at)),
     list: (items) => lists.format(items),
-    currencyName: (currency) => currencies.of(currency)!,
+    currencyName: (currency) => {
+      const name = currencies.of(currency)!;
+      if (name !== currency) return name;
+      return (
+        NEW_CURRENCIES[currency]?.[locale.startsWith("de") ? "de" : "en"] ??
+        name
+      );
+    },
     separator,
   };
 }

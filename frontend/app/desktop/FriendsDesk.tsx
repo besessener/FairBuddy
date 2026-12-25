@@ -55,7 +55,7 @@ export function FriendsDesk() {
         )
       }
     >
-      <div className="mx-auto max-w-176">
+      <div className="max-w-176">
         <PageBar title={t("friends")} />
         <FriendList selected={key ?? undefined} />
       </div>

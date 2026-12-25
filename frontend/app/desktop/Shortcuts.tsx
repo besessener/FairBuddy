@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "../components/Dialog";
-import { useT } from "../hooks/i18n";
+import { useLanguage, useT } from "../hooks/i18n";
 import { usePrefs } from "../hooks/prefs";
 import { defineMessages } from "../lib/i18n/core";
 import { modKey } from "../lib/keys";
@@ -65,7 +65,7 @@ const messages = defineMessages(
     duplicate: "Duplizieren",
     delete: "Löschen, mit Rückgängig",
     home: "Gruppen",
-    activity: "Aktivität",
+    activity: "Aktivitäten",
     friends: "Freunde",
     group: "Gruppe 1 bis 9 der Seitenleiste",
     save: "Speichern",
@@ -123,7 +123,7 @@ const LIST: { title: Key; rows: [keys: string, what: Key][] }[] = [
 
 function Keys({ keys }: { keys: string }) {
   const t = useT(messages);
-  const mod = modKey(navigator.platform);
+  const mod = modKey(navigator.platform, useLanguage());
   return (
     <span className="flex flex-none items-center gap-1 text-small text-muted-foreground">
       {keys.split(" ").map((part, index) =>

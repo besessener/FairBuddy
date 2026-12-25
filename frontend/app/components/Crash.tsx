@@ -8,6 +8,7 @@ import {
   crashDetails,
   isChunkError,
   reloadOnce,
+  reloadWhenOnline,
 } from "../lib/update";
 
 /** Own words and plain elements: every page loads this, and it has to work when much else does not. */
@@ -44,6 +45,7 @@ export function Crash({ error, page }: { error: unknown; page?: boolean }) {
   useEffect(() => {
     if (isReloading) reloadOnce();
   }, [isReloading]);
+  useEffect(() => (isMissing ? reloadWhenOnline() : undefined), [isMissing]);
 
   const copy = () =>
     navigator.clipboard.writeText(crashDetails(error)).then(

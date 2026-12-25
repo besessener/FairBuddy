@@ -40,9 +40,8 @@ export function ClaimDialog({
       showToast({ text: t("claimed", { name: member.name }) });
       onClose();
     } catch (reason) {
-      setError(
-        e(errorKey(reason instanceof ApiError ? reason.code : "internal")),
-      );
+      const code = reason instanceof ApiError ? reason.code : "internal";
+      setError(code === "spot_in_use" ? t("claimUsed") : e(errorKey(code)));
       setBusy(false);
     }
   };

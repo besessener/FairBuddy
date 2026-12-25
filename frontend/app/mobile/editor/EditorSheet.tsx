@@ -7,14 +7,14 @@ import { Dialog } from "../../components/Dialog";
 import { CategoryRows } from "../../features/editor/CategoryRows";
 import { CurrencyRows, RateFields } from "../../features/editor/CurrencyRows";
 import { messages } from "../../features/editor/messages";
+import { useReceipt } from "../../features/editor/PasteReceipt";
 import { PayerRows } from "../../features/editor/PayerRows";
 import { SplitRows } from "../../features/editor/SplitRows";
-import { SplitStatus } from "../../features/editor/SplitStatus";
+import { SplitStatus, useStatus } from "../../features/editor/SplitStatus";
 import { type DraftApi, focusField } from "../../features/editor/useEntryDraft";
 import { useFormat, useT } from "../../hooks/i18n";
+import { announce } from "../../lib/announce";
 import type { Group } from "../../lib/client";
-import { participants } from "../../lib/forms/draft";
-import { haptic } from "../../lib/haptics";
 import { common } from "../../lib/i18n/messages";
 
 export type Sheet =
@@ -31,11 +31,13 @@ function SplitSheet({ group, api, onClose }: Props) {
   const c = useT(common);
   const format = useFormat();
   const { draft, resolved } = api;
+  const status = useStatus(group, api, "split");
+  const receipt = useReceipt(api);
   const done = () => {
-    const isEmpty = participants(draft, group).length === 0;
-    if (resolved.left === 0 && !isEmpty) return onClose();
-    haptic("rejected");
-    focusField("split");
+    if (receipt.isOpen) return void receipt.add();
+    if (!status.isOpen) return onClose();
+    announce(status.text, true);
+    api.reject("split");
   };
   return (
     <Dialog
@@ -47,11 +49,13 @@ function SplitSheet({ group, api, onClose }: Props) {
             })
       }
       onClose={onClose}
+      onBack={receipt.isOpen ? () => receipt.set(undefined) : undefined}
       footer={
         <>
-          <SplitStatus group={group} api={api} />
+          {!receipt.isOpen && <SplitStatus group={group} api={api} />}
+          {/* One button for both, so that the focus stays on it. */}
           <Button full onClick={done}>
-            {c("done")}
+            {receipt.isOpen ? t("pasteAdd") : c("done")}
           </Button>
         </>
       }
@@ -65,10 +69,11 @@ function PayerSheet({ group, api, onClose }: Props) {
   const t = useT(messages);
   const c = useT(common);
   const isMany = api.draft.payers.by === "many";
+  const { text, isOpen } = useStatus(group, api, "payers");
   const done = () => {
-    if (api.resolved.payersLeft === 0) return onClose();
-    haptic("rejected");
-    focusField("payers");
+    if (!isOpen) return onClose();
+    announce(text, true);
+    api.reject("payers");
   };
   return (
     <Dialog

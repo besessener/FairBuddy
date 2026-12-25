@@ -1,4 +1,7 @@
 import type { IsoDate, RuleInterval } from "../../lib/client";
+import { nextDue } from "../../lib/data/recurring";
+import { addDays } from "../../lib/domain/schedule";
+import type { Draft } from "../../lib/forms/draft";
 import type { Language } from "../../lib/i18n/core";
 
 type Key = "everyWeek" | "everyMonth" | "everyMonthLast" | "everyYear";
@@ -34,4 +37,15 @@ export function rhythm(
     key: Number(start.slice(8)) > 28 ? "everyMonthLast" : "everyMonth",
     values: { day: dayNumber(start, language), date },
   };
+}
+
+/** When the next one comes. For an expense that is there already, the past is not filled in. Null: never again. */
+export function nextOf(
+  { date, repeat, stored }: Pick<Draft, "date" | "repeat" | "stored">,
+  today: IsoDate,
+): IsoDate | null {
+  if (!repeat) return null;
+  const after = addDays(date, 1);
+  const from = stored && today > after ? today : after;
+  return nextDue({ start: date, ...repeat }, from)?.day ?? null;
 }

@@ -12,6 +12,9 @@ export interface Sentence {
   member: string;
   from: string;
   to: string;
+  /** The two sides of a payment. */
+  payer: string;
+  payee: string;
   count: number;
 }
 
@@ -31,6 +34,34 @@ function baseOf({ type, entry, actor, member }: Activity): string {
   return told.replace(/\.(.)/, (_, first: string) => first.toUpperCase());
 }
 
+/** Who paid whom, which old records do not say. Null: there is only a sentence about "a payment". */
+function paymentKey(
+  { type, actor, entry, changes }: Activity,
+  me: string,
+): Key | null {
+  const { payer, payee } = entry ?? {};
+  if (!payer || !payee) return null;
+  const fromMe = payer.id === me;
+  const toMe = payee.id === me;
+  const byMe = actor?.id === me;
+  if (type === "entry.created") {
+    // Whoever took part says it about themselves; anybody else has only written it down.
+    const isTold = actor?.id !== payer.id && actor?.id !== payee.id;
+    if (!isTold) return fromMe ? "paidByMe" : toMe ? "paidToMe" : "paid";
+    if (byMe) return "toldByMe";
+    return fromMe ? "toldOfMe" : toMe ? "toldToMe" : "told";
+  }
+  const base =
+    type === "entry.confirmed"
+      ? "paymentConfirmed"
+      : type === "entry.deleted" &&
+          changes.some(({ field }) => field === "confirmed")
+        ? "denied"
+        : null;
+  if (!base) return null;
+  return byMe ? `${base}ByMe` : fromMe ? `${base}OfMe` : base;
+}
+
 /** Has no form for "You": nobody did it, or it cannot be me. */
 const WITHOUT_ME = new Set(["entryAutomatic", "rulePaused"]);
 
@@ -45,12 +76,23 @@ export function sentenceOf(activity: Activity, group: Group): Sentence {
     member: member?.name ?? "",
     from: String(name?.from ?? ""),
     to: String(name?.to ?? ""),
+    payer: entry?.payer?.name ?? "",
+    payee: entry?.payee?.name ?? "",
     count: count ?? 0,
   };
+  const payment = paymentKey(activity, group.me);
+  if (payment) return { ...words, key: payment };
   // Who joins or leaves is told about the place in the group, not about who did it.
   if (base === "memberAdded" && isMe(member) && !isMe(actor)) {
     return { ...words, key: "memberAddedMe" };
   }
   const isMine = isMe(actor) && !WITHOUT_ME.has(base);
   return { ...words, key: (isMine ? `${base}ByMe` : base) as Key };
+}
+
+/** Whose picture stands next to the sentence: whoever it begins with. */
+export function subjectOf(activity: Activity, group: Group): Activity["actor"] {
+  const { key } = sentenceOf(activity, group);
+  const isAboutPayer = ["paid", "paidByMe", "paidToMe"].includes(key);
+  return isAboutPayer ? activity.entry!.payer : activity.actor;
 }

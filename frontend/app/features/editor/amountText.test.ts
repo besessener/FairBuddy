@@ -65,8 +65,9 @@ it("finds currencies by code and name", () => {
   };
   const find = (text: string) =>
     findCurrencies(Object.keys(names), text, (code) => names[code]!);
-  expect(find(" D")).toEqual(["DKK", "DOP", "AUD", "USD"]);
-  expect(find("dollar")).toEqual(["AUD", "USD"]);
+  expect(find(" D")).toEqual(["DKK", "DOP", "USD", "AUD"]);
+  // The common ones first, or the dollar would be the 21st.
+  expect(find("dollar")).toEqual(["USD", "AUD"]);
   expect(find("usd")).toEqual(["USD"]);
   expect(find("x")).toEqual([]);
 });

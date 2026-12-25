@@ -13,6 +13,7 @@ import { ErrorBlock } from "../components/ErrorBlock";
 import { GroupMark } from "../components/GroupMark";
 import { Icon } from "../components/Icon";
 import { SkeletonRows } from "../components/SkeletonRows";
+import { nextPayments } from "../features/home/payments";
 import { useAppState, useHome } from "../hooks/data";
 import { useT } from "../hooks/i18n";
 import { useGo } from "../hooks/screen";
@@ -25,23 +26,25 @@ import { Desk, Panel } from "./Desk";
 import { CARD, SMALL_BUTTON } from "./looks";
 import { messages } from "./messages";
 import { sumTotals } from "../lib/balances";
-import { loadActivity } from "./preload";
+import { onDemand } from "./onDemand";
+import { loadActivity, loadNewGroup, loadSettleNext } from "./preload";
 
-const SettleNext = dynamic(
-  () =>
-    import("../features/home/SettleNext").then((module) => module.SettleNext),
-  { ssr: false },
+const SettleNext = onDemand(
+  () => loadSettleNext().then((module) => module.SettleNext),
+  // As high as the list, or the groups below would jump.
+  ({ groups }) => {
+    const { length } = nextPayments(groups);
+    return (
+      length > 0 && <div style={{ height: `${2.0625 + length * 4.0625}rem` }} />
+    );
+  },
 );
 const ActivityFeed = dynamic(
   () => loadActivity().then((module) => module.ActivityFeed),
   { ssr: false, loading: () => <SkeletonRows rows={5} /> },
 );
-const NewGroupDialog = dynamic(
-  () =>
-    import("../features/newGroup/NewGroupDialog").then(
-      (module) => module.NewGroupDialog,
-    ),
-  { ssr: false },
+const NewGroupDialog = onDemand(() =>
+  loadNewGroup().then((module) => module.NewGroupDialog),
 );
 
 function GroupCard({ group }: { group: Group }) {
@@ -80,6 +83,12 @@ function GroupCard({ group }: { group: Group }) {
           />
           <AvatarStack members={people} max={3} />
         </span>
+        {group.toConfirm > 0 && (
+          <span className="flex items-center gap-1.5 text-small font-semibold">
+            <Icon name="check" size={16} />
+            {t("toConfirm", { count: group.toConfirm })}
+          </span>
+        )}
       </AppLink>
     </li>
   );

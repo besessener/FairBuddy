@@ -74,12 +74,18 @@ export function addMember(group: Group, member: NewMember): Group {
 /**
  * Takes the account off a spot, or removes an open one. What happens to the spot depends on what it is needed for:
  * never named in an entry: gone; settled: archived; open balance: it stays, so an open spot does not change at all.
+ * `inRule`: a recurring expense names it, which needs the name as well.
  */
-export function removeMember(group: Group, member: MemberId): Group {
+export function removeMember(
+  group: Group,
+  member: MemberId,
+  inRule = false,
+): Group {
   const spot = group.members.find(({ id }) => id === member);
   if (!spot) return group;
-  const { used, balance, account, owner } = spot;
-  if (used && !account && (balance !== 0 || spot.archived)) return group;
+  const { balance, account, owner } = spot;
+  const isNamed = spot.used || inRule;
+  if (isNamed && !account && (balance !== 0 || spot.archived)) return group;
   const left: Member = {
     ...spot,
     account: false,
@@ -87,7 +93,7 @@ export function removeMember(group: Group, member: MemberId): Group {
     personId: null,
     archived: balance === 0,
   };
-  const members = used
+  const members = isNamed
     ? group.members.map((other) => (other === spot ? left : other))
     : group.members.filter((other) => other !== spot);
   const heir = owner ? members.find((other) => other.account) : undefined;

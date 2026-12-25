@@ -16,20 +16,21 @@ uv run aws logs filter-log-events --log-group-name "/aws/lambda/fairbuddy-$STACK
   --start-time "$(($(date +%s) - 3600))000" --filter-pattern ERROR --query "events[].message" --output text
 ```
 
-The log has the pattern of the route, never ids of invitations, tokens or bank details.
+This log has the pattern of the route, never ids of invitations, tokens or bank details. A second one, `/aws/vendedlogs/fairbuddy-$STACK-access`, has one line per request with the account.
 
 ## Alarms
 
 They arrive by mail when `fairbuddy:alertEmail` is set. A second mail says when it is over.
 
-| Alarm           | Meaning                                                                      | Do                                                                                                                     |
-| --------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `errors`        | The Lambda failed or took longer than 10 seconds                             | Read the log. If it began with a deployment, [go back](#go-back-to-an-earlier-version)                                 |
-| `throttles`     | More requests at once than the account allows; a new account has a low limit | Ask AWS for more concurrent executions. Is it an attack? See `4xx`                                                     |
-| `5xx`           | Five or more server errors in five minutes                                   | Read the log, and look at the [AWS status page](https://health.aws.amazon.com)                                         |
-| `4xx`           | 500 or more refused requests in five minutes                                 | Mostly 401: somebody tries tokens, or the site has the wrong client id. Mostly 429: the limits do their work           |
-| `balance-drift` | The balances of a group do not add up to 0                                   | [Work out the balances again](#work-out-the-balances-of-a-group-again), and look for the cause: this must never happen |
-| Budget          | 80 % of the monthly amount is spent, or 100 % is expected                    | Open the Cost Explorer. [Costs](costs.md) says what is normal                                                          |
+| Alarm           | Meaning                                                                                                                                     | Do                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `errors`        | The Lambda failed or took longer than 10 seconds                                                                                            | Read the log. If it began with a deployment, [go back](#go-back-to-an-earlier-version)                                                                                           |
+| `throttles`     | More requests at once than the account allows; a new account has a low limit                                                                | [Ask AWS for more](deployment.md#more-than-10-requests-at-the-same-time). Is it an attack? See `4xx`                                                                             |
+| `5xx`           | Five or more server errors in five minutes                                                                                                  | Read the log, and look at the [AWS status page](https://health.aws.amazon.com). 503 without errors in the log: the table or Lambda is at its limit, see `writes` and `throttles` |
+| `4xx`           | 500 or more refused requests in five minutes                                                                                                | Mostly 401: somebody tries tokens, or the site has the wrong client id. Mostly 429: the limits do their work                                                                     |
+| `writes`        | 60,000 write units in five minutes, a fifth of [what the table takes](costs.md#the-worst-day). A whole day like that costs about 26 dollars | [Find the account](#find-and-lock-out-an-account). Somebody who restores a very large backup can cause it once, too                                                              |
+| `balance-drift` | The balances of a group do not add up to 0                                                                                                  | [Work out the balances again](#work-out-the-balances-of-a-group-again), and look for the cause: this must never happen                                                           |
+| Budget          | 80 % of the monthly amount is spent, or 100 % is expected                                                                                   | Open the Cost Explorer. [Costs](costs.md) says what is normal                                                                                                                    |
 
 ## Stop everything
 
@@ -44,6 +45,38 @@ Start again:
 ```bash
 uv run aws lambda delete-function-concurrency --function-name "$lambda"
 ```
+
+## Find and lock out an account
+
+Who sent the most requests in the last hour?
+
+```bash
+query="$(uv run aws logs start-query --log-group-name "/aws/vendedlogs/fairbuddy-$STACK-access" \
+  --start-time "$(($(date +%s) - 3600))" --end-time "$(date +%s)" --query queryId --output text \
+  --query-string 'stats count(*) as requests by account | sort requests desc | limit 10')"
+sleep 5
+uv run aws logs get-query-results --query-id "$query" --query "results[*][?field!='@ptr'].value" --output table
+```
+
+An account of `-` means requests without a valid token, and previews of invitations. Those cannot be locked out one by one; the limits per second hold them back.
+
+Lock the account out:
+
+```bash
+pool="$(cd infrastructure && pulumi stack output user_pool_id --stack "$STACK")"
+uv run aws cognito-idp admin-disable-user --user-pool-id "$pool" --username "<account>"
+```
+
+It can no longer sign in or refresh. The access token that it already has works for up to 30 minutes, because API Gateway does not ask Cognito. If you cannot wait, [stop everything](#stop-everything) for that long. `admin-enable-user` lets the person in again. Nothing of their data is deleted.
+
+## No code mails arrive
+
+People see "We cannot send the email right now" when they sign up or reset a password. Without SES, Cognito sends at most 50 emails a day for the whole AWS account, and today's are used up.
+
+- For one person who cannot wait, [create the account by hand](deployment.md#create-an-account-by-hand).
+- For good, [set up SES](deployment.md#more-than-50-new-accounts-a-day).
+
+If only one person gets no mail, it is usually in their spam folder, or the address is wrong.
 
 ## Go back to an earlier version
 
@@ -146,13 +179,13 @@ A table that you replaced after a restore stays: it is no longer part of the sta
 
 ## A deployment fails
 
-| Message                                            | Do                                                                                                      |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `the stack is currently locked`                    | Another deployment is running. If none is: `pulumi cancel --stack "$STACK"` in `infrastructure`         |
-| `incorrect passphrase`                             | The passphrase does not fit the stack; see [Deployment](deployment.md#3-choose-a-name-and-a-passphrase) |
-| `ResourceAlreadyExistsException` for the log group | A log group of an earlier stack with the same name is left. Delete `/aws/lambda/fairbuddy-<stack>-api`  |
-| `cannot be deleted because it is protected`        | Pulumi wants to replace something that holds data. Stop and find out why                                |
-| `Your account must be verified` for CloudFront     | Write to AWS support, and deploy without `HOST_SITE` until they answer                                  |
+| Message                                          | Do                                                                                                                                                   |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `the stack is currently locked`                  | Another deployment is running. If none is: `pulumi cancel --stack "$STACK"` in `infrastructure`                                                      |
+| `incorrect passphrase`                           | The passphrase does not fit the stack; see [Deployment](deployment.md#3-choose-a-name-and-a-passphrase)                                              |
+| `ResourceAlreadyExistsException` for a log group | A log group of an earlier stack with the same name is left. Delete `/aws/lambda/fairbuddy-<stack>-api` or `/aws/vendedlogs/fairbuddy-<stack>-access` |
+| `cannot be deleted because it is protected`      | Pulumi wants to replace something that holds data. Stop and find out why                                                                             |
+| `Your account must be verified` for CloudFront   | Write to AWS support, and deploy without `HOST_SITE` until they answer                                                                               |
 
 ## After the first deployment
 

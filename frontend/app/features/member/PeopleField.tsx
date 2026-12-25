@@ -139,6 +139,7 @@ export function usePeople({
                 removeLabel={t("removeName", { name: choice.name })}
                 onRemove={() => {
                   setChoices(choices.filter((other) => other !== choice));
+                  announce(t("removed", { name: choice.name }));
                   frame.current?.focus({ preventScroll: true });
                 }}
               >

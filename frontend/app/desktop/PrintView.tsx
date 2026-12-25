@@ -25,8 +25,10 @@ export function PrintView(props: {
     // The browser does not wait for a download between Ctrl+P and the paper.
     const timer = setTimeout(
       () =>
-        void import("./PrintSheet").then((module) =>
-          setSheet(() => module.PrintSheet),
+        void import("./PrintSheet").then(
+          (module) => setSheet(() => module.PrintSheet),
+          // Without a connection the page is printed as it looks.
+          () => undefined,
         ),
       1500,
     );

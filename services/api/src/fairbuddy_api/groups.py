@@ -6,7 +6,7 @@ from fairbuddy_api import activity, clock, entries, images, members, profile, ru
 from fairbuddy_api.domain.members import check_default_split
 from fairbuddy_api.domain.problems import Code, Problem
 from fairbuddy_api.domain.transfers import transfers
-from fairbuddy_api.errors import ApiError, Refusal, check
+from fairbuddy_api.errors import ApiError, Refusal, check, limit_reached
 from fairbuddy_api.ledger import Edit, Group, can_come_back, load_group, read_group, record
 from fairbuddy_api.schemas import EntryQuery
 
@@ -15,6 +15,8 @@ if TYPE_CHECKING:  # pragma: no mutate
 
 _NAMED_CHANGES = ("name", "emoji", "color", "currency")
 _OTHER_CHANGES = ("defaultSplit",)
+# Each takes two of the 100 actions that a transaction may have, and the group itself takes four.
+_MOST_KNOWN = 48
 
 
 @store.until_unchanged
@@ -36,6 +38,8 @@ def create_group(user: str, wanted: GroupInput) -> tuple[dict[str, Any], bool]:
     accounts = [spot["user"] for spot in spots.values() if spot["user"]]
     if len(set(accounts)) < len(accounts):
         raise ApiError(Refusal.ALREADY_MEMBER)
+    if len(accounts) > _MOST_KNOWN:
+        raise limit_reached(Code.MEMBERS)
     members.require_room(user)
 
     account = {**members.open_spot(me.id, me.name), "user": user, **profile.look(mine)}
@@ -64,7 +68,7 @@ def create_group(user: str, wanted: GroupInput) -> tuple[dict[str, Any], bool]:
     store.transact(
         [
             *map(store.add_item, (header, told, link)),
-            *members.link_accounts(wanted.id, spots, seen=1),
+            *members.link_accounts(wanted.id, spots),
             store.check_item(store.profile_key(user), {"deleted": None}),
         ],
     )
@@ -169,7 +173,7 @@ def set_group_image(group_id: str, user: str, image_id: str | None) -> dict[str,
     if old == image_id:
         return group.view()
     if image_id:
-        images.keep(group_id, image_id)
+        images.keep(group_id, image_id, "group")
     edit = Edit(group)
     edit.settings["imageId"] = image_id
     edit.tell("group.updated", group.actor(), changes=[{"field": "image", "from": None, "to": None}])

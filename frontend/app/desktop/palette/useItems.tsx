@@ -92,13 +92,16 @@ const COMMANDS: {
 ];
 
 /** Everything the palette offers for this text, best things first. */
-export function useItems(text: string): Section[] {
+export function useItems(text: string): {
+  sections: Section[];
+  completion?: string | undefined;
+} {
   const t = useT(messages);
   const go = useGo();
   const language = useLanguage();
   const groups = useAppState((state) => state.groups);
   const hidden = useAppState((state) => state.profile?.hidden);
-  const add = useAdd(text);
+  const { sections: add, completion } = useAdd(text);
   const entries = useEntries(text);
 
   const { active, archived } = sortGroups(Object.values(groups));
@@ -148,7 +151,7 @@ export function useItems(text: string): Section[] {
     },
   ];
 
-  return [
+  const sections = [
     ...add,
     { title: t("entries"), items: entries },
     {
@@ -178,4 +181,5 @@ export function useItems(text: string): Section[] {
     },
     { title: t("actions"), items: best(text, actions, ({ label }) => label) },
   ].filter(({ items }) => items.length > 0);
+  return { sections, completion };
 }

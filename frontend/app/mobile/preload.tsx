@@ -11,6 +11,8 @@ export const loadBalances = () => import("./balances/Balances");
 export const loadSearch = () => import("./search/Search");
 export const loadMenu = () => import("./views/MoreMenu");
 export const loadSettle = () => import("../features/settle/SettlePanel");
+export const loadPending = () => import("../features/home/PendingPayments");
+export const loadAsk = () => import("./empty/AskDialog");
 export const loadViews = () => import("./views/ViewScreen");
 
 const FIRST = [loadEditor, loadEntry, loadBalances];
@@ -19,6 +21,8 @@ const THEN = [
   loadSearch,
   loadMenu,
   loadSettle,
+  loadAsk,
+  loadPending,
   async () => loadAll((await loadViews()).LOADERS),
   () => import("./search/FilterSheet"),
   () => import("../features/editor/SplitItems"),

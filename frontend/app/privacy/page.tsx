@@ -31,10 +31,10 @@ export default function Privacy() {
             </section>
           ))}
           <h2 className="mt-8 text-title">{CONTACT[language].title}</h2>
-          <p className="mt-2 text-body">
+          <p className="text-body">
             <a
               href={process.env.NEXT_PUBLIC_SUPPORT_URL}
-              className="underline underline-offset-4"
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
             >
               {CONTACT[language].link}
             </a>

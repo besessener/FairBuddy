@@ -92,7 +92,9 @@ describe("filterEntries", () => {
     ["two words of neighbouring fields as one", { q: "marktwith" }, ""],
     ["the name of the category", { q: "verkehr" }, "4"],
     ["an item", { q: "cheese" }, "3"],
-    ["somebody who paid or took part", { q: "mia" }, "3"],
+    ["one of several who paid by name", { q: "mia" }, "3"],
+    ["who paid, not who only took part", { q: "ben" }, "51"],
+    ["who got a payment", { q: "ada" }, "4321"],
     ["a category", { cat: ["transport", "home"] }, "4"],
     ["who paid", { by: "B" }, "51"],
     ["one of several who paid", { by: "M" }, "3"],
@@ -128,6 +130,23 @@ test("rows are sorted by one column, equal ones newest first", () => {
   expect(order("-title")).toBe("43251");
   expect(order("payer")).toBe("42351");
   expect(order("-payer")).toBe("51342");
+});
+
+test("rows of one day show what was added last first, whatever its id", () => {
+  const at = (id: string, createdAt: string) => entry(id, { createdAt });
+  const rows = [
+    // A recurring expense has an id that is made from its day.
+    at("0", "2026-06-15T12:00:00Z"),
+    at("8", "2026-06-15T11:00:00Z"),
+    at("9", "2026-06-15T11:00:00Z"),
+  ];
+  const order = (sort: Parameters<typeof sortEntries>[1]) =>
+    sortEntries(rows, sort, group)
+      .map(({ id }) => id)
+      .join("");
+  expect(order("-date")).toBe("098");
+  expect(order("date")).toBe("890");
+  expect(order("amount")).toBe("098");
 });
 
 test("months keep the order and count what was spent", () => {

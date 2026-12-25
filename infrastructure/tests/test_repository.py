@@ -134,6 +134,16 @@ def test_the_ruleset_requires_checks_that_exist_and_signatures():
     assert contexts == set(job_names(WORKFLOWS["ci.yml"]["jobs"])) - {"integration-tests", "pages-deploy"}
 
 
+def test_every_part_of_a_mutation_test_has_a_job():
+    jobs = WORKFLOWS["ci.yml"]["jobs"]
+    site = jobs["frontend-mutation"]["strategy"]["matrix"]["part"]
+    domain, *api = jobs["mutation-testing"]["strategy"]["matrix"]["part"]
+
+    assert site == list(range(1, len(site) + 1))
+    assert domain == "domain"
+    assert api == [f"api {part}/{len(api)}" for part in range(1, len(api) + 1)]
+
+
 # Documentation
 
 

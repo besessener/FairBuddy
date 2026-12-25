@@ -17,8 +17,15 @@ export function QuickRow() {
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const [isHere, setHere] = useState(false);
-  const sections = useAdd(text);
-  const items = sections.flatMap((section) => section.items);
+  const { sections, completion } = useAdd(text);
+  const found = sections.flatMap((section) => section.items);
+  // Without this, Enter would do nothing and nobody would know why.
+  const missing: Item = {
+    key: "missing",
+    label: t("noAmount"),
+    mark: <Icon name="edit" size={16} />,
+  };
+  const items = found.length === 0 && text.trim() ? [missing] : found;
   const current = items[Math.min(active, items.length - 1)];
   const isOpen = isHere && items.length > 0;
   const optionId = (item: Item) => `${id}-${item.key}`;
@@ -28,14 +35,14 @@ export function QuickRow() {
     setActive(0);
   };
   const choose = (item: Item | undefined, inEditor = false) => {
-    if (!item) return;
+    if (!item || item === missing) return;
     type(item.line ?? "");
     if (item.line === undefined) ((inEditor && item.edit) || item.run)?.();
   };
   useOptionClicks(list, items, choose);
 
   return (
-    <div className="relative border-b">
+    <div className="relative">
       <span className="pointer-events-none absolute inset-y-0 left-3.5 grid place-items-center text-muted-foreground">
         <Icon name="plus" size={16} />
       </span>
@@ -58,11 +65,14 @@ export function QuickRow() {
           const { key } = event;
           if (event.nativeEvent.isComposing) return;
           const next = move(active, key, items.length);
-          const completes = key === "Tab" && current?.line !== undefined;
+          const finished =
+            key === "Tab" && !event.shiftKey
+              ? (current?.line ?? completion)
+              : undefined;
           if (next !== null) setActive(next);
-          else if (key === "Enter" || completes) {
-            choose(current, event.shiftKey);
-          } else if (key === "Escape" && text) type("");
+          else if (finished !== undefined) type(finished);
+          else if (key === "Enter") choose(current, event.shiftKey);
+          else if (key === "Escape" && text) type("");
           else return;
           event.preventDefault();
         }}
@@ -84,18 +94,20 @@ export function QuickRow() {
             isActive={item === current}
           />
         ))}
-        {current?.edit && (
+        {current?.key === "add" && (
           <p
             role="presentation"
             aria-hidden="true"
             className="flex gap-4 px-3 pt-2 pb-1 text-small text-muted-foreground"
           >
             <span>
-              <Key>↵</Key> {t("save")}
+              <Key>↵</Key> {t(current.edit ? "save" : "edit")}
             </span>
-            <span>
-              <Key>⇧ ↵</Key> {t("edit")}
-            </span>
+            {current.edit && (
+              <span>
+                <Key>⇧ ↵</Key> {t("edit")}
+              </span>
+            )}
           </p>
         )}
       </div>

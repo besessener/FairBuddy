@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { AppLink } from "../../components/AppLink";
+import { Avatar } from "../../components/Avatar";
 import { BalanceLine } from "../../components/BalanceLine";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
@@ -50,7 +51,7 @@ function Turn({ group, entries }: { group: Group; entries: Entry[] }) {
       overlay="push"
       className="flex min-h-14 items-center gap-3 rounded-card bg-card px-4 py-2 card-lift"
     >
-      <Icon name="repeat" />
+      <Avatar {...member} size={28} />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold wrap-anywhere">
           {member.id === group.me
@@ -98,30 +99,33 @@ export function Balances({
       )}
       {payments.length > 0 && (
         <section aria-labelledby="fewest">
-          <h2
-            id="fewest"
-            tabIndex={-1}
-            className="mb-2 scroll-mt-20 text-title"
-          >
-            {t("fewest")}
+          <h2 id="fewest" tabIndex={-1} className="scroll-mt-2 text-title">
+            {t("whoPays")}
           </h2>
+          <p className="mb-2 text-small text-muted-foreground">
+            {t("whoPaysHint")}
+          </p>
           <div className="rounded-card bg-card px-4 card-lift">
             <TransferList group={group} transfers={payments} limit={5} />
           </div>
         </section>
       )}
       <Turn group={group} entries={entries} />
-      <div className="grid gap-3 min-[25rem]:grid-cols-2">
+      <div className="flex flex-wrap gap-3">
         <AppLink
           href={groupUrl({ g: group.id, view: "balances", settle: true })}
           overlay="push"
-          className="button"
+          className="button grow"
         >
           <Icon name="transfer" />
           {t("otherPayment")}
         </AppLink>
         {payments.length > 0 && (
-          <Button icon="share" onClick={() => setIsSharing(true)}>
+          <Button
+            icon="share"
+            className="grow"
+            onClick={() => setIsSharing(true)}
+          >
             {t("summary")}
           </Button>
         )}

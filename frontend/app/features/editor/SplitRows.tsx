@@ -15,6 +15,7 @@ import { useFormat, useT } from "../../hooks/i18n";
 import type { Group, Member, SplitMode } from "../../lib/client";
 import {
   asDefault,
+  hasTooManyItems,
   peopleOf,
   percentText,
   withPart,
@@ -22,7 +23,7 @@ import {
 import { common } from "../../lib/i18n/messages";
 import { messages } from "./messages";
 import { PartField } from "./PartField";
-import { SplitStatus } from "./SplitStatus";
+import { SplitStatus, statusId } from "./SplitStatus";
 import type { DraftApi } from "./useEntryDraft";
 
 const SplitItems = dynamic(
@@ -60,7 +61,7 @@ function PersonRow({
   if (split.mode === "equal") {
     const isIn = split.members.includes(id);
     return (
-      <label className="flex min-h-14 cursor-pointer items-center gap-3">
+      <label className="flex min-h-14 cursor-pointer select-none items-center gap-3">
         <input
           type="checkbox"
           data-field={field}
@@ -142,6 +143,7 @@ function PersonRow({
         unit={isPercent ? "%" : undefined}
         field={field}
         invalid={api.problem?.field === "split"}
+        describedBy={statusId("split")}
         onChange={type}
       />
     </div>
@@ -171,21 +173,24 @@ export function SplitRows({
 
   return (
     <div>
-      <ChoiceGroup
-        legend={t("splitHow")}
-        hideLegend
-        value={mode}
-        onChange={(next) => api.setMode(next as SplitMode)}
-        options={MODES.map((value) => ({ value, label: t(value) }))}
-      />
+      <div className="[&_.segment]:px-0.5">
+        <ChoiceGroup
+          legend={t("splitHow")}
+          hideLegend
+          look="segments"
+          value={mode}
+          onChange={(next) => api.setMode(next as SplitMode)}
+          options={MODES.map((value) => ({ value, label: t(value) }))}
+        />
+      </div>
       {mode === "items" ? (
         <div className="mt-4">
-          <SplitItems group={group} api={api} />
+          <SplitItems group={group} api={api} isInSheet={!showsStatus} />
         </div>
       ) : (
         <>
           {/* As high in every mode, so that nothing moves when the mode changes. */}
-          <div className="mt-2 flex min-h-11 items-center">
+          <div className="mt-1 flex min-h-11 items-center">
             {mode !== "equal" ? (
               <p className="text-small text-muted-foreground">
                 {t(mode === "shares" ? "hintShares" : "hintRest")}
@@ -199,9 +204,9 @@ export function SplitRows({
                       split: { ...draft.split, members: isEveryone ? [] : all },
                     })
                   }
-                  className="-ml-3 underline decoration-1 underline-offset-4"
+                  className="-mr-3 ml-auto text-small underline decoration-1 underline-offset-4"
                 >
-                  {t(isEveryone ? "noOne" : "everyone")}
+                  {t(isEveryone ? "selectNone" : "selectAll")}
                 </Button>
               )
             )}
@@ -224,11 +229,12 @@ export function SplitRows({
           </div>
         </>
       )}
-      {showsStatus && mode !== "items" && (
-        <div className="mt-2 border-t pt-1">
-          <SplitStatus group={group} api={api} />
-        </div>
-      )}
+      {showsStatus &&
+        (mode !== "items" || hasTooManyItems(draft, resolved.amount)) && (
+          <div className="mt-2 border-t pt-1">
+            <SplitStatus group={group} api={api} />
+          </div>
+        )}
       <div className="mt-2 min-h-13 border-t">
         {canRemember && (
           <CheckRow

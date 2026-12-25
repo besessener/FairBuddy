@@ -17,6 +17,8 @@ if TYPE_CHECKING:  # pragma: no mutate
 _OVERLAP_MS = 10_000
 _MOST_CHANGES = 100
 _SHOWN = ("at", "type", "actor", "entry", "member", "rule", "changes", "count")
+# Records from before these existed do without.
+_SIDES = {"payer": None, "payee": None}
 
 
 def changes(
@@ -39,6 +41,7 @@ def view(item: Item) -> dict[str, Any]:
         "id": store.id_of(item),
         "groupId": store.id_of_group(item),
         **{key: data[key] for key in _SHOWN},
+        "entry": data["entry"] and {**_SIDES, **data["entry"]},
     }
 
 

@@ -4,7 +4,7 @@
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from fairbuddy_api import images
+from fairbuddy_api import images, store
 
 from services.api.local import BUCKET, cloud
 
@@ -87,14 +87,38 @@ def test_the_photo_of_a_group(world, team):
     assert not [key for key in world.images() if key.startswith("images/")]
 
 
-def test_a_lost_answer(world, team):
+def test_a_lost_answer(world, team, monkeypatch):
     """The upload can expire before the request comes again, but the copy is there."""
     entry = team.add()
     image = world.upload(team.id, world.id("FMAG"))
-    team.owner.put(f"{team.path}/image", {"imageId": image})
+    path = f"{team.path}/entries/{entry['id']}/image"
+
+    def fail(_: object) -> None:
+        raise store.ChangedError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "transact", fail)
+        assert team.owner.call("PUT", path, {"imageId": image}).code == "busy"
     cloud.s3.delete_object(Bucket=BUCKET, Key=f"pending/{team.id}/{image}.jpg")
-    result = team.owner.put(f"{team.path}/entries/{entry['id']}/image", {"imageId": image})
-    assert result["entry"]["imageId"] == image
+    assert team.owner.put(path, {"imageId": image})["entry"]["imageId"] == image
+
+
+def test_only_one_thing_shows_an_image(world, team):
+    """Otherwise it would disappear from one when the other gets a new one."""
+    first, second = (f"{team.path}/entries/{team.add()['id']}/image" for _ in range(2))
+    group = f"{team.path}/image"
+    image = world.upload(team.id, world.id("FMAG"))
+    team.owner.put(first, {"imageId": image})
+    before = world.dump()
+    for path in (second, group):
+        answer = team.owner.call("PUT", path, {"imageId": image})
+        assert (answer.status, answer.code) == (409, "image_missing")
+    assert world.dump() == before
+    team.owner.delete(second)
+    assert f"images/{team.id}/{image}.jpg" in world.images()
+    shown = world.upload(team.id, world.id("FMAG"))
+    team.owner.put(group, {"imageId": shown})
+    assert team.owner.call("PUT", first, {"imageId": shown}).code == "image_missing"
 
 
 @pytest.mark.parametrize("content", [b"<svg onload=alert(1)>", b"\x89PNG\r\n", b"\xff\xd8", b"\xff"])

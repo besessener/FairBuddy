@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict
 from fairbuddy_api.domain import limits
 from fairbuddy_api.domain.ids import B32, encode_time, seed
 from fairbuddy_api.domain.problems import Code, Problem
-from fairbuddy_api.domain.split import Item, Split, allocate
+from fairbuddy_api.domain.split import Item, Split, allocate, split_members
 
 if TYPE_CHECKING:  # pragma: no mutate
     from collections.abc import Collection
@@ -91,6 +91,34 @@ def check_schedule(start: date, end: date | None, begin: date, today: date) -> l
     if begin < today - timedelta(days=limits.DAYS_BACK):
         problems.append(Problem("from", Code.RANGE))
     return problems
+
+
+def named_in(template: Template) -> set[str]:
+    """Return everybody a template names."""
+    return {*template["payers"], *split_members(template["split"])}
+
+
+def _rename(values: dict[str, int], old: str, new: str) -> dict[str, int]:
+    return {new if i == old else i: value for i, value in values.items()}
+
+
+def _split_renamed(split: Split, old: str, new: str) -> Split:
+    if split["mode"] == "equal" or split["mode"] == "items":
+        members = [new if i == old else i for i in split["members"]]
+        if split["mode"] == "equal":
+            return {"mode": "equal", "members": members}
+        items = [
+            Item(name=item["name"], price=item["price"], units=_rename(item["units"], old, new))
+            for item in split["items"]
+        ]
+        return {"mode": "items", "members": members, "items": items}
+    return {"mode": split["mode"], "values": _rename(split["values"], old, new)}
+
+
+def template_renamed(template: Template, old: str, new: str) -> Template:
+    """Name another member instead of one. The other one must not be in the template yet."""
+    payers = _rename(template["payers"], old, new)
+    return {**template, "payers": payers, "split": _split_renamed(template["split"], old, new)}
 
 
 def _split_for(split: Split, amount: int, active: Collection[str]) -> Split | None:

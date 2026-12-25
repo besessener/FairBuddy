@@ -94,8 +94,6 @@ test("inviting needs a connection and says so", async ({ device, watch }) => {
   await app.page.context().setOffline(true);
   await expect(app.status).toContainText("You're offline.");
   await app.press("Invite").click();
-  await expect(
-    app.page.getByText(/needs a connection/i).filter({ visible: true }),
-  ).toBeVisible();
+  await expect(app.message).toContainText(/needs a connection/i);
   await expect(app.heading).toHaveText("Cabin");
 });

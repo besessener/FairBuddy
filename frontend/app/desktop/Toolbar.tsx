@@ -1,6 +1,12 @@
 "use client";
 
-import { type RefObject, useEffect, useEffectEvent, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { Chip } from "../components/Chip";
@@ -39,31 +45,47 @@ const SORTS = [
 ] as const;
 
 type Change = (change: Partial<Filters>) => void;
+/** Where to go from the search: to the first row, or into the entry if it is the only one. */
+type Wish = "first" | "only";
 
 /** The address follows a moment later, so that typing stays smooth. */
 function Search({
   value,
   onChange,
+  onResults,
   ref,
 }: {
   value: string;
   onChange: (value: string) => void;
+  onResults: (wish: Wish) => void;
   ref: RefObject<HTMLInputElement | null>;
 }) {
   const t = useT(messages);
-  const [typed, setTyped] = useState({ sent: value, text: value });
-  if (typed.sent !== value) setTyped({ sent: value, text: value });
+  const [typed, setTyped] = useState({ value, sent: value, text: value });
+  if (typed.value !== value) {
+    // What comes from here must not take away what has been typed since. Anything else, such as a removed filter, does.
+    const isOwn = typed.sent === value;
+    setTyped({ value, sent: value, text: isOwn ? typed.text : value });
+  }
   const send = (text: string) => {
-    setTyped({ sent: text, text });
+    setTyped({ ...typed, sent: text, text });
     onChange(text);
   };
   const onPause = useEffectEvent(send);
-  const { text } = typed;
+  const { text, sent } = typed;
   useEffect(() => {
-    if (text === value) return;
+    if (text === sent) return;
     const timer = setTimeout(() => onPause(text), 150);
     return () => clearTimeout(timer);
-  }, [text, value]);
+  }, [text, sent]);
+
+  const wish = useRef<Wish | null>(null);
+  const goOn = useEffectEvent(() => {
+    if (wish.current && text === value) onResults(wish.current);
+    wish.current = null;
+  });
+  // Once the list shows what was typed.
+  useEffect(() => goOn(), [value]);
 
   return (
     <div className="relative min-w-36 flex-1">
@@ -81,11 +103,24 @@ function Search({
         placeholder={t("searchLabel")}
         autoComplete="off"
         onChange={(event) => setTyped({ ...typed, text: event.target.value })}
+        // Later, it could get in the way of a page that is about to open.
+        onBlur={() => text !== sent && send(text)}
         onKeyDown={(event) => {
-          if (event.key !== "Escape" || !text) return;
+          const { key } = event;
+          if (event.nativeEvent.isComposing) return;
+          if (key === "ArrowDown" || (key === "Enter" && text)) {
+            const next = key === "Enter" ? "only" : "first";
+            if (text === value) onResults(next);
+            else {
+              wish.current = next;
+              send(text);
+            }
+          } else if (key === "Escape") {
+            if (text) send("");
+            else event.currentTarget.blur();
+          } else return;
           event.preventDefault();
           event.stopPropagation();
-          send("");
         }}
         className="h-9 w-full rounded-control border border-control-border bg-card pr-2 pl-8.5 text-small pointer-coarse:h-11"
       />
@@ -291,30 +326,17 @@ function ViewOptions({
 /** What is filtered, each part with its own way out, and what that adds up to. */
 export function Active({
   group,
-  rows,
-  complete,
   filters,
   onFilter,
+  result,
 }: {
   group: Group;
-  rows: Entry[];
-  complete: boolean;
   filters: Filters;
   onFilter: Change;
+  result: string;
 }) {
   const t = useT(messages);
-  const format = useFormat();
   const parts = useFilterParts(group, filters);
-  const sum = totals(rows, group.me);
-  const result = t("result", {
-    count: rows.length,
-    total: format.money(sum.spent, group.currency),
-    share: format.money(sum.share, group.currency),
-  });
-  useEffect(() => {
-    const timer = setTimeout(() => announce(result), 500);
-    return () => clearTimeout(timer);
-  }, [result]);
 
   return (
     <div className="flex flex-wrap items-center gap-2 pb-3">
@@ -338,7 +360,7 @@ export function Active({
         </button>
       )}
       <p className="ml-auto text-small text-muted-foreground tabular-nums">
-        {complete ? result : t("searching")}
+        {result}
       </p>
     </div>
   );
@@ -352,6 +374,7 @@ export function Toolbar({
   sort,
   onSort,
   onExport,
+  onResults,
   search,
 }: {
   group: Group;
@@ -361,6 +384,7 @@ export function Toolbar({
   sort: Sort;
   onSort: (sort: Sort) => void;
   onExport: () => void;
+  onResults: (wish: Wish) => void;
   search: RefObject<HTMLInputElement | null>;
 }) {
   const t = useT(messages);
@@ -374,6 +398,7 @@ export function Toolbar({
         ref={search}
         value={filters.q ?? ""}
         onChange={(q) => onFilter({ q: q || undefined })}
+        onResults={onResults}
       />
       <CategoryFilter filters={filters} onFilter={onFilter} />
       <PayerFilter

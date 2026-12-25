@@ -79,6 +79,20 @@ export function entryChanges(
   );
 }
 
+/** The two sides of a payment, with the names they have now. */
+function sidesOf(entry: Entry, { members }: Group) {
+  const actor = (id = ""): Actor | null => {
+    const name = members.find((member) => member.id === id)?.name;
+    return name === undefined ? null : { id, name };
+  };
+  if (entry.kind !== "payment" || !("values" in entry.split)) {
+    return { payer: null, payee: null };
+  }
+  const [payer] = Object.keys(entry.payers);
+  const [payee] = Object.keys(entry.split.values);
+  return { payer: actor(payer), payee: actor(payee) };
+}
+
 /** One record of what somebody did. `about` fills in what it was done to. */
 export function activity(
   id: Ulid,
@@ -110,6 +124,7 @@ export function activity(
           category: entry.category,
           amount: entry.amount,
           currency: entry.currency,
+          ...sidesOf(entry, group),
         }
       : null,
     member,

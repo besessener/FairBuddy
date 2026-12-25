@@ -115,6 +115,16 @@ describe("errors", () => {
     expect(await codeOf(signIn, locked)).toBe("locked");
   });
 
+  it("tells the empty mail quota of the site from too many tries", async () => {
+    const type = "LimitExceededException";
+    const signUp = (client: Client) => client.signUp(EMAIL, PASSWORD);
+    const quota =
+      "Exceeded daily email limit for the operation or the account.";
+    expect(await codeOf(signUp, refusal(type, quota))).toBe("mailFailed");
+    const tries = "Attempt limit exceeded, please try after some time.";
+    expect(await codeOf(signUp, refusal(type, tries))).toBe("tooMany");
+  });
+
   it("means the current password when changing it", async () => {
     const change = (client: Client) => client.changePassword("a", "b", "c");
     const fetch = refusal("NotAuthorizedException");

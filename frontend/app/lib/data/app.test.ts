@@ -452,6 +452,27 @@ describe("an account", () => {
     expect(app.getSync()).toMatchObject({ online: false });
   });
 
+  it("notices by itself that the server is back", async () => {
+    const { app, server } = await openCloud();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      server.isDown = true;
+      app.createEntry(G, entry({ title: "Pizza" }));
+      await settle();
+      // Still down at the first look, so there has to be another one.
+      await vi.advanceTimersByTimeAsync(10_000);
+      await settle();
+      expect(app.getSync().online).toBe(false);
+      server.isDown = false;
+      await vi.advanceTimersByTimeAsync(10_000);
+      await settle();
+      expect(app.getSync()).toMatchObject({ online: true, queue: [] });
+      expect(await server.titles()).toEqual(["Pizza"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps unsent expenses over a reload and sends them once", async () => {
     const first = await openCloud({ stays: true });
     first.server.isDown = true;

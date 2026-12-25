@@ -1,11 +1,13 @@
 "use client";
 
 import { CategoryIcon } from "../../components/CategoryIcon";
+import { CheckRow } from "../../components/CheckRow";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { ColorChoice } from "../../components/ColorChoice";
 import { useFormat, useT } from "../../hooks/i18n";
 import { usePrefs } from "../../hooks/prefs";
 import { common } from "../../lib/i18n/messages";
+import { hasHaptics } from "../../lib/haptics";
 import { ACCENTS, type Prefs, setPrefs } from "../../lib/prefs";
 import { messages } from "./messages";
 import { Section } from "./Section";
@@ -28,10 +30,10 @@ function Sample() {
       {SAMPLES.map(({ category, amount }) => (
         <div
           key={category}
-          className="flex min-h-16 items-center gap-3 border-b py-2.5 compact:min-h-13 compact:py-1.5"
+          className="flex min-h-16 flex-wrap items-center gap-x-3 border-b py-2.5 compact:min-h-13 compact:py-1.5"
         >
           <CategoryIcon category={category} kind="expense" />
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-[1_1_6rem]">
             <span className="block truncate text-row">{t(category)}</span>
             <span className="block truncate text-small text-muted-foreground">
               {t("sampleNote")}
@@ -51,7 +53,8 @@ function Sample() {
 
 export function Look() {
   const t = useT(messages);
-  const { theme, accent, density } = usePrefs();
+  const { theme, accent, density, haptics } = usePrefs();
+  const canVibrate = hasHaptics() && matchMedia("(pointer: coarse)").matches;
   return (
     <Section id="look">
       <div className="space-y-5 py-4">
@@ -83,6 +86,15 @@ export function Look() {
         />
         <Sample />
       </div>
+      {canVibrate && (
+        <CheckRow
+          kind="switch"
+          label={t("haptics")}
+          hint={t("hapticsHint")}
+          checked={haptics}
+          onChange={(value) => setPrefs({ haptics: value })}
+        />
+      )}
     </Section>
   );
 }

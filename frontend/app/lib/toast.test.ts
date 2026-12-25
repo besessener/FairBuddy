@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   closeToast,
   getToast,
+  passToast,
   showToast,
   startToastClock,
   stopToastClock,
@@ -71,6 +72,19 @@ it("keeps a toast that has nothing to undo", () => {
   showToast({ text: "Copied" });
   expect(undoToast()).toBe(false);
   expect(getToast()?.text).toBe("Copied");
+});
+
+it("leaves on the next screen only what somebody can still act on", () => {
+  showToast({ text: "You are in" });
+  passToast();
+  expect(getToast()).toBeNull();
+  passToast();
+  showToast({ text: "Deleted", undo: () => {} });
+  passToast();
+  expect(getToast()?.text).toBe("Deleted");
+  showToast({ text: "No.", tone: "error" });
+  passToast();
+  expect(getToast()?.text).toBe("No.");
 });
 
 it("starts no clock without a toast", () => {

@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 
+import { hasNavigated } from "../hooks/screen";
 import { getHost } from "../lib/host";
 
 /** Moves the focus to the h1 as soon as the new page has one. */
@@ -28,11 +29,11 @@ function focusTitle(): () => void {
 
 function Watcher() {
   const place = `${usePathname()} ${useSearchParams().get("g") ?? ""}`;
-  const last = useRef(place);
+  // A page that the browser has loaded keeps the focus where the browser puts it.
+  const loaded = useRef(hasNavigated() ? null : place);
   useEffect(() => {
-    // The first page keeps the focus where the browser puts it.
-    if (last.current === place) return;
-    last.current = place;
+    if (loaded.current === place) return;
+    loaded.current = null;
     return focusTitle();
   }, [place]);
   return null;

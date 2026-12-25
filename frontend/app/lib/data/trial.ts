@@ -22,17 +22,31 @@ import type {
   Ulid,
 } from "../client";
 import { now, todayUtc } from "../clock";
-import { entryInput, sameEntry, validateEntry } from "../domain/entry";
+import {
+  entryInput,
+  membersOf,
+  sameEntry,
+  validateEntry,
+} from "../domain/entry";
 import { claimMember, removeMember } from "../domain/groups";
 import { byAscii } from "../domain/ids";
 import { LIMITS } from "../domain/limits";
+import { renameNames } from "../domain/rename";
 import { transfers } from "../domain/transfers";
 import { ulid } from "../ulid";
 import { entryChanges, groupChanges, withoutBefore } from "./activities";
 import type { Database, StoreName, Transaction } from "./database";
-import { dayAfter } from "./recurring";
+import { dayAfter, sameTemplate } from "./recurring";
 import { ApiError } from "./retry";
-import { apply, countEntry, isoTime, me, newEntry, record } from "./rules";
+import {
+  apply,
+  countEntry,
+  isoTime,
+  me,
+  newEntry,
+  record,
+  waitsForMe,
+} from "./rules";
 import {
   checkDetails,
   Checker,
@@ -62,11 +76,11 @@ import {
   checkRule,
   createAllDue,
   createDue,
-  firstDay,
+  goOn,
   newRule,
   putRule,
   rulesOf,
-  sameTemplate,
+  withoutGoneIn,
 } from "./trialRules";
 
 const MAX_GROUPS = 100;
@@ -704,7 +718,10 @@ export function createTrialApi(
           return null;
         }
         const spot = group.members.find((other) => other.id === member);
-        const next = removeMember(group, member);
+        const inRule = (await rulesOf(transaction, id)).some(({ rule }) =>
+          membersOf(rule.template).includes(member),
+        );
+        const next = removeMember(group, member, inRule);
         if (!spot || (next === group && spot.archived)) {
           return shown(transaction, group);
         }
@@ -719,7 +736,7 @@ export function createTrialApi(
       }),
 
     claimMember: (id, member) =>
-      editSettings(id, async (open) => {
+      editSettings(id, async (open, transaction) => {
         const { group } = open;
         if (member === group.me) return;
         const find = (wanted: MemberId) =>
@@ -727,7 +744,24 @@ export function createTrialApi(
         const spot = find(member);
         if (!spot) throw notFound();
         if (spot.account) throw fail(409, "spot_taken");
-        if (find(group.me)?.used) throw fail(409, "spot_in_use");
+        const rows = (await rulesOf(transaction, id)).filter(({ rule }) =>
+          membersOf(rule.template).includes(group.me),
+        );
+        const namesBoth = rows.some(({ rule }) =>
+          membersOf(rule.template).includes(member),
+        );
+        if (find(group.me)?.used || namesBoth) throw fail(409, "spot_in_use");
+        for (const row of rows) {
+          const { rule } = row;
+          const template = renameNames(rule.template, (old) =>
+            old === group.me ? member : old,
+          );
+          const version = rule.version + 1;
+          putRule(transaction, {
+            ...row,
+            rule: { ...rule, version, template },
+          });
+        }
         open.group = record(claimMember(group, member), isoTime(now()));
         const actor = { id: member, name: spot.name };
         open.tell(ulid(), "member.joined", actor, { member: actor });
@@ -851,6 +885,10 @@ export function createTrialApi(
         open.tell(change.id, "entry.deleted", me(open.group), {
           entry: held,
           before: entryInput(held),
+          // Not received, so whoever paid has to know.
+          changes: waitsForMe(held, open.group.me)
+            ? [{ field: "confirmed", from: false, to: null }]
+            : [],
         });
         const deletedAt = isoTime(now());
         return {
@@ -918,9 +956,9 @@ export function createTrialApi(
       }),
 
     listRules: (id) =>
-      edit(id, async (_open, transaction) => {
+      edit(id, async ({ group }, transaction) => {
         const rows = await rulesOf(transaction, id);
-        return () => rows.map(({ rule }) => rule);
+        return () => rows.map((row) => withoutGoneIn(row, group).rule);
       }),
 
     createRule: (id, input) =>
@@ -937,17 +975,18 @@ export function createTrialApi(
         // The day may already have begun where the caller is.
         const { next } = row.rule;
         if (next && next <= dayAfter(todayUtc())) {
-          row = await createDue(open, transaction, row, next);
+          row = await createDue(open, transaction, row, next, me(open.group));
         }
         putRule(transaction, row);
-        await createAllDue(open, transaction);
+        await createAllDue(open, transaction, input.id);
         return () => ruleResult(open, transaction, input.id);
       }),
 
     updateRule: (id, ruleId, { version, status, ...update }) =>
       edit(id, async (open, transaction) => {
-        const row = await transaction.get<RuleRow>("rules", [id, ruleId]);
-        if (!row) throw notFound();
+        const saved = await transaction.get<RuleRow>("rules", [id, ruleId]);
+        if (!saved) throw notFound();
+        const row = withoutGoneIn(saved, open.group);
         const { rule: old } = row;
         const { every, start, end } = update;
         const rule = { ...update, id: ruleId };
@@ -960,7 +999,7 @@ export function createTrialApi(
           sameTemplate(template, old.template);
         if (isSame) return () => ({ rule: old, group: open.group });
         if (version !== old.version) throw conflict("version_conflict", old);
-        const next = firstDay(row, { every, start, end }, status);
+        const { next, from } = goOn(row, { every, start, end }, status);
         const changed: Rule = {
           id: ruleId,
           version: old.version + 1,
@@ -974,7 +1013,7 @@ export function createTrialApi(
         };
         countRule(open, 0);
         open.tell(ulid(), "rule.updated", me(open.group), { rule: changed });
-        putRule(transaction, { ...row, rule: changed });
+        putRule(transaction, { ...row, rule: changed, from });
         await createAllDue(open, transaction);
         return () => ruleResult(open, transaction, ruleId);
       }),
@@ -1045,7 +1084,7 @@ export function createTrialApi(
     id: RuleId,
   ) {
     const row = await transaction.get<RuleRow>("rules", [open.id, id]);
-    const { rule } = row as RuleRow;
+    const { rule } = withoutGoneIn(row as RuleRow, open.group);
     return { rule, group: await shown(transaction, open.group) };
   }
 }

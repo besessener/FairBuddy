@@ -203,7 +203,7 @@ export class App {
   async openSplit(): Promise<Locator> {
     const { page } = this;
     if (!this.isPhone) return page.getByRole("region", { name: "Split" });
-    await this.press(/^(Split equally|By )/).click();
+    await this.press(/^(Split equally|Equally|By )/).click();
     return this.dialog;
   }
   async closeSplit(): Promise<void> {

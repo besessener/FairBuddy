@@ -15,6 +15,7 @@ import type {
   Minor,
   PerMember,
   RateString,
+  RuleId,
   RuleInterval,
   Split,
   SplitMode,
@@ -57,6 +58,8 @@ export interface SplitDraft {
   /** Typed rows only; the others share the rest. */
   percents: PerMember<string>;
   items: ItemDraft[];
+  /** The text of a receipt that is being pasted; gone as soon as its items are there. */
+  receipt?: string | undefined;
 }
 type RateDraft =
   | { by: "none" }
@@ -70,6 +73,8 @@ type PayersDraft =
 
 export interface Draft {
   id: EntryId;
+  /** What its rule will be called when it repeats: the same for every try to save it. */
+  ruleId: RuleId;
   /** The entry being edited. */
   stored: Entry | null;
   kind: "expense" | "refund";
@@ -237,6 +242,7 @@ export function newDraft(
 ): Draft {
   return {
     id: ulid(),
+    ruleId: ulid(),
     stored: null,
     kind: "expense",
     amount: "",
@@ -289,6 +295,7 @@ export function draftOf(
   const people = idsOf(peopleOf({ stored: entry }, group));
   return {
     id: entry.id,
+    ruleId: ulid(),
     stored: entry,
     kind: input.kind === "refund" ? "refund" : "expense",
     amount: plain(input.amount, exponentOf(input.currency), separator),
@@ -408,6 +415,11 @@ const sumOf = (values: PerMember) =>
 const isUsed = ({ name, price }: ItemDraft) =>
   name.trim() !== "" || price.trim() !== "";
 
+/** Whether there is text of a receipt that nobody has made items of. */
+export function hasReceipt({ receipt = "" }: SplitDraft): boolean {
+  return receipt.trim() !== "";
+}
+
 /** Price of a line; an empty one counts as nothing. */
 function priceOf(item: ItemDraft, currency: CurrencyCode): Minor | null {
   return item.price.trim() === "" ? 0 : parsePart(item.price, currency);
@@ -426,6 +438,20 @@ export function itemsRest(
   amount: Minor | null,
 ): Minor {
   return amount === null ? 0 : amount - itemsSum(draft);
+}
+
+const MUCH = 1.3;
+
+/** Far more than the total: lines that are no items, such as sums and taxes. */
+export function hasTooManyItems(
+  draft: Pick<Draft, "split" | "currency">,
+  amount: Minor | null,
+): boolean {
+  return (
+    draft.split.mode === "items" &&
+    amount !== null &&
+    itemsSum(draft) > amount * MUCH
+  );
 }
 
 interface Parts {
@@ -489,10 +515,12 @@ function splitOf(draft: Draft, amount: Minor, people: MemberId[]): Parts {
         split: { mode: "items", members: split.members, items },
         parts: {},
         left: 0,
-        unreadable: used.some(
-          (item) =>
-            item.price.trim() === "" || priceOf(item, currency) === null,
-        ),
+        unreadable:
+          hasReceipt(split) ||
+          used.some(
+            (item) =>
+              item.price.trim() === "" || priceOf(item, currency) === null,
+          ),
       };
     }
   }
@@ -672,19 +700,30 @@ export function participants(
   return people.filter(isIn);
 }
 
+/** What somebody typed, in the ways to split that leave rows open. */
+function typedIn({ mode, amounts, percents }: SplitDraft) {
+  if (mode === "exact") return amounts;
+  return mode === "percent" ? percents : null;
+}
+
 /** How the amount is divided at the moment, in whole numbers. Null: nothing but "equally". */
 function weightsNow(draft: Draft, group: Group): PerMember | null {
   const { amount, left, parts } = resolve(draft, group);
   const { mode } = draft.split;
+  const members = participants(draft, group);
+  const typed = typedIn(draft.split);
   if (left !== 0 || mode === "equal") return null;
+  // Only the odd cent makes the rows differ then.
+  if (typed && !members.some((id) => typed[id])) return null;
   const weights =
     mode === "items"
       ? splitWeights(splitOf(draft, 0, idsOf(peopleOf(draft, group))).split)
       : parts;
-  const used = new Set(Object.values(weights).filter((weight) => weight > 0));
-  // With equal parts nothing needs to be fixed.
-  if (used.size < 2) return null;
-  return mode === "items" ? allocate(amount ?? WHOLE, weights, 0) : parts;
+  // With equal parts nothing needs to be fixed. Somebody who takes part with nothing is a difference.
+  if (new Set(members.map((id) => weights[id] ?? 0)).size < 2) return null;
+  return mode === "items"
+    ? allocate(amount ?? WHOLE, weights, seed(draft.id))
+    : parts;
 }
 
 /** Another way to split, starting with what the present one comes to. */
@@ -699,8 +738,16 @@ export function withMode(
   const members = participants(draft, group);
   const weights = weightsNow(draft, group);
   const { amount } = resolve(draft, group);
-  // All but the last person get a fixed value, so that one row still takes what changes.
-  const fixed = weights ? members.slice(0, -1) : [];
+  const typed =
+    mode === "exact" || mode === "percent" ? typedIn(draft.split) : null;
+  // Between amounts and percent, what was open stays open.
+  const known = typed ? members.filter((id) => typed[id]) : members;
+  // Never all of them, so that one row still takes what changes.
+  const fixed = !weights
+    ? []
+    : known.length < members.length
+      ? known
+      : members.slice(0, -1);
   const texts = (total: number | null, textOf: (value: number) => string) => {
     const values =
       weights && total ? allocate(total, weights, seed(draft.id)) : {};
@@ -899,7 +946,11 @@ export function withReceipt(
   return {
     ...draft,
     amount: isTotal ? text(total) : amount,
-    split: { ...split, items: all.slice(0, LIMITS.items) },
+    split: {
+      ...split,
+      items: all.slice(0, LIMITS.items),
+      receipt: undefined,
+    },
   };
 }
 
@@ -913,6 +964,7 @@ export function hasContent(draft: Draft): boolean {
     title.trim() ||
     note.trim() ||
     photo ||
+    hasReceipt(split) ||
     split.items.some(isUsed),
   );
 }

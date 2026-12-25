@@ -6,7 +6,7 @@ import type { CurrencyCode, Group, Member, MemberId } from "../lib/client";
 import { common } from "../lib/i18n/messages";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
-import { messages } from "./messages";
+import { messages } from "./balances/messages";
 import { Money } from "./Money";
 
 /** "Gets back" grows right from the centre line, "owes" grows left. */
@@ -67,24 +67,39 @@ export function BalanceLine({
   onSelect?: (member: MemberId) => void;
 }) {
   const t = useT(common);
+  const rows = balanceRows(group);
+  // Without any bar the zero line would be a stray tick below every name.
+  const bars = rows.some(({ side }) => side !== "none");
   return (
     <ul className="@container divide-y">
-      {balanceRows(group).map(({ member, side, percent }) => {
+      {rows.map(({ member, side, percent }) => {
         const mine = member.id === group.me;
         const balance = (
           <Balance member={member} mine={mine} currency={group.currency} />
         );
         const row = (
-          <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1.5 py-3 text-left @lg:grid-cols-[10rem_1fr_11rem] @lg:items-center">
+          <span
+            className={`grid min-w-0 flex-1 gap-x-4 gap-y-1.5 text-left ${bars ? "py-3 @lg:grid-cols-[10rem_1fr_11rem] @lg:items-center" : "py-2"}`}
+          >
             <span className="flex flex-wrap items-center gap-x-3">
-              <Avatar {...member} size={28} />
-              <span className="min-w-0 flex-1 truncate font-semibold @max-[12rem]:basis-1/2">
-                {mine ? t("you") : member.name}
+              <span className="flex min-w-0 items-center gap-3">
+                <Avatar {...member} size={28} />
+                <span className="min-w-0 font-semibold wrap-anywhere">
+                  {mine ? t("you") : member.name}
+                </span>
               </span>
-              <span className="ml-auto text-right @lg:hidden">{balance}</span>
+              <span
+                className={`ml-auto text-right ${bars ? "@lg:hidden" : ""}`}
+              >
+                {balance}
+              </span>
             </span>
-            <Bar side={side} percent={percent} />
-            <span className="hidden text-right @lg:block">{balance}</span>
+            {bars && (
+              <>
+                <Bar side={side} percent={percent} />
+                <span className="hidden text-right @lg:block">{balance}</span>
+              </>
+            )}
           </span>
         );
         return (

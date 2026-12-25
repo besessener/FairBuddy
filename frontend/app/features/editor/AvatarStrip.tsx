@@ -25,6 +25,8 @@ export function AvatarStrip({
   const { mode } = draft.split;
   const canToggle = mode === "equal" || mode === "shares";
   const inIt = participants(draft, group);
+  // Without a rate, or while it does not add up, nobody has a share yet.
+  const hasShares = Object.keys(resolved.shares).length > 0;
 
   return (
     <div
@@ -36,7 +38,6 @@ export function AvatarStrip({
         const isIn = inIt.includes(member.id);
         const share = resolved.shares[member.id] ?? 0;
         const name = member.id === group.me ? c("you") : member.name;
-        const hasShare = isIn && resolved.amount !== null;
         return (
           <button
             key={member.id}
@@ -60,7 +61,7 @@ export function AvatarStrip({
               {name}
             </span>
             <span className="text-[0.75rem] leading-4 whitespace-nowrap text-muted-foreground tabular-nums">
-              {hasShare
+              {isIn && hasShares
                 ? format.money(share, group.currency)
                 : isIn
                   ? "\u00a0"

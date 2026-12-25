@@ -36,6 +36,11 @@ export function closeToast(): void {
   show(null);
 }
 
+/** Somebody goes on to another screen: what was only said is over. Errors and what can be undone stay. */
+export function passToast(): void {
+  if (toast?.tone === "info" && !toast.undo) closeToast();
+}
+
 /** False when there is nothing to undo. */
 export function undoToast(): boolean {
   const undo = toast?.undo;

@@ -26,6 +26,10 @@ aws.s3.BucketLifecycleConfiguration(
             status="Enabled",
             filter=aws.s3.BucketLifecycleConfigurationRuleFilterArgs(prefix="pending/"),
             expiration=aws.s3.BucketLifecycleConfigurationRuleExpirationArgs(days=1),
+            # An upload form works more than once within its five minutes, and each time leaves another version.
+            noncurrent_version_expiration=aws.s3.BucketLifecycleConfigurationRuleNoncurrentVersionExpirationArgs(
+                noncurrent_days=1,
+            ),
         ),
         aws.s3.BucketLifecycleConfigurationRuleArgs(
             id="old-versions",

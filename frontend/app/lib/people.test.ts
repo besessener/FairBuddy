@@ -121,9 +121,10 @@ test("a new profile needs only a name", () => {
     hidden: [],
   });
   expect(emoji).toMatch(/^\p{Extended_Pictographic}$/u);
-  const others = Array.from({ length: 99 }, () => newProfile("Ben", []).emoji);
+  const others = Array.from({ length: 500 }, () => newProfile("Ben", []).emoji);
   expect(others).not.toContain(undefined);
-  expect(new Set(others).size).toBeGreaterThan(4);
+  // Enough that five new people hardly share one.
+  expect(new Set(others).size).toBeGreaterThan(35);
   expect(color).toMatch(/^[a-z]+$/);
   expect(isUlid(color)).toBe(false);
 });

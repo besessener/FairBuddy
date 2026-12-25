@@ -20,6 +20,7 @@ const quick: QuickAdd = {
   amount: "24,50",
   minor: 2450,
   currency: "EUR",
+  date: null,
   payer: null,
   category: null,
   clear: true,
@@ -40,6 +41,11 @@ it("makes an expense with the defaults of the group", () => {
     split: { mode: "shares", values: { [A]: 1, [B]: 3 } },
   });
   expect(entryOf(quick, group, [], now)!.input.payers).toEqual({ [A]: 2450 });
+});
+
+it("keeps the day that was named", () => {
+  const made = entryOf({ ...quick, date: "2026-06-05" }, group, [], now);
+  expect(made!.input.date).toBe("2026-06-05");
 });
 
 it("leaves everything doubtful to the editor", () => {

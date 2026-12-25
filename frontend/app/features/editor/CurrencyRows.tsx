@@ -5,13 +5,16 @@ import { useState } from "react";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { TextField } from "../../components/TextField";
-import { useAppState } from "../../hooks/data";
+import { useHeldGroup } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useIsTouch } from "../../hooks/media";
 import type { CurrencyCode, Group } from "../../lib/client";
 import { CURRENCIES } from "../../lib/domain/currencies";
-import { sortEntries } from "../../lib/ledger";
-import { findCurrencies, recentCurrencies } from "./amountText";
+import {
+  COMMON_CURRENCIES,
+  findCurrencies,
+  recentCurrencies,
+} from "./amountText";
 import { messages } from "./messages";
 import { RateLine } from "./RateLine";
 import type { DraftApi } from "./useEntryDraft";
@@ -75,18 +78,22 @@ export function CurrencyRows({
   const format = useFormat();
   const isTouch = useIsTouch();
   const [search, setSearch] = useState("");
-  const held = useAppState((state) => state.entries[group.id]);
   const main = group.currency;
-  const entries = sortEntries(Object.values(held ?? {}), "-date", group);
+  const { entries } = useHeldGroup(group.id);
   const near = [main, ...recentCurrencies(entries, main)];
   const found = findCurrencies(CURRENCIES, search, format.currencyName);
+  const common = COMMON_CURRENCIES.filter(
+    (currency) => !near.includes(currency),
+  );
+  const above = [...near, ...common];
   const sections = search
     ? [{ title: null, list: found }]
     : [
         { title: t("currencyRecent"), list: near },
+        { title: t("currencyCommon"), list: common },
         {
           title: t("currencyAll"),
-          list: found.filter((currency) => !near.includes(currency)),
+          list: CURRENCIES.filter((currency) => !above.includes(currency)),
         },
       ];
 

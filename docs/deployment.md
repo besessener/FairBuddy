@@ -20,7 +20,7 @@ The site is at `https://<owner>.github.io/FairBuddy`.
 
 ## With AWS
 
-You need the tools of `./boot.sh`, an AWS account, and the right in it to create the [resources](infrastructure.md).
+You need the tools of `./boot.sh`, an AWS account, and the right in it to create the [resources](infrastructure.md). For the access log of the API that includes `logs:CreateLogDelivery`, `logs:PutResourcePolicy` and [a few more](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html).
 
 ### 1. Log in
 
@@ -94,7 +94,7 @@ HOST_SITE=true ./buddy.sh pulumi deploy
 ./buddy.sh pulumi publish-site
 ```
 
-The first command creates everything in one go and prints `site_url`, an address such as `https://d111111abcdef8.cloudfront.net`. The API and the image bucket accept it at once. The second one builds the site for exactly this stack, uploads it and clears the cache. Repeat it for every new version; no repository variables are needed.
+The first command creates everything in one go and prints `site_url`, an address such as `https://d111111abcdef8.cloudfront.net`. The API and the image bucket accept it at once. The second one builds the site for exactly this stack, uploads it and clears the cache. Repeat it for every new version; no repository variables are needed. Sign-in differs in one point: "Stay signed in" is [on at first](security.md#tokens-in-the-browser). The privacy page names Amazon instead of GitHub.
 
 - `HOST_SITE=true` belongs to every later deployment, too. The first one also writes the setting to `infrastructure/Pulumi.<stack>.yaml`; as long as you keep that file, you do not have to repeat it.
 - Do not set it to `false` later without a thought: the address is lost for good, and with it what people stored on their devices under it.
@@ -120,7 +120,7 @@ The region is `aws:region`, `eu-central-1` if you do not set it. It cannot be ch
 
 ### More than 50 new accounts a day
 
-Cognito's built-in sender is limited to 50 emails a day for the whole AWS account. For more, use SES:
+Cognito's built-in sender is limited to 50 emails a day for the whole AWS account. Sign-up and "Forgot password" need no account, so a stranger can use them up, and then nobody gets a code until the next day. For a few friends that is fine. Before you make the address public, use SES:
 
 1. Verify a domain or an address in SES, in the region of the stack.
 1. Ask AWS to move the account out of the SES sandbox; before that, mail goes only to verified addresses.
@@ -131,6 +131,18 @@ cd infrastructure
 pulumi config set fairbuddy:emailIdentityArn arn:aws:ses:eu-central-1:111122223333:identity/example.com --stack "$STACK"
 pulumi config set fairbuddy:emailFrom 'FairBuddy <no-reply@example.com>' --stack "$STACK"
 ```
+
+### More than 10 requests at the same time
+
+A new AWS account may run only a few Lambdas at once, often 10 instead of 1,000. In a test, 79 of 150 requests sent together got the answer 503. The site repeats them by itself: it reads up to three times, and sends expenses again until they arrive, with at most 30 seconds in between. So nothing is lost, but it feels slow. The alarm `throttles` goes off.
+
+```bash
+uv run aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions
+uv run aws service-quotas request-service-quota-increase --service-code lambda \
+  --quota-code L-B99A9384 --desired-value 1000
+```
+
+The first command shows the limit, the second asks for more, in the region of the stack. The answer can take a few days. AWS also raises the limit by itself when an account is used for a while.
 
 ## From GitHub
 

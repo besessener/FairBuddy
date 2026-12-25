@@ -8,9 +8,8 @@ import { GroupMark } from "../../components/GroupMark";
 import { useActions, useTrialGroups } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
-import { ApiError } from "../../lib/data/retry";
-import { errorKey, errors } from "../../lib/i18n/errors";
 import { showToast } from "../../lib/toast";
+import { useProblem } from "./leftOut/useProblem";
 import { messages } from "./move/messages";
 import { ProgressLine } from "./ProgressLine";
 
@@ -23,7 +22,7 @@ export function MoveTrial({
   onClose: () => void;
 }) {
   const t = useT(messages);
-  const e = useT(errors);
+  const problem = useProblem();
   const { moveTrialGroups } = useActions();
   const { guard, blocked } = useOnlineOnly();
   // While they move they leave the list; the dialog keeps saying what it is about.
@@ -41,9 +40,7 @@ export function MoveTrial({
       onClose();
       showToast({ text: t("done", { count }) });
     } catch (reason) {
-      const isLimit =
-        reason instanceof ApiError && reason.code === "limit_reached";
-      setError(isLimit ? e(errorKey(reason.code, reason.fields)) : t("failed"));
+      setError(problem(reason, groups) ?? t("failed"));
       setProgress(undefined);
     }
   };

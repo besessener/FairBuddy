@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
-import { ADA, group, member } from "../../lib/forms/fixtures.mjs";
-import { countFilters, isSettled, rowsFor } from "./list";
+import { ADA } from "../../lib/forms/fixtures.mjs";
+import { countFilters, rowsFor } from "./list";
 
 it("counts what is set, a period once, the text not at all", () => {
   expect(countFilters({ q: "a" })).toBe(0);
@@ -18,11 +18,4 @@ it("makes room for the entry that was just saved", () => {
   expect(rowsFor(1, entries, "3")).toBe(3);
   expect(rowsFor(60, entries, "3")).toBe(60);
   expect(rowsFor(1, entries, null)).toBe(1);
-});
-
-it("is settled when everybody is even", () => {
-  expect(isSettled(group())).toBe(true);
-  expect(isSettled(group({ members: [member(ADA, { balance: 1 })] }))).toBe(
-    false,
-  );
 });

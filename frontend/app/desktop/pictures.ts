@@ -5,13 +5,13 @@ export function hasFiles(data: Pick<DataTransfer, "types"> | null): boolean {
   return data?.types.includes("Files") ?? false;
 }
 
-/** The first picture. Null: there are files, but no picture among them. */
-export function pictureOf(
+/** Undefined: no files. Empty: there are files, but no picture among them. */
+export function picturesOf(
   data: { files: Iterable<File> } | null,
-): File | null | undefined {
+): File[] | undefined {
   const files = [...(data?.files ?? [])];
   if (files.length === 0) return undefined;
-  return files.find(({ type }) => type.startsWith("image/")) ?? null;
+  return files.filter(({ type }) => type.startsWith("image/"));
 }
 
 export type Target =
@@ -28,20 +28,21 @@ export function targetOf(
   return { kind: isEditing ? "editor" : "group" };
 }
 
-type Taker = (picture: File) => void;
+/** `others`: how many pictures came with it and are left out, because an entry has room for one. */
+type Taker = (picture: File, others: number) => void;
 let taker: Taker | null = null;
-let waiting: File | null = null;
+let waiting: Parameters<Taker> | null = null;
 
 /** For the open editor, or for the one that is about to open. */
-export function givePicture(picture: File): void {
-  if (taker) taker(picture);
-  else waiting = picture;
+export function givePicture(...given: Parameters<Taker>): void {
+  if (taker) taker(...given);
+  else waiting = given;
 }
 
 /** The editor takes what has been given before and from now on. */
 export function takePictures(next: Taker): () => void {
   taker = next;
-  if (waiting) next(waiting);
+  if (waiting) next(...waiting);
   waiting = null;
   return () => {
     if (taker === next) taker = null;

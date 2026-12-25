@@ -28,7 +28,7 @@ JS
 # Every page is measured, also after one that is too slow.
 status=0
 for config in lighthouserc.json lighthouserc.all.json lighthouserc.desktop.json; do
-  npx lhci autorun --config="$config" "$@" || status=1
+  npm run lighthouse -- --config="$config" "$@" || status=1
   largest_is_content || status=1
 done
 exit "$status"

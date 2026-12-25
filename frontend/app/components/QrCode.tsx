@@ -6,7 +6,7 @@ import { useT } from "../hooks/i18n";
 import { encodeQr } from "../lib/qr";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
-import { messages } from "./messages";
+import { messages } from "./copy/messages";
 
 type Encoded = { size: number; path: string };
 type Data = string | Uint8Array<ArrayBuffer>;

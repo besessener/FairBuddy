@@ -18,8 +18,51 @@ import type { TrialOptions } from "../data/trial";
 import { putGroup } from "../data/trialGroup";
 import { toBase32 } from "../domain/ids";
 import { occurrence, occurrenceId } from "../domain/schedule";
+import { currentLanguage } from "../prefs";
 
 // Invented people. "Today" is always the same day, so pictures and tests always show the same.
+
+const GERMAN: Record<string, string> = {
+  "Weekend in Lisbon": "Wochenende in Lissabon",
+  Flights: "Flüge",
+  "Four seats, hand luggage only": "Vier Plätze, nur Handgepäck",
+  "Travel insurance": "Reiseversicherung",
+  "Apartment in Alfama": "Wohnung in der Alfama",
+  "Taxi from the airport": "Taxi vom Flughafen",
+  Groceries: "Einkauf",
+  "Tram day tickets": "Tageskarten für die Tram",
+  "Boat tour": "Bootstour",
+  "Dinner at the harbour": "Abendessen am Hafen",
+  "Tip included": "Trinkgeld inklusive",
+  "Grilled fish": "Gegrillter Fisch",
+  "Seafood rice": "Reis mit Meeresfrüchten",
+  "Vegetable curry": "Gemüsecurry",
+  Wine: "Wein",
+  "Bread and olives": "Brot und Oliven",
+  "Castle tickets": "Eintritt Burg",
+  "Deposit returned": "Kaution zurück",
+  "Flat 12": "WG 12",
+  Rent: "Miete",
+};
+/** In the language of the reader when the example is made. Amounts and ids are the same in both. */
+const say = (text: string) =>
+  currentLanguage() === "de" ? (GERMAN[text] ?? text) : text;
+
+function translated<E extends Pick<EntryInput, "title" | "note" | "split">>(
+  input: E,
+): E {
+  const { title, note, split } = input;
+  const items =
+    split.mode === "items"
+      ? split.items.map((item) => ({ ...item, name: say(item.name) }))
+      : [];
+  return {
+    ...input,
+    title: say(title),
+    note: say(note),
+    split: split.mode === "items" ? { ...split, items } : split,
+  };
+}
 
 export const DEMO_GROUP = "01JGDEM0GR0VP0000000000000";
 export const DEMO_ENTRY = "01JGDEM0E00000000000000001";
@@ -111,6 +154,7 @@ function group(
     lastActivityAt: createdAt,
     lastActivityId: idAt(createdAt, 0),
     unread: 0,
+    toConfirm: 0,
     pinned: false,
     archived: false,
     createdAt,
@@ -334,7 +378,7 @@ function play(start: Group, written: Written[], prefix: number) {
     const isDinner = input.split.mode === "items";
     const id = isDinner ? DEMO_ENTRY : idAt(at, prefix + index);
     const entry: Entry = {
-      ...newEntry(input, change?.id ?? id, writer, at),
+      ...newEntry(translated(input), change?.id ?? id, writer, at),
       ...(by === null && { createdBy: null }),
       ...change,
     };
@@ -349,7 +393,7 @@ export function demoGroups() {
     group(
       {
         id: DEMO_GROUP,
-        name: "Weekend in Lisbon",
+        name: say("Weekend in Lisbon"),
         emoji: "🏖️",
         color: "coral",
       },
@@ -366,7 +410,7 @@ export function demoGroups() {
   );
   const flat = play(
     group(
-      { id: DEMO_FLAT, name: "Flat 12", emoji: "🏠", color: "sand" },
+      { id: DEMO_FLAT, name: say("Flat 12"), emoji: "🏠", color: "sand" },
       [
         ada(FLAT_ADA),
         ben(FLAT_BEN),
@@ -386,7 +430,7 @@ export function demoGroups() {
     {
       ...flat,
       group: { ...flat.group, ruleCount: 1, version: 3 },
-      rules: [RENT_RULE],
+      rules: [{ ...RENT_RULE, template: translated(RENT_TEMPLATE) }],
     },
   ];
 }

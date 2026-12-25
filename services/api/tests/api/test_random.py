@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 NAMES = ("Ada", "Ben", "Mia", "Jonas")
 KINDS = ("expense", "expense", "refund", "payment", "import")
-CHANGES = ("update", "delete", "restore", "leave", "leave", "join", "purge")
+CHANGES = ("update", "delete", "restore", "leave", "leave", "join", "purge", "confirm", "confirm")
 STEPS = st.lists(st.sampled_from((*KINDS, *CHANGES)), min_size=4, max_size=14)
 
 
@@ -97,6 +97,8 @@ class Story:
         version = stored["version"] if stored else 1
         if step == "delete":
             return who.call("DELETE", path, version=version)
+        if step == "confirm":
+            return who.call("POST", f"{path}/confirm")
         if step == "restore":
             return who.call("POST", f"{path}/restore")
         entry = self.entry(self.random.choice(("expense", "payment")))
@@ -105,6 +107,13 @@ class Story:
 
     def check(self):
         self.team.check_counters()
+        for person in self.people:
+            me = person.get(self.team.path)["group"]["me"]
+            live = [item for item in store.of_group(self.team.id, "EXP") if "deletedAt" not in item]
+            open_ones = [
+                item for item in live if item.get("confirmed") is False and me in item["data"]["split"]["values"]
+            ]
+            assert self.team.read(person)["toConfirm"] == len(open_ones)
         view = self.people[0].get(self.team.path)
         left = {member["id"]: member["balance"] for member in view["group"]["members"]}
         for transfer in view["transfers"]:

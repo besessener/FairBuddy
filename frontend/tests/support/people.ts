@@ -103,3 +103,30 @@ export async function newExpense(
   });
   return entry;
 }
+
+/** Cash from this person that the other one has not confirmed yet. */
+export async function newPayment(
+  { api }: Person,
+  id: string,
+  to: string,
+  amount: number,
+): Promise<Entry> {
+  const { me, members, currency } = (await api.getGroup(id))!.group;
+  const payee = members.find(({ name }) => name === to)!;
+  const { entry } = await api.createEntry(id, {
+    id: ulid(),
+    kind: "payment",
+    title: "",
+    category: null,
+    note: "",
+    date: new Date().toISOString().slice(0, 10),
+    amount,
+    currency,
+    rate: null,
+    baseAmount: amount,
+    payers: { [me]: amount },
+    split: { mode: "exact", values: { [payee.id]: amount } },
+    method: "cash",
+  });
+  return entry;
+}

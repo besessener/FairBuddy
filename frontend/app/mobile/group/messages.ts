@@ -4,7 +4,7 @@ export const messages = defineMessages(
   {
     search: "Search",
     people: { one: "{count} person", other: "{count} people" },
-    settings: "Settings",
+    toSettings: "open settings",
     invite: "Invite",
     settleUp: "Settle up",
     view: "View",
@@ -13,11 +13,12 @@ export const messages = defineMessages(
     showMore: "Show more",
     loadingOlder: "Loading older entries…",
     even: "even",
+    total: "Total",
   },
   {
     search: "Suchen",
     people: { one: "{count} Person", other: "{count} Personen" },
-    settings: "Einstellungen",
+    toSettings: "Einstellungen öffnen",
     invite: "Einladen",
     settleUp: "Ausgleichen",
     view: "Ansicht",
@@ -26,5 +27,6 @@ export const messages = defineMessages(
     showMore: "Mehr zeigen",
     loadingOlder: "Ältere Einträge werden geladen …",
     even: "quitt",
+    total: "Gesamt",
   },
 );

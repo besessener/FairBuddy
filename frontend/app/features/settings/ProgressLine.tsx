@@ -19,8 +19,11 @@ export function ProgressLine({
     >
       <div
         // Scaled and not widened, so that it moves without a new layout.
-        style={{ transform: `scaleX(${done / Math.max(all, 1)})` }}
-        className="bar h-full origin-left bg-foreground motion-safe:transition-transform"
+        style={{
+          transform: `scaleX(${done / Math.max(all, 1)})`,
+          transition: "transform 0.15s",
+        }}
+        className="bar h-full origin-left bg-foreground"
       />
     </div>
   );

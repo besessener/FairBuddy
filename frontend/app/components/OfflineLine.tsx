@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useActions, useSync } from "../hooks/data";
 import { useFormat, useT } from "../hooks/i18n";
-import { useGo } from "../hooks/screen";
+import { isTask, useGo, useGroupUrl, useLayout } from "../hooks/screen";
 import { announce } from "../lib/announce";
 import { session } from "../lib/auth/session";
 import { common } from "../lib/i18n/messages";
@@ -72,7 +72,11 @@ function Mode() {
   const { mode, storage } = useSync();
   const actions = useActions();
   const go = useGo();
+  const url = useGroupUrl();
+  // The small screen of a phone is for the task alone. A large one keeps the line, also while its code still loads.
+  const isBusy = useLayout() === "mobile" && isTask(url);
 
+  if (isBusy) return null;
   if (mode === "demo") {
     const start = () => {
       actions.startTrial();
@@ -115,7 +119,11 @@ export function OfflineLine() {
   return (
     <aside
       aria-label="Status"
-      className={alive ? undefined : "[html[data-line]_&]:min-h-9.25"}
+      className={
+        alive
+          ? undefined
+          : '[html[data-line="1"]_&]:min-h-9.25 lg:[html[data-line]_&]:min-h-9.25'
+      }
     >
       {alive && (
         <>

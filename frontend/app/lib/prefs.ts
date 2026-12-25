@@ -37,7 +37,8 @@ const DEFAULTS: Prefs = {
   nav: null,
   keys: true,
   haptics: true,
-  stay: false,
+  // Only an address that no other site shares is a safe place for the sign-in, so elsewhere people choose it.
+  stay: process.env.NEXT_PUBLIC_HOSTING === "aws",
 };
 
 const ALLOWED: { [K in keyof Prefs]: readonly Prefs[K][] } = {

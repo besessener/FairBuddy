@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { getLayout, type Layout, subscribeLayout } from "../lib/layouts";
 import { closeLayers } from "../lib/navigate";
@@ -14,11 +14,19 @@ export function useLayout(): Layout | undefined {
 
 export { useTitle } from "./title";
 
-/** The open group, or null on every other page. Needs a Suspense boundary. */
+/** Editing and settling fill the screen of a phone: no tab bar, no lines above. */
+export function isTask(url: GroupUrl | null): boolean {
+  return Boolean(url && (url.new || url.edit || url.settle));
+}
+
+/** The open group, or null on every other page. The same object for the same address. Needs a Suspense boundary. */
 export function useGroupUrl(): GroupUrl | null {
   const path = usePathname();
   const params = useSearchParams();
-  return path === "/group/" ? parseGroupUrl(params) : null;
+  return useMemo(
+    () => (path === "/group/" ? parseGroupUrl(params) : null),
+    [path, params],
+  );
 }
 
 function focusHeading(heading: HTMLElement | null): void {
@@ -30,6 +38,13 @@ export function useOverlayFocus(): (heading: HTMLElement | null) => void {
   return focusHeading;
 }
 
+let hasGone = false;
+
+/** False while the page is the one that the browser has loaded. */
+export function hasNavigated(): boolean {
+  return hasGone;
+}
+
 /** Goes to a page by an address from `lib/urls.ts`; closes open dialogs first. */
 export function useGo(): (
   url: string,
@@ -38,6 +53,7 @@ export function useGo(): (
   const router = useRouter();
   return async (url, { replace = false } = {}) => {
     await closeLayers();
+    hasGone = true;
     if (replace) router.replace(routeOf(url));
     else router.push(routeOf(url));
   };

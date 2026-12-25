@@ -8,7 +8,7 @@ import { session } from "../lib/auth/session";
 import { errors } from "../lib/i18n/errors";
 import { landingUrl } from "../lib/urls";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { messages } from "./messages";
+import { messages } from "./signOut/messages";
 
 /** Signing out removes what is stored here, so it warns about what was never sent. */
 export function SignOutDialog({
@@ -21,6 +21,8 @@ export function SignOutDialog({
   const t = useT(messages);
   const e = useT(errors);
   const { queue } = useSync();
+  // What was refused will never be sent, so waiting for a connection does not help.
+  const unsent = queue.filter(({ state }) => state !== "failed").length;
   const actions = useActions();
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
 
@@ -40,11 +42,14 @@ export function SignOutDialog({
     <ConfirmDialog
       title={t("signOut")}
       body={
-        queue.length > 0
-          ? t("signOutUnsent", { count: queue.length })
-          : t("signOutBody")
+        unsent > 0
+          ? t("signOutUnsent", { count: unsent })
+          : queue.length > 0
+            ? t("signOutFailed", { count: queue.length })
+            : t("signOutBody")
       }
       confirm={t("signOutNow")}
+      harmless={queue.length === 0}
       busy={state === "busy"}
       error={state === "failed" ? e("failed") : undefined}
       onConfirm={leave}

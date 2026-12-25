@@ -14,26 +14,47 @@ export function BalanceDisplay({
   totals,
   size = "page",
   settle = false,
+  others = 0,
+  onOthers,
 }: {
   totals: Sum[];
   size?: "page" | "panel";
   /** The last balance has just become 0 on this device. */
   settle?: boolean;
+  /** For one group: so many payments between the others are open, though I am even. */
+  others?: number;
+  /** Shows those payments. */
+  onOthers?: () => void;
 }) {
   const t = useT(messages);
   const format = useFormat();
   const lines = headlines(totals);
 
   if (lines.length === 0) {
+    const open = others > 0 && t("othersOpen", { count: others });
     return (
-      <p
-        className={`flex items-center gap-3 ${size === "page" ? "text-title-lg" : "text-title"}`}
-      >
-        <span className="text-muted-foreground">
-          <Divide size="small" settle={settle} />
-        </span>
-        {t("allSettled")}
-      </p>
+      <div>
+        <p
+          className={`flex items-center gap-3 ${size === "page" ? "text-title-lg" : "text-title"}`}
+        >
+          <span className="text-muted-foreground">
+            <Divide size="small" settle={settle} />
+          </span>
+          {t(open ? "youSettled" : "allSettled")}
+        </p>
+        {open &&
+          (onOthers ? (
+            <button
+              type="button"
+              onClick={onOthers}
+              className="-mt-1 flex min-h-11 items-center text-left text-small text-muted-foreground underline underline-offset-4"
+            >
+              {open}
+            </button>
+          ) : (
+            <p className="mt-1 text-small text-muted-foreground">{open}</p>
+          ))}
+      </div>
     );
   }
 

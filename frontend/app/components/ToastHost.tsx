@@ -1,18 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 
+import { useLanguage } from "../hooks/language";
 import { useT } from "../hooks/translate";
 import {
-  type Announcement,
   announce,
-  clearAnnouncement,
   getAnnouncement,
+  sayAnnouncement,
   subscribeAnnouncement,
 } from "../lib/announce";
 import { getHost, subscribeHost } from "../lib/host";
-import { inField, shortcutOf } from "../lib/keys";
+import { inField, modKey, shortcutOf } from "../lib/keys";
 import {
   closeToast,
   getToast,
@@ -26,8 +32,6 @@ import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { messages } from "./messages";
 
-const SILENT: Announcement = { polite: "", urgent: "" };
-
 /** Empty when it appears and filled a moment later: only a change is read aloud. */
 function LiveRegion() {
   const current = useSyncExternalStore(
@@ -35,14 +39,10 @@ function LiveRegion() {
     getAnnouncement,
     getAnnouncement,
   );
-  const [said, setSaid] = useState(SILENT);
+  const [said, setSaid] = useState({ polite: "", urgent: "" });
   useEffect(() => {
-    const say = setTimeout(() => setSaid(current), 100);
-    const forget = setTimeout(clearAnnouncement, 3000);
-    return () => {
-      clearTimeout(say);
-      clearTimeout(forget);
-    };
+    const say = setTimeout(() => setSaid(sayAnnouncement()), 100);
+    return () => clearTimeout(say);
   }, [current]);
 
   return (
@@ -53,27 +53,54 @@ function LiveRegion() {
   );
 }
 
+/** What opens the entries on screen, from top to bottom. */
+const rows = () =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      "a[data-entry], [data-entry] a[data-row]",
+    ),
+  ].filter((row) => row.checkVisibility());
+
+/**
+ * Closing the card or undoing can take the focus along. Then it goes to the row that came back, to where it was
+ * before the card, to the neighbour of a row that left, or to the title.
+ */
+function keepFocus(before: Element | null, act: () => void): void {
+  const old = rows();
+  const place = old.indexOf(document.activeElement as HTMLElement);
+  act();
+  setTimeout(() => {
+    if (document.activeElement !== document.body) return;
+    const now = rows();
+    const target =
+      now.find((row) => !old.includes(row)) ??
+      (before?.isConnected ? before : now[Math.min(place, now.length - 1)]) ??
+      document.querySelector("main h1");
+    (target as HTMLElement | null)?.focus();
+  }, 100);
+}
+
 function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
   const t = useT(messages);
   const ref = useRef<HTMLElement>(null);
+  const before = useRef<Element>(null);
   const isError = toast.tone === "error";
 
   useEffect(() => {
     // A dialog that closes with the same change takes this card along; the page gets a new one.
     if (ref.current!.isConnected) ref.current!.showPopover();
   }, []);
-  useEffect(() => {
-    announce(toast.text, isError);
-  }, [toast, isError]);
 
-  const undo = () => {
-    if (undoToast()) announce(t("undone"));
-  };
+  const undo = () =>
+    keepFocus(before.current, () => {
+      undoToast();
+      announce(t("undone"));
+    });
   const onUndoKey = (event: KeyboardEvent) => {
     if (shortcutOf(event) !== "mod+z" || inField(event.target)) return;
-    if (!undoToast()) return;
+    if (!toast.undo) return;
     event.preventDefault();
-    announce(t("undone"));
+    undo();
   };
   useEffect(() => {
     addEventListener("keydown", onUndoKey);
@@ -89,7 +116,11 @@ function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
       aria-label={t("messages")}
       onMouseEnter={stopToastClock}
       onMouseLeave={startToastClock}
-      onFocus={stopToastClock}
+      onFocus={({ currentTarget, relatedTarget }) => {
+        stopToastClock();
+        if (!currentTarget.contains(relatedTarget))
+          before.current = relatedTarget;
+      }}
       onBlur={startToastClock}
       className={`toast fixed inset-x-4 mx-auto w-fit max-w-[min(30rem,calc(100vw-2rem))] rounded-card bg-foreground p-0 text-background card-lift ${
         inDialog
@@ -105,6 +136,7 @@ function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
         {toast.undo && (
           <button
             type="button"
+            aria-keyshortcuts="Control+z Meta+z"
             onClick={undo}
             className="min-h-11 rounded-control px-3 text-row underline decoration-2 underline-offset-4"
           >
@@ -114,7 +146,7 @@ function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
         <IconButton
           icon="close"
           label={t("dismiss")}
-          onClick={closeToast}
+          onClick={() => keepFocus(before.current, closeToast)}
           className="hover:bg-background/15"
         />
       </div>
@@ -128,6 +160,20 @@ const pageOnServer = () => undefined;
 export function ToastHost() {
   const toast = useSyncExternalStore(subscribeToast, getToast, () => null);
   const host = useSyncExternalStore(subscribeHost, getHost, pageOnServer);
+  const t = useT(messages);
+  const language = useLanguage();
+  const say = useEffectEvent(({ text, undo, tone }: Toast) => {
+    const key = modKey(navigator.platform, language);
+    const canPress = undo && matchMedia("(any-hover: hover)").matches;
+    announce(
+      canPress ? `${text} ${t("undoKey", { key })}` : text,
+      tone === "error",
+    );
+  });
+  // Here and not in the card, which appears again when a dialog closes.
+  useEffect(() => {
+    if (toast) say(toast);
+  }, [toast]);
   if (host === undefined) return null;
 
   return createPortal(

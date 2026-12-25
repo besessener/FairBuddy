@@ -1,3 +1,4 @@
+import { passToast } from "./toast";
 import { ulid } from "./ulid";
 
 /**
@@ -62,6 +63,7 @@ function enter(layer: Layer): void {
 }
 
 export function openOverlay(url: string): void {
+  passToast();
   whenStill(() => history.pushState({ overlay: true }, "", url));
 }
 

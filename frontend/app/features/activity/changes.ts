@@ -18,8 +18,10 @@ export interface Writer {
   kind(kind: EntryKind): string;
 }
 
+type Field = Exclude<ActivityChange["field"], "confirmed">;
+
 export interface ShownChange {
-  field: ActivityChange["field"];
+  field: Field;
   /** Null for what has no value to show, such as a note. */
   values: { from: string; to: string } | null;
 }
@@ -32,7 +34,7 @@ export function shownChanges(
   const currency = changes.find(({ field }) => field === "currency");
   const text = (
     field: ActivityChange["field"],
-    value: string | number | null,
+    value: ActivityChange["from"],
     code: string,
   ) => {
     if (value === null || value === "") return "–";
@@ -46,7 +48,12 @@ export function shownChanges(
   };
   const hasAmount = changes.some(({ field }) => field === "amount");
   return changes
-    .filter(({ field }) => field !== "currency" || !hasAmount)
+    .filter(
+      (change): change is ActivityChange & { field: Field } =>
+        // Whether a payment arrived is told by the sentence.
+        change.field !== "confirmed" &&
+        (change.field !== "currency" || !hasAmount),
+    )
     .map(({ field, from, to }) => {
       if (from === null && to === null) return { field, values: null };
       const now = entry?.currency ?? "";

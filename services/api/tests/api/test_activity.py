@@ -1,6 +1,8 @@
 """Lists of what happened."""
 # ruff: noqa: PLR2004
 
+from fairbuddy_api import ledger, store
+
 
 def read(person, path, **query):
     """Read all pages and return the ids."""
@@ -63,9 +65,43 @@ def test_a_record_has_every_field(team):
         "at": "2026-06-15T12:00:00Z",
         "type": "entry.created",
         "actor": {"id": team.spots["Ada"], "name": "Ada"},
-        "entry": {key: entry[key] for key in ("id", "kind", "title", "category", "amount", "currency")},
+        "entry": {
+            **{key: entry[key] for key in ("id", "kind", "title", "category", "amount", "currency")},
+            "payer": None,
+            "payee": None,
+        },
         "member": None,
         "rule": None,
         "changes": [],
         "count": None,
     }
+
+
+def test_a_record_of_a_payment_names_both_sides(team):
+    ben = team.join("Ben")
+    payment = team.add(team.payment("Ben", "Ada", 500), by=ben)
+    sides = {name: {"id": team.spots[name], "name": name} for name in ("Ada", "Ben", "Mia")}
+    assert team.last_record()["entry"] == {
+        **{key: payment[key] for key in ("id", "kind", "title", "category", "amount", "currency")},
+        "payer": sides["Ben"],
+        "payee": sides["Ada"],
+    }
+    path = f"{team.path}/entries/{payment['id']}"
+    changed = team.payment("Ada", "Mia", 500)
+    del changed["id"]
+    team.owner.put(path, {**changed, "version": 1})
+    team.owner.delete(path, version=2)
+    team.owner.post(f"{path}/restore", status=200)
+    history = team.owner.get(path)["history"]
+    assert [record["type"] for record in history] == [
+        f"entry.{what}" for what in ("restored", "deleted", "updated", "created")
+    ]
+    for record in history[:3]:
+        assert (record["entry"]["payer"], record["entry"]["payee"]) == (sides["Ada"], sides["Mia"])
+
+
+def test_records_from_before_payments_named_both_sides(team):
+    old = {"id": "x", "kind": "payment", "title": "", "category": None, "amount": 5, "currency": "EUR"}
+    after = team.read()["lastActivityId"]
+    store.transact([store.add_item(ledger.record(team.id, after, "entry.created", None, entry=old))])
+    assert team.last_record()["entry"] == {**old, "payer": None, "payee": None}

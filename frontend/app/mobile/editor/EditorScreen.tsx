@@ -85,6 +85,7 @@ function FieldError({
   if (api.problem?.field !== field) return null;
   return (
     <p
+      id={`${field}-error`}
       role="alert"
       className="mt-1.5 flex gap-1.5 text-small font-medium text-destructive"
     >
@@ -127,6 +128,7 @@ function TitleField({
           data-field="title"
           aria-label={label}
           aria-invalid={isWrong || undefined}
+          aria-describedby={isWrong ? "title-error" : undefined}
           placeholder={label}
           value={title}
           maxLength={LIMITS.title}
@@ -193,11 +195,13 @@ function WhoAndHow({
   const nameOf = ({ id, name }: { id: string; name: string }) =>
     id === group.me ? t(isBack ? "youBack" : "youToo") : name;
   const [payer] = payers;
-  const names = format.list(payers.map(nameOf));
-  const paidBy =
-    payers.length === 1 && payer?.id === group.me
-      ? t(isBack ? "backToYou" : "paidByYou")
-      : t(isBack ? "backTo" : "paidBy", { names: names || "…" });
+  const names = format.list(payers.map(nameOf)) || "…";
+  const paidBy = () => {
+    if (payers.length === 1 && payer?.id === group.me)
+      return t(isBack ? "backToYou" : "paidByYou");
+    if (isBack) return t("backTo", { names });
+    return t(payers.length === 1 ? "paidBy" : "paidBySeveral", { names });
+  };
 
   const count = participants(draft, group).length;
   const split = {
@@ -217,7 +221,7 @@ function WhoAndHow({
         onClick={() => onOpen("payers")}
       >
         {payers.length === 1 && payer && <Avatar {...payer} size={28} />}
-        <span className="line-clamp-2 min-w-0 break-words">{paidBy}</span>
+        <span className="line-clamp-2 min-w-0 break-words">{paidBy()}</span>
       </Choice>
       <Choice
         isWrong={problem?.field === "split"}

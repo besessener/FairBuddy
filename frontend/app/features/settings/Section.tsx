@@ -21,7 +21,7 @@ export function Section({
 }) {
   const t = useT(messages);
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-16">
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-2">
       <h2
         id={`${id}-title`}
         tabIndex={-1}

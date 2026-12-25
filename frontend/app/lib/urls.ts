@@ -164,10 +164,15 @@ export function safeNext(next: string | null): string {
   return inside ? url.pathname + url.search + url.hash : groupsUrl();
 }
 
+/** The page of the invite that waits in this tab. */
+export function joinUrl(): string {
+  return build("/join/");
+}
+
 /** Absolute, for sharing. The code is in the fragment, which never reaches a server. */
 export function inviteUrl(code: string, spot?: MemberId): string {
   const hash = spot ? `${code}.${spot}` : code;
-  return `${location.origin}${build("/join/")}#${hash}`;
+  return `${location.origin}${joinUrl()}#${hash}`;
 }
 
 export function parseInvite(

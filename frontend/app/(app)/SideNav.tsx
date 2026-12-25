@@ -7,7 +7,7 @@ import { AppLink } from "../components/AppLink";
 import { Brand } from "../components/Header";
 import { Icon, type IconName } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
-import { useT } from "../hooks/i18n";
+import { useLanguage, useT } from "../hooks/i18n";
 import { useMedia } from "../hooks/media";
 import { useGroupUrl } from "../hooks/screen";
 import { modKey } from "../lib/keys";
@@ -97,6 +97,7 @@ function AddHere() {
 export function SideNav() {
   const isShown = useMedia("(min-width: 48rem)");
   const t = useT(messages);
+  const language = useLanguage();
   return (
     <nav
       aria-label="FairBuddy"
@@ -108,7 +109,8 @@ export function SideNav() {
             href={groupsUrl()}
             className="inline-flex min-h-11 items-center rounded-control"
           >
-            <span className="*:gap-2 [&_.wordmark]:sr-only nav-full:[&_.wordmark]:not-sr-only">
+            {/* The rail cuts the name off; it stays the name of the link. */}
+            <span className="w-6 overflow-hidden nav-full:w-full">
               <Brand />
             </span>
           </AppLink>
@@ -131,7 +133,7 @@ export function SideNav() {
           className={`${ITEM} hidden lg:flex`}
         >
           <Item icon="search" word="search" />
-          {isShown && <Key>{`${modKey(navigator.platform)} K`}</Key>}
+          {isShown && <Key>{`${modKey(navigator.platform, language)} K`}</Key>}
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">

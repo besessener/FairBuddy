@@ -96,7 +96,8 @@ def rebuild(group_id: str) -> dict[str, Any]:
     counters: Counter[str] = Counter()
     for item in store.of_group(group_id, "EXP"):
         counters.update(entries.counters(item))
-    stored = {name: value for name, value in header.items() if name.startswith(("bal#", "use#")) or name == "entries"}
+    names = [name for name in header if name.startswith(("bal#", "use#", "wait#")) or name == "entries"]
+    stored = {name: header[name] for name in names}
     right = {name: counters[name] for name in {*stored, *counters, "entries"}}
     wrong = {name: value for name, value in right.items() if value != stored.get(name, 0)}
     if wrong:

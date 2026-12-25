@@ -1,7 +1,6 @@
 """Expenses, money back and payments: reading, writing, deleting and bringing back."""
 
 from collections import Counter
-from itertools import islice
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from fairbuddy_api import activity, clock, images, store
@@ -58,11 +57,16 @@ def _with_payers(data: Mapping[str, Any]) -> dict[str, Any]:
     return {**data, "payers": payers if len(payers) > 1 else [*payers]}
 
 
-def _about(item: Item) -> dict[str, Any]:
+def _about(item: Item, group: Group) -> dict[str, Any]:
     data = item["data"]
+    payer = payee = None
+    if data["kind"] == "payment":
+        ((payer,), (payee,)) = data["payers"], _receivers(data)
     return {
         "id": store.id_of(item),
         **{key: data[key] for key in ("kind", "title", "category", "amount", "currency")},
+        "payer": payer and group.actor(payer),
+        "payee": payee and group.actor(payee),
     }
 
 
@@ -77,12 +81,15 @@ class Page(NamedTuple):
         return {"items": [view(item) for item in self.items], "next": self.next}
 
 
+def _cursor(item: Item) -> str:
+    return f"{item['data']['date']}_{store.id_of(item)}"
+
+
 def _page(items: list[Item], limit: int, go_on: str | None = None) -> Page:
     """Return a page. One item more than the limit says that the list goes on."""
     if len(items) <= limit:
         return Page(items, go_on)
-    last = items[limit - 1]
-    return Page(items[:limit], f"{last['data']['date']}_{store.id_of(last)}")
+    return Page(items[:limit], _cursor(items[limit - 1]))
 
 
 # ---------------------------------------------------------------- what a write does to the group
@@ -99,12 +106,18 @@ def _receivers(entry: EntryInput) -> set[str]:
     return named(entry) - entry["payers"].keys()
 
 
+def _waits_for(item: Item) -> set[str]:
+    """Return who has to confirm a payment."""
+    return _receivers(item["data"]) if item.get("confirmed") is False else set()
+
+
 def counters(item: Item) -> Counter[str]:
     """Return what a stored entry adds to the counters of its group. A deleted one still needs its people."""
     found = Counter({f"use#{member_id}": 1 for member_id in named(item["data"])})
     if item.get("deletedAt") is None:
         found["entries"] = 1
         found.update({f"bal#{i}": delta for i, delta in effect(_numbered(item))["deltas"].items()})
+        found.update({f"wait#{i}": 1 for i in _waits_for(item)})
     return found
 
 
@@ -132,10 +145,9 @@ def _check(entry: EntryInput, group: Group, stored: EntryInput | None = None, pr
     check([Problem(prefix + path, code) for path, code in problems])
 
 
-def add(edit: Edit, entry: NewEntry, rule_id: str | None = None) -> Item:
-    """Put a new entry into a change, on behalf of a rule or else of me."""
+def add(edit: Edit, entry: NewEntry, actor: dict[str, str] | None, rule_id: str | None = None) -> Item:
+    """Put a new entry into a change. `actor` is None when a rule acts by itself."""
     group, at = edit.group, clock.now()
-    actor = None if rule_id else group.actor()
     item = store.new_item(
         store.entry_key(group.id, entry["id"]),
         **store.by_date(group.id, entry["date"], entry["id"]),
@@ -158,7 +170,7 @@ def add(edit: Edit, entry: NewEntry, rule_id: str | None = None) -> Item:
 
 def tell_created(edit: Edit, item: Item) -> None:
     """Record a new entry."""
-    edit.tell("entry.created", item["data"]["createdBy"], entry=_about(item))
+    edit.tell("entry.created", item["data"]["createdBy"], entry=_about(item, edit.group))
 
 
 def _leave_room(edit: Edit, count: int) -> None:
@@ -178,15 +190,16 @@ def list_entries(group_id: str, user: str, wanted: EntryQuery) -> dict[str, Any]
 
 
 def read_page(group_id: str, wanted: EntryQuery) -> Page:
-    """Read live entries from the index."""
+    """Read live entries from the index. With large bills a page ends early, so that it never gets too big to send."""
     limit = wanted.limit
     low, high = f"EXP#{wanted.begin}", f"EXP#{wanted.end}~"
     if wanted.before:
         high = min(high, store.below(f"EXP#{wanted.before.replace('_', '#')}"))
     if high < low:
         return Page([], None)
-    items = store.query(f"GROUP#{group_id}", (low, high), index=True, newest_first=True, page=limit + 1)
-    return _page(list(islice(items, limit + 1)), limit)
+    parts = store.query_parts(f"GROUP#{group_id}", (low, high), index=True, newest_first=True, page=limit + 1)
+    items, goes_on = next(parts)
+    return _page(items, limit, _cursor(items[-1]) if goes_on else None)
 
 
 def correct_page(page: Page, fresh: Iterable[Item], limit: int) -> Page:
@@ -207,7 +220,7 @@ def create_entry(group_id: str, user: str, entry: NewEntry) -> tuple[dict[str, A
     _check_new(entry, group)
     edit = Edit(group)
     _leave_room(edit, 1)
-    item = add(edit, entry)
+    item = add(edit, entry, group.actor())
     tell_created(edit, item)
     return _result(item, edit.save()), True
 
@@ -224,7 +237,7 @@ def import_entries(group_id: str, user: str, entries: list[NewEntry]) -> dict[st
             continue
         known.add(entry["id"])
         _check_new(entry, group, prefix=f"entries.{index}.")
-        add(edit, entry)
+        add(edit, entry, group.actor())
         new.append(entry["id"])
     if new:
         _leave_room(edit, len(new))
@@ -291,11 +304,13 @@ def update_entry(group_id: str, user: str, entry_id: str, update: EntryInput, ve
     edit.tell(
         "entry.updated",
         group.actor(),
-        entry=_about(new),
+        entry=_about(new, group),
         before=_input(old),
         changes=activity.changes(_with_payers(old), _with_payers(update), _NAMED_CHANGES, _OTHER_CHANGES),
     )
-    action = store.update_item(store.key_of(item), changes, version)
+    # A confirmation does not raise the version, but it moves a counter.
+    seen = {"confirmed": item.get("confirmed")}
+    action = store.update_item(store.key_of(item), changes, version, seen=seen)
     return _write(edit, item, {**changes, "version": version + 1}, action)
 
 
@@ -313,8 +328,16 @@ def delete_entry(group_id: str, user: str, entry_id: str, version: int) -> dict[
     edit = Edit(group)
     changes = {"deletedAt": clock.now(), "data": _touched(item, group)}
     _count(edit, item, {**item, **changes})
-    edit.tell("entry.deleted", group.actor(), entry=_about(item), before=_input(item["data"]))
-    action = store.delete_item(store.key_of(item), version, changes)
+    edit.tell(
+        "entry.deleted",
+        group.actor(),
+        entry=_about(item, group),
+        before=_input(item["data"]),
+        # The money did not arrive, and whoever paid has to know.
+        changes=[{"field": "confirmed", "from": False, "to": None}] if group.me in _waits_for(item) else [],
+    )
+    seen = {"confirmed": item.get("confirmed")}
+    action = store.delete_item(store.key_of(item), version, changes, seen)
     return _write(edit, item, {**changes, "version": version + 1}, action)
 
 
@@ -329,7 +352,7 @@ def restore_entry(group_id: str, user: str, entry_id: str) -> dict[str, Any]:
     edit = Edit(group)
     _leave_room(edit, 1)
     _count(edit, item, {**item, "deletedAt": None})
-    edit.tell("entry.restored", group.actor(), entry=_about(item))
+    edit.tell("entry.restored", group.actor(), entry=_about(item, group))
     version = item["version"]
     changes = {
         "deletedAt": None,
@@ -349,9 +372,10 @@ def confirm_entry(group_id: str, user: str, entry_id: str) -> dict[str, Any]:
     if item["confirmed"]:
         return _result(item, group)
     edit = Edit(group)
-    edit.tell("entry.confirmed", group.actor(), entry=_about(item))
     changes = {"confirmed": True}
-    seen = {"version": item["version"], "deletedAt": None}
+    _count(edit, item, {**item, **changes})
+    edit.tell("entry.confirmed", group.actor(), entry=_about(item, group))
+    seen = {"version": item["version"], "deletedAt": None, "confirmed": False}
     return _write(edit, item, changes, store.update_item(store.key_of(item), changes, seen=seen))
 
 
@@ -363,9 +387,9 @@ def set_entry_image(group_id: str, user: str, entry_id: str, image_id: str | Non
     if old == image_id:
         return _result(item, group)
     if image_id:
-        images.keep(group_id, image_id)
+        images.keep(group_id, image_id, entry_id)
     edit = Edit(group)
-    edit.tell("entry.image", group.actor(), entry=_about(item))
+    edit.tell("entry.image", group.actor(), entry=_about(item, group))
     changes = {"imageId": image_id}
     seen = {"imageId": old, "deletedAt": None}
     result = _write(edit, item, changes, store.update_item(store.key_of(item), changes, seen=seen))

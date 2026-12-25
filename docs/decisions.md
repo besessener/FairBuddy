@@ -49,6 +49,8 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 - Point-in-time recovery is always on. Deletion protection follows `fairbuddy:protect`.
 
+- **The table takes at most 1,000 write and 3,000 read units per second, and its index the same.** Before: no limit. Reason: one account that writes the largest entries at the limit of the API could cost about 2,000 dollars a day; now writing and reading cost [about 210](costs.md#the-worst-day) at most. People stay far below. There is no limit per account: counting would cost a write for each request.
+
 ## API
 
 - API Gateway HTTP API with a Cognito JWT authorizer on `GET`, `POST`, `PUT`, `PATCH` and `DELETE /{proxy+}`. It asks for the scope `aws.cognito.signin.user.admin`, which only access tokens have.
@@ -59,6 +61,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - **50 requests per second, bursts of 100.** Before: 10 and 20. Reason: one page load makes several requests, and our own load test sends more than 10 per second.
 - The role of the Lambda lists each action and resource, without a managed policy.
 - Logs are kept 14 days.
+- **API Gateway writes one line per request: account, route, status, duration and size.** Before: only errors were logged, and without the account. Reason: nobody could find out which account causes load or cost, and so nobody could stop it. The path is left out because it can hold the code of an invitation, the address because nobody needs it.
 - One rule calls the Lambda every five minutes. It purges, and as a side effect the first visitor rarely meets a cold start.
 - Everybody without a spot in a group gets 404, never 403.
 
@@ -69,13 +72,14 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - **Essentials tier.** It has the rotation of refresh tokens and the same free amount as Lite.
 - **Email addresses are not case-sensitive.** This cannot be changed on an existing pool, so the first deployment replaces the pool of `dev` once.
 - **Passwords have at least 12 characters and no other rules.** Length helps; rules lead to `Passwort1!`.
-- **Tokens stay in memory, unless a person chooses "Stay signed in".** Before: always in memory. Reason: an installed app that asks for the password after every reload is not usable. All Pages sites of the org share the `nobuddy.org` origin and can read its storage, so this is off by default, the refresh token rotates and can be revoked, and [Security](security.md#the-shared-origin) names the remaining risk.
+- **Tokens stay in memory, unless a person chooses "Stay signed in".** Before: always in memory. Reason: an installed app that asks for the password after every reload is not usable. All Pages sites of the org share the `nobuddy.org` origin and can read its storage, so this is off at first, the refresh token rotates and can be revoked, and [Security](security.md#the-shared-origin) names the remaining risk.
+- **When a stack hosts the site itself, "Stay signed in" is on at first.** Before: off everywhere. Reason: nobody else shares that origin, and being signed out after each reload surprises people. The last choice of a person counts more than either default.
 
 ## Pictures
 
 - Private S3 bucket, uploaded with a signed form, read through signed addresses. The Lambda never moves the bytes to or from the browser.
 - JPEG only, made on the device: smaller, and without the position of the photo.
-- An upload that is never attached is removed after a day.
+- An upload that is never attached expires after a day, and its old version after one more. Before: the old version stayed for 30 days like that of a real picture. Reason: anybody with an account can upload a lot, and nobody needs it back.
 
 ## Browser
 
@@ -105,7 +109,8 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - The build fails when a page exceeds its [size budget](testing.md#lighthouse-and-budgets).
 - **App pages may load 195 kB of JavaScript, a group 200 kB, and show their largest content after 3.8 seconds in Lighthouse.** Planned were 180, 190 and 2.5. Reason: measured. Next.js and React are 142 kB, and with them alone a page that draws its content in the browser needs 2.8 seconds. The data layer (offline queue, several tabs, undo) is 25 kB, the frame 17. The parts for signing in and for the API load only when an account is used, and `next/link` is not used.
 - **The React Compiler works only where a component says `"use memo"`**: the lists of entries. Reason: compiled code is a fifth larger, which every page would pay, and only long lists gain from it.
-- Mutation tests have to notice 80 % of the changes. For Python they run in two parts, domain and rest, so that they finish. In the frontend only the text catalogues (`messages.ts`) are left out: they are data and have a test of their own.
+- **Mutation tests have to notice 80 % of the changes, in each part.** They run in parts, each in a job of its own: the domain, the rest of the API in three, the frontend in eight. Before: two for Python, one for the frontend. Reason: they did not finish in time.
+- Two things are left out of them. In the frontend the text catalogues (`messages.ts`): they are data and have a test of their own. In Python the `|` between types, such as `int | None`: Python never evaluates it there, so no test can notice a change.
 - Workflows call `./buddy.sh`, never the tools directly, so that CI and developers run the same thing.
 
 ## Environments

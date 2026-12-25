@@ -1,16 +1,26 @@
-import type { Category, CurrencyCode, Group, MemberId, Minor } from "../client";
+import type {
+  Category,
+  CurrencyCode,
+  Group,
+  IsoDate,
+  MemberId,
+  Minor,
+} from "../client";
 import { isCurrency } from "../domain/currencies";
 import { CATEGORIES } from "../domain/limits";
+import { addDays } from "../domain/schedule";
 import { fold } from "../ledger";
 import { parseAmount } from "./amount";
 
-/** One line such as `pizza 24,50 @mia #food`. */
+/** One line such as `pizza 24,50 @mia #food 5.6.`. */
 export interface QuickAdd {
   title: string;
   /** As typed, for the amount field of the editor. Empty: there is more than one candidate. */
   amount: string;
   minor: Minor | null;
   currency: CurrencyCode;
+  /** Null: no day was named, so it is today. */
+  date: IsoDate | null;
   /** Null: nobody was named, so it is me. */
   payer: MemberId | null;
   category: Category | null;
@@ -20,6 +30,7 @@ export interface QuickAdd {
 
 export interface QuickAddOptions {
   group: Pick<Group, "currency" | "me" | "members">;
+  today: IsoDate;
   /** What people may call themselves, such as "me" and "ich". */
   self: readonly string[];
   /** Every name a category goes by, in all languages. */
@@ -27,25 +38,28 @@ export interface QuickAddOptions {
 }
 
 /** Signs that several currencies share name the group's own one, if it is among them. */
-const SIGNS: Record<string, string> = {
-  "€": "EUR",
-  $: "USD AUD CAD NZD HKD SGD MXN TWD ARS CLP COP",
-  "£": "GBP",
-  "¥": "JPY CNY",
-  "₹": "INR",
-  "₺": "TRY",
-  "₩": "KRW",
-  "₪": "ILS",
-  "₫": "VND",
-  "฿": "THB",
-  "₴": "UAH",
-  zł: "PLN",
-  kč: "CZK",
-  ft: "HUF",
-};
+const SIGNS = new Map(
+  Object.entries({
+    "€": "EUR",
+    $: "USD AUD CAD NZD HKD SGD MXN TWD ARS CLP COP",
+    "£": "GBP",
+    "¥": "JPY CNY",
+    "₹": "INR",
+    "₺": "TRY",
+    "₩": "KRW",
+    "₪": "ILS",
+    "₫": "VND",
+    "฿": "THB",
+    "₴": "UAH",
+    zł: "PLN",
+    kč: "CZK",
+    ft: "HUF",
+  }),
+);
 
-const NUMBER = String.raw`\d[\d.,'’]*(?:[+×*]\d[\d.,]*)*`;
-const SIGN = Object.keys(SIGNS)
+/** Also `2x18,50`, because no keyboard has a ×, and `12,-` for a whole amount. */
+const NUMBER = String.raw`\d[\d.,'’]*(?:[+×*x]\d[\d.,]*)*(?:(?<=[.,])[-–—]{1,2})?`;
+const SIGN = [...SIGNS.keys()]
   .map((sign) => sign.replace("$", String.raw`\$`))
   .join("|");
 const AMOUNT = new RegExp(
@@ -53,13 +67,51 @@ const AMOUNT = new RegExp(
   "i",
 );
 
+/** How many days ago. */
+const DAYS = new Map([
+  ["today", 0],
+  ["heute", 0],
+  ["yesterday", 1],
+  ["gestern", 1],
+]);
+
+function isoDate(year: number, month: number, day: number): IsoDate | null {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  // The 31st of a shorter month would be a day of the next one.
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? date.toISOString().slice(0, 10)
+    : null;
+}
+
+/**
+ * `yesterday`, `5.6.`, `5.6.2026` or `2026-06-05`. Not `5/6`, which is another day in another country, and not
+ * `5.6`, which is an amount. Without a year it is the last time there was such a day.
+ */
+function dateOf(word: string, today: IsoDate): IsoDate | null {
+  const ago = DAYS.get(word.toLowerCase());
+  if (ago !== undefined) return addDays(today, -ago);
+  const iso = /^(\d{4})-(\d\d)-(\d\d)$/.exec(word);
+  if (iso) return isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const short = /^(\d\d?)\.(\d\d?)\.(\d{4})?$/.exec(word);
+  if (!short) return null;
+  const [day, month] = [Number(short[1]), Number(short[2])];
+  if (short[3]) return isoDate(Number(short[3]), month, day);
+  const year = Number(today.slice(0, 4));
+  // Eight years back there was a 29th of February in any case.
+  for (let back = 0; back <= 8; back += 1) {
+    const date = isoDate(year - back, month, day);
+    if (date && date <= today) return date;
+  }
+  return null;
+}
+
 /** Lower case, without accents and spaces, so that `@annalena` finds "Anna Léna". */
 export function plainName(text: string): string {
   return fold(text).replace(/\s/g, "");
 }
 
 function currencyOf(mark: string, own: CurrencyCode): CurrencyCode | null {
-  const shared = SIGNS[mark.toLowerCase()]?.split(" ");
+  const shared = SIGNS.get(mark.toLowerCase())?.split(" ");
   if (shared) return shared.includes(own) ? own : shared[0]!;
   const code = mark.toUpperCase();
   return isCurrency(code) ? code : null;
@@ -67,7 +119,7 @@ function currencyOf(mark: string, own: CurrencyCode): CurrencyCode | null {
 
 /** A word of its own names a currency only in capitals: "all 20" is not Albanian. */
 function currencyWord(word: string, own: CurrencyCode): CurrencyCode | null {
-  const isName = word.toLowerCase() in SIGNS || word === word.toUpperCase();
+  const isName = SIGNS.has(word.toLowerCase()) || word === word.toUpperCase();
   return isName ? currencyOf(word, own) : null;
 }
 
@@ -106,8 +158,9 @@ function amountAt(
   index: number,
   own: CurrencyCode,
 ): Candidate | null {
-  const [, before, text, after] = AMOUNT.exec(words[index]!) ?? [];
-  if (!text) return null;
+  const [, before, typed, after] = AMOUNT.exec(words[index]!) ?? [];
+  if (!typed) return null;
+  const text = typed.replace(/[.,][-–—]+$/, "").replace(/x/gi, "×");
   const mark = before ?? after;
   if (before && after) return null;
   if (mark) {
@@ -139,17 +192,20 @@ function capitalize(text: string): string {
   return first.toUpperCase() + text.slice(first.length);
 }
 
-/** Null when there is nothing to add: no amount at all. */
+/** Null when there is nothing to add yet: no amount at all. */
 export function parseQuickAdd(
   line: string,
-  { group, self, categoryNames }: QuickAddOptions,
+  { group, today, self, categoryNames }: QuickAddOptions,
 ): QuickAdd | null {
   const tokens = line.trim().split(/\s+/);
   const named = (sign: string) =>
     tokens.filter((token) => token.startsWith(sign) && token.length > 1);
   const people = named("@");
   const tags = named("#");
-  const words = tokens.filter((token) => !/^[@#]/.test(token));
+  const plain = tokens.filter((token) => !/^[@#]/.test(token));
+  const days = plain.map((word) => dateOf(word, today));
+  const dates = days.filter((date) => date !== null);
+  const words = plain.filter((_, index) => days[index] === null);
 
   const candidates = words
     .map((_, index) => amountAt(words, index, group.currency))
@@ -189,10 +245,12 @@ export function parseQuickAdd(
     amount: picked?.text ?? "",
     minor,
     currency,
+    date: dates.length === 1 ? dates[0]! : null,
     payer,
     category,
     clear:
       minor !== null &&
+      dates.length <= 1 &&
       currency === group.currency &&
       people.length === (payer ? 1 : 0) &&
       tags.length === (category ? 1 : 0),

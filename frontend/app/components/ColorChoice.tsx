@@ -36,7 +36,7 @@ export function ColorChoice<C extends Color>({
           <label
             key={option}
             title={t(option)}
-            className={`grid size-11 cursor-pointer place-items-center rounded-full text-on-accent ${TILES[option]} has-checked:outline-2 has-checked:outline-offset-2 has-checked:outline-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-4 has-focus-visible:outline-foreground`}
+            className={`keep-colors grid size-11 cursor-pointer place-items-center rounded-full text-on-accent ${TILES[option]} has-checked:outline-2 has-checked:outline-offset-2 has-checked:outline-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-4 has-focus-visible:outline-foreground`}
           >
             <input
               type="radio"

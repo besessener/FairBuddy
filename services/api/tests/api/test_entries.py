@@ -191,6 +191,64 @@ def test_who_confirms_a_payment(world, team):
     assert team.balances()["Ben"] == -600
 
 
+def test_what_i_have_to_confirm(team):
+    ben, mia = team.join("Ben"), team.join("Mia")
+    first, second, third = (team.payment("Ben", "Ada", amount) for amount in (100, 200, 300))
+    team.add(first, by=ben)
+    team.add(second, by=ben)
+    team.add(team.payment("Ben", "Ada", 50))  # Ada says so herself.
+    team.owner.post(f"{team.path}/entries/batch", {"entries": [team.payment("Ben", "Mia", 5)]}, 200)
+    assert [team.waiting(person) for person in (team.owner, ben, mia)] == [(2, 2), (0, 0), (1, 1)]
+    path = f"{team.path}/entries"
+    ben.post(f"{path}/batch", {"entries": [third, first]}, 200)
+    assert team.waiting(team.owner) == (3, 3)
+    ben.delete(f"{path}/{third['id']}", version=1)
+    ben.delete(f"{path}/{third['id']}", version=1)
+    assert team.last_record()["changes"] == []
+    assert team.waiting(team.owner) == (2, 2)
+    ben.post(f"{path}/{third['id']}/restore", status=200)
+    assert team.waiting(team.owner) == (3, 3)
+    for _ in range(2):
+        team.owner.post(f"{path}/{first['id']}/confirm", status=200)
+        assert team.waiting(team.owner) == (2, 2)
+    for payer, to, by, waiting in (
+        ("Ben", "Ada", ben, (3, 1)),
+        ("Ben", "Mia", ben, (2, 2)),
+        ("Ben", "Mia", mia, (2, 1)),
+        ("Ada", "Mia", team.owner, (2, 2)),
+    ):
+        version = team.owner.get(f"{path}/{first['id']}")["entry"]["version"]
+        changed = body(team.payment(payer, to, 100 + version), version=version)
+        by.put(f"{path}/{first['id']}", changed)
+        assert (team.waiting(team.owner)[0], team.waiting(mia)[0]) == waiting
+    team.check_counters()
+
+
+def test_a_payment_that_did_not_arrive(team):
+    ben = team.join("Ben")
+    path = f"{team.path}/entries"
+    not_received = [{"field": "confirmed", "from": False, "to": None}]
+    first, second = (team.add(team.payment("Ben", "Ada", amount), by=ben) for amount in (100, 200))
+    team.owner.delete(f"{path}/{first['id']}", version=1)
+    assert team.last_record()["changes"] == not_received
+    assert team.waiting(team.owner) == (1, 1)
+    team.owner.post(f"{path}/{second['id']}/confirm", status=200)
+    team.owner.delete(f"{path}/{second['id']}", version=1)
+    assert team.last_record()["changes"] == []
+    assert ben.get(f"{path}/{first['id']}")["history"][0]["changes"] == not_received
+    team.check_counters()
+
+
+def test_a_payment_waits_for_whoever_takes_the_spot(world, team):
+    ben = team.join("Ben")
+    team.add(team.payment("Ada", "Ben", 500))
+    assert team.waiting(ben) == (1, 1)
+    ben.delete(f"{team.path}/members/{team.spots['Ben']}", 204)
+    assert team.waiting(team.owner) == (0, 0)
+    assert team.waiting(team.join("Ben", world.person("Eve"))) == (1, 1)
+    team.check_counters()
+
+
 def test_payments_that_need_no_confirmation(team):
     ben = team.join("Ben")
     assert team.add(team.payment("Ada", "Ben", 500), by=ben)["confirmed"] is True
@@ -289,11 +347,37 @@ def test_the_first_page_is_right_although_the_index_lags(team, monkeypatch, stal
     else:
         team.owner.put(f"{team.path}/entries/{entries[0]['id']}", body(entries[0], date="2026-06-10"))
         ids = [ids[4], *ids[1:4]]
-    real = store.query
-    monkeypatch.setattr(store, "query", lambda *a, **o: iter(old) if o.get("index") else real(*a, **o))
+    real, stale_part = store.query_parts, store.Part(old, goes_on=False)
+    monkeypatch.setattr(
+        store,
+        "query_parts",
+        lambda *a, **o: iter([stale_part]) if o.get("index") else real(*a, **o),
+    )
     page = team.owner.get(team.path, entries=3)["page"]
     assert [item["id"] for item in page["items"]] == ids[:3]
     assert page["next"] == f"2026-06-0{ {'created': 3, 'deleted': 2, 'moved': 3}[stale] }_{ids[:3][-1]}"
+
+
+@pytest.mark.parametrize("limit", [12, 100])
+def test_large_bills_come_in_short_pages(team, limit):
+    """The table returns at most 1 MB at once, and so does a page."""
+    stored = store.get(store.entry_key(team.id, team.add()["id"]))
+    assert stored
+    ids = [stored["sk"].removeprefix("EXP#")]
+    for _ in range(24):
+        ids.append(team.world.id("ENTR"))
+        data = {**stored["data"], "note": "x" * 90_000}
+        big = {**stored, "sk": f"EXP#{ids[-1]}", "gsi1sk": f"EXP#2026-06-10#{ids[-1]}", "data": data}
+        store.transact([store.add_item(big)])
+    page = team.owner.get(team.path, entries=limit)["page"]
+    sizes, found = [len(page["items"])], [item["id"] for item in page["items"]]
+    while page["next"]:
+        page = team.owner.get(f"{team.path}/entries", before=page["next"], limit=limit)
+        sizes.append(len(page["items"]))
+        found += [item["id"] for item in page["items"]]
+    assert found == ids[::-1]
+    assert max(sizes) <= 12
+    assert min(sizes[:-1]) >= 10
 
 
 @pytest.mark.usefixtures("world")

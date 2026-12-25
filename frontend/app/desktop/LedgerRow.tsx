@@ -40,9 +40,10 @@ function Effect({ entry, group }: { entry: Entry; group: Group }) {
     );
   }
   const amount = format.money(Math.abs(effect), group.currency);
+  const isRefund = entry.kind === "refund";
   return (
     <span
-      className={`text-small whitespace-nowrap tabular-nums ${effect > 0 ? "text-positive" : effect < 0 ? "text-negative" : "text-muted-foreground"}`}
+      className={`text-small whitespace-nowrap tabular-nums ${effect > 0 ? "text-positive" : effect === 0 ? "text-muted-foreground" : ""}`}
     >
       <span aria-hidden="true">
         {format.money(effect, group.currency, true)}
@@ -50,7 +51,11 @@ function Effect({ entry, group }: { entry: Entry; group: Group }) {
       <span className="sr-only">
         {effect === 0
           ? c("settled")
-          : c(effect > 0 ? "youGetBack" : "youOwe", { amount })}
+          : `${
+              effect > 0
+                ? c(isRefund ? "backToMe" : "lentByMe")
+                : c(isRefund ? "backToOthers" : "lentToMe")
+            } ${amount}`}
       </span>
     </span>
   );
@@ -151,7 +156,7 @@ export function LedgerRow({
     <tr
       data-entry={entry.id}
       data-kind={entry.kind}
-      className={`group/row data-over:outline-3 data-over:-outline-offset-3 scroll-my-28 cursor-pointer hover:bg-muted focus-within:bg-muted [&>td]:h-13 compact:pointer-fine:[&>td]:h-9 compact:pointer-fine:[&_.icon-button]:size-8 ${
+      className={`group/row data-over:*:shadow-[inset_0_3px_0_var(--foreground),inset_0_-3px_0_var(--foreground)] scroll-my-28 cursor-pointer hover:bg-muted focus-within:bg-muted [&>td]:h-13 compact:pointer-fine:[&>td]:h-9 compact:pointer-fine:[&_.icon-button]:size-8 ${
         isOpen ? "bg-muted" : isPicked ? "bg-accent-soft" : ""
       } ${isFresh ? "row-new" : ""}`}
     >
@@ -176,7 +181,11 @@ export function LedgerRow({
       >
         {date}
       </td>
-      <td className={`${CELL} relative`}>
+      <th
+        scope="row"
+        abbr={title}
+        className={`${CELL} relative text-left font-normal`}
+      >
         <span className="flex items-center gap-3">
           <span className="compact:pointer-fine:hidden">
             <CategoryIcon
@@ -229,7 +238,7 @@ export function LedgerRow({
             />
           </span>
         )}
-      </td>
+      </th>
       <td className={`${CELL} ${PAYER} truncate text-small`}>
         {isPayment ? "" : words.payer(entry).name}
       </td>

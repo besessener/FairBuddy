@@ -8,6 +8,7 @@ import {
   demo,
   DEMO_FLAT,
   entries,
+  entryCalled,
   lisbon,
   memberCalled,
   money,
@@ -68,6 +69,23 @@ test("a filter counts what it finds and stays in the address", async ({
   await expect(page).toHaveURL(/cat=transport/);
   await page.reload();
   await expect(page.getByText(resultOf(found))).toBeVisible();
+
+  if (!app.isPhone) return;
+  await app.press("Remove filter: Transport").click();
+  await expect(app.entry("Souvenirs")).toBeVisible();
+  await expect(page).not.toHaveURL(/cat=/);
+});
+
+test("every view of a group has a title of its own", async ({ app, page }) => {
+  for (const [url, title] of [
+    [{}, "Weekend in Lisbon"],
+    [{ view: "insights" }, "Insights · Weekend in Lisbon"],
+    [{ new: true }, "New expense · Weekend in Lisbon"],
+    [{ e: entryCalled("Souvenirs").id }, "Souvenirs · Weekend in Lisbon"],
+  ] as const) {
+    await app.open(demo(url));
+    await expect(page).toHaveTitle(`${title} · FairBuddy`);
+  }
 });
 
 test("activity tells who did what and leads to the entry", async ({
@@ -76,7 +94,7 @@ test("activity tells who did what and leads to the entry", async ({
 }) => {
   await app.open(demo({ view: "activity" }));
   const feed = page.getByRole("main");
-  await expect(feed).toContainText("Ben recorded a payment");
+  await expect(feed).toContainText("Ben paid you");
   await feed
     .getByRole("link", { name: "Mia added Dinner at the harbour" })
     .click();
@@ -201,7 +219,7 @@ test("name, picture and split of a group change for the whole app", async ({
   await name.fill("Lisbon again");
   await name.press("Enter");
 
-  await app.press("Change emoji, color and photo").click();
+  await app.press("Change emoji, colour and photo").click();
   await app.choose("Sky", app.dialog);
   await app.press("Save", app.dialog).click();
   await expect(app.dialog).toBeHidden();
@@ -225,7 +243,7 @@ test("name, picture and split of a group change for the whole app", async ({
 
   await app.goToGroup("Lisbon again");
   await app.addExpense("10", "Coffee");
-  await expect(app.entry("Coffee")).toContainText(`you get back ${money(600)}`);
+  await expect(app.entry("Coffee")).toContainText(`you lent ${money(600)}`);
 });
 
 test("people can be added, renamed and removed", async ({ app, page }) => {

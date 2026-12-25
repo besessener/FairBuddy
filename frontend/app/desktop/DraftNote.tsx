@@ -20,8 +20,11 @@ interface Found {
   draft: Draft;
 }
 
-/** What somebody began and left, pinned above all rows until it is saved or thrown away. */
-export function DraftRow({ group, url }: { group: Group; url: GroupUrl }) {
+/**
+ * What somebody began and left, until it is saved or thrown away. Beside the line for a new expense, because a row
+ * of its own would push the others away from under the pointer.
+ */
+export function DraftNote({ group, url }: { group: Group; url: GroupUrl }) {
   const t = useT(messages);
   const { readDraft, writeDraft } = useActions();
   const [found, setFound] = useState<Found | null>(null);
@@ -53,45 +56,32 @@ export function DraftRow({ group, url }: { group: Group; url: GroupUrl }) {
   const { title } = draft;
   const base = withoutOverlay(url);
   return (
-    <tr className="hover:bg-muted [&>td]:h-13 [&>td]:border-b">
-      <td className="text-center text-muted-foreground">
-        <span className="inline-grid align-middle">
-          <Icon name="edit" size={16} />
-        </span>
-      </td>
-      <td colSpan={2} className="px-2">
-        <AppLink
-          data-row
-          href={groupUrl(
-            entryId
-              ? { ...base, e: entryId, edit: true }
-              : { ...base, new: true },
-          )}
-          overlay={url.e ? "replace" : "push"}
-          // Goes on at once, without asking whether to.
-          onClick={() => handOver(entryId ?? group.id, draft)}
-          className="block truncate rounded-tag text-[0.9375rem] font-semibold italic"
-        >
+    <p className="flex max-w-1/2 flex-none items-center gap-1 pr-1.5 pl-2">
+      <AppLink
+        href={groupUrl(
+          entryId
+            ? { ...base, e: entryId, edit: true }
+            : { ...base, new: true },
+        )}
+        overlay={url.e ? "replace" : "push"}
+        // Goes on at once, without asking whether to.
+        onClick={() => handOver(entryId ?? group.id, draft)}
+        className="flex min-h-9 min-w-0 items-center gap-2 rounded-control bg-accent-soft px-3 text-small font-semibold pointer-coarse:min-h-11"
+      >
+        <Icon name="edit" size={16} />
+        <span className="truncate">
           {title ? t("draft", { title }) : t("draftUntitled")}
-        </AppLink>
-      </td>
-      <td className="hidden @min-[52rem]/ledger:table-cell" />
-      <td className="hidden @min-[64rem]/ledger:table-cell" />
-      <td className="px-2 text-right text-small text-muted-foreground">
-        {t("draftContinue")}
-      </td>
-      <td className="hidden @min-[40rem]/ledger:table-cell" />
-      <td>
-        <IconButton
-          icon="trash"
-          label={t("draftDiscard")}
-          className={SMALL_ICON}
-          onClick={() => {
-            void writeDraft(entryId ?? group.id, null);
-            setFound(null);
-          }}
-        />
-      </td>
-    </tr>
+        </span>
+      </AppLink>
+      <IconButton
+        icon="trash"
+        label={t("draftDiscard")}
+        className={SMALL_ICON}
+        onClick={() => {
+          void writeDraft(entryId ?? group.id, null);
+          setFound(null);
+        }}
+      />
+    </p>
   );
 }

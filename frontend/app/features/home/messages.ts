@@ -19,7 +19,7 @@ export const messages = defineMessages(
   },
   {
     title: "Wartet auf dich",
-    says: "{name} hat dir laut eigener Angabe {amount} gezahlt.",
+    says: "{name} hat dir {amount} gezahlt. Angekommen?",
     sub: "{method} · {date}",
     paypal: "PayPal",
     bank: "Überweisung",

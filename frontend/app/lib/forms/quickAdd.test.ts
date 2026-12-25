@@ -32,7 +32,12 @@ function read(line: string, currency = "EUR"): QuickAdd | null {
     Group,
     "currency" | "me" | "members"
   >;
-  return parseQuickAdd(line, { group, self: ["me", "ich"], categoryNames });
+  return parseQuickAdd(line, {
+    group,
+    today: "2026-06-15",
+    self: ["me", "ich"],
+    categoryNames,
+  });
 }
 
 describe("the whole line", () => {
@@ -42,6 +47,7 @@ describe("the whole line", () => {
       amount: "24,50",
       minor: 2450,
       currency: "EUR",
+      date: null,
       payer: "m",
       category: "food",
       clear: true,
@@ -56,6 +62,7 @@ describe("the whole line", () => {
       amount: "12",
       minor: 1200,
       currency: "EUR",
+      date: null,
       payer: null,
       category: null,
       clear: true,
@@ -106,6 +113,66 @@ describe("amount", () => {
   });
 });
 
+describe("amounts as people write them", () => {
+  it.each([
+    ["taxi 2x18,50", "2×18,50", 3700],
+    ["taxi 2X18", "2×18", 3600],
+    ["taxi 12,-", "12", 1200],
+    ["taxi 12.–", "12", 1200],
+    ["taxi 12,-€", "12", 1200],
+    ["taxi €1.250,--", "1.250", 125000],
+  ])("reads %j", (line, amount, minor) =>
+    expect(read(line)).toMatchObject({ amount, minor, clear: true }),
+  );
+
+  it.each(["taxi 12-", "taxi 2x", "taxi 3xl"])("finds none in %j", (line) =>
+    expect(read(line)).toBeNull(),
+  );
+});
+
+describe("day", () => {
+  it.each([
+    ["petrol 55 yesterday", "Petrol", 5500, "2026-06-14"],
+    ["Gestern tanken 55", "Tanken", 5500, "2026-06-14"],
+    ["petrol 55 Today", "Petrol", 5500, "2026-06-15"],
+    ["heute petrol 55", "Petrol", 5500, "2026-06-15"],
+    ["museum 12 05.06.", "Museum", 1200, "2026-06-05"],
+    ["parking 8 3.6.", "Parking", 800, "2026-06-03"],
+    ["parking 8 15.6.", "Parking", 800, "2026-06-15"],
+    // The last such day: nobody writes down what they will spend.
+    ["parking 8 16.6.", "Parking", 800, "2025-06-16"],
+    ["parking 8 29.2.", "Parking", 800, "2024-02-29"],
+    ["museum 12 5.7.2026", "Museum", 1200, "2026-07-05"],
+    ["museum 12 2025-12-24", "Museum", 1200, "2025-12-24"],
+    ["12.50 24.12. 24 candles", "24 candles", 1250, "2025-12-24"],
+  ])("reads %j", (line, title, minor, date) =>
+    expect(read(line)).toMatchObject({ title, minor, date, clear: true }),
+  );
+
+  it.each(["museum 12 31.6.", "museum 12 5.13.", "museum 12 2026-02-30"])(
+    "does not make up a day for %j",
+    (line) => expect(read(line)?.date).toBeNull(),
+  );
+
+  it("leaves days that differ between countries, and two days, to a person", () => {
+    expect(read("museum 12 05/06")).toMatchObject({
+      title: "Museum 05/06",
+      date: null,
+    });
+    expect(read("museum 12 5.6. 6.6.")).toMatchObject({
+      title: "Museum",
+      date: null,
+      clear: false,
+    });
+  });
+
+  it("takes 5.6 for an amount, and a day for nothing to pay", () => {
+    expect(read("museum 5.6")).toMatchObject({ minor: 560, date: null });
+    expect(read("museum 5.6.")).toBeNull();
+    expect(read("museum yesterday")).toBeNull();
+  });
+});
+
 describe("currency", () => {
   it.each(["€12", "12€", "12 €", "€ 12", "12eur", "EUR12", "EUR 12", "12 EUR"])(
     "takes %s for the group's own",
@@ -115,6 +182,7 @@ describe("currency", () => {
         amount: "12",
         minor: 1200,
         currency: "EUR",
+        date: null,
         payer: null,
         category: null,
         clear: true,
@@ -155,6 +223,14 @@ describe("currency", () => {
       clear: true,
     });
     expect(read("ALL 20")).toMatchObject({ currency: "ALL", clear: false });
+  });
+
+  it("does not trip over words that JavaScript knows", () => {
+    expect(read("constructor 20")).toMatchObject({
+      title: "Constructor",
+      currency: "EUR",
+      date: null,
+    });
   });
 
   it("does not believe two currencies at one number", () => {

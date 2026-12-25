@@ -7,6 +7,7 @@ import type {
   Minor,
 } from "../../lib/client";
 import { membersOf } from "../../lib/domain/entry";
+import { myEffect } from "../../lib/ledger";
 
 /** Rows in the order of the group, everybody with a part in it. */
 export function partsOf(
@@ -18,6 +19,34 @@ export function partsOf(
     .filter(([, amount]) => amount !== 0)
     .map(([id, amount]) => ({ id, amount }))
     .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+}
+
+type EffectKey =
+  | "effectNot"
+  | "effectNone"
+  | "lentByMe"
+  | "lentToMe"
+  | "backToMe"
+  | "backToOthers";
+
+/** What an entry did to my balance. Whether that is still open, only the balance says. */
+export function effectOf(
+  entry: Entry,
+  me: MemberId,
+): { key: EffectKey; amount: Minor; isGood: boolean } {
+  const effect = myEffect(entry, me);
+  const amount = Math.abs(effect ?? 0);
+  if (amount === 0)
+    return {
+      ...{ amount, isGood: false },
+      key: effect === null ? "effectNot" : "effectNone",
+    };
+  const isGood = effect! > 0;
+  const isBack = entry.kind === "refund";
+  const [good, bad] = isBack
+    ? (["backToMe", "backToOthers"] as const)
+    : (["lentByMe", "lentToMe"] as const);
+  return { key: isGood ? good : bad, amount, isGood };
 }
 
 /** What the items leave open of the amount: a tip above 0, a discount below. */

@@ -16,7 +16,7 @@ import type { Group, Invite, MemberId } from "../../lib/client";
 import { common } from "../../lib/i18n/messages";
 import { hasShareSheet, shareOrCopy } from "../../lib/share";
 import { showToast } from "../../lib/toast";
-import { groupUrl, inviteUrl, loginUrl } from "../../lib/urls";
+import { groupsUrl, inviteUrl, loginUrl } from "../../lib/urls";
 import { messages } from "./messages";
 
 const AddPeopleDialog = dynamic(
@@ -28,7 +28,7 @@ const AddPeopleDialog = dynamic(
 );
 
 /** In the trial nobody can join, but names work. */
-function NeedsAccount({ group, onAdd }: { group: Group; onAdd: () => void }) {
+function NeedsAccount({ onAdd }: { onAdd: () => void }) {
   const t = useT(messages);
   const c = useT(common);
   return (
@@ -45,7 +45,8 @@ function NeedsAccount({ group, onAdd }: { group: Group; onAdd: () => void }) {
         </p>
         {session && (
           <AppLink
-            href={loginUrl("signup", groupUrl({ g: group.id }))}
+            // Not this group: it has another address once it is in the account, and there somebody asks to move it.
+            href={loginUrl("signup", groupsUrl())}
             className="button w-full"
           >
             {c("createAccount")}
@@ -214,7 +215,7 @@ export function InviteDialog({
       onClose={onClose}
     >
       {isLocal ? (
-        <NeedsAccount group={group} onAdd={() => setView("people")} />
+        <NeedsAccount onAdd={() => setView("people")} />
       ) : data ? (
         <Link
           group={group}

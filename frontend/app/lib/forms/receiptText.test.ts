@@ -45,6 +45,55 @@ describe("a pasted receipt", () => {
     expect(readReceipt(text, "EUR")).toEqual({ items: [], total: 500 });
   });
 
+  it("knows how Germans pay and what their taxes look like", () => {
+    const text = `2x Gänsebraten 57,80
+      Rotkohl 6,50
+      A 19% 54,03 10,27 64,30
+      B= 7,0% 0,00 0,00
+      A 54,03 10,27 64,30
+      Umsatzsteuer 10,27
+      Gesamt EUR 64,30
+      Kartenzahlung 64,30
+      Kreditkarte 60,00
+      EC-Karte 4,30
+      Zahlbetrag 64,30`;
+    expect(readReceipt(text, "EUR")).toEqual({
+      items: [
+        { name: "2 × Gänsebraten", price: "57,80" },
+        { name: "Rotkohl", price: "6,50" },
+      ],
+      total: 6430,
+    });
+  });
+
+  it.each([
+    ["Pizza 20,00\nPasta 29,50\nTOTALE 49,50\nCARTA 49,50\nRESTO 0,50"],
+    ["Pizza 20,00\nPasta 29,50\nTotal 49,50\nTarjeta 50,00\nIVA 10% 4,50"],
+    ["Pizza 20,00\nPasta 29,50\nÀ payer 49,50\nEspèces 50,00"],
+    ["Pizza 20,00\nPasta 29,50\nImporte 49,50\nXyz 49,50"],
+    // Words we don't know.
+    ["Pizza 20,00\nPasta 29,50\nVégösszeg 49,50\nBankkártya 49,50\nXy 1,00"],
+  ])("knows the total of %j", (text) => {
+    expect(readReceipt(text, "EUR").total).toBe(4950);
+    expect(items(text)).toEqual(["Pizza|20,00", "Pasta|29,50"]);
+  });
+
+  it("keeps dishes that only look like something else", () => {
+    const dishes = [
+      "Risotto à la carte|10,00",
+      "Pane carta da musica|3,00",
+      "Barolo 0,75 2 × 9,50|19,00",
+      "Totalement chèvre|8,00",
+      "Kartenset|2,00",
+    ];
+    expect(items(dishes.join("\n").replaceAll("|", " "))).toEqual(dishes);
+    // A dish that costs as much as those above it is not the total.
+    expect(items("Bier 5,00\nCola 5,00\nPizza 10,00\nEis 4,00")).toEqual([
+      ...["Bier|5,00", "Cola|5,00", "Pizza|10,00", "Eis|4,00"],
+    ]);
+    expect(items("Bier 5,00\nCola 5,00\nEis 5,00")).toHaveLength(3);
+  });
+
   it("does not take a dish for the total", () => {
     expect(readReceipt("Totally vegan 5.00", "EUR")).toEqual({
       items: [{ name: "Totally vegan", price: "5.00" }],

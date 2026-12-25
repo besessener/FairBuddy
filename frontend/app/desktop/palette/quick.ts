@@ -10,11 +10,12 @@ import { guessCategory } from "../../lib/forms/suggestions";
 
 /** What the editor starts with. */
 export function presetOf(quick: QuickAdd, entries: Entry[]): Partial<Draft> {
-  const { title, amount, currency, payer, category } = quick;
+  const { title, amount, currency, date, payer, category } = quick;
   return {
     title,
     amount,
     currency,
+    ...(date && { date }),
     category: category ?? guessCategory(title, entries),
     categoryChosen: category !== null,
     ...(payer && { payers: { by: "one", member: payer } }),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
@@ -8,7 +8,7 @@ import { GroupMark } from "../../components/GroupMark";
 import { Icon } from "../../components/Icon";
 import { SelectField } from "../../components/SelectField";
 import { TextField } from "../../components/TextField";
-import { useActions, useAppState } from "../../hooks/data";
+import { useActions, useAppState, useHome } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import { useGo } from "../../hooks/screen";
@@ -39,13 +39,17 @@ const MY_NAME_ERRORS = {
   length: "meLong",
 } as const;
 
-export function NewGroupDialog({
-  preset,
-  onClose,
-}: {
+interface Props {
   preset?: { name: string; emoji: string };
   onClose: () => void;
-}) {
+}
+
+/** Only the profile tells whether to ask for a name and which currency to start with. */
+export function NewGroupDialog(props: Props) {
+  return useHome().status === "ready" ? <Form {...props} /> : null;
+}
+
+function Form({ preset, onClose }: Props) {
   const t = useT(messages);
   const format = useFormat();
   const go = useGo();
@@ -67,6 +71,12 @@ export function NewGroupDialog({
   const [picking, setPicking] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const myNameField = useRef<HTMLInputElement>(null);
+
+  // What somebody types takes the place of "Trip".
+  const hasPreset = preset !== undefined;
+  useEffect(() => {
+    if (hasPreset) nameField.current?.select();
+  }, [hasPreset]);
 
   const me = profile?.name ?? myName;
   const { take, focus, field } = usePeople({
@@ -154,7 +164,7 @@ export function NewGroupDialog({
       <div className="space-y-5">
         <form
           noValidate
-          className="grid grid-cols-[auto_1fr] items-start gap-3"
+          className="flex flex-wrap items-start gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             // Enter goes from field to field; in the empty last one it creates the group.
@@ -175,23 +185,27 @@ export function NewGroupDialog({
               <Icon name="edit" size={16} />
             </span>
           </button>
-          <TextField
-            data-focus-first=""
-            ref={nameField as React.Ref<HTMLInputElement | HTMLTextAreaElement>}
-            label={t("name")}
-            name="group"
-            value={name}
-            placeholder={t("namePlaceholder")}
-            autoComplete="off"
-            maxLength={60}
-            error={errors.name}
-            onChange={(value) => {
-              setName(value);
-              setErrors({ ...errors, name: undefined });
-            }}
-          />
+          <div className="min-w-0 flex-[1_1_8rem]">
+            <TextField
+              data-focus-first=""
+              ref={
+                nameField as React.Ref<HTMLInputElement | HTMLTextAreaElement>
+              }
+              label={t("name")}
+              name="group"
+              value={name}
+              placeholder={t("namePlaceholder")}
+              autoComplete="off"
+              maxLength={60}
+              error={errors.name}
+              onChange={(value) => {
+                setName(value);
+                setErrors({ ...errors, name: undefined });
+              }}
+            />
+          </div>
           {!profile && (
-            <div className="col-span-2 mt-2">
+            <div className="mt-2 w-full">
               <TextField
                 ref={
                   myNameField as React.Ref<

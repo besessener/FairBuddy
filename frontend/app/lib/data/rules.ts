@@ -62,6 +62,25 @@ function confirmation(input: EntryInput, group: Group): boolean | null {
   );
 }
 
+/** Whether a payment waits for me to say that I got it. */
+export function waitsForMe(entry: Entry | null, me: MemberId): boolean {
+  return (
+    entry?.confirmed === false &&
+    "values" in entry.split &&
+    me in entry.split.values
+  );
+}
+
+function countToConfirm(
+  group: Group,
+  before: Entry | null,
+  after: Entry | null,
+): number {
+  const waits = (entry: Entry | null) => Number(waitsForMe(entry, group.me));
+  // Groups that were saved before this number existed have none.
+  return Math.max(0, (group.toConfirm || 0) + waits(after) - waits(before));
+}
+
 /** What a change of an entry does to its group. `before` and `after` are null when the entry does not count. */
 export function countEntry(
   group: Group,
@@ -80,6 +99,7 @@ export function countEntry(
   return {
     ...applyDeltas(group, deltas),
     entryCount: group.entryCount + (after ? 1 : 0) - (before ? 1 : 0),
+    toConfirm: countToConfirm(group, before, after),
   };
 }
 
@@ -183,6 +203,7 @@ function newGroup(input: GroupInput, state: AppState, at: IsoTime): Group {
     lastActivityAt: at,
     lastActivityId: id,
     unread: 0,
+    toConfirm: 0,
     pinned: false,
     archived: false,
     createdAt: at,
@@ -435,6 +456,7 @@ function mergeEntry(
     members,
     revision: balances.revision,
     entryCount: group.entryCount + (isLive ? 1 : 0) - (held ? 1 : 0),
+    toConfirm: countToConfirm(group, held ?? null, isLive ? entry : null),
     lastActivityAt:
       entry.updatedAt > group.lastActivityAt
         ? entry.updatedAt

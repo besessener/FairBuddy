@@ -63,7 +63,7 @@ for (const [size, viewport] of [
       });
     }
 
-    test("the group in every accent color", async ({ app, browserName }) => {
+    test("the group in every accent colour", async ({ app, browserName }) => {
       test.skip(browserName !== "chromium", "The colors are the same");
       await app.open(demo());
       await app.showBalances();

@@ -90,6 +90,11 @@ test.each([
   ["\ta", "'\ta"],
   ["\ra", `"'\ra"`],
   ["a=1", "a=1"],
+  ["Dinner;=1+1;", "Dinner;'=1+1;"],
+  ["a;  @b", "a;  '@b"],
+  ["a,-1,+2", `"a,'-1,'+2"`],
+  ["a\t=1", "a\t'=1"],
+  ["a, b;c - d", `"a, b;c - d"`],
   ["a\nb", '"a\nb"'],
 ])("the text %j cannot run as a formula", (title, cell) => {
   expect(toCsv(group, [entry({ title })], "en", {})).toContain(

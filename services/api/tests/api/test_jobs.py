@@ -26,6 +26,23 @@ def test_a_deleted_entry_is_purged_after_thirty_days(world, team):
     assert world.run(SWEEP) == {"purged": 0, "failed": 0}
 
 
+def test_nothing_is_left_of_a_spot_that_disappears(world, team):
+    ben = team.join("Ben")
+
+    def pay_and_forget(name):
+        payment = team.add(team.payment("Ada", name, 500))
+        team.owner.delete(f"{team.path}/entries/{payment['id']}", version=1)
+        world.pass_days(31)
+        assert world.run(SWEEP) == {"purged": 1, "failed": 0}
+
+    pay_and_forget("Ben")
+    ben.post(f"{team.path}/members/{team.spots['Mia']}/claim", status=200)
+    assert team.spots["Ben"] not in str(world.stored(store.header_key(team.id)))
+    pay_and_forget("Mia")
+    ben.delete(f"{team.path}/members/{team.spots['Mia']}", 204)
+    assert team.spots["Mia"] not in str(world.stored(store.header_key(team.id)))
+
+
 def test_what_comes_back_stays(world, team):
     entry = team.add()
     path = f"{team.path}/entries/{entry['id']}"
@@ -128,11 +145,13 @@ def test_rebuild_repairs_the_counters(world, team, caplog):
     assert "balance_drift" not in caplog.text
     ada, ben, _ = team.spots.values()
     broken = {f"bal#{ada}": 7, f"bal#{ben}": None, f"use#{ben}": 5, "entries": 9, f"use#{world.id('MEMB')}": 1}
+    broken |= {f"wait#{ada}": -1}
     store.transact([store.update_item(store.header_key(team.id), broken)])
     drifted = team.owner.get(team.path)
     assert (drifted["group"]["entryCount"], drifted["transfers"]) == (9, [])
+    assert drifted["group"]["toConfirm"] == 0
     assert "balance_drift" in caplog.text
-    assert world.run({"job": "rebuild", "groupId": team.id}) == {"found": True, "corrected": 5}
+    assert world.run({"job": "rebuild", "groupId": team.id}) == {"found": True, "corrected": 6}
     assert {**team.read(), "revision": 0} == right
     team.check_counters()
 

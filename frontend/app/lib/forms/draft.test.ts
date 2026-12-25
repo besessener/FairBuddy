@@ -11,6 +11,7 @@ import {
   forOtherGroup,
   goesOn,
   hasContent,
+  hasTooManyItems,
   isChanged,
   itemsRest,
   itemsSum,
@@ -68,6 +69,7 @@ describe("a new draft", () => {
   it("is mine, today, for everybody", () => {
     expect(newDraft(group(), TODAY)).toEqual({
       id: expect.stringMatching(/^[0-9A-Z]{26}$/),
+      ruleId: expect.stringMatching(/^[0-9A-Z]{26}$/),
       stored: null,
       kind: "expense",
       amount: "",
@@ -574,6 +576,58 @@ describe("another way to split", () => {
     ).toEqual({ [ADA]: 1, [BEN]: 1, [MIA]: 1 });
   });
 
+  it("keeps open rows open between amounts and percent", () => {
+    // The odd cent makes the rows differ, though nobody has typed.
+    const untouched = withMode({ ...base, amount: "40.01" }, "exact", group());
+    expect(withMode(untouched, "percent", group()).split.percents).toEqual({});
+    const few = withMode({ ...base, amount: "0.05" }, "exact", group());
+    expect(withMode(few, "shares", group()).split.shares).toEqual({
+      ...{ [ADA]: 1, [BEN]: 1, [MIA]: 1 },
+    });
+    const typed = {
+      ...base,
+      split: split({ mode: "percent", percents: { [BEN]: "40" } }),
+    };
+    const exact = withMode(typed, "exact", group());
+    expect(exact.split.amounts).toEqual({ [BEN]: "16.00" });
+    expect(withMode(exact, "percent", group()).split.percents).toEqual({
+      [BEN]: "40",
+    });
+    const out = toggled(typed, MIA, group());
+    expect(withMode(out, "exact", group()).split.amounts).toEqual({
+      [BEN]: "16.00",
+      [MIA]: "0",
+    });
+  });
+
+  it("keeps it when one person has everything", () => {
+    const steak = { ...newItem("Steak", "30"), units: { [BEN]: 1 } };
+    const one = draft({
+      amount: "30",
+      split: split({ mode: "items", items: [steak] }),
+    });
+    for (const mode of ["exact", "percent", "shares"] as const) {
+      const { shares } = resolve(withMode(one, mode, group()));
+      expect(shares[BEN]).toBe(3000);
+    }
+    const typed = { mode: "exact", amounts: { [BEN]: "30" } } as const;
+    const all = withMode({ ...one, split: split(typed) }, "percent", group());
+    expect(resolve(all).shares[BEN]).toBe(3000);
+  });
+
+  it("gives the odd cent of items to the same person as before", () => {
+    const items = [
+      newItem("Wine", "10"),
+      { ...newItem("Fish", "10"), units: { [ADA]: 1, [BEN]: 1, [MIA]: 1 } },
+      { ...newItem("Rice", "0.01"), units: { [ADA]: 1 } },
+    ];
+    for (const id of ["a", "b", "c", "d", "e", "f"]) {
+      const start = draft({ id, split: split({ mode: "items", items }) });
+      const exact = withMode({ ...start, amount: "20.01" }, "exact", group());
+      expect(resolve(exact).shares).toEqual(resolve(start).shares);
+    }
+  });
+
   it("starts items with an empty line and keeps the lines there are", () => {
     const items = withMode(base, "items", group());
     expect(items.split.items).toEqual([expect.objectContaining({ price: "" })]);
@@ -734,6 +788,41 @@ describe("items", () => {
     expect(more.split.items).toHaveLength(4);
     expect(withReceipt(start, { items, total: null }).amount).toBe("");
   });
+});
+
+describe("the text of a receipt", () => {
+  const pasting = (receipt: string | undefined) =>
+    draft({
+      amount: "10",
+      split: split({ mode: "items", items: [newItem("a", "10")], receipt }),
+    });
+  it("is not saved, and not lost, before it has become items", () => {
+    const [problem] = resolve(pasting("Fish 5.00")).problems;
+    expect(problem).toEqual({ field: "split", code: "format" });
+    expect(resolve(pasting(" ")).problems).toEqual([]);
+    expect(resolve(pasting(undefined)).problems).toEqual([]);
+    const only = (receipt: string) =>
+      draft({ split: split({ mode: "items", receipt }) });
+    expect(hasContent(only("Fish 5.00"))).toBe(true);
+    expect(hasContent(only(""))).toBe(false);
+  });
+
+  it("is gone when its items are there", () => {
+    const items = [{ name: "Fish", price: "5" }];
+    const next = withReceipt(pasting("Fish 5"), { items, total: null });
+    expect(next.split.receipt).toBeUndefined();
+    expect(next.split.items).toHaveLength(2);
+  });
+});
+
+it("knows when there are too many items for the total", () => {
+  const items = (price: string, mode: "items" | "equal" = "items") =>
+    draft({ split: split({ mode, items: [newItem("a", price)] }) });
+  expect(hasTooManyItems(items("13.00"), 1000)).toBe(false);
+  expect(hasTooManyItems(items("13.01"), 1000)).toBe(true);
+  expect(hasTooManyItems(items("1.00"), 1000)).toBe(false);
+  expect(hasTooManyItems(items("13.01"), null)).toBe(false);
+  expect(hasTooManyItems(items("13.01", "equal"), 1000)).toBe(false);
 });
 
 describe("keeping a draft", () => {

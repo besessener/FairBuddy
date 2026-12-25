@@ -20,7 +20,7 @@ import type {
 } from "../client";
 import { now, setClock } from "../clock";
 import { type Session, SESSION_KEY } from "../auth/session";
-import { byAscii } from "../domain/ids";
+import { byNewest } from "../domain/entry";
 import type { Backup } from "../export/backup";
 import { keepRatesIn } from "../rates";
 import { ulid } from "../ulid";
@@ -50,6 +50,7 @@ const TRIAL = "fairbuddy.trial";
 export const MODE_KEY = "fairbuddy.mode";
 export const DEMO_KEY = "fairbuddy.demo";
 /** A photo that is removed is fetched first, for Undo. It is not sent before that, or until this time is over. */
+const LOOK_AGAIN_MS = 10_000;
 const PHOTO_HOLD_MS = 10_000;
 const DAY_MS = 86_400_000;
 
@@ -132,9 +133,7 @@ function toApiError(error: unknown): unknown {
 }
 
 function newestFirst(entries: Record<EntryId, Entry>): Entry[] {
-  return Object.values(entries).sort(
-    (a, b) => byAscii(b.date, a.date) || byAscii(b.id, a.id),
-  );
+  return Object.values(entries).sort(byNewest);
 }
 
 type Plain<M> = M extends Mutation ? Omit<M, "id" | "scope"> : never;
@@ -153,6 +152,7 @@ export class App {
   private isDemo = false;
   private isTrial = false;
   private isReached = true;
+  private again: ReturnType<typeof setTimeout> | undefined;
   private isBlocked = false;
   /** The data of this mode could not be opened. */
   private isBroken = false;
@@ -537,12 +537,22 @@ export class App {
   // ------------------------------------------------------------ connection
 
   private reached(isReached: boolean): void {
+    if (isReached) clearTimeout(this.again);
+    else this.lookAgain();
     if (this.isReached === isReached) return;
     this.isReached = isReached;
     this.notify();
     if (!isReached) return;
     void this.engine?.store.flush(true);
     this.reloadResources();
+  }
+
+  /** One lost answer must not leave the app offline until somebody does something. Failing again starts this anew. */
+  private lookAgain(): void {
+    clearTimeout(this.again);
+    this.again = setTimeout(() => {
+      if (this.ports.isOnline()) void this.engine?.reader.home(true);
+    }, LOOK_AGAIN_MS);
   }
 
   private async changedElsewhere(): Promise<void> {

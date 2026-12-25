@@ -29,17 +29,17 @@ const text = (more: Partial<Parameters<typeof reminderText>[0]> = {}) =>
 describe("reminderText", () => {
   it("says who, what for and how much", () => {
     expect(text()).toBe(
-      "Hi Ben, for Oslo it's 1250 EUR from you to me.\nThanks, Ada",
+      "Hi Ben, there's still 1250 EUR open for Oslo.\nThanks, Ada",
     );
     expect(text({ language: "de" })).toBe(
-      "Hallo Ben, für Oslo sind es 1250 EUR von dir an mich.\nDanke, Ada",
+      "Hallo Ben, für Oslo sind noch 1250 EUR offen.\nDanke, Ada",
     );
   });
   it("adds the ways to pay, each on its own line", () => {
     const bank = { name: "Ada Example", iban: "DE89370400440532013000" };
     expect(text({ paypal: "AdaExample", bank })).toBe(
       [
-        "Hi Ben, for Oslo it's 1250 EUR from you to me.",
+        "Hi Ben, there's still 1250 EUR open for Oslo.",
         "You can pay here: https://paypal.me/AdaExample/12.50EUR",
         "IBAN: DE89 3704 0044 0532 0130 00 (Ada Example)",
         "Thanks, Ada",
@@ -51,7 +51,7 @@ describe("reminderText", () => {
       "Oslo: 1250 EUR from you to me.\nhttps://paypal.me/AdaExample/12.50EUR",
     );
     expect(text({ tone: "funny" })).toBe(
-      "Hi Ben, my wallet misses 1250 EUR from Oslo. Bring them home?",
+      "Hi Ben, my wallet misses 1250 EUR from Oslo. Bring it home?",
     );
   });
   it("leaves out the name of somebody who is gone", () => {

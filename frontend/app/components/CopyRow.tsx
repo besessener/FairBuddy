@@ -7,7 +7,7 @@ import { announce } from "../lib/announce";
 import { common } from "../lib/i18n/messages";
 import { showToast } from "../lib/toast";
 import { Button } from "./Button";
-import { messages } from "./messages";
+import { messages } from "./copy/messages";
 
 export function CopyRow({
   label,
@@ -42,8 +42,8 @@ export function CopyRow({
   };
 
   return (
-    <div className="flex min-h-16 items-center gap-3 py-2">
-      <dl className="min-w-0 flex-1">
+    <div className="flex min-h-16 flex-wrap items-center gap-x-3 py-2">
+      <dl className="min-w-0 flex-[1_1_8rem]">
         <dt className="text-small text-muted-foreground">{label}</dt>
         <dd className="text-body font-medium text-balance wrap-anywhere select-all">
           {value}
@@ -51,6 +51,7 @@ export function CopyRow({
       </dl>
       <Button
         variant="quiet"
+        className="ml-auto"
         icon={copied ? "check" : "copy"}
         aria-label={copied ? undefined : t("copyLabel", { label })}
         onClick={write}

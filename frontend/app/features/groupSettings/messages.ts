@@ -7,7 +7,7 @@ export const messages = defineMessages(
 
     group: "Group",
     look: "Picture of the group",
-    changeLook: "Change emoji, color and photo",
+    changeLook: "Change emoji, colour and photo",
     name: "Name of the group",
     nameMissing: "Give the group a name.",
     nameLong: "The name has at most 60 characters.",
@@ -62,7 +62,7 @@ export const messages = defineMessages(
     settleUp: "Settle up",
     removeTitle: "Remove {name}?",
     removeAccount:
-      "{name} no longer sees this group. All expenses stay, and what is open stays open.",
+      "{name} no longer sees this group, and the invite link stops working: whoever has not joined yet needs a new one. All expenses stay, and what is open stays open.",
     removeSpot:
       "All expenses with {name} stay. New ones can no longer include {name}.",
     removed: "{name} removed",
@@ -160,7 +160,7 @@ export const messages = defineMessages(
     settleUp: "Ausgleichen",
     removeTitle: "{name} entfernen?",
     removeAccount:
-      "{name} sieht diese Gruppe dann nicht mehr. Alle Ausgaben bleiben, und was offen ist, bleibt offen.",
+      "{name} sieht diese Gruppe dann nicht mehr, und der Einladungslink gilt nicht mehr: Wer noch nicht beigetreten ist, braucht einen neuen. Alle Ausgaben bleiben, und was offen ist, bleibt offen.",
     removeSpot:
       "Alle Ausgaben mit {name} bleiben. In neuen kommt {name} nicht mehr vor.",
     removed: "{name} entfernt",

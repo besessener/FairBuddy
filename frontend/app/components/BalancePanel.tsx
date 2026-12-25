@@ -5,7 +5,7 @@ import type { Group } from "../lib/client";
 import { transfers } from "../lib/domain/transfers";
 import { balancesOf } from "../lib/balances";
 import { BalanceLine } from "./BalanceLine";
-import { messages } from "./messages";
+import { messages } from "./balances/messages";
 import { TransferList } from "./TransferList";
 
 /** Balances beside the expenses of a group: on tablets, and in the inspector while it is idle. */
@@ -20,7 +20,7 @@ export function BalancePanel({ group }: { group: Group }) {
       </section>
       {payments.length > 0 && (
         <section>
-          <h2 className="text-title">{t("fewest")}</h2>
+          <h2 className="text-title">{t("whoPays")}</h2>
           <TransferList group={group} transfers={payments} limit={5} />
         </section>
       )}

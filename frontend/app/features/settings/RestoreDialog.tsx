@@ -9,16 +9,15 @@ import { useActions, useAppState } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import { localDay } from "../activity/feed";
-import { ApiError } from "../../lib/data/retry";
 import {
   type Backup,
   importBackup,
   withFreshIds,
 } from "../../lib/export/backup";
-import { errorKey, errors } from "../../lib/i18n/errors";
 import { common } from "../../lib/i18n/messages";
 import { newProfile } from "../../lib/people";
 import { showToast } from "../../lib/toast";
+import { useProblem } from "./leftOut/useProblem";
 import { ProgressLine } from "./ProgressLine";
 import { messages } from "./restore/messages";
 
@@ -32,7 +31,7 @@ export function RestoreDialog({
 }) {
   const t = useT(messages);
   const c = useT(common);
-  const e = useT(errors);
+  const problem = useProblem();
   const format = useFormat();
   const { run } = useActions();
   const profile = useAppState((state) => state.profile);
@@ -59,9 +58,12 @@ export function RestoreDialog({
       onClose();
       showToast({ text: t("done", { count }) });
     } catch (reason) {
-      const isLimit =
-        reason instanceof ApiError && reason.code === "limit_reached";
-      setError(isLimit ? e(errorKey(reason.code, reason.fields)) : t("failed"));
+      setError(
+        problem(
+          reason,
+          copy.groups.map(({ group }) => group),
+        ) ?? t("failed"),
+      );
       setProgress(undefined);
     }
   };

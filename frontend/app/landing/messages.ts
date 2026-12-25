@@ -4,10 +4,12 @@ import { defineMessages } from "../lib/i18n/core";
 
 export const hero = defineMessages(
   {
-    claim: "Split · settle · stay friends",
+    claim:
+      "Keep track of who paid what, and settle up with the fewest payments.",
   },
   {
-    claim: "Teilen · ausgleichen · Freunde bleiben",
+    claim:
+      "Haltet fest, wer was bezahlt hat, und gleicht es mit wenigen Zahlungen aus.",
   },
 );
 
@@ -61,8 +63,8 @@ export const pieces = defineMessages(
     youPaid: "You paid",
     taxi: "Taxi",
     miaPaid: "Mia paid",
-    back: "you get back {amount}",
-    owe: "you owe {amount}",
+    lent: "you lent {amount}",
+    share: "{amount} lent to you",
     benPays: "Ben pays you",
     miaPays: "Mia pays you",
     paypal: "PayPal",
@@ -78,10 +80,10 @@ export const pieces = defineMessages(
     youPaid: "Du hast bezahlt",
     taxi: "Taxi",
     miaPaid: "Mia hat bezahlt",
-    back: "du bekommst {amount}",
-    owe: "du schuldest {amount}",
-    benPays: "Ben zahlt dir",
-    miaPays: "Mia zahlt dir",
+    lent: "{amount} ausgelegt",
+    share: "{amount} für dich",
+    benPays: "Ben zahlt an dich",
+    miaPays: "Mia zahlt an dich",
     paypal: "PayPal",
     paypalHow: "öffnet sich mit dem Betrag",
     bank: "Bank-QR-Code",

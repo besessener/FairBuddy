@@ -8,6 +8,7 @@ import type {
 } from "./client";
 import { todayLocal } from "./clock";
 import { divideRounded } from "./domain/convert";
+import { byNewest } from "./domain/entry";
 import { byAscii } from "./domain/ids";
 import { CATEGORIES } from "./domain/limits";
 import { byMonth, filterEntries, spending, totals } from "./ledger";
@@ -107,12 +108,7 @@ export function insights(
       .sort((a, b) => b.paid - a.paid),
     largest: counted
       .filter((entry) => entry.kind === "expense")
-      .sort(
-        (a, b) =>
-          b.baseAmount - a.baseAmount ||
-          byAscii(b.date, a.date) ||
-          byAscii(b.id, a.id),
-      )
+      .sort((a, b) => b.baseAmount - a.baseAmount || byNewest(a, b))
       .slice(0, LARGEST),
   };
 }

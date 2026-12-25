@@ -28,7 +28,11 @@ function stubBrowser(search = "") {
   vi.stubGlobal("location", { search });
   vi.stubGlobal("localStorage", storage());
   vi.stubGlobal("sessionStorage", storage());
-  vi.stubGlobal("navigator", { onLine: true, storage: { persist } });
+  vi.stubGlobal("navigator", {
+    onLine: true,
+    languages: ["en"],
+    storage: { persist },
+  });
   return { window, document, persist };
 }
 

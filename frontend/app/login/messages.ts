@@ -18,7 +18,12 @@ export const messages = defineMessages(
     passwordShort: "Use at least 12 characters.",
     stay: "Stay signed in on this device",
     stayHint:
-      "Off: you sign in again after a reload, and nothing stays on this device.",
+      "Without it you sign in again after every reload. Not for shared devices.",
+    reloaded:
+      "You were signed out by the reload. Tick “Stay signed in” to avoid that.",
+    joining: "You need an account to join “{group}”.",
+    joiningAny: "You need an account to join the group.",
+    toInvite: "Back to the invite",
 
     sendCode: "Send code",
     confirmNow: "Confirm",
@@ -60,7 +65,12 @@ export const messages = defineMessages(
     passwordShort: "Nimm mindestens 12 Zeichen.",
     stay: "Auf diesem Gerät angemeldet bleiben",
     stayHint:
-      "Aus: Nach dem Neuladen meldest du dich neu an, und auf dem Gerät bleibt nichts gespeichert.",
+      "Sonst meldest du dich nach jedem Neuladen neu an. Nicht für geteilte Geräte.",
+    reloaded:
+      "Durch das Neuladen wurdest du abgemeldet. Mit „Angemeldet bleiben“ passiert das nicht.",
+    joining: "Um „{group}“ beizutreten, brauchst du ein Konto.",
+    joiningAny: "Um der Gruppe beizutreten, brauchst du ein Konto.",
+    toInvite: "Zurück zur Einladung",
 
     sendCode: "Code senden",
     confirmNow: "Bestätigen",

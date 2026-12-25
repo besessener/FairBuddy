@@ -23,7 +23,7 @@ function startTrial(): void {
   }
 }
 
-/** A plain link: the fresh page starts in the trial. */
+/** A plain link: the fresh page starts in the trial. The main thing to do where there are no accounts. */
 export function TrialLink({ isPrimary = false }: { isPrimary?: boolean }) {
   const t = useT(messages);
   return (
@@ -35,9 +35,11 @@ export function TrialLink({ isPrimary = false }: { isPrimary?: boolean }) {
       >
         {t(hasTrial() ? "toTrial" : "tryIt")}
       </a>
-      <p className="mt-2 text-center text-small text-muted-foreground">
-        {t("tryHint")}
-      </p>
+      {!isPrimary && (
+        <p className="mt-2 text-center text-small text-muted-foreground">
+          {t("tryHint")}
+        </p>
+      )}
     </>
   );
 }

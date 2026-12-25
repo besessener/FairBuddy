@@ -8,7 +8,7 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 
 - **Add in seconds**: amount, title, save. The keypad calculates (`12,50+8`), and payer, split, date, currency and category are filled in with what is likely.
 - **Split** equally, by shares, by amounts, by percent or item by item. Rows you do not touch share the rest. A group can remember its usual split.
-- **The odd cent** goes to a different person each time, and the entry says to whom.
+- **The odd cent** goes to a different person each time, and the split dialog says to whom.
 - **Itemised bills**: name the items, tap who had them; tip and discount follow in proportion. Text copied from a receipt becomes items.
 - **Several payers, money back, duplicate** for everything that is not the usual case.
 - **Other currencies** with the rate of the day, which is then frozen, or with the amount that your bank charged. A group has one main currency.
@@ -25,7 +25,7 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 
 ### Settling up
 
-- **Fewest payments**: "Why this?" shows how a suggestion comes about, and every person has a page with everything that makes up their balance.
+- **Fewest payments**: "Why these payments?" shows how a suggestion comes about, and every person has a page with everything that makes up their balance.
 - **Pay** with a PayPal link or QR code, a bank QR code (SEPA, euros), copied bank details, or cash; all of it or a part.
 - The receiver confirms a payment or says "not received". It counts from the moment it is recorded.
 - **Remind** and **sum up** with a text to share.
@@ -71,7 +71,7 @@ Sign up with email and password, change both, reset the password, sign out here 
 | One payment over several groups                                                   | Groups can have different currencies and members                                                                                                                                                      |
 | Editing payments                                                                  | Delete and record again; the history stays clear                                                                                                                                                      |
 | Insights over all groups                                                          | Currencies must not be added up                                                                                                                                                                       |
-| A switch for "simplify debts"                                                     | Two answers to who owes whom; "Why this?" and recording any other payment solve it                                                                                                                    |
+| A switch for "simplify debts"                                                     | Two answers to who owes whom; "Why these payments?" and recording any other payment solve it                                                                                                          |
 | Comments, budgets, own categories, native apps, live updates, tracking, paid tier | A different product, or upkeep without value                                                                                                                                                          |
 
 ## Tickets

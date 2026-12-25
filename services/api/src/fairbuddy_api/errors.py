@@ -17,6 +17,7 @@ class Refusal(StrEnum):
     OWNER_ONLY = "owner_only"
     NOT_YOURS = "not_yours"
     NOT_OWING = "not_owing"
+    NOT_OPENED = "not_opened"
     NOT_FOUND = "not_found"
     INVITE_INVALID = "invite_invalid"
     VERSION_CONFLICT = "version_conflict"
@@ -43,6 +44,7 @@ _ANSWERS = {
     Refusal.OWNER_ONLY: (403, "Only the owner of the group may do this."),
     Refusal.NOT_YOURS: (403, "This belongs to somebody else."),
     Refusal.NOT_OWING: (403, "You do not owe this person anything."),
+    Refusal.NOT_OPENED: (403, "This person has not opened the group yet."),
     Refusal.NOT_FOUND: (404, "There is nothing here, or it is not yours to see."),
     Refusal.INVITE_INVALID: (404, "This invitation does not exist or is no longer valid."),
     Refusal.VERSION_CONFLICT: (409, "Somebody changed this in the meantime. See current."),

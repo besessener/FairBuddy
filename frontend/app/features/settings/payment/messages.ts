@@ -7,6 +7,9 @@ export const messages = defineMessages(
       "You find it in the PayPal app under your profile. Not your email address.",
     handleBad:
       "Enter your PayPal.Me name or link. It has up to 20 letters and digits.",
+    handleEmail:
+      "This is an email address. FairBuddy needs your PayPal.Me name.",
+    handleFind: "Find or create my PayPal.Me link",
     name: "Account holder",
     nameHint: "Exactly as on the bank account. Banks compare name and IBAN.",
     nameMissing: "Enter the name on the account.",
@@ -38,6 +41,9 @@ export const messages = defineMessages(
       "Du findest ihn in der PayPal-App in deinem Profil. Nicht deine E-Mail-Adresse.",
     handleBad:
       "Gib deinen PayPal.Me-Namen oder -Link ein. Er hat bis zu 20 Buchstaben und Ziffern.",
+    handleEmail:
+      "Das ist eine E-Mail-Adresse. Gebraucht wird dein PayPal.Me-Name.",
+    handleFind: "Meinen PayPal.Me-Link finden oder anlegen",
     name: "Kontoinhaber:in",
     nameHint: "Genau wie beim Bankkonto. Banken vergleichen Name und IBAN.",
     nameMissing: "Gib den Namen ein, auf den das Konto läuft.",

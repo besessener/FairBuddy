@@ -9,6 +9,7 @@ import { announce } from "../../lib/announce";
 import type { Group } from "../../lib/client";
 import { exponentOf } from "../../lib/domain/currencies";
 import {
+  hasTooManyItems,
   itemsSum,
   participants,
   percentText,
@@ -28,25 +29,76 @@ function useSpoken(text: string): void {
   }, [text]);
 }
 
-/** "The extra cent goes to Mira this time.", or what everybody pays. */
-function useEqualText({ group, api }: { group: Group; api: DraftApi }) {
+/** "One cent more this time: Mira.", or what everybody pays. */
+function useEqualText(group: Group, { resolved }: DraftApi): string {
   const t = useT(messages);
   const format = useFormat();
-  const { extra, shares } = api.resolved;
-  const names = extra.map((id) =>
-    id === group.me
-      ? t("youExtra")
-      : (group.members.find((member) => member.id === id)?.name ?? ""),
-  );
+  const { extra, shares } = resolved;
+  const names = extra
+    .filter((id) => id !== group.me)
+    .map((id) => group.members.find((member) => member.id === id)?.name ?? "");
+  if (extra.includes(group.me)) names.push(t("youExtra"));
   const [each] = Object.values(shares);
   if (each === undefined) return "";
   if (names.length === 0)
     return t("each", { amount: format.money(each, group.currency) });
   const name = format.list(names);
   return exponentOf(group.currency) === 2
-    ? t("cent", { name, count: names.length })
+    ? t("cent", { name })
     : t("odd", { name, amount: format.money(1, group.currency) });
 }
+
+type Part = "split" | "payers";
+export const statusId = (of: Part) => `${of}-status`;
+
+/** Whether it adds up, in words. `plain`: nothing to praise or to warn about. */
+export function useStatus(
+  group: Group,
+  api: DraftApi,
+  of: Part,
+): { text: string; tone: "plain" | "right" | "wrong"; isOpen: boolean } {
+  const t = useT(messages);
+  const format = useFormat();
+  const { draft, resolved } = api;
+  const { mode } = draft.split;
+  const isSplit = of === "split";
+  const { word, amount, isPercent } = statusOf(
+    isSplit ? mode : "exact",
+    isSplit ? resolved.left : resolved.payersLeft,
+  );
+  const equalText = useEqualText(group, api);
+  if (isSplit && participants(draft, group).length === 0)
+    return { text: t("noPeople"), tone: "wrong", isOpen: true };
+  if (word !== "fits") {
+    const text = t(word, {
+      amount: isPercent
+        ? t("percentOf", { number: percentText(amount, format.separator) })
+        : format.money(amount, draft.currency),
+    });
+    return { text, tone: "wrong", isOpen: true };
+  }
+  const known = { isOpen: false };
+  if (isSplit && mode === "equal")
+    return { ...known, text: equalText, tone: "plain" };
+  if (isSplit && mode === "items") {
+    const sum = itemsSum(draft);
+    if (sum === 0) return { ...known, text: t("noItems"), tone: "plain" };
+    if (hasTooManyItems(draft, resolved.amount)) {
+      const text = t("itemsOver", {
+        items: format.money(sum, draft.currency),
+        total: format.money(resolved.amount!, draft.currency),
+      });
+      return { ...known, text, tone: "wrong" };
+    }
+  }
+  return { ...known, text: t("fits"), tone: "right" };
+}
+
+const LOOKS = {
+  plain: "text-small text-muted-foreground",
+  right: "font-semibold text-positive",
+  wrong: "font-semibold text-negative",
+};
 
 /** Whether it adds up: "Adds up", "€3.20 left", "€1.50 too much". */
 export function SplitStatus({
@@ -56,56 +108,25 @@ export function SplitStatus({
 }: {
   group: Group;
   api: DraftApi;
-  of?: "split" | "payers";
+  of?: Part;
 }) {
   const t = useT(messages);
-  const format = useFormat();
+  const { separator } = useFormat();
   const { draft, resolved } = api;
-  const isSplit = of === "split";
-  const { word, amount, isPercent } = statusOf(
-    isSplit ? draft.split.mode : "exact",
-    isSplit ? resolved.left : resolved.payersLeft,
-  );
-  const equalText = useEqualText({ group, api });
-  const isEmpty = isSplit && participants(draft, group).length === 0;
-  const isRight = word === "fits" && !isEmpty;
-  const hasNoItems =
-    isSplit && draft.split.mode === "items" && itemsSum(draft) === 0;
-  // Nothing to praise or to warn about.
-  const isPlain =
-    isRight && ((isSplit && draft.split.mode === "equal") || hasNoItems);
-  const text = isEmpty
-    ? t("noPeople")
-    : word === "fits"
-      ? hasNoItems
-        ? t("noItems")
-        : isPlain
-          ? equalText
-          : t("fits")
-      : t(word, {
-          amount: isPercent
-            ? t("percentOf", {
-                number: percentText(amount, format.separator),
-              })
-            : format.money(amount, draft.currency),
-        });
+  const { text, tone } = useStatus(group, api, of);
   useSpoken(text);
 
   const spread = () =>
-    api.set({ split: spreadRest(draft, group, format.separator).split });
+    api.set({ split: spreadRest(draft, group, separator).split });
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-2">
-      <p
-        className={`flex items-center gap-2 ${
-          isPlain
-            ? "text-small text-muted-foreground"
-            : `font-semibold ${isRight ? "text-positive" : "text-negative"}`
-        }`}
-      >
-        {!isPlain && <Icon name={isRight ? "check" : "warning"} />}
+    <div className="flex min-h-11 flex-wrap items-center gap-x-2 py-1">
+      <p id={statusId(of)} className={`flex items-center gap-2 ${LOOKS[tone]}`}>
+        {tone !== "plain" && (
+          <Icon name={tone === "right" ? "check" : "warning"} />
+        )}
         {text}
       </p>
-      {isSplit && word === "left" && (
+      {of === "split" && resolved.left > 0 && (
         <Button
           variant="quiet"
           onClick={spread}

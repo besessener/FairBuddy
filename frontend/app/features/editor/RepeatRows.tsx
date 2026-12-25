@@ -5,10 +5,10 @@ import { TextField } from "../../components/TextField";
 import { useSync } from "../../hooks/data";
 import { useFormat, useLanguage, useT } from "../../hooks/i18n";
 import type { Group, RuleInterval } from "../../lib/client";
-import { occurrence } from "../../lib/domain/schedule";
+import { todayLocal } from "../../lib/clock";
 import { common } from "../../lib/i18n/messages";
 import { messages } from "./messages";
-import { rhythm } from "./rhythm";
+import { nextOf, rhythm } from "./rhythm";
 import type { DraftApi } from "./useEntryDraft";
 
 const INTERVALS = ["never", "week", "month", "year"] as const;
@@ -35,11 +35,10 @@ export function RepeatRows({ group, api }: { group: Group; api: DraftApi }) {
   const sentence = () => {
     if (!repeat) return null;
     const { key, values } = rhythm(repeat.every, date, language);
-    const next = occurrence(date, repeat.every, 1);
+    const next = nextOf(api.draft, todayLocal());
     return [
       t(key, values),
-      (!repeat.end || next <= repeat.end) &&
-        t("nextTime", { date: format.date(next, "long") }),
+      next && t("nextTime", { date: format.date(next, "long") }),
     ]
       .filter(Boolean)
       .join(" ");

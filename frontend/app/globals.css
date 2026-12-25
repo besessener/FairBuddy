@@ -1,9 +1,11 @@
 /* Class names are in .tsx files only. Elsewhere Tailwind would take ordinary words for them. */
 @import "tailwindcss" source(none);
 @source "./**/*.tsx";
-@source not inline("filter transform resize");
+@source not inline("filter transform transition resize");
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* A small phone: what matters has to fit above the fold. */
+@custom-variant short (@media (height < 44rem) and (width < 64rem));
 @custom-variant compact (&:where([data-density="compact"] *));
 /* The sidebar in full width: from 80rem on, or chosen from 64rem on. */
 @custom-variant nav-full {
@@ -140,6 +142,9 @@
   --font-display: var(--font-archivo);
   --font-body: var(--font-inter);
   --font-label: var(--font-plex-mono);
+  /* In place of the long lists of Tailwind. */
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-plex-mono);
 }
 
 @theme {
@@ -162,8 +167,24 @@
 
   html {
     scrollbar-gutter: stable;
+    /* What takes the focus stays clear of the header, and of the tab bar or the button that saves. */
+    scroll-padding-block: 4rem calc(5.5rem + env(safe-area-inset-bottom));
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+  }
+
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-block: 1rem;
+    }
+    /* Toolbar and head of the table. */
+    [data-testid="ledger-root"] :is(a, button, input) {
+      scroll-margin-top: 7rem;
+    }
+    /* Its own head and footer. */
+    [data-panel] {
+      scroll-padding-block: 4rem 6rem;
+    }
   }
 
   /* No backdrop reaches the empty place of the scrollbar, so it takes the same colour. */
@@ -337,7 +358,7 @@
   .wordmark {
     display: inline-block;
     font-family: var(--font-display);
-    font-size: 1.125rem;
+    font-size: min(1.125rem, 5vw);
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.1;
@@ -354,16 +375,11 @@
     color: var(--wordmark);
   }
   .wordmark-hero {
-    font-size: 3.25rem;
+    font-size: min(3.25rem, 14vw);
   }
   .wordmark-hero .wordmark-ruled {
     text-decoration-thickness: 3px;
     text-underline-offset: 0.25em;
-  }
-  @media (width < 22.5rem) {
-    .wordmark-hero {
-      font-size: 2.5rem;
-    }
   }
 
   .button {
@@ -371,8 +387,9 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
+    max-width: 100%;
     min-height: 3rem;
-    padding: 0.5rem 1.25rem;
+    padding: 0.5rem min(1.25rem, 5vw);
     border: 1px solid var(--control-border);
     border-radius: var(--radius-control);
     background: var(--card);
@@ -459,7 +476,7 @@
   .check:checked {
     border-color: var(--foreground);
     background-color: var(--accent);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2320241a' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5.5 5.5L20 6.5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2320241a' stroke-width='4'%3E%3Cpath d='M4 12.5l5.5 5.5L20 6.5'/%3E%3C/svg%3E");
   }
   .check[type="radio"] {
     border-radius: 50%;
@@ -679,12 +696,27 @@
 }
 
 @media (forced-colors: active) {
+  /* The browser's own box and tick: colours are all that tells ours apart. */
+  .check,
+  .switch {
+    appearance: auto;
+    border: revert;
+    background: none;
+  }
+  .switch::before {
+    content: none;
+  }
   .card-lift,
   .sheet,
   .toast,
   button,
   .bar {
     border: 1px solid ButtonBorder;
+  }
+  /* Colours go away, so full and hollow bars are what is left to tell two series apart. */
+  .bar:not(.bg-card) {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
   [aria-current],
   [aria-pressed="true"],

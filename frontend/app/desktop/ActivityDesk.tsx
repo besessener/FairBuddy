@@ -17,7 +17,7 @@ export function ActivityDesk() {
   const t = useT(messages);
   return (
     <Desk>
-      <div className="mx-auto max-w-176">
+      <div className="max-w-176">
         <PageBar title={t("activity")} />
         <ActivityFeed />
       </div>

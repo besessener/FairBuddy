@@ -15,7 +15,7 @@ export const messages = defineMessages(
     unarchivedNow: "“{name}” is back among your groups.",
   },
   {
-    activity: "Aktivität",
+    activity: "Aktivitäten",
     insights: "Auswertung",
     recurring: "Wiederkehrend",
     settings: "Einstellungen",

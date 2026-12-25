@@ -16,6 +16,7 @@ export const messages = defineMessages(
     badName: "This name has characters that don't work here.",
     full: "This group is full. It holds 50 people.",
     added: "{name} added",
+    removed: "{name} removed",
     nobody: "Type a name first.",
     submit: { one: "Add {count} person", other: "Add {count} people" },
     submitNone: "Add people",
@@ -38,6 +39,7 @@ export const messages = defineMessages(
     badName: "Dieser Name enthält Zeichen, die hier nicht gehen.",
     full: "Diese Gruppe ist voll. Es passen 50 Leute hinein.",
     added: "{name} hinzugefügt",
+    removed: "{name} entfernt",
     nobody: "Tipp zuerst einen Namen ein.",
     submit: {
       one: "{count} Person hinzufügen",

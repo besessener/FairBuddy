@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -56,7 +57,7 @@ import {
   paymentEntry,
   samePayment,
 } from "./settle";
-import { GetWay, PayWay } from "./Ways";
+import { BankRows, GetWay, PayWay } from "./Ways";
 
 const NO_ENTRIES: Record<string, Entry> = {};
 
@@ -98,7 +99,7 @@ function Ask({
 
 /** Two people and what is open between them. */
 function Settle({
-  group,
+  group: current,
   pair,
   wide,
   date,
@@ -124,6 +125,9 @@ function Settle({
   const c = useT(common);
   const format = useFormat();
   const { createEntry } = useActions();
+  // Once it is saved, the panel stays as it was until it is gone.
+  const [saved, setSaved] = useState<Group | null>(null);
+  const group = saved ?? current;
   const entries = useAppState((state) => state.entries[group.id] ?? NO_ENTRIES);
 
   const { currency } = group;
@@ -135,11 +139,17 @@ function Settle({
   const pays = payer.id === group.me;
   const gets = payee.id === group.me;
 
-  // A payment that arrives meanwhile changes the balance, but not what somebody is about to do.
-  const [open] = useState(() => openAmount(group, pair));
-  const [text, setText] = useState(() =>
-    open > 0 ? format.plain(open, currency) : "",
-  );
+  const open = openAmount(group, pair);
+  const [first] = useState(open);
+  // Null: all that is open, also when the balance changes. What somebody has entered stays.
+  const [typed, setTyped] = useState<string | null>(null);
+  const text = typed ?? (open > 0 ? format.plain(open, currency) : "");
+  const hasChanged = typed === null && open !== first && open > 0;
+  const changed = t("changedOpen", { amount: money(open) });
+  const tellChange = useEffectEvent(() => {
+    if (hasChanged) announce(changed);
+  });
+  useEffect(() => tellChange(), [open]);
   const input = useRef<HTMLInputElement>(null);
   const parsed = parseAmount(text, currency);
   const amount = "minor" in parsed ? parsed.minor : null;
@@ -153,7 +163,7 @@ function Settle({
 
   const theirs = maySeeDetails(group, pair);
   const loads = theirs || gets;
-  const { status, data, reload } = useResource<PaymentDetails | null>(
+  const { status, data, error, reload } = useResource<PaymentDetails | null>(
     theirs ? `payment:${group.id}:${payee.id}` : gets ? "payment:me" : "none",
     async (client, signal) =>
       theirs
@@ -163,6 +173,7 @@ function Settle({
           : null,
   );
   const loading = loads && status === "loading";
+  const isUnopened = error?.code === "not_opened";
   const [chosen, setChosen] = useState<PaymentMethod | null>(null);
   const method = chosen ?? firstMethod(data, amount ?? 100, currency);
 
@@ -183,6 +194,7 @@ function Settle({
   }, []);
 
   const save = (payment: Payment) => {
+    setSaved(group);
     const { undo } = createEntry(
       group.id,
       paymentEntry({
@@ -224,17 +236,24 @@ function Settle({
   };
 
   const left = amount === null ? 0 : open - amount;
-  const note =
-    left > 0
-      ? t("leftOpen", { amount: money(left) })
-      : left < 0 && open > 0
-        ? gets
-          ? t("tooMuchMe", { amount: money(-left) })
-          : t("tooMuch", { amount: money(-left), name: payee.name })
-        : open === 0
-          ? t("nothingOpen")
-          : null;
+  const note = () => {
+    if (hasChanged) return changed;
+    if (open === 0) return t("nothingOpen");
+    if (left > 0) return t("leftOpen", { amount: money(left) });
+    if (left === 0) return null;
+    return gets
+      ? t("tooMuchMe", { amount: money(-left) })
+      : t("tooMuch", { amount: money(-left), name: payee.name });
+  };
 
+  const bank = data?.bank;
+  /** The rows to copy stand below the buttons then, and only the code beside them. */
+  const splitsWay = wide && pays && method === "bank" && bank && !loading;
+  const leave = (by: PaymentMethod) => {
+    if (amount === null) return;
+    setTyped(text);
+    keepSent({ ...pair, group: group.id, amount, method: by });
+  };
   const way = (theirs || gets) && (
     <div
       className={
@@ -243,7 +262,7 @@ function Settle({
     >
       {loading ? (
         <SkeletonRows rows={3} />
-      ) : status === "failed" ? (
+      ) : status === "failed" && !isUnopened ? (
         <ErrorBlock title={c("loadFailed")} onRetry={reload} />
       ) : amount === null ? (
         <p className="text-body text-muted-foreground">{t("noAmount")}</p>
@@ -256,9 +275,8 @@ function Settle({
           details={data}
           wide={wide}
           calm={question !== null}
-          onLeave={(by) =>
-            keepSent({ ...pair, group: group.id, amount, method: by })
-          }
+          isUnopened={isUnopened}
+          onLeave={leave}
         />
       ) : (
         <GetWay
@@ -322,11 +340,23 @@ function Settle({
           <>
             <span
               aria-hidden="true"
-              className="flex items-center justify-center gap-3"
+              className="flex justify-center gap-3 text-small"
             >
-              <Avatar {...payer} size={64} />
-              <Icon name="arrow" size={24} />
-              <Avatar {...payee} size={64} />
+              {[payer, payee].map((member, index) => (
+                <Fragment key={member.id}>
+                  {index > 0 && (
+                    <span className="flex h-16 items-center">
+                      <Icon name="arrow" size={24} />
+                    </span>
+                  )}
+                  <span className="grid w-24 justify-items-center gap-1">
+                    <Avatar {...member} size={64} />
+                    <span className="max-w-full truncate">
+                      {member.id === group.me ? c("you") : member.name}
+                    </span>
+                  </span>
+                </Fragment>
+              ))}
             </span>
             <h2 className="mt-3 mb-1 text-title">
               {pays
@@ -342,9 +372,9 @@ function Settle({
           value={text}
           currency={currency}
           error={wrong}
-          note={note}
+          note={note()}
           onChange={(value) => {
-            setText(value);
+            setTyped(value);
             setChecked(false);
           }}
         />
@@ -357,8 +387,8 @@ function Settle({
                 amount === open ? "all" : amount === halfOf(open) ? "half" : ""
               }
               onChange={(part) =>
-                setText(
-                  format.plain(part === "all" ? open : halfOf(open), currency),
+                setTyped(
+                  part === "all" ? null : format.plain(halfOf(open), currency),
                 )
               }
               options={[
@@ -397,6 +427,15 @@ function Settle({
           {controls}
           {actions}
           {footnote}
+          {splitsWay && amount !== null && (
+            <BankRows
+              bank={bank}
+              group={group}
+              payer={payer}
+              amount={amount}
+              onCopy={() => leave("bank")}
+            />
+          )}
         </div>
         {way}
       </div>
@@ -408,7 +447,8 @@ function Settle({
       {way}
       <div
         className={
-          wide
+          // Paying comes first, so its link must not lie behind this.
+          wide || (linkFirst && !question)
             ? ""
             : "sticky bottom-0 -mx-4 border-t bg-background px-4 py-3 md:-mx-6 md:px-6"
         }
@@ -472,6 +512,14 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
   const remindButton = useRef<HTMLButtonElement>(null);
   const fixed = known(payer) !== "" && known(payee) !== "" && payer !== payee;
 
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // In a dialog that showed something else before, the control with the focus is gone.
+    const place = content.current?.closest("[data-dialog-body]");
+    if (place && !place.contains(document.activeElement))
+      content.current?.querySelector<HTMLElement>("input, select")?.focus();
+  }, []);
+
   const closeReminder = () => {
     setReminder(null);
     // The button is there again after this render.
@@ -504,7 +552,7 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
           <h1
             ref={focus}
             tabIndex={-1}
-            className="min-w-0 flex-1 truncate text-title"
+            className="min-w-0 flex-1 py-1 text-title wrap-anywhere"
           >
             {t(fixed ? "settleUp" : "another")}
           </h1>
@@ -518,7 +566,7 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
           onClose={closeReminder}
         />
       )}
-      <div hidden={wide && reminder !== null}>
+      <div ref={content} hidden={wide && reminder !== null}>
         {!fixed && (
           <div className={`space-y-4 pb-5 ${wide ? "mx-auto max-w-md" : ""}`}>
             <div>

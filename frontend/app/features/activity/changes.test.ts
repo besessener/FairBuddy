@@ -46,3 +46,7 @@ it("puts each amount in the currency it had", () => {
     { field: "currency", values: { from: "EUR", to: "USD" } },
   ]);
 });
+
+it("leaves to the sentence whether a payment arrived", () => {
+  expect(show([{ field: "confirmed", from: false, to: null }])).toEqual([]);
+});

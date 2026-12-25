@@ -20,7 +20,8 @@ import { announce } from "../lib/announce";
 import { authErrors } from "../lib/auth/messages";
 import { type Session, session } from "../lib/auth/session";
 import { pushLayer } from "../lib/navigate";
-import { loginUrl, safeNext } from "../lib/urls";
+import { joinUrl, loginUrl, safeNext } from "../lib/urls";
+import { invitedTo } from "../join/invite";
 import { CredentialsForm } from "./CredentialsForm";
 import { LoginSkeleton } from "./LoginSkeleton";
 import { messages } from "./messages";
@@ -56,12 +57,31 @@ function ModeLink({ mode, next }: { mode: Mode; next: string | null }) {
   );
 }
 
+const NOTE = "mb-5 rounded-control bg-muted px-4 py-3 text-body";
+
+/** What the account is for, after "Continue with email" in an invite. */
+function Joining() {
+  const t = useT(messages);
+  const group = invitedTo();
+  return (
+    <div className={NOTE}>
+      <p className="wrap-anywhere">
+        {group ? t("joining", { group }) : t("joiningAny")}
+      </p>
+      <AppLink href={joinUrl()} className={`${LINK} -mx-1`}>
+        {t("toInvite")}
+      </AppLink>
+    </div>
+  );
+}
+
 function Steps({ session }: { session: Session }) {
   const t = useT(messages);
   const e = useT(authErrors);
   const params = useSearchParams();
   const mode = modeOf(params);
   const next = params.get("next");
+  const isJoining = safeNext(next) === joinUrl();
   const { ended } = useSyncExternalStore(session.subscribe, session.getState);
   const [email, setEmail] = useState("");
   /** Set while a code is on its way, or when a code led back to signing in. */
@@ -109,10 +129,11 @@ function Steps({ session }: { session: Session }) {
         {t(step)}
       </h1>
       {ended && !place && (
-        <p className="mb-5 rounded-control bg-muted px-4 py-3 text-body">
-          {e("sessionEnded")}
+        <p className={NOTE}>
+          {ended === "reload" ? t("reloaded") : e("sessionEnded")}
         </p>
       )}
+      {isJoining && !isCode && <Joining />}
       {text && <p className="mb-5 text-body wrap-anywhere">{text}</p>}
       {step === "forgot" && (
         <ForgotForm
@@ -173,7 +194,7 @@ function Steps({ session }: { session: Session }) {
           </p>
         )}
       </div>
-      {step !== "forgot" && !isCode && (
+      {step !== "forgot" && !isCode && !isJoining && (
         <div className="mt-6 border-t pt-6">
           <TrialLink />
         </div>

@@ -9,9 +9,7 @@ import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
 import { Money } from "../../components/Money";
 import { Stepper } from "../../components/Stepper";
-import { TextField } from "../../components/TextField";
 import { useFormat, useT } from "../../hooks/i18n";
-import { announce } from "../../lib/announce";
 import type { Group, Member, MemberId } from "../../lib/client";
 import { LIMITS } from "../../lib/domain/limits";
 import {
@@ -22,12 +20,11 @@ import {
   parsePart,
   peopleOf,
   tapItem,
-  withReceipt,
   withUnits,
 } from "../../lib/forms/draft";
-import { readReceipt } from "../../lib/forms/receiptText";
 import { common } from "../../lib/i18n/messages";
 import { messages } from "./messages";
+import { PasteReceipt } from "./PasteReceipt";
 import type { DraftApi } from "./useEntryDraft";
 
 interface Props {
@@ -139,44 +136,6 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
   );
 }
 
-function PasteReceipt({ api, onDone }: { api: DraftApi; onDone: () => void }) {
-  const t = useT(messages);
-  const c = useT(common);
-  const format = useFormat();
-  const [text, setText] = useState("");
-  const [isEmpty, setIsEmpty] = useState(false);
-
-  const add = () => {
-    const receipt = readReceipt(text, api.draft.currency);
-    if (receipt.items.length === 0) return setIsEmpty(true);
-    const { split, amount } = withReceipt(api.draft, receipt, format.separator);
-    api.set({ split, amount });
-    announce(t("pastedCount", { count: receipt.items.length }));
-    onDone();
-  };
-  return (
-    <div className="space-y-3">
-      <TextField
-        label={t("pasteLabel")}
-        name="receipt"
-        multiline
-        value={text}
-        placeholder={"2 x Cola 7,00\nPizza 11,50"}
-        hint={t("pasteHint")}
-        error={isEmpty ? t("pasteNothing") : undefined}
-        onChange={(next) => {
-          setText(next);
-          setIsEmpty(false);
-        }}
-      />
-      <div className="grid grid-cols-2 gap-3">
-        <Button onClick={onDone}>{c("cancel")}</Button>
-        <Button onClick={add}>{t("pasteAdd")}</Button>
-      </div>
-    </div>
-  );
-}
-
 /** Pick a person, tap everything they had; the next person. */
 function WhoHadWhat({ group, api }: Props) {
   const t = useT(messages);
@@ -201,7 +160,7 @@ function WhoHadWhat({ group, api }: Props) {
           {people.map((member) => (
             <label
               key={member.id}
-              className="flex min-w-16 flex-1 cursor-pointer flex-col items-center gap-1 rounded-control py-1.5 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-foreground"
+              className="flex min-w-16 flex-1 cursor-pointer select-none flex-col items-center gap-1 rounded-control py-1.5 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-foreground"
             >
               <input
                 type="radio"
@@ -343,7 +302,7 @@ function Summary({ group, api }: Props) {
           return (
             <label
               key={member.id}
-              className="flex min-h-12 cursor-pointer items-center gap-3"
+              className="flex min-h-12 cursor-pointer select-none items-center gap-3"
             >
               <input
                 type="checkbox"
@@ -371,15 +330,20 @@ function Summary({ group, api }: Props) {
 }
 
 /** An itemised bill. What nobody has taken is for everyone; tips and discounts are spread in proportion. */
-export function SplitItems({ group, api }: Props) {
+export function SplitItems({
+  group,
+  api,
+  isInSheet,
+}: Props & { isInSheet: boolean }) {
   const t = useT(messages);
+  const { split } = api.draft;
   const isFilled = itemsSum(api.draft) > 0;
-  const [view, setView] = useState<"edit" | "assign" | "paste">(
+  const [view, setView] = useState<"edit" | "assign">(
     isFilled ? "assign" : "edit",
   );
 
-  if (view === "paste")
-    return <PasteReceipt api={api} onDone={() => setView("edit")} />;
+  if (split.receipt !== undefined)
+    return <PasteReceipt api={api} hasActions={!isInSheet} />;
   return (
     <div>
       <div className="mb-4">
@@ -396,7 +360,10 @@ export function SplitItems({ group, api }: Props) {
         />
       </div>
       {view === "edit" ? (
-        <ItemFields api={api} onPaste={() => setView("paste")} />
+        <ItemFields
+          api={api}
+          onPaste={() => api.set({ split: { ...split, receipt: "" } })}
+        />
       ) : (
         <WhoHadWhat group={group} api={api} />
       )}

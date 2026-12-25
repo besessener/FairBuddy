@@ -137,6 +137,41 @@ def test_who_sees_how_somebody_gets_paid(team):
         assert (answer.status, answer.code) == (403, "not_owing")
 
 
+def test_nobody_sees_details_in_a_group_that_the_person_has_not_opened(world, team):
+    """Otherwise anybody could put me into a new group, owe me a cent, look, and remove the group again."""
+    ben = team.join("Ben")
+    ben.put("/me/payment-details", {**NOTHING, "paypal": {"handle": "BenExample"}})
+    other = world.group(team.owner)
+    other.spots["Ben"] = world.id("MEMB")
+    known = {"groupId": team.id, "memberId": team.spots["Ben"]}
+    other.owner.post(f"{other.path}/members", {"id": other.spots["Ben"], "name": "Ben", "known": known})
+    path = f"{other.path}/members/{other.spots['Ben']}/payment-details"
+    assert other.owner.call("GET", path).code == "not_owing"
+    other.add(other.expense(1, payer="Ben", people="Ada"))
+    answer = other.owner.call("GET", path)
+    assert (answer.status, answer.code) == (403, "not_opened")
+    ben.get("/home")
+    ben.patch(f"{other.path}/me", {"pinned": True, "seen": 0}, 204)
+    assert other.owner.call("GET", path).code == "not_opened"
+    ben.patch(f"{other.path}/me", {"seen": 1}, 204)
+    assert other.owner.get(path)["paypal"]["handle"] == "BenExample"
+
+
+def test_whoever_does_something_in_a_group_has_opened_it(world, team):
+    ben = team.join("Ben")
+    known = {"groupId": team.id, "memberId": team.spots["Ben"]}
+    group = {"id": world.id("GRQP"), "name": "Flat", "emoji": "🏠", "color": "sky", "currency": "EUR"}
+    mine, theirs = world.id("MEMB"), world.id("MEMB")
+    people = {"me": {"id": mine, "name": "Ada"}, "members": [{"id": theirs, "name": "Ben", "known": known}]}
+    team.owner.post("/groups", {**group, **people})
+    other = type(team)(world, team.owner, f"/groups/{group['id']}", group["id"], {"Ada": mine, "Ben": theirs})
+    path = f"{other.path}/members/{theirs}/payment-details"
+    other.add(other.expense(100, payer="Ben", people="Ada"))
+    assert team.owner.call("GET", path).code == "not_opened"
+    other.add(other.expense(100, payer="Ben", people="Ada"), by=ben)
+    assert team.owner.get(path) == NOTHING
+
+
 def test_open_spots_never_have_details(world, team):
     ben = team.join("Ben")
     team.add(team.payment("Mia", "Ben", 500))

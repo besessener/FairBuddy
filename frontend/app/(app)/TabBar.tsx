@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { AppLink } from "../components/AppLink";
 import { Icon } from "../components/Icon";
-import { useGroupUrl } from "../hooks/screen";
+import { isTask, useGroupUrl } from "../hooks/screen";
 import {
   type AddLink,
   ADD_ANYWHERE,
@@ -66,7 +66,7 @@ function Bar({ add }: { add: AddLink }) {
 /** Not on tasks that fill the screen: adding, editing and settling. */
 function BarHere() {
   const url = useGroupUrl();
-  if (url && (url.new || url.edit || url.settle)) return null;
+  if (isTask(url)) return null;
   return <Bar add={addTo(url)} />;
 }
 

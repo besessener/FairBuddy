@@ -78,12 +78,16 @@ export function useHome(): HomeStatus & { retry: () => void } {
   return { status, retry: () => app?.retryHome() };
 }
 
+/** What this device has of a group, without loading it. */
+export function useHeldGroup(id: GroupId): GroupStatus {
+  const get = app?.getGroup;
+  return useApp(get && (() => get(id)), SERVER_GROUP);
+}
+
 /** Newest entries first. The group is kept up to date while it is on the screen. */
 export function useGroup(id: GroupId): GroupStatus & { retry: () => void } {
   useEffect(() => app?.openGroup(id), [id]);
-  const get = app?.getGroup;
-  const group = useApp(get && (() => get(id)), SERVER_GROUP);
-  return { ...group, retry: () => app?.retryGroup(id) };
+  return { ...useHeldGroup(id), retry: () => app?.retryGroup(id) };
 }
 
 export function useSync(): SyncStatus {

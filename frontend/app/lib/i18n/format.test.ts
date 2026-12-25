@@ -90,6 +90,8 @@ it("joins a list", () => {
 
 it("names a currency", () => {
   expect(en.currencyName("CZK")).toBe("Czech Koruna");
+  for (const code of ["SLE", "XCG", "ZWG"])
+    expect(en.currencyName(code)).not.toBe(code);
   expect(de.currencyName("CZK")).toBe("Tschechische Krone");
 });
 

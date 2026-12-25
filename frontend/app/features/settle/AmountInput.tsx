@@ -1,11 +1,12 @@
 "use client";
 
-import { type RefObject, useId } from "react";
+import { type RefObject, useId, useState } from "react";
 
 import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { CurrencyCode } from "../../lib/client";
+import { parseAmount } from "../../lib/forms/amount";
 import { messages } from "./messages";
 import { affixes, amountSize } from "./settle";
 
@@ -42,7 +43,15 @@ export function AmountInput({
   const id = useId();
   const { before, after } = affixes(format.money(0, currency));
   const placeholder = format.plain(0, currency);
-  const shown = value || placeholder;
+  // Easy to read as "2,967.16", easy to change as "2967.16".
+  const [isEditing, setIsEditing] = useState(false);
+  const parsed = parseAmount(value, currency);
+  const isGrouped = !isEditing && "minor" in parsed;
+  const shown = isGrouped
+    ? format
+        .money(parsed.minor, currency)
+        .slice(before.length, -after.length || undefined)
+    : value || placeholder;
   const { look, fontSize } = SIZES[amountSize(before + shown + after)];
 
   return (
@@ -59,7 +68,7 @@ export function AmountInput({
           {before && <span aria-hidden="true">{before}</span>}
           <span className="relative min-w-[1ch]">
             {/* Gives the input the width of the text; `field-sizing` is not everywhere yet. */}
-            <span aria-hidden="true" className="invisible">
+            <span aria-hidden="true" className={isGrouped ? "" : "invisible"}>
               {shown}
             </span>
             <input
@@ -75,8 +84,12 @@ export function AmountInput({
               aria-invalid={error ? true : undefined}
               aria-describedby={`${id}-note`}
               onChange={(event) => onChange(event.target.value)}
-              onFocus={(event) => event.target.select()}
-              className="absolute inset-0 w-full bg-transparent p-0 outline-none"
+              onFocus={(event) => {
+                setIsEditing(true);
+                event.target.select();
+              }}
+              onBlur={() => setIsEditing(false)}
+              className={`absolute inset-0 w-full bg-transparent p-0 outline-none ${isGrouped ? "opacity-0" : ""}`}
             />
           </span>
           {after && <span aria-hidden="true">{after}</span>}

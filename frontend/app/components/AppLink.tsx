@@ -10,6 +10,7 @@ import {
   moveOverlay,
   openOverlay,
 } from "../lib/navigate";
+import { passToast } from "../lib/toast";
 import { routeOf } from "../lib/urls";
 
 function opensHere(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -62,6 +63,7 @@ export function AppLink({
         onClick?.(event);
         if (!opensHere(event)) return;
         event.preventDefault();
+        passToast();
         if (!overlay) return void go(href);
         const show = overlay === "push" ? openOverlay : moveOverlay;
         if (hasLayers()) void closeLayers().then(() => show(href));

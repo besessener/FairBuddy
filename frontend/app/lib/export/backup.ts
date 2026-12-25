@@ -1,25 +1,24 @@
 import type {
   ApiClient,
   DefaultSplit,
-  EntryInput,
   Group,
   GroupInput,
   IsoTime,
   Member,
   MemberId,
   NewEntry,
-  PerMember,
   RuleInput,
-  Split,
   Ulid,
 } from "../client";
 import { todayUtc } from "../clock";
+import { withoutGone } from "../data/recurring";
 import { ApiError } from "../data/retry";
 import { isCurrency } from "../domain/currencies";
 import { isDate, validateEntry } from "../domain/entry";
 import { byAscii, isUlid } from "../domain/ids";
 import { CATEGORIES, COLORS, LIMITS } from "../domain/limits";
 import { addDays } from "../domain/schedule";
+import { renameNames, renameSplit } from "../domain/rename";
 import { splitError } from "../domain/split";
 import { checkText, type TextFieldName } from "../domain/text";
 import { siblingId, ulid } from "../ulid";
@@ -74,7 +73,9 @@ const shape =
     isObject(value) &&
     Object.entries(fields).every(([key, check]) => check(value[key])) &&
     Object.entries(value).every(
-      ([key, field]) => key in fields || (optional[key]?.(field) ?? false),
+      ([key, field]) =>
+        Object.hasOwn(fields, key) ||
+        (Object.hasOwn(optional, key) && optional[key]?.(field)),
     );
 const isId: Check = (value) => typeof value === "string" && isUlid(value);
 const isDay: Check = (value) => typeof value === "string" && isDate(value);
@@ -212,12 +213,26 @@ function isConsistent({
   );
 }
 
+/** A rule in an old backup can name somebody who was deleted. It must not make the whole file unreadable. */
+function withoutLostNames({ group, rules, ...rest }: BackupGroup): BackupGroup {
+  const spots = [group.me, ...group.members].map(({ id }) => id);
+  return {
+    ...rest,
+    group,
+    rules: rules.flatMap((rule) => {
+      const template = withoutGone(rule.template, spots);
+      return template ? [{ ...rule, template }] : [];
+    }),
+  };
+}
+
 /** Null when the file is no backup or somebody changed it so that it no longer fits together. */
 export function parseBackup(text: string): Backup | null {
   try {
     const data: unknown = JSON.parse(text);
     if (!isBackup(data)) return null;
-    const backup = data as Backup;
+    const file = data as Backup;
+    const backup = { ...file, groups: file.groups.map(withoutLostNames) };
     return areDistinct(backup.groups.map(({ group }) => group.id)) &&
       backup.groups.every(isConsistent)
       ? backup
@@ -229,32 +244,6 @@ export function parseBackup(text: string): Backup | null {
 
 // ---------------------------------------------------------------- restoring
 
-function renameKeys<V>(
-  values: PerMember<V>,
-  rename: (id: MemberId) => MemberId,
-): PerMember<V> {
-  return Object.fromEntries(
-    Object.entries(values).map(([id, value]) => [rename(id), value]),
-  );
-}
-
-function renameSplit<S extends Split | DefaultSplit>(
-  split: S,
-  rename: (id: MemberId) => MemberId,
-): S {
-  return {
-    ...split,
-    ...("members" in split && { members: split.members.map(rename) }),
-    ...("values" in split && { values: renameKeys(split.values, rename) }),
-    ...("items" in split && {
-      items: split.items.map((item) => ({
-        ...item,
-        units: renameKeys(item.units, rename),
-      })),
-    }),
-  };
-}
-
 /** The same groups under new ids, so that they stand next to the originals. Order and odd cents stay as they were. */
 export function withFreshIds(backup: Backup): Backup {
   const groups = backup.groups.map(
@@ -265,13 +254,6 @@ export function withFreshIds(backup: Backup): Backup {
       // New ids rise, so the members keep their order and with it their odd cents.
       const fresh = new Map(spots.map((id) => [id, ulid()]));
       const rename = (id: MemberId) => fresh.get(id) ?? id;
-      const renameNames = <E extends Pick<EntryInput, "payers" | "split">>(
-        entry: E,
-      ): E => ({
-        ...entry,
-        payers: renameKeys(entry.payers, rename),
-        split: renameSplit(entry.split, rename),
-      });
       return {
         group: {
           ...group,
@@ -285,13 +267,13 @@ export function withFreshIds(backup: Backup): Backup {
         defaultSplit: renameSplit(defaultSplit, rename),
         archived: archived.map(rename),
         entries: entries.map((entry) => ({
-          ...renameNames(entry),
+          ...renameNames(entry, rename),
           id: siblingId(entry.id),
         })),
         rules: rules.map((rule) => ({
           ...rule,
           id: siblingId(rule.id),
-          template: renameNames(rule.template),
+          template: renameNames(rule.template, rename),
         })),
       };
     },
@@ -348,7 +330,25 @@ async function importRule(
   return (await client.updateRule(group.id, input.id, update)).group;
 }
 
-/** Safe to run twice: ids decide. Rules that are over are left out. */
+/** A group starts with everybody in it, also those who have left since, and there is a limit for that. */
+export function isTooLarge({ group }: BackupGroup): boolean {
+  return group.members.length >= LIMITS.activeMembers;
+}
+
+/** Names the groups with too many people by paths such as `groups.1`. */
+export function tooLarge({ groups }: Backup): ApiError {
+  const fields = groups.flatMap((each, index) =>
+    isTooLarge(each)
+      ? [{ path: `groups.${index}`, code: "members" as const }]
+      : [],
+  );
+  return new ApiError(409, "limit_reached", { fields });
+}
+
+/**
+ * Safe to run twice: ids decide. Rules that are over are left out. Groups with too many people are left out too, and
+ * named by the error at the end, when all others are there.
+ */
 export async function importBackup(
   client: ApiClient,
   backup: Backup,
@@ -358,26 +358,17 @@ export async function importBackup(
     (sum, { entries, rules }) => sum + 1 + entries.length + rules.length,
     0,
   );
-  // A group starts with everybody in it, also those who have left since.
-  const isTooLarge = backup.groups.some(
-    ({ group }) => group.members.length >= LIMITS.activeMembers,
-  );
-  if (isTooLarge) {
-    throw new ApiError(409, "limit_reached", {
-      fields: [{ path: "group.members", code: "members" }],
-    });
-  }
   let done = 0;
   const advance = (steps: number) => onProgress((done += steps), all);
-  for (const {
-    group: input,
-    defaultSplit,
-    archived,
-    entries,
-    rules,
-  } of backup.groups) {
+  for (const each of backup.groups) {
+    const { group: input, defaultSplit, archived, entries, rules } = each;
+    if (isTooLarge(each)) {
+      advance(1 + entries.length + rules.length);
+      continue;
+    }
     let group = await client.createGroup(input);
-    for (const batch of batches(entries)) {
+    // Oldest first, because on one day the app shows what was added last at the top.
+    for (const batch of batches(entries.toReversed())) {
       await client.importEntries(input.id, batch);
       advance(batch.length);
     }
@@ -401,4 +392,5 @@ export async function importBackup(
     }
     advance(1);
   }
+  if (backup.groups.some(isTooLarge)) throw tooLarge(backup);
 }

@@ -1,12 +1,13 @@
 import { expect, it } from "vitest";
 
+import type { NewEntry } from "../client";
 import {
   activity,
   entryChanges,
   groupChanges,
   withoutBefore,
 } from "./activities";
-import { ADA, BEN, FakeServer, input } from "./fixtures.mjs";
+import { ADA, BEN, entry, FakeServer, G, input, payment } from "./fixtures.mjs";
 
 it("names values that can be read, and only the field for the others", () => {
   const before = input({ title: "Pizza" });
@@ -69,4 +70,22 @@ it("tells about a group, and what it is about", async () => {
     before: null,
   });
   expect(withoutBefore(told)).not.toHaveProperty("before");
+});
+
+it("names both sides of a payment, as they are called now", async () => {
+  const server = new FakeServer();
+  await server.fill();
+  const about = async (change: Partial<NewEntry>) => {
+    const made = entry(change);
+    const { entry: held } = await server.api.createEntry(G, made);
+    const { group } = (await server.api.getGroup(G))!;
+    return activity("id", "at", group, "entry.deleted", null, { entry: held })
+      .entry;
+  };
+  await server.api.renameMember(G, BEN, "Benjamin");
+  expect(await about(payment(BEN, ADA, 500))).toMatchObject({
+    payer: { id: BEN, name: "Benjamin" },
+    payee: { id: ADA, name: "Ada" },
+  });
+  expect(await about({})).toMatchObject({ payer: null, payee: null });
 });

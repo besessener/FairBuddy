@@ -22,10 +22,12 @@ import { pendingPayments } from "../../features/home/payments";
 import { useSync } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useGo } from "../../hooks/screen";
-import { balancesOf, totalsOf } from "../../lib/balances";
-import type { Entry, Group } from "../../lib/client";
+import { balanceOf, balancesOf, totalsOf } from "../../lib/balances";
+import type { Entry, Group, Transfer } from "../../lib/client";
 import { transfers } from "../../lib/domain/transfers";
+import { common } from "../../lib/i18n/messages";
 import { closeOverlay, moveOverlay, openOverlay } from "../../lib/navigate";
+import { showToast } from "../../lib/toast";
 import {
   type GroupUrl,
   type GroupViewName,
@@ -35,10 +37,15 @@ import {
 } from "../../lib/urls";
 import { Bar } from "../Bar";
 import type { Ask } from "../empty/AskDialog";
-import { loadBalances, loadMenu, loadSearch } from "../preload";
+import {
+  loadAsk,
+  loadBalances,
+  loadMenu,
+  loadPending,
+  loadSearch,
+} from "../preload";
 import { EntryList } from "./EntryList";
 import { filtersOf, isFiltered as isFilteredBy } from "../../lib/filters";
-import { isSettled } from "./list";
 import { messages } from "./messages";
 
 const wait = () => <SkeletonRows rows={4} />;
@@ -54,10 +61,7 @@ const FailedItems = dynamic(
   { ssr: false },
 );
 const PendingPayments = dynamic(
-  () =>
-    import("../../features/home/PendingPayments").then(
-      (module) => module.PendingPayments,
-    ),
+  () => loadPending().then((module) => module.PendingPayments),
   { ssr: false },
 );
 const MoreMenu = dynamic(() => loadMenu().then((module) => module.MoreMenu), {
@@ -71,10 +75,12 @@ const EmptyGroup = dynamic(
 const Search = dynamic(() => loadSearch().then((module) => module.Search), {
   ssr: false,
 });
-const AskDialog = dynamic(
-  () => import("../empty/AskDialog").then((module) => module.AskDialog),
-  { ssr: false },
-);
+const AskDialog = dynamic(() => loadAsk().then((module) => module.AskDialog), {
+  ssr: false,
+});
+
+/** As high as so many payments that wait for me, each a card with a gap below. */
+const heightOf = (cards: number) => `${cards * 9.25 - 0.75}rem`;
 
 function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
   const t = useT(messages);
@@ -94,12 +100,12 @@ function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
         <AppLink
           href={groupUrl({ g: group.id, view: "settings" })}
           overlay="push"
-          className="flex min-h-11 items-center gap-2 rounded-control pr-2"
+          className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-2 rounded-control pr-2"
         >
           <AvatarStack members={people} />
           <span className="text-small text-muted-foreground">
             {t("people", { count: people.length })}
-            <span className="sr-only">, {t("settings")}</span>
+            <span className="sr-only">, {t("toSettings")}</span>
           </span>
         </AppLink>
         <Button
@@ -135,16 +141,16 @@ function usePayments(group: Group) {
 
 function SettleUp({
   group,
+  payments,
   onPayments,
 }: {
   group: Group;
+  payments: Transfer[];
   /** With several payments, somebody has to pick one first. */
   onPayments: () => void;
 }) {
   const t = useT(messages);
-  const mine = transfers(balancesOf(group)).filter(({ from, to }) =>
-    [from, to].includes(group.me),
-  );
+  const mine = payments.filter(({ from, to }) => [from, to].includes(group.me));
   const [only, another] = mine;
   if (!only || another)
     return (
@@ -175,14 +181,23 @@ function Balance({
   group: Group;
   onPayments: () => void;
 }) {
-  const settled = isSettled(group);
+  const payments = transfers(balancesOf(group));
+  const settled = payments.length === 0;
+  const isEven = balanceOf(group, group.me) === 0;
   // Only when the last debt goes away while somebody looks, the ÷ comes to rest.
   const [wasOpen, setWasOpen] = useState(!settled);
   if (!settled && !wasOpen) setWasOpen(true);
   return (
     <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 rounded-card bg-card p-4 card-lift">
-      <BalanceDisplay totals={totalsOf(group)} settle={settled && wasOpen} />
-      {!settled && <SettleUp group={group} onPayments={onPayments} />}
+      <BalanceDisplay
+        totals={totalsOf(group)}
+        settle={settled && wasOpen}
+        others={payments.length}
+        onOthers={onPayments}
+      />
+      {!isEven && (
+        <SettleUp group={group} payments={payments} onPayments={onPayments} />
+      )}
     </div>
   );
 }
@@ -203,11 +218,22 @@ function Main({
   "use memo";
   const t = useT(messages);
   const go = useGo();
-  const { queue } = useSync();
+  const { online, queue } = useSync();
+  const c = useT(common);
   const payments = usePayments(group);
   const [asked, setAsked] = useState<Ask | null>(null);
   const view = url.view === "balances" ? "balances" : "expenses";
   const isEmpty = complete && entries.length === 0;
+  const waiting = pendingPayments(group, entries).length;
+  /** Its code comes first: what cannot be loaded must not take the page along. */
+  const ask = async (next: Ask) => {
+    const isLoaded = await loadAsk().then(
+      () => true,
+      () => false,
+    );
+    if (online || (isLoaded && next === "people")) setAsked(next);
+    else showToast({ text: c("needsConnection") });
+  };
   const close = () => {
     setAsked(null);
     // With people in it, the button that opened the dialog is gone.
@@ -245,17 +271,20 @@ function Main({
         )}
         <MoreMenu group={group} entries={entries} />
       </Bar>
-      <Head group={group} onInvite={() => setAsked("invite")} />
-      <div className="mt-4 space-y-3 empty:hidden">
+      <Head group={group} onInvite={() => void ask("invite")} />
+      <div className="mt-4 mb-3 space-y-3 empty:hidden">
         {queue.some(({ state }) => state === "failed") && (
           <FailedItems group={group} />
         )}
-        {pendingPayments(group, entries).length > 0 && (
-          <PendingPayments group={group} entries={entries} />
+        {waiting > 0 && (
+          // The place of the cards while their code still loads: a tap must not hit what moves in.
+          <div style={{ minHeight: heightOf(waiting) }}>
+            <PendingPayments group={group} entries={entries} />
+          </div>
         )}
       </div>
       {isEmpty ? (
-        <EmptyGroup group={group} onAsk={setAsked} />
+        <EmptyGroup group={group} onAsk={(next) => void ask(next)} />
       ) : (
         <>
           <Balance group={group} onPayments={payments.open} />

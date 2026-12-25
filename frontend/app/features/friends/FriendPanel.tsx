@@ -182,14 +182,14 @@ export function FriendPanel({ person: key }: { person: string }) {
   const totals = totalsWith(person);
   return (
     <>
-      <div className="flex items-center gap-4 py-4">
+      <div className="flex flex-wrap items-center gap-4 py-4">
         <Avatar
           name={name}
           emoji={person.emoji}
           color={person.color}
           size={64}
         />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_10rem]">
           {totals.length > 0 ? (
             <BalanceDisplay totals={totals} size="panel" />
           ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
@@ -12,7 +12,7 @@ import { TextField } from "../components/TextField";
 import { typedAmount } from "../features/editor/amountText";
 import { CurrencyRows } from "../features/editor/CurrencyRows";
 import { DraftOffer } from "../features/editor/DraftOffer";
-import { ExtraFields } from "../features/editor/ExtraFields";
+import { DatePart, ExtraFields } from "../features/editor/ExtraFields";
 import { messages as editorMessages } from "../features/editor/messages";
 import { PayerRows } from "../features/editor/PayerRows";
 import { RateLine } from "../features/editor/RateLine";
@@ -25,7 +25,7 @@ import {
   useEntryDraft,
 } from "../features/editor/useEntryDraft";
 import { useAppState, useSync } from "../hooks/data";
-import { useFormat, useT } from "../hooks/i18n";
+import { useFormat, useLanguage, useT } from "../hooks/i18n";
 import type { Category, Group } from "../lib/client";
 import { CATEGORIES, LIMITS } from "../lib/domain/limits";
 import { peopleOf } from "../lib/forms/draft";
@@ -36,6 +36,7 @@ import { openOverlay } from "../lib/navigate";
 import { showToast } from "../lib/toast";
 import { type GroupUrl, groupUrl } from "../lib/urls";
 import { Panel } from "./Desk";
+import { DraftPicture } from "./DraftPicture";
 import { takeKeys } from "./early";
 import { focusRow, stayHere } from "./focus";
 import { SMALL_BUTTON } from "./looks";
@@ -140,6 +141,7 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
         <Suggestions group={group} api={api} />
       </div>
       <div className="grid grid-cols-2 items-start gap-3">
+        <DatePart api={api} />
         <SelectField
           label={d(draft.kind === "refund" ? "receiver" : "payer")}
           name="payer"
@@ -148,7 +150,11 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
             api.set({
               payers:
                 member === SEVERAL
-                  ? { by: "many", amounts: {} }
+                  ? {
+                      by: "many",
+                      amounts: {},
+                      ...(payers.by === "one" && { rest: payers.member }),
+                    }
                   : { by: "one", member },
             })
           }
@@ -160,17 +166,18 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
             { value: SEVERAL, label: t("several") },
           ]}
         />
-        <SelectField
-          label={t("chooseCategory")}
-          name="category"
-          value={draft.category}
-          onChange={(value) => api.set({ category: value as Category })}
-          options={CATEGORIES.map((id) => ({
-            value: id,
-            label: `${CATEGORY_EMOJI[id]} ${category(id)}`,
-          }))}
-        />
       </div>
+      <SelectField
+        label={d("category")}
+        name="category"
+        value={draft.category}
+        onChange={(value) => api.set({ category: value as Category })}
+        options={CATEGORIES.map((id) => ({
+          value: id,
+          label: `${CATEGORY_EMOJI[id]} ${category(id)}`,
+        }))}
+      />
+
       {payers.by === "many" && (
         <div>
           <PayerRows group={group} api={api} />
@@ -216,7 +223,7 @@ function Editor({
   const api = useEntryDraft(group, source);
   const [asking, setAsking] = useState<{ andNew: boolean } | null>(null);
   const isNew = !source.entryId;
-  const mod = modKey(navigator.platform);
+  const mod = modKey(navigator.platform, useLanguage());
 
   const saveNow = async (options: {
     andNew?: boolean;
@@ -253,8 +260,31 @@ function Editor({
     saveNew: isNew ? () => save(true) : undefined,
   });
 
-  const pick = useEffectEvent((picture: File) => void api.pickPhoto(picture));
-  useEffect(() => takePictures((picture) => pick(picture)), []);
+  /** The picture that was dropped or pasted, and how many others came with it. */
+  const [given, setGiven] = useState<{ others: number } | null>(null);
+  const told = useRef(given);
+  const { photoStatus } = api;
+  const pick = useEffectEvent((picture: File, others: number) => {
+    setGiven({ others });
+    void api.pickPhoto(picture);
+  });
+  useEffect(() => takePictures((picture, others) => pick(picture, others)), []);
+  const tell = useEffectEvent((others: number) => {
+    if (photoStatus !== "idle")
+      showToast({ text: d("photoFailed"), tone: "error" });
+    else
+      showToast({
+        text: others ? d("onePicture", { count: others }) : d("photoAdded"),
+      });
+  });
+  useEffect(() => {
+    if (!given || photoStatus === "busy" || told.current === given) return;
+    told.current = given;
+    tell(given.others);
+  }, [given, photoStatus]);
+  const showsPicture =
+    api.draft.photo !== null || (given !== null && photoStatus === "busy");
+
   const start = useEffectEvent(() => {
     const typed = takeKeys();
     if (typed) api.set({ amount: typedAmount(typed) });
@@ -307,9 +337,10 @@ function Editor({
           event.preventDefault();
           save(false);
         }}
-        className="space-y-5 pointer-fine:[&_.chip]:min-h-9 pointer-fine:[&_.chip]:px-3"
+        className="space-y-5 pointer-fine:[&_.chip]:min-h-9 pointer-fine:[&_.chip]:px-3 pointer-fine:[&_.field]:min-h-11 pointer-fine:[&_.field]:py-2"
       >
         <DraftOffer group={group} api={api} />
+        {showsPicture && <DraftPicture group={group} api={api} />}
         <AmountRow group={group} api={api} />
         <WhatAndWho group={group} api={api} />
         <section aria-label={t("split")}>
@@ -319,7 +350,12 @@ function Editor({
             <Problem text={api.problemText} />
           )}
         </section>
-        <ExtraFields group={group} api={api} look="fields" />
+        <ExtraFields
+          group={group}
+          api={api}
+          look="fields"
+          hidesPhoto={showsPicture}
+        />
         {/* Without a button that submits, Enter in a field would do nothing. */}
         <button type="submit" hidden />
       </form>

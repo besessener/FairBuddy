@@ -85,10 +85,14 @@ def test_an_update_never_creates_an_item():
         ({"count": store.Below(2)}, True),
         ({"count": store.Below(1)}, False),
         ({"count": 1, "other": 1}, False),
+        ({"no": False}, True),
+        ({"yes": False}, False),
+        ({"other": False}, False),
+        ({"yes": True}, True),
     ],
 )
 def test_conditions(seen, holds):
-    add(count=1, zero=0)
+    add(count=1, zero=0, no=False, yes=True)
     actions = [
         store.update_item(KEY, {"name": "x"}, seen=seen),
         store.check_item(KEY, seen),
@@ -98,7 +102,7 @@ def test_conditions(seen, holds):
     for action in actions:
         if holds:
             store.transact([action])
-            store.transact([store.put_item(store.new_item(KEY, version=1, count=1, zero=0))])
+            store.transact([store.put_item(store.new_item(KEY, version=1, count=1, zero=0, no=False, yes=True))])
         else:
             with pytest.raises(ChangedError):
                 store.transact([action])
@@ -179,6 +183,10 @@ def test_what_people_do_all_the_time_takes_two_requests(world, team, monkeypatch
     assert count(lambda: team.owner.get(team.path, entries=50)) == 2
     assert count(lambda: team.owner.get(team.path, known=1)) == 1
     assert count(team.add) == 2
+    path = f"{team.path}/members"
+    spot = world.id("MEMB")
+    assert count(lambda: team.owner.post(path, {"id": spot, "name": "Jonas"})) == 2
+    assert count(lambda: team.owner.delete(f"{path}/{spot}")) == 2
 
 
 def refused(*codes):
@@ -293,3 +301,11 @@ def test_what_the_table_leaves_out_is_asked_for_again(monkeypatch, gives_up):
         assert [item and item["sk"] for item in store.batch_get(keys)] == list("01234")
         store.remove_all(keys)
         assert list(store.query("P")) == []
+
+
+def test_an_entry_is_marked_only_as_it_was_seen():
+    add(ENTRY, confirmed=False)
+    with pytest.raises(ChangedError):
+        store.transact([store.delete_item(ENTRY, 1, seen={"confirmed": True})])
+    store.transact([store.delete_item(ENTRY, 1, seen={"confirmed": False})])
+    assert read(ENTRY)["deletedAt"]

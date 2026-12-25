@@ -63,23 +63,31 @@ def view(group_id: str, image_id: str) -> dict[str, str]:
     return {"url": url(group_id, image_id), "expiresAt": clock.iso(clock.now_ms() + _VIEW_SECONDS * 1000)}
 
 
-def _read_start(key: str) -> bytes | None:
-    """Return the first bytes of an object, or None when there is none."""
+def _read(key: str) -> tuple[bytes, dict[str, str]] | None:
+    """Return the first bytes and the metadata of an object, or None when there is none."""
     try:
-        return client().get_object(Bucket=_BUCKET, Key=key, Range="bytes=0-2")["Body"].read()
+        found = client().get_object(Bucket=_BUCKET, Key=key, Range="bytes=0-2")
+        return found["Body"].read(), found["Metadata"]
     except ClientError as error:
         if error.response["Error"]["Code"] == "NoSuchKey":
             return None
         raise
 
 
-def keep(group_id: str, image_id: str) -> None:
-    """Check an upload and copy it to where it stays. Repeating this does no harm."""
-    start = _read_start(_uploaded(group_id, image_id))
-    if start is None:
-        if _read_start(_kept(group_id, image_id)) is None:
+def keep(group_id: str, image_id: str, owner: str) -> None:
+    """Check an upload and copy it to where it stays. Repeating this does no harm.
+
+    Only one thing can show an image, because the image goes when that thing gets another one.
+    """
+    if kept := _read(_kept(group_id, image_id)):
+        _, metadata = kept
+        if metadata.get("owner") != owner:
             raise ApiError(Refusal.IMAGE_MISSING)
         return
+    upload = _read(_uploaded(group_id, image_id))
+    if upload is None:
+        raise ApiError(Refusal.IMAGE_MISSING)
+    start, _ = upload
     if start != _FIRST_BYTES:
         raise ApiError(Refusal.INVALID, [Problem("imageId", Code.FORMAT)])
     client().copy_object(
@@ -87,6 +95,7 @@ def keep(group_id: str, image_id: str) -> None:
         CopySource={"Bucket": _BUCKET, "Key": _uploaded(group_id, image_id)},
         Key=_kept(group_id, image_id),
         MetadataDirective="REPLACE",
+        Metadata={"owner": owner},
         ContentType=_TYPE,
         CacheControl=f"private, max-age={_VIEW_SECONDS}",
     )

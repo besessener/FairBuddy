@@ -62,8 +62,8 @@ def _create_due(groups: list[Group]) -> list[Group]:
     left = rules.MOST_AT_ONCE
     current = []
     for group in groups:
-        after = rules.create_due(group, left)
-        left -= after.header["entries"] - group.header["entries"]
+        after = rules.create_due(group, left) if left > 0 else group
+        left -= after.header["revision"] - group.header["revision"]
         current.append(after)
     return current
 
@@ -172,12 +172,20 @@ def put_payment_details(user: str, wanted: PaymentDetails) -> dict[str, Any]:
 
 
 def get_member_payment_details(group_id: str, user: str, member_id: str) -> dict[str, Any]:
-    """Return how somebody gets paid, but only while I owe and they are owed."""
+    """Return how somebody gets paid, but only while I owe and they are owed.
+
+    Everybody can put people they know into a group and owe them something there. So those have to have seen the group.
+    """
     group = load_group(group_id, user)
     spot = group.spot(member_id)
     if group.balance(group.me) >= 0 or group.balance(member_id) <= 0:
         raise ApiError(Refusal.NOT_OWING)
-    return _details(store.get(store.payment_key(spot["user"])) if spot["user"] else None)
+    if spot["user"] is None:
+        return _details(None)
+    link, details = store.batch_get([store.link_key(spot["user"], group_id), store.payment_key(spot["user"])])
+    if link is None or link["seen"] == 0:
+        raise ApiError(Refusal.NOT_OPENED)
+    return _details(details)
 
 
 # ---------------------------------------------------------------- deleting the account

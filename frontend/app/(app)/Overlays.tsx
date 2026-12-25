@@ -4,18 +4,13 @@ import dynamic from "next/dynamic";
 import { useState, useSyncExternalStore } from "react";
 
 import { ToastHost } from "../components/ToastHost";
+import { loadConflict } from "../features/entry/loadConflict";
 import { useSync } from "../hooks/data";
 import { useLayout } from "../hooks/screen";
 import { getHost, subscribeHost } from "../lib/host";
 import { getDesktop } from "../lib/layouts";
 
-const ConflictDialog = dynamic(
-  () =>
-    import("../features/entry/ConflictDialog").then(
-      (module) => module.ConflictDialog,
-    ),
-  { ssr: false },
-);
+const ConflictDialog = dynamic(loadConflict, { ssr: false });
 
 /** One at a time, and only when nothing else is open. */
 function Conflict() {

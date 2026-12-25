@@ -82,6 +82,16 @@ describe("reading", () => {
     expect(prefs.getServerPrefs()).toEqual(DEFAULTS);
   });
 
+  it("suggests to stay signed in where no other site shares the address", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HOSTING", "aws");
+    const { prefs } = await load();
+    expect(prefs.getPrefs()).toEqual({ ...DEFAULTS, stay: true });
+    const chosen = await load({ stored: '{"stay":false}' });
+    expect(chosen.prefs.getPrefs().stay).toBe(false);
+    vi.stubEnv("NEXT_PUBLIC_HOSTING", "");
+    expect((await load()).prefs.getPrefs().stay).toBe(false);
+  });
+
   it("works without any storage, as while prerendering", async () => {
     vi.resetModules();
     const prefs: PrefsModule = await import("./prefs");
@@ -288,19 +298,19 @@ describe("the script in the head", () => {
     else expect(replace).not.toHaveBeenCalled();
   });
 
-  it.each<[string, Options, boolean]>([
-    ["a trial", { items: { "fairbuddy.mode": "trial" } }, true],
+  it.each<[string, Options, number?]>([
+    ["a trial", { items: { "fairbuddy.mode": "trial" } }, 1],
     [
       "a trial left behind by an account",
       { items: { "fairbuddy.mode": "trial", "fairbuddy.session": "{}" } },
-      false,
     ],
-    ["the demo", { search: "?g=1&demo=1" }, true],
-    ["the demo after a click", { tab: { "fairbuddy.demo": "1" } }, true],
-    ["another address", { search: "?q=mydemo=1" }, false],
-    ["an account", { items: { "fairbuddy.session": "{}" } }, false],
+    ["the demo", { search: "?g=1&demo=1" }, 1],
+    ["the demo after a click", { tab: { "fairbuddy.demo": "1" } }, 1],
+    ["a task", { search: "?g=1&demo=1&new=1" }, 2],
+    ["another address", { search: "?q=mydemo=1" }],
+    ["an account", { items: { "fairbuddy.session": "{}" } }],
   ])("keeps space for the line above the page in %s", (_, options, line) => {
-    expect(boot(options).root.dataset.line).toBe(line ? 1 : undefined);
+    expect(boot(options).root.dataset.line).toBe(line);
   });
 
   it("stays small", () => {

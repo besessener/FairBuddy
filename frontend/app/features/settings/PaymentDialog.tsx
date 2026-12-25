@@ -4,6 +4,7 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
+import { Icon } from "../../components/Icon";
 import { TextField } from "../../components/TextField";
 import { useLanguage, useT } from "../../hooks/i18n";
 import { focusInvalid } from "../../hooks/invalid";
@@ -84,6 +85,7 @@ function Frame({
 
 function PaypalForm(props: FormProps) {
   const t = useT(messages);
+  const s = useT(settings);
   const [text, setText] = useState(props.stored.paypal?.handle ?? "");
   const [isWrong, setIsWrong] = useState(false);
   const read = () => {
@@ -100,13 +102,27 @@ function PaypalForm(props: FormProps) {
         autoComplete="off"
         placeholder="paypal.me/AdaExample"
         hint={t("handleHint")}
-        error={isWrong ? t("handleBad") : undefined}
+        error={
+          isWrong
+            ? t(/\S@\S/.test(text) ? "handleEmail" : "handleBad")
+            : undefined
+        }
         onBlur={() => setIsWrong(text !== "" && !parsePaypalHandle(text))}
         onChange={(value) => {
           setText(value);
           setIsWrong(false);
         }}
       />
+      <a
+        href="https://www.paypal.com/paypalme/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex min-h-11 items-center gap-2 text-body underline underline-offset-4"
+      >
+        {t("handleFind")}
+        <span className="sr-only">({s("newTab")})</span>
+        <Icon name="forward" size={16} />
+      </a>
     </Frame>
   );
 }

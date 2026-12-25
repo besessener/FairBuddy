@@ -44,6 +44,8 @@ export interface RuleRow {
   groupId: GroupId;
   /** Day of the last occurrence that was created. */
   last: IsoDate | null;
+  /** Nothing is created before this day. Missing in what was saved before this existed. */
+  from?: IsoDate;
 }
 export interface ImageRow {
   jpeg: ArrayBuffer;

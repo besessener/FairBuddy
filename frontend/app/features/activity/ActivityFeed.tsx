@@ -16,7 +16,12 @@ import { ErrorBlock } from "../../components/ErrorBlock";
 import { Icon } from "../../components/Icon";
 import { Money } from "../../components/Money";
 import { SkeletonRows } from "../../components/SkeletonRows";
-import { useActions, useAppState, useResource } from "../../hooks/data";
+import {
+  useActions,
+  useAppState,
+  useHeldGroup,
+  useResource,
+} from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { announce } from "../../lib/announce";
 import type { Activity, ApiClient, Group, GroupId } from "../../lib/client";
@@ -35,7 +40,7 @@ import {
   wholeShown,
 } from "./feed";
 import { messages } from "./messages";
-import { sentenceOf } from "./sentence";
+import { sentenceOf, subjectOf } from "./sentence";
 
 const EmptyState = dynamic(
   () =>
@@ -75,6 +80,8 @@ function Sentence({ activity, group }: { activity: Activity; group: Group }) {
     member: strong(names.member),
     from: strong(names.from),
     to: strong(names.to),
+    payer: strong(names.payer),
+    payee: strong(names.payee),
     title: strong(titleOf(activity)),
   });
   return (
@@ -130,21 +137,21 @@ function Changes({ activity }: { activity: Activity }) {
   );
 }
 
-function Actor({ activity, group }: { activity: Activity; group: Group }) {
-  const { actor } = activity;
-  if (!actor) {
+function Subject({ activity, group }: { activity: Activity; group: Group }) {
+  const subject = subjectOf(activity, group);
+  if (!subject) {
     return (
       <span className="grid size-10 flex-none place-items-center rounded-full bg-muted">
         <Icon name="repeat" />
       </span>
     );
   }
-  const member = group.members.find(({ id }) => id === actor.id);
+  const member = group.members.find(({ id }) => id === subject.id);
   return (
     <Avatar
-      name={actor.name}
+      name={subject.name}
       emoji={member?.emoji ?? null}
-      color={member?.color ?? defaultColor(actor.id)}
+      color={member?.color ?? defaultColor(subject.id)}
     />
   );
 }
@@ -167,19 +174,17 @@ function Row({
   const titleOf = useTitleOf();
   const { entry, rule } = activity;
   const amount = entry ?? rule;
-  const isThere = useAppState(
-    (state) =>
-      entry !== null &&
-      !canRestore &&
-      // Until its entries are loaded nobody knows; the group will tell.
-      (!state.entries[group.id] || entry.id in state.entries[group.id]!),
-  );
+  const { complete } = useHeldGroup(group.id);
+  const entries = useAppState((state) => state.entries[group.id]);
+  // Until all entries are here nobody knows whether this one is gone; the group will tell.
+  const isThere =
+    entry !== null && !canRestore && (!complete || entry.id in (entries ?? {}));
   const sentence = <Sentence activity={activity} group={group} />;
 
   return (
     <li tabIndex={-1} className="relative flex gap-3 py-3 outline-none">
       <span className="relative flex-none self-start @max-[12rem]:hidden">
-        <Actor activity={activity} group={group} />
+        <Subject activity={activity} group={group} />
         {isNew && (
           <span
             aria-hidden="true"

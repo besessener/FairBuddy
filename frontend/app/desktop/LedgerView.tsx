@@ -1,58 +1,88 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { AppLink } from "../components/AppLink";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { Icon } from "../components/Icon";
+import { pendingPayments } from "../features/home/payments";
 import { useSync } from "../hooks/data";
-import { useLanguage, useT } from "../hooks/i18n";
+import { useFormat, useLanguage, useT } from "../hooks/i18n";
 import { useOnlineOnly } from "../hooks/online";
+import { announce } from "../lib/announce";
 import type { Entry, Group } from "../lib/client";
 import { getSaved, markSaved, subscribeSaved } from "../lib/forms/saved";
+import type { Language } from "../lib/i18n/core";
 import { categories, common } from "../lib/i18n/messages";
-import { filterEntries, type Filters, sortEntries } from "../lib/ledger";
+import {
+  filterEntries,
+  type Filters,
+  type Sort,
+  sortEntries,
+  totals,
+} from "../lib/ledger";
 import { moveOverlay, openOverlay } from "../lib/navigate";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { focusedRow, stayHere, stepRow } from "./focus";
 import { Ledger } from "./Ledger";
+import type { RowActions } from "./LedgerRow";
+import { CARD } from "./looks";
 import { messages } from "./messages";
+import { onDemand } from "./onDemand";
 import { extend, type Selection, toggle, toggleAll } from "./selection";
 import { Active, BulkBar, Toolbar } from "./Toolbar";
 import { useCommands } from "./useCommands";
 import { useDelete } from "./useDelete";
 import { filtersOf, isFiltered } from "../lib/filters";
 import { NO_FILTERS, sortOf, sortParam } from "./view";
-import { loadDraftRow, loadFailed, loadPending, loadQuickRow } from "./preload";
+import {
+  loadDraftNote,
+  loadFailed,
+  loadPending,
+  loadQuickRow,
+} from "./preload";
 
-const DraftRow = dynamic(
-  () => loadDraftRow().then((module) => module.DraftRow),
-  { ssr: false },
+const DraftNote = onDemand(() =>
+  loadDraftNote().then((module) => module.DraftNote),
 );
-const FailedItems = dynamic(
-  () => loadFailed().then((module) => module.FailedItems),
-  { ssr: false },
+const FailedItems = onDemand(() =>
+  loadFailed().then((module) => module.FailedItems),
 );
-const PendingPayments = dynamic(
+const PendingPayments = onDemand(
   () => loadPending().then((module) => module.PendingPayments),
-  { ssr: false },
+  // As high as the cards, or the list would jump under the pointer.
+  ({ group, entries }) => (
+    <div className="space-y-3">
+      {pendingPayments(group, entries).map(({ entry }) => (
+        <div key={entry.id} className={`h-34 @min-[40rem]/main:h-17 ${CARD}`} />
+      ))}
+    </div>
+  ),
 );
-const AddPeopleDialog = dynamic(
-  () =>
-    import("../features/member/AddPeopleDialog").then(
-      (module) => module.AddPeopleDialog,
-    ),
-  { ssr: false },
+const AddPeopleDialog = onDemand(() =>
+  import("../features/member/AddPeopleDialog").then(
+    (module) => module.AddPeopleDialog,
+  ),
 );
-
-const QuickRow = dynamic(
+const QuickRow = onDemand(
   () => loadQuickRow().then((module) => module.QuickRow),
-  { ssr: false, loading: () => <div className="h-12 border-b" /> },
+  () => <div className="h-12" />,
 );
 
 const nothing = () => null;
+
+// Not inside the component, or the compiler would leave all of it alone.
+const exportRows = (group: Group, list: Entry[], language: Language) =>
+  void import("../features/export/save").then(({ saveCsv }) =>
+    saveCsv(group, list, language),
+  );
 
 /** What matches the filter of the address, in its order. */
 export function useRows(group: Group, entries: Entry[], url: GroupUrl) {
@@ -83,12 +113,34 @@ function Nobody({ group }: { group: Group }) {
   );
 }
 
-function Empty({ group, url }: { group: Group; url: GroupUrl }) {
+/** What the filters leave over, in words. It is also said, and so is that nothing is filtered any more. */
+function useResult(group: Group, rows: Entry[], isFiltered: boolean): string {
+  const t = useT(messages);
+  const format = useFormat();
+  const sum = totals(rows, group.me);
+  const count = rows.length;
+  const text = isFiltered
+    ? t("result", {
+        count,
+        total: format.money(sum.spent, group.currency),
+        share: format.money(sum.share, group.currency),
+      })
+    : t("allShown", { count });
+  const wasFiltered = useRef(false);
+  useEffect(() => {
+    if (!isFiltered && !wasFiltered.current) return;
+    const timer = setTimeout(() => {
+      wasFiltered.current = isFiltered;
+      announce(text);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [text, isFiltered]);
+  return text;
+}
+
+function Empty({ url }: { url: GroupUrl }) {
   const t = useT(messages);
   const c = useT(common);
-  if (group.members.filter(({ archived }) => !archived).length < 2) {
-    return <Nobody group={group} />;
-  }
   return (
     <EmptyState title={t("empty")} body={t("emptyBody")}>
       <AppLink
@@ -101,6 +153,27 @@ function Empty({ group, url }: { group: Group; url: GroupUrl }) {
       </AppLink>
     </EmptyState>
   );
+}
+
+interface Actions extends Required<RowActions> {
+  onSort: (sort: Sort) => void;
+  onPickAll: () => void;
+}
+
+/** The same functions for as long as the list is there, so that it does not render again with everything else. */
+function useSteady(actions: Actions): Actions {
+  const latest = useRef(actions);
+  useEffect(() => {
+    latest.current = actions;
+  });
+  const [steady] = useState<Actions>(() => ({
+    onSort: (sort) => latest.current.onSort(sort),
+    onPickAll: () => latest.current.onPickAll(),
+    onPick: (...args) => latest.current.onPick(...args),
+    onDelete: (...args) => latest.current.onDelete(...args),
+    onBlocked: () => latest.current.onBlocked(),
+  }));
+  return steady;
 }
 
 export function LedgerView({
@@ -122,13 +195,16 @@ export function LedgerView({
   const t = useT(messages);
   const language = useLanguage();
   const { guard, online } = useOnlineOnly();
-  const { queue } = useSync();
+  // These too change rows, which can wait a moment.
+  const queue = useDeferredValue(useSync().queue);
   const search = useRef<HTMLInputElement>(null);
   const { rows, filters, sort, view } = useRows(group, entries, url);
   const ids = rows.map(({ id }) => id);
   const picked = rows.filter(({ id }) => selection.ids.includes(id));
   const { remove: onDelete, dialog } = useDelete(group, url, ids);
-  const fresh = useSyncExternalStore(subscribeSaved, getSaved, nothing);
+  const fresh = useDeferredValue(
+    useSyncExternalStore(subscribeSaved, getSaved, nothing),
+  );
 
   // Shown once: the row fades to its usual colour.
   useEffect(() => {
@@ -137,23 +213,29 @@ export function LedgerView({
     return () => clearTimeout(timer);
   }, [fresh]);
 
+  const hasFilter = isFiltered(filters);
+  const result = useResult(group, rows, hasFilter);
+
   const base = withoutOverlay(url);
   const isOver = Boolean(url.e || url.new);
-  const overlay = isOver ? "replace" : "push";
+  // Changes every row, which can wait until the editor has opened or closed.
+  const overlay = useDeferredValue(isOver ? "replace" : "push");
   const show = isOver ? moveOverlay : openOverlay;
   const change = (next: Partial<GroupUrl>) =>
     moveOverlay(groupUrl({ ...url, ...next }));
   const onFilter = (next: Partial<Filters>) => change(next);
+  /** For buttons that go away with the filter. */
+  const onUnfilter = (next: Partial<Filters>) => {
+    change(next);
+    search.current?.focus();
+  };
   const hrefOf = (id: string, action?: "edit" | "copy") =>
     groupUrl(
       action === "copy"
         ? { ...base, new: true, copy: id }
         : { ...base, e: id, edit: action === "edit" },
     );
-  const onExport = (list: Entry[]) => () =>
-    void import("../features/export/save").then(({ saveCsv }) =>
-      saveCsv(group, list, language),
-    );
+  const onExport = (list: Entry[]) => () => exportRows(group, list, language);
 
   const current = () => focusedRow() ?? url.e;
   const entryOf = (id: string | undefined) =>
@@ -188,13 +270,25 @@ export function LedgerView({
     },
   });
 
-  if (entries.length === 0 && complete) {
-    return (
-      <div className="pt-6">
-        <Empty group={group} url={url} />
-      </div>
-    );
-  }
+  /** From the search on into the list. */
+  const onResults = (wish: "first" | "only") => {
+    const [only, another] = rows;
+    if (wish === "only" && only && !another) show(hrefOf(only.id));
+    else stepRow(1, undefined);
+  };
+
+  const steady = useSteady({
+    onSort: (next) => change({ sort: sortParam(next) }),
+    onPickAll: () => onSelect(toggleAll(selection, ids)),
+    onPick: (id, range) =>
+      onSelect(range ? extend(selection, id, ids) : toggle(selection, id)),
+    onDelete: (entry) => onDelete([entry]),
+    onBlocked: () => guard(() => undefined),
+  });
+
+  const isEmpty = entries.length === 0 && complete;
+  const isAlone =
+    isEmpty && group.members.filter(({ archived }) => !archived).length < 2;
   const hasFailed = queue.some(
     ({ groupId, state }) => groupId === group.id && state === "failed",
   );
@@ -212,73 +306,87 @@ export function LedgerView({
         {hasFailed && <FailedItems group={group} />}
         <PendingPayments group={group} entries={entries} />
       </div>
-      <div className="[--ledger-top:3.5rem]">
-        <div className="sticky top-0 z-20 -mx-1 bg-background/95 px-1">
-          {picked.length > 0 ? (
-            <BulkBar
-              group={group}
-              picked={picked}
-              onExport={onExport(picked)}
-              onDelete={() => onDelete(picked)}
-              onClear={() => onSelect({ ...selection, ids: [], anchor: null })}
-            />
-          ) : (
-            <Toolbar
-              group={group}
-              entries={entries}
-              filters={filters}
-              onFilter={onFilter}
-              sort={sort}
-              onSort={(next) => change({ sort: sortParam(next) })}
-              onExport={onExport(rows)}
-              search={search}
-            />
-          )}
-        </div>
-        {isFiltered(filters) && (
+      <div className={isEmpty ? "pt-6" : "[--ledger-top:3.5rem]"}>
+        {!isEmpty && (
+          <div className="sticky top-0 z-20 -mx-1 bg-background px-1">
+            {picked.length > 0 ? (
+              <BulkBar
+                group={group}
+                picked={picked}
+                onExport={onExport(picked)}
+                onDelete={() => onDelete(picked)}
+                onClear={() =>
+                  onSelect({ ...selection, ids: [], anchor: null })
+                }
+              />
+            ) : (
+              <Toolbar
+                group={group}
+                entries={entries}
+                filters={filters}
+                onFilter={onFilter}
+                sort={sort}
+                onSort={(next) => change({ sort: sortParam(next) })}
+                onExport={onExport(rows)}
+                onResults={onResults}
+                search={search}
+              />
+            )}
+          </div>
+        )}
+        {hasFilter && (
           <Active
             group={group}
-            rows={rows}
-            complete={complete}
             filters={filters}
-            onFilter={onFilter}
+            onFilter={onUnfilter}
+            result={complete ? result : t("searching")}
           />
         )}
-        {rows.length === 0 && complete ? (
-          <EmptyState
-            title={
-              filters.q ? t("nothingFor", { query: filters.q }) : t("nothing")
-            }
-            body={t("nothingBody")}
-          >
-            <Button onClick={() => onFilter(NO_FILTERS)}>
-              {t("clearSearch")}
-            </Button>
-          </EmptyState>
+        {isAlone ? (
+          <Nobody group={group} />
         ) : (
-          <Ledger
-            group={group}
-            entries={rows}
-            sort={sort}
-            onSort={(next) => change({ sort: sortParam(next) })}
-            view={view}
-            openId={url.e}
-            freshId={fresh}
-            waiting={waiting}
-            picked={selection.ids}
-            onPickAll={() => onSelect(toggleAll(selection, ids))}
-            top={<QuickRow />}
-            pinned={<DraftRow group={group} url={url} />}
-            hrefOf={hrefOf}
-            overlay={overlay}
-            onPick={(id, range) =>
-              onSelect(
-                range ? extend(selection, id, ids) : toggle(selection, id),
-              )
-            }
-            onDelete={(entry) => onDelete([entry])}
-            onBlocked={online ? undefined : () => guard(() => undefined)}
-          />
+          // The line for a new expense stays the same one, also when the first entry or a search changes what is below.
+          <div className={CARD}>
+            <div className="flex items-center border-b">
+              <div className="min-w-0 flex-1">
+                <QuickRow />
+              </div>
+              <DraftNote group={group} url={url} />
+            </div>
+            {isEmpty ? (
+              <Empty url={url} />
+            ) : rows.length === 0 && complete ? (
+              <EmptyState
+                title={
+                  filters.q
+                    ? t("nothingFor", { query: filters.q })
+                    : t("nothing")
+                }
+                body={t("nothingBody")}
+              >
+                <Button onClick={() => onUnfilter(NO_FILTERS)}>
+                  {t("clearSearch")}
+                </Button>
+              </EmptyState>
+            ) : (
+              <Ledger
+                group={group}
+                entries={rows}
+                sort={sort}
+                view={view}
+                url={url}
+                freshId={fresh}
+                waiting={waiting}
+                picked={selection.ids}
+                overlay={overlay}
+                onSort={steady.onSort}
+                onPickAll={steady.onPickAll}
+                onPick={steady.onPick}
+                onDelete={steady.onDelete}
+                onBlocked={online ? undefined : steady.onBlocked}
+              />
+            )}
+          </div>
         )}
         {!complete && rows.length > 0 && (
           <p

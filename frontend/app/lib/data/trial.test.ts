@@ -18,7 +18,9 @@ import {
   PROFILE,
 } from "./fixtures.mjs";
 import { ApiError } from "./retry";
+import { without } from "./rules";
 import { createTrialApi, type TrialClient } from "./trial";
+import type { GroupRow, RuleRow } from "./trialGroup";
 
 const H = "01JGGR0VP00000000000000002";
 const R = "01JGRENT000000000000000000";
@@ -802,10 +804,14 @@ describe("recurring expenses", () => {
     expect(latest).toMatchObject({
       id: occurrenceId(R, 2, "2026-06-10"),
       ruleId: R,
-      createdBy: null,
+      createdBy: { id: ADA, name: "Ada" },
       title: "Rent",
     });
-    expect((await read()).unread).toBe(3);
+    const actors = async () =>
+      (await api.listGroupActivity(G, {})).items.map(({ actor }) => actor?.id);
+    // I have just added it, so it did not come by itself.
+    expect(await actors()).toEqual(Array(5).fill(ADA));
+    expect((await read()).unread).toBe(0);
     today = "2026-07-09";
     await api.getHome();
     expect(await dates()).toHaveLength(3);
@@ -813,6 +819,9 @@ describe("recurring expenses", () => {
     await api.getHome();
     await api.getGroup(G);
     expect(await dates()).toHaveLength(4);
+    expect((await list())[0]?.createdBy).toBeNull();
+    expect(await actors()).toEqual([undefined, ...Array(5).fill(ADA)]);
+    expect((await read()).unread).toBe(1);
     const again = await api.createRule(G, rule());
     expect(again.rule.next).toBe("2026-08-10");
     expect(await api.listRules(G)).toHaveLength(1);
@@ -828,6 +837,19 @@ describe("recurring expenses", () => {
     const later = rule({ id: ulid(), start: "2026-06-17" });
     expect((await api.createRule(G, later)).rule.next).toBe("2026-06-17");
     expect(await dates()).toHaveLength(1);
+  });
+
+  it("are mine at first only when they belong to the new rule", async () => {
+    await api.createRule(G, rule({ start: "2026-07-10" }));
+    today = "2026-07-10";
+    await api.createRule(G, rule({ id: ulid(), start: "2026-07-10" }));
+    const made = (await list()).map(({ ruleId, createdBy }) => [
+      ruleId === R,
+      createdBy?.id,
+    ]);
+    expect(made).toHaveLength(2);
+    expect(made).toContainEqual([true, undefined]);
+    expect(made).toContainEqual([false, ADA]);
   });
 
   it("create at most twenty-four at a time, oldest first", async () => {
@@ -915,6 +937,113 @@ describe("recurring expenses", () => {
     const active = await update({}, 2);
     expect(active.rule).toMatchObject({ status: "active", next: "2026-10-10" });
     expect(await dates()).toHaveLength(3);
+  });
+
+  it("go on after their end without a backlog", async () => {
+    await api.createRule(G, rule({ end: "2026-04-30" }));
+    expect(await dates()).toEqual(["2026-04-10"]);
+    const { rule: open } = await update({}, 1);
+    expect(open).toMatchObject({ status: "active", next: "2026-07-10" });
+    expect(await dates()).toEqual(["2026-04-10"]);
+  });
+
+  it("do not book the past when their rhythm changes before the first one", async () => {
+    await api.createRule(G, rule({ from: "2026-06-20" }));
+    const { rule: weekly } = await update({ every: "week" }, 1);
+    expect(weekly.next).toBe("2026-06-26");
+    expect(await dates()).toEqual([]);
+    // The day it was made for stays, even if it now starts earlier.
+    const { rule: earlier } = await update({ start: "2026-04-01" }, 2);
+    expect(earlier.next).toBe("2026-07-01");
+  });
+
+  it("begin with a first day that moves, forwards and back", async () => {
+    await api.createRule(G, rule({ start: "2026-07-14" }));
+    const later = await update({ start: "2026-08-02" }, 1);
+    expect(later.rule.next).toBe("2026-08-02");
+    const earlier = await update({ start: "2026-07-01" }, 2);
+    expect(earlier.rule.next).toBe("2026-07-01");
+  });
+
+  it("reach back a year at most, whatever the first day becomes", async () => {
+    await api.createRule(G, rule({ start: "2026-07-14", every: "year" }));
+    const moved = await update({ start: "2020-06-14", every: "year" }, 1);
+    // 366 days before today is the 14th of June.
+    expect(await dates()).toEqual(["2026-06-14", "2025-06-14"]);
+    expect(moved.rule.next).toBe("2027-06-14");
+  });
+
+  it("know what they were made for even if that was not saved", async () => {
+    const database = memoryDatabase();
+    api = createTrialApi(database);
+    await api.putProfile(PROFILE);
+    await api.createGroup(groupInput());
+    await api.createRule(G, rule({ from: "2026-06-20" }));
+    await database.transact(["rules"], async (transaction) => {
+      const row = await transaction.get<RuleRow>("rules", [G, R]);
+      transaction.put("rules", [G, R], without(row!, "from"));
+    });
+    expect((await update({ every: "week" }, 1)).rule.next).toBe("2026-07-10");
+    expect(await dates()).toEqual([]);
+  });
+
+  it("keep the names of people who are only named in them", async () => {
+    await api.createRule(G, rule({ start: "2026-07-14" }));
+    const removed = await api.removeMember(G, MIA);
+    expect(removed?.members[2]).toMatchObject({ id: MIA, archived: true });
+    // Once more changes nothing.
+    expect(await api.removeMember(G, MIA)).toEqual(removed);
+    const start = "2026-07-14";
+    const paused = await update({ start, status: "paused" }, 1);
+    expect(paused.rule.status).toBe("paused");
+    await api.deleteRule(G, R, 2);
+    const gone = await api.removeMember(G, MIA);
+    expect(gone?.members.map(({ id }) => id)).toEqual([ADA, BEN]);
+  });
+
+  it("follow me to another spot", async () => {
+    const template = {
+      ...rule().template,
+      split: { mode: "shares" as const, values: { [ADA]: 2, [MIA]: 1 } },
+    };
+    await api.createRule(G, rule({ start: "2026-07-14", template }));
+    // Two spots of one rule cannot become one.
+    expect(await codeOf(api.claimMember(G, MIA))).toBe("spot_in_use");
+    await api.claimMember(G, BEN);
+    expect(await api.listRules(G)).toMatchObject([
+      {
+        version: 2,
+        status: "active",
+        template: {
+          payers: { [BEN]: 900 },
+          split: { mode: "shares", values: { [BEN]: 2, [MIA]: 1 } },
+        },
+      },
+    ]);
+  });
+
+  it("forget people who were deleted before that was prevented", async () => {
+    const database = memoryDatabase();
+    api = createTrialApi(database);
+    await api.putProfile(PROFILE);
+    await api.createGroup(groupInput());
+    const start = "2026-07-14";
+    await api.createRule(G, rule({ start }));
+    await database.transact(["groups"], async (transaction) => {
+      const row = (await transaction.get<GroupRow>("groups", G))!;
+      const members = row.group.members.filter(({ id }) => id !== MIA);
+      transaction.put("groups", G, {
+        ...row,
+        group: { ...row.group, members },
+      });
+    });
+    const template = {
+      ...rule().template,
+      split: { mode: "equal", members: [ADA, BEN] },
+    };
+    expect((await api.listRules(G))[0]?.template).toEqual(template);
+    const paused = await update({ start, template, status: "paused" }, 1);
+    expect(paused.rule).toMatchObject({ status: "paused", template });
   });
 
   it("leave out who is archived, and pause when nobody is left", async () => {

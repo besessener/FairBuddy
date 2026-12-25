@@ -14,6 +14,7 @@ export function ConfirmDialog({
   body,
   confirm,
   acknowledge,
+  harmless = false,
   busy = false,
   error,
   onConfirm,
@@ -24,6 +25,8 @@ export function ConfirmDialog({
   confirm: string;
   /** A check that has to be ticked first. */
   acknowledge?: string;
+  /** Nothing is lost, so the button is not red. */
+  harmless?: boolean;
   busy?: boolean;
   error?: string;
   onConfirm: () => void;
@@ -43,7 +46,7 @@ export function ConfirmDialog({
             {t("cancel")}
           </Button>
           <Button
-            variant="destructive"
+            variant={harmless ? "primary" : "destructive"}
             busy={busy}
             aria-disabled={blocked || undefined}
             onClick={() => !blocked && onConfirm()}

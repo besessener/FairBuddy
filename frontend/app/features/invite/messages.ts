@@ -30,6 +30,8 @@ export const messages = defineMessages(
       "You take over this spot, with all expenses and the balance. Your own empty spot goes away.",
     claim: "That's me",
     claimed: "You are {name} now.",
+    claimUsed:
+      "Your own spot is already part of an expense, so you can't take over this one.",
   },
   {
     title: "Zu {group} einladen",
@@ -63,5 +65,7 @@ export const messages = defineMessages(
       "Du übernimmst diesen Platz, mit allen Ausgaben und dem Saldo. Dein eigener leerer Platz verschwindet.",
     claim: "Das bin ich",
     claimed: "Du bist jetzt {name}.",
+    claimUsed:
+      "Dein eigener Platz gehört schon zu einer Ausgabe, deshalb kannst du diesen nicht übernehmen.",
   },
 );

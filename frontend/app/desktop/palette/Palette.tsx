@@ -29,7 +29,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const list = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(keysSoFar);
   const [active, setActive] = useState(0);
-  const sections = useItems(text);
+  const { sections, completion } = useItems(text);
   const items = sections.flatMap((section) => section.items);
   const index = Math.min(active, items.length - 1);
   const current = items[index];
@@ -127,9 +127,12 @@ export function Palette({ onClose }: { onClose: () => void }) {
             } else if (event.key === "Enter") {
               event.preventDefault();
               choose(current, event.shiftKey);
-            } else if (event.key === "Tab" && current?.line !== undefined) {
+            } else if (event.key === "Tab" && !event.shiftKey) {
+              const line = current?.line ?? completion;
+              if (line === undefined) return;
               event.preventDefault();
-              choose(current);
+              setText(line);
+              setActive(0);
             }
           }}
           className="h-14 min-w-0 flex-1 bg-transparent text-[1.0625rem] outline-none"
@@ -182,7 +185,10 @@ export function Palette({ onClose }: { onClose: () => void }) {
         className="flex flex-none items-center gap-4 border-t px-4 py-2.5 text-small text-muted-foreground"
       >
         <span>
-          <Key>↵</Key> {t(current?.key === "add" ? "save" : "choose")}
+          <Key>↵</Key>{" "}
+          {t(
+            current?.key !== "add" ? "choose" : current.edit ? "save" : "edit",
+          )}
         </span>
         {current?.edit && (
           <span>

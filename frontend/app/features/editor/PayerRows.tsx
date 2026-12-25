@@ -10,8 +10,8 @@ import { peopleOf, withPart } from "../../lib/forms/draft";
 import { common } from "../../lib/i18n/messages";
 import { messages } from "./messages";
 import { PartField } from "./PartField";
-import { SplitStatus } from "./SplitStatus";
-import type { DraftApi } from "./useEntryDraft";
+import { SplitStatus, statusId } from "./SplitStatus";
+import { type DraftApi, focusField } from "./useEntryDraft";
 
 /** One tap for one person, or an amount for each of several. */
 export function PayerRows({
@@ -48,7 +48,7 @@ export function PayerRows({
             {people.map((member) => (
               <label
                 key={member.id}
-                className="flex min-h-14 cursor-pointer items-center gap-3"
+                className="flex min-h-14 cursor-pointer select-none items-center gap-3"
               >
                 <Avatar {...member} />
                 <span className="min-w-0 flex-1 text-body font-medium">
@@ -76,11 +76,12 @@ export function PayerRows({
           <Button
             variant="quiet"
             icon="friends"
-            onClick={() =>
+            onClick={() => {
               api.set({
                 payers: { by: "many", amounts: {}, rest: payers.member },
-              })
-            }
+              });
+              focusField("payers");
+            }}
             className="-ml-3 mt-1"
           >
             {t("several")}
@@ -115,6 +116,7 @@ export function PayerRows({
               )}
               field={index === 0 ? "payers" : undefined}
               invalid={api.problem?.field === "payers"}
+              describedBy={statusId("payers")}
               onChange={(text) =>
                 api.set({
                   payers: {
@@ -131,17 +133,14 @@ export function PayerRows({
         <SplitStatus group={group} api={api} of="payers" />
         <Button
           variant="quiet"
-          onClick={() =>
-            api.set({
-              payers: {
-                by: "one",
-                member:
-                  Object.entries(resolved.payers).toSorted(
-                    ([, a], [, b]) => b - a,
-                  )[0]?.[0] ?? group.me,
-              },
-            })
-          }
+          onClick={() => {
+            const [most] = Object.entries(resolved.payers).toSorted(
+              ([, a], [, b]) => b - a,
+            );
+            api.set({ payers: { by: "one", member: most?.[0] ?? group.me } });
+            // On wide screens, one person is chosen in a list outside of this.
+            focusField("payers", "payer");
+          }}
           className="-mr-3"
         >
           {t("single")}

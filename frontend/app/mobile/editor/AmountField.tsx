@@ -92,15 +92,15 @@ export function AmountField({
   return (
     <div className="flex min-h-19 flex-col items-center justify-center [@media(height>=46.25rem)]:min-h-23.5">
       <label
-        className={`flex max-w-full cursor-text items-baseline gap-1.5 ${SIZES[amountStep(symbol, shown)]} leading-none!`}
+        className={`flex max-w-full cursor-text items-baseline gap-1.5 ${SIZES[amountStep(symbol, shown)]} leading-[1.15]!`}
       >
         <span className="sr-only">{t("amount")}</span>
         {isBefore && sign}
-        <span className="grid min-w-0">
-          {/* Gives the grid the width of the text; `field-sizing` is not everywhere yet. */}
+        <span className="relative min-w-0">
+          {/* Gives the input its width and its baseline; `field-sizing` is not everywhere yet. */}
           <span
             aria-hidden="true"
-            className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre"
+            className="invisible block overflow-hidden whitespace-pre"
           >
             {shown}
           </span>
@@ -119,7 +119,7 @@ export function AmountField({
               api.set({ amount: typedAmount(event.target.value) })
             }
             onKeyDown={onKeyDown}
-            className="col-start-1 row-start-1 w-0 min-w-full bg-transparent p-0 caret-accent-text outline-none placeholder:text-muted-foreground"
+            className="absolute inset-0 w-full bg-transparent p-0 caret-accent-text outline-none placeholder:text-muted-foreground"
           />
         </span>
         {!isBefore && sign}

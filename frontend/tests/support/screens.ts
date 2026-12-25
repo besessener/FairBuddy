@@ -91,7 +91,7 @@ const HOME_SCREENS: Screen[] = [
   },
   {
     name: "activity",
-    shows: "Ben recorded a payment",
+    shows: "Ben paid you",
     open: at("activity/?demo=1"),
   },
   { name: "friends", shows: "3 people", open: at(FRIENDS) },
@@ -108,7 +108,7 @@ const HOME_SCREENS: Screen[] = [
     shows: "Which group?",
     open: at(FRIENDS, "Add friend"),
   },
-  { name: "settings", shows: "Accent color", open: at(SETTINGS) },
+  { name: "settings", shows: "Accent colour", open: at(SETTINGS) },
   {
     name: "profile",
     shows: "Your profile",
@@ -146,11 +146,11 @@ const GROUP_SCREENS: Screen[] = [
   },
   {
     name: "balances with a reason",
-    shows: "One payment settles it",
+    shows: "even if you never bought anything from each other",
     open: async (app) => {
       await app.open(demo());
       await app.showBalances();
-      await app.page.getByText("Why this?").first().click();
+      await app.page.getByText("Why these payments?").first().click();
     },
   },
   {
@@ -256,7 +256,7 @@ const GROUP_SCREENS: Screen[] = [
   },
   {
     name: "activity of a group",
-    shows: "Ben recorded a payment",
+    shows: "Ben paid you",
     open: at(demo({ view: "activity" })),
   },
   {
@@ -281,7 +281,7 @@ const GROUP_SCREENS: Screen[] = [
   {
     name: "group picture",
     shows: "Emoji",
-    open: at(settings, "Change emoji, color and photo"),
+    open: at(settings, "Change emoji, colour and photo"),
   },
   {
     name: "usual split",
@@ -334,7 +334,7 @@ const ENTRY_SCREENS: Screen[] = [
   },
   {
     name: "editor",
-    shows: /= €54\.50|The extra cents/,
+    shows: /= €54\.50|One cent more/,
     open: async (app) => {
       await app.open(newEntry);
       await app.typeAmount("48+6.5");
@@ -368,7 +368,7 @@ const ENTRY_SCREENS: Screen[] = [
   },
   {
     name: "split equally",
-    shows: "No one",
+    shows: "Select none",
     only: "phone",
     open: split("Equal"),
   },

@@ -3,9 +3,11 @@
 There is deliberately no `OPTIONS` or `ANY` route: API Gateway then answers preflights itself.
 """
 
+import json
+
 import pulumi_aws as aws
 from cognito import client, issuer
-from function import function
+from function import LOG_DAYS, function
 from hosting import origins
 from settings import prefix
 
@@ -60,11 +62,30 @@ preview = aws.apigatewayv2.Route(
     authorization_type="NONE",
 )
 
+# With the prefix `/aws/vendedlogs/`, many stacks fit into the one policy with which AWS lets the API write.
+access_log = aws.cloudwatch.LogGroup(
+    f"{prefix}-access",
+    name=f"/aws/vendedlogs/{prefix}-access",
+    retention_in_days=LOG_DAYS,
+)
+# Neither the path nor the address: the path can hold the code of an invitation.
+LOGGED = {
+    "account": "$context.authorizer.claims.sub",
+    "route": "$context.routeKey",
+    "status": "$context.status",
+    "ms": "$context.responseLatency",
+    "bytes": "$context.responseLength",
+}
+
 stage = aws.apigatewayv2.Stage(
     prefix,
     api_id=api.id,
     name="$default",
     auto_deploy=True,
+    access_log_settings=aws.apigatewayv2.StageAccessLogSettingsArgs(
+        destination_arn=access_log.arn,
+        format=json.dumps(LOGGED),
+    ),
     default_route_settings=aws.apigatewayv2.StageDefaultRouteSettingsArgs(
         throttling_rate_limit=50,
         throttling_burst_limit=100,

@@ -90,9 +90,9 @@ export function FilterSheet({
       title={t("filter")}
       onClose={onClose}
       footer={
-        <div className="grid grid-cols-[auto_1fr] gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button onClick={reset}>{t("reset")}</Button>
-          <Button variant="primary" onClick={onClose}>
+          <Button variant="primary" className="grow" onClick={onClose}>
             {t("show", { count })}
           </Button>
         </div>
@@ -122,7 +122,7 @@ export function FilterSheet({
             })),
           ]}
         />
-        <div className="grid grid-cols-1 gap-3 min-[22.5rem]:grid-cols-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-3">
           {(["from", "to"] as const).map((edge) => (
             <TextField
               key={edge}

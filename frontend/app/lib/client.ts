@@ -131,6 +131,8 @@ export interface Group {
   lastActivityId: ActivityId;
   /** Activity records of other people since I last looked. */
   unread: number;
+  /** Payments to me that I have not confirmed yet. */
+  toConfirm: number;
   /** Mine alone. */
   pinned: boolean;
   /** Mine alone. */
@@ -275,7 +277,7 @@ export interface Entry extends EntryInput {
   confirmed: boolean | null;
   ruleId: RuleId | null;
   imageId: ImageId | null;
-  /** Null when a rule created it. */
+  /** Null when a rule created it by itself. What comes with a new rule is made by whoever added the rule. */
   createdBy: Actor | null;
   createdAt: IsoTime;
   updatedBy: Actor | null;
@@ -392,10 +394,12 @@ export interface ActivityChange {
     | "kind"
     | "note"
     | "payers"
-    | "split";
+    | "split"
+    /** From false to null: whoever should have got the payment deleted it before confirming it. */
+    | "confirmed";
   /** Null for image, defaultSplit, note, payers and split. */
-  from: string | number | null;
-  to: string | number | null;
+  from: string | number | boolean | null;
+  to: string | number | boolean | null;
 }
 export interface Activity {
   id: ActivityId;
@@ -411,6 +415,9 @@ export interface Activity {
     category: Category | null;
     amount: Minor;
     currency: CurrencyCode;
+    /** Both sides of a payment. Null for other kinds and in old records. */
+    payer: Actor | null;
+    payee: Actor | null;
   } | null;
   member: Actor | null;
   rule: {
@@ -464,6 +471,8 @@ export type ApiErrorCode =
   | "owner_only"
   | "not_yours"
   | "not_owing"
+  /** Payment details: that person has not opened the group yet. */
+  | "not_opened"
   | "not_found"
   | "invite_invalid"
   | "version_conflict"

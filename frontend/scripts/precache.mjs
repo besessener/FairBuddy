@@ -69,6 +69,7 @@ export function precached() {
     return (
       scripts.has(file) ||
       /\.(css|woff2|webp)$/.test(name) ||
+      file === "icon.svg" ||
       (PAGES.includes(page) &&
         /^index\.|^__next\.(_tree|.+__PAGE__)/.test(name))
     );

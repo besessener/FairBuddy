@@ -5,10 +5,9 @@ import { useEffect, useState } from "react";
 import { AppLink } from "../components/AppLink";
 import { ErrorBlock } from "../components/ErrorBlock";
 import { useT } from "../hooks/translate";
-import { withBasePath } from "../lib/basePath";
 import type { ApiErrorCode, InvitePreview } from "../lib/client";
 import { ApiError } from "../lib/data/retry";
-import { loginUrl } from "../lib/urls";
+import { joinUrl, loginUrl } from "../lib/urls";
 import { keepInvite } from "./invite";
 import { messages } from "./messages";
 import { InvalidInvite, InviteHead, JoinSkeleton } from "./Pieces";
@@ -61,22 +60,22 @@ export function Preview({ code }: { code: string }) {
     );
   }
   if (!invite) return <JoinSkeleton />;
-  const next = withBasePath("/join/");
+  const keep = () => keepInvite(invite.name);
   return (
     <>
       <InviteHead invite={invite} />
       <p className="my-6 text-center text-body text-balance">{t("what")}</p>
       <div className="space-y-3">
         <AppLink
-          href={loginUrl("signup", next)}
-          onClick={keepInvite}
+          href={loginUrl("signup", joinUrl())}
+          onClick={keep}
           className="button button-primary w-full"
         >
           {t("withEmail")}
         </AppLink>
         <AppLink
-          href={loginUrl("signin", next)}
-          onClick={keepInvite}
+          href={loginUrl("signin", joinUrl())}
+          onClick={keep}
           className="button w-full"
         >
           {t("signIn")}

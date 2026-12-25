@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { type ReactNode, useState } from "react";
 
 import { useActions } from "../hooks/data";
@@ -13,12 +12,13 @@ import { showToast } from "../lib/toast";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { focusRow } from "./focus";
 import { messages } from "./messages";
+import { onDemand } from "./onDemand";
+import { loadRepeating } from "./preload";
 import { neighbour } from "./selection";
 import { useEntryWords } from "../features/entry/words/useEntryWords";
 
-const DeleteRepeating = dynamic(
-  () => import("./DeleteRepeating").then((module) => module.DeleteRepeating),
-  { ssr: false },
+const DeleteRepeating = onDemand(() =>
+  loadRepeating().then((module) => module.DeleteRepeating),
 );
 
 /**

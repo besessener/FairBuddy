@@ -319,6 +319,35 @@ describe("parseBackup", () => {
     expect(read(rules(51))).toBeNull();
   });
 
+  test("names of the language itself are unknown fields too", () => {
+    for (const name of ["constructor", "toString", "__proto__"]) {
+      const text = JSON.stringify(backup());
+      for (const place of ['"name":"Flat 12"', '"every":"month"']) {
+        expect(text).toContain(place);
+        const changed = text.replace(place, `"${name}":"2026-01-01",${place}`);
+        expect(parseBackup(changed), `${name} at ${place}`).toBeNull();
+      }
+    }
+  });
+
+  test("a rule that names somebody who was deleted does not spoil the rest", () => {
+    const rentFor = (split: RuleInput["template"]["split"], payer = ADA) => ({
+      ...rent,
+      template: { ...rent.template, payers: { [payer]: 900 }, split },
+    });
+    const members = [ADA, BEN, GROUP];
+    const [good] = backup().groups;
+    const equal = rentFor({ mode: "equal", members });
+    const file = { ...backup(), groups: [{ ...good, rules: [equal] }] };
+    expect(read(file)?.groups[0]?.rules).toEqual([
+      rentFor({ mode: "equal", members: [ADA, BEN] }),
+    ]);
+    const lost = rentFor({ mode: "equal", members }, GROUP);
+    expect(
+      read(backup({ rules: [lost, { ...rent, id: id("R", 2) }] })),
+    ).toEqual(backup({ rules: [{ ...rent, id: id("R", 2) }] }));
+  });
+
   test("an old rule and one with an end are fine", () => {
     expect(
       read(
@@ -444,18 +473,34 @@ function fakeClient() {
 }
 
 describe("importBackup", () => {
-  test("starts nothing when a group has too many people", async () => {
+  test("leaves out a group with too many people, restores the others and says so", async () => {
     const { client, calls } = fakeClient();
-    const file = backup();
-    file.groups[0]!.group.members = Array.from({ length: 50 }, (_, i) => ({
-      id: ulid(),
-      name: `P${i}`,
-    }));
-    await expect(importBackup(client, file, () => {})).rejects.toMatchObject({
+    const [flat] = backup().groups;
+    const crowd = (count: number) =>
+      Array.from({ length: count }, () => ({ id: ulid(), name: "Tom" }));
+    const club = {
+      ...flat!,
+      group: { ...flat!.group, id: ulid(), members: crowd(50) },
+    };
+    const onProgress = vi.fn();
+    const file = { ...backup(), groups: [club, flat!] };
+    await expect(importBackup(client, file, onProgress)).rejects.toMatchObject({
+      status: 409,
       code: "limit_reached",
-      fields: [{ code: "members" }],
+      fields: [{ path: "groups.0", code: "members" }],
     });
-    expect(calls).toEqual([]);
+    expect(calls[0]).toEqual(["createGroup", GROUP]);
+    expect(calls).toHaveLength(5);
+    expect(onProgress).toHaveBeenLastCalledWith(10, 10);
+    club.group.members = crowd(49);
+    const fits = { ...backup(), groups: [club] };
+    await importBackup(fakeClient().client, fits, onProgress);
+  });
+
+  test("sends the oldest entries first", async () => {
+    const { client, imported } = fakeClient();
+    await importBackup(client, backup(), () => undefined);
+    expect([...imported]).toEqual([payment.id, bill.id, dinner.id]);
   });
 
   test("makes the group, its entries and rules, then archives and sets the default split", async () => {

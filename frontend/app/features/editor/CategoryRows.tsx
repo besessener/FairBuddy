@@ -29,7 +29,7 @@ export function CategoryRows({
         {CATEGORIES.map((category) => (
           <label
             key={category}
-            className="chip min-h-14 justify-start rounded-control px-2.5 text-left text-body"
+            className="chip min-h-14 select-none justify-start rounded-control px-2.5 text-left text-body"
           >
             <input
               type="radio"

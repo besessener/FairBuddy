@@ -117,7 +117,7 @@ export function Dialog({
       data-theme={theme}
       className={`flex-col overflow-hidden bg-card p-0 text-foreground open:flex ${SIZES[size]}`}
     >
-      <header className="flex min-h-14 flex-none items-center gap-1 border-b px-2">
+      <header className="flex min-h-14 flex-none items-center gap-1 border-b px-2 md:px-4">
         {onBack && (
           <IconButton icon="back" label={t("back")} onClick={onBack} />
         )}

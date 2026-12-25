@@ -104,6 +104,10 @@ function Form({
   };
 
   const options = [...spots, { id: NEW, name: t("new") }];
+  // Who overlooks their name would get a second spot, and what the first one owes stays open.
+  const same =
+    choice === NEW &&
+    spots.find(({ id }) => id === likelyChoice(spots, null, name));
   return (
     <form noValidate onSubmit={submit} className="mt-8 space-y-5">
       {spots.length > 0 && (
@@ -136,18 +140,41 @@ function Form({
         </fieldset>
       )}
       {choice === NEW && (
-        <TextField
-          label={t("name")}
-          name="name"
-          value={name}
-          autoComplete="given-name"
-          maxLength={40}
-          error={nameError}
-          onChange={(value) => {
-            setName(value);
-            setNameError(undefined);
-          }}
-        />
+        <div>
+          <TextField
+            label={t("name")}
+            name="name"
+            value={name}
+            autoComplete="given-name"
+            maxLength={40}
+            error={nameError}
+            onChange={(value) => {
+              setName(value);
+              setNameError(undefined);
+            }}
+          />
+          <div role="status">
+            {same && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <p className="min-w-0 flex-[1_1_9rem] text-body wrap-anywhere">
+                  {t("same", { name: same.name })}
+                </p>
+                <Button
+                  className="min-h-11 px-4"
+                  onClick={(event) => {
+                    setPicked(same.id);
+                    // The button goes away.
+                    event.currentTarget.form
+                      ?.querySelector<HTMLElement>(`[value="${same.id}"]`)
+                      ?.focus();
+                  }}
+                >
+                  {t("isMe")}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
       )}
       <FormAlert text={error} />
       <Button type="submit" variant="primary" full busy={isBusy}>

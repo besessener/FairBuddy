@@ -52,7 +52,13 @@ export function recentCurrencies(
   return [...new Set(used)].slice(0, 4);
 }
 
-/** By code or by name, the ones that start with the text first. */
+/** What most people look for, in this order. */
+export const COMMON_CURRENCIES: readonly CurrencyCode[] = [
+  ...["EUR", "USD", "GBP", "CHF", "PLN", "CZK", "DKK", "SEK", "NOK", "TRY"],
+  "JPY",
+];
+
+/** By code or by name: the ones that start with the text first, then the common ones. */
 export function findCurrencies(
   currencies: readonly CurrencyCode[],
   search: string,
@@ -64,8 +70,11 @@ export function findCurrencies(
   const found = currencies.filter((currency) =>
     textOf(currency).includes(wanted),
   );
-  const rank = (currency: CurrencyCode) =>
-    textOf(currency).startsWith(wanted) ? 0 : 1;
+  const rank = (currency: CurrencyCode) => {
+    const place = COMMON_CURRENCIES.indexOf(currency);
+    const common = place < 0 ? COMMON_CURRENCIES.length : place;
+    return textOf(currency).startsWith(wanted) ? common : common + 100;
+  };
   return found.sort((a, b) => rank(a) - rank(b));
 }
 

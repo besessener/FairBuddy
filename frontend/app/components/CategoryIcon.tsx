@@ -7,6 +7,7 @@ const SIZES = {
   40: "size-10 text-[1.25rem]",
 };
 
+/** What sort of entry it is. A tag stands for "other" and for none at all. */
 export function CategoryIcon({
   category,
   kind,
@@ -26,8 +27,12 @@ export function CategoryIcon({
         <Icon name="transfer" size={iconSize} />
       ) : kind === "refund" ? (
         <Icon name="refund" size={iconSize} />
+      ) : category && category !== "other" ? (
+        CATEGORY_EMOJI[category]
       ) : (
-        CATEGORY_EMOJI[category ?? "other"]
+        <span className="text-muted-foreground">
+          <Icon name="tag" size={iconSize} />
+        </span>
       )}
     </span>
   );

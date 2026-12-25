@@ -32,9 +32,9 @@ function Row({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-16 items-center gap-3 py-2">
+    <div className="flex min-h-16 flex-wrap items-center gap-x-3 py-2">
       {mark}
-      <div className="flex-1">
+      <div className="min-w-0 flex-[1_1_6rem]">
         <p className="text-body font-semibold">{title}</p>
         {detail && <p className="text-small text-muted-foreground">{detail}</p>}
       </div>
@@ -56,20 +56,22 @@ function Expense({
   amount: number;
   effect: number;
 }) {
-  const back = effect > 0;
+  const isMine = effect > 0;
   return (
     <Row
       mark={<CategoryIcon category={category} kind="expense" />}
       title={say((t) => t(title))}
       detail={say((t) => t(payer))}
     >
-      <div className="text-right">
+      <div className="ml-auto text-right">
         <p className="text-row tabular-nums">
           {say((_, money) => money(amount))}
         </p>
-        <p className={`text-small ${back ? "text-positive" : "text-negative"}`}>
+        <p
+          className={`text-small ${isMine ? "text-positive" : "text-muted-foreground"}`}
+        >
           {say((t, money) =>
-            t(back ? "back" : "owe", {
+            t(isMine ? "lent" : "share", {
               amount: money(Math.abs(effect)),
             }),
           )}
@@ -103,14 +105,14 @@ function Payment({
       }
       title={say((t) => t(text))}
     >
-      <span className="text-row tabular-nums">
+      <span className="ml-auto text-row tabular-nums">
         {say((_, money) => money(amount))}
       </span>
     </Row>
   );
 }
 
-function Mark({ icon }: { icon: "forward" | "qr" }) {
+function Mark({ icon }: { icon: "transfer" | "qr" }) {
   return (
     <span className="grid size-10 flex-none place-items-center rounded-control bg-muted">
       <Icon name={icon} />
@@ -156,7 +158,7 @@ export function Pieces() {
       </Piece>
       <Piece title={say((t) => t("payTitle"))}>
         <Row
-          mark={<Mark icon="forward" />}
+          mark={<Mark icon="transfer" />}
           title={say((t) => t("paypal"))}
           detail={say((t) => t("paypalHow"))}
         />

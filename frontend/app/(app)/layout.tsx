@@ -13,7 +13,7 @@ import { TabBar } from "./TabBar";
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <a href="#main" className="skip-link">
+      <a href="#main" className="skip-link print:hidden">
         <Words en={common.en.skip} de={common.de.skip} />
       </a>
       <div className="flex min-h-dvh">
@@ -21,12 +21,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <PhoneHeader />
           <OfflineLine />
+          {/* Before the page: a long list would otherwise stand between it and "New expense". */}
+          <TabBar />
           <main id="main" tabIndex={-1} className="flex-1 outline-none">
             <Gate>{children}</Gate>
           </main>
         </div>
       </div>
-      <TabBar />
       <RouteFocus />
       <Overlays />
     </>

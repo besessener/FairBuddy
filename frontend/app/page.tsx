@@ -11,9 +11,9 @@ const say = bilingual(hero);
 
 export default function Landing() {
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-[max(2rem,env(safe-area-inset-top))] lg:px-6 lg:pt-20">
+    <div className="mx-auto max-w-6xl px-4 pt-[max(0.375rem,env(safe-area-inset-top))] lg:px-6 lg:pt-20">
       <main id="main">
-        <div className="mx-auto grid max-w-md gap-7 lg:max-w-none lg:grid-cols-2 lg:gap-x-20 lg:gap-y-10">
+        <div className="mx-auto grid max-w-md grid-cols-[minmax(0,1fr)] gap-4 lg:max-w-none lg:grid-cols-2 lg:gap-x-20 lg:gap-y-10">
           <div className="text-center lg:self-end lg:text-left">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -21,12 +21,12 @@ export default function Landing() {
               alt=""
               width={64}
               height={64}
-              className="mx-auto mb-3 size-14 lg:mx-0 lg:size-16"
+              className="mx-auto mb-1 size-11 lg:mx-0 lg:mb-3 lg:size-16"
             />
             <h1>
               <Wordmark size="hero" />
             </h1>
-            <p className="mt-3 text-label text-muted-foreground">
+            <p className="mt-2 text-body text-balance text-muted-foreground lg:mt-3 lg:max-w-md">
               {say((t) => t("claim"))}
             </p>
           </div>

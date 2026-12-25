@@ -1,26 +1,29 @@
 import type {
+  Actor,
   Entry,
   Group,
   GroupId,
   IsoDate,
   Rule,
+  RuleId,
   RuleInput,
   RuleTemplate,
 } from "../client";
 import { now, todayUtc } from "../clock";
-import { sameEntry } from "../domain/entry";
 import { byAscii } from "../domain/ids";
-import { occurrenceId } from "../domain/schedule";
+import { addDays, occurrenceId } from "../domain/schedule";
 import { ulid } from "../ulid";
 import type { Transaction } from "./database";
 import {
   dayAfter,
+  DAYS_BACK,
   entryOfTemplate,
   nextDue,
   templateFor,
   validateRule,
+  withoutGone,
 } from "./recurring";
-import { countEntry, isoTime, newEntry, record } from "./rules";
+import { countEntry, isoTime, me, newEntry, record } from "./rules";
 import { clean, invalid } from "./trialChecks";
 import { isActive, type OpenGroup, type RuleRow } from "./trialGroup";
 
@@ -33,16 +36,27 @@ export async function rulesOf(
   return transaction.all<RuleRow>("rules", group);
 }
 
+/** Without people who do not exist any more, so that the rule can be changed and moved. */
+export function withoutGoneIn(row: RuleRow, { members }: Group): RuleRow {
+  const { rule } = row;
+  const all = members.map(({ id }) => id);
+  const template = withoutGone(rule.template, all) ?? rule.template;
+  return template === rule.template
+    ? row
+    : { ...row, rule: { ...rule, template } };
+}
+
 export function putRule(transaction: Transaction, row: RuleRow): void {
   transaction.put("rules", [row.groupId, row.rule.id], row);
 }
 
-/** Creates one occurrence, unless it exists, and moves the rule on. */
+/** Creates one occurrence, unless it exists, and moves the rule on. `by`: whoever has just added the rule. */
 export async function createDue(
   open: OpenGroup,
   transaction: Transaction,
   row: RuleRow,
   due: IsoDate,
+  by: Actor | null = null,
 ): Promise<RuleRow> {
   const { rule } = row;
   const { group } = open;
@@ -67,23 +81,27 @@ export async function createDue(
     const at = isoTime(now());
     const entry: Entry = {
       ...newEntry(input, id, group, at),
-      createdBy: null,
+      createdBy: by,
       ruleId: rule.id,
     };
     open.group = record(countEntry(group, null, entry), at);
     open.use(null, entry);
     open.putEntry(entry);
-    open.tell(ulid(), "entry.created", null, { entry });
+    open.tell(ulid(), "entry.created", by, { entry });
   }
   const next = nextDue(rule, dayAfter(due))?.day ?? null;
   const status = next ? rule.status : "ended";
   return { ...row, last: due, rule: { ...rule, next, status } };
 }
 
-/** Oldest first, at most 24 at a time; the rest comes with the next read. */
+/**
+ * Oldest first, at most 24 at a time; the rest comes with the next read. What `added`, a new rule, creates at once is
+ * made by me.
+ */
 export async function createAllDue(
   open: OpenGroup,
   transaction: Transaction,
+  added?: RuleId,
 ): Promise<void> {
   const rows = await rulesOf(transaction, open.id);
   for (let count = 0; count < MAX_DUE; count++) {
@@ -92,7 +110,8 @@ export async function createAllDue(
       .sort((a, b) => byAscii(a.rule.next ?? "", b.rule.next ?? ""))[0];
     const day = due?.rule.next;
     if (!due || !day || day > todayUtc()) return;
-    const next = await createDue(open, transaction, due, day);
+    const by = due.rule.id === added ? me(open.group) : null;
+    const next = await createDue(open, transaction, due, day, by);
     rows[rows.indexOf(due)] = next;
     putRule(transaction, next);
   }
@@ -122,24 +141,30 @@ export function newRule(groupId: GroupId, input: RuleInput): RuleRow {
     reason: null,
     template,
   };
-  return { rule, groupId, last: null };
+  return { rule, groupId, last: null, from };
 }
 
-/** Where a changed rule goes on: never before what it has created, and without a backlog after a pause. */
-export function firstDay(
-  { rule, last }: RuleRow,
+const latest = (...days: IsoDate[]) => days.sort(byAscii).at(-1) as IsoDate;
+
+/**
+ * Where a changed rule goes on: never before what it has created, without a backlog after a pause or after its end,
+ * and never with years of expenses because it starts long ago. `from` follows the first day unless it was another one.
+ */
+export function goOn(
+  row: RuleRow,
   schedule: Pick<Rule, "every" | "start" | "end">,
   status: "active" | "paused",
-): IsoDate | null {
+): { next: IsoDate | null; from: IsoDate } {
+  const { rule, last } = row;
+  const today = todayUtc();
+  const old = row.from ?? rule.next ?? rule.start;
+  const from = old === rule.start ? schedule.start : old;
   const isSame = rule.every === schedule.every && rule.start === schedule.start;
-  let earliest = last ? dayAfter(last) : schedule.start;
+  let earliest = last
+    ? dayAfter(last)
+    : latest(from, schedule.start, addDays(today, -DAYS_BACK));
   if (isSame && rule.next) earliest = rule.next;
-  const isResumed = rule.status === "paused" && status === "active";
-  if (isResumed && todayUtc() > earliest) earliest = todayUtc();
-  return nextDue(schedule, earliest)?.day ?? null;
-}
-
-export function sameTemplate(a: RuleTemplate, b: RuleTemplate): boolean {
-  const entry = (template: RuleTemplate) => entryOfTemplate(template, "", "");
-  return sameEntry(entry(a), entry(b));
+  const isResumed = rule.status !== "active" && status === "active";
+  if (isResumed) earliest = latest(earliest, today);
+  return { next: nextDue(schedule, earliest)?.day ?? null, from };
 }

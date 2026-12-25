@@ -11,7 +11,7 @@ import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { TransferList } from "../components/TransferList";
-import { messages as shared } from "../components/messages";
+import { messages as shared } from "../components/balances/messages";
 import { useT } from "../hooks/i18n";
 import { useMedia } from "../hooks/media";
 import { balancesOf, totalsOf } from "../lib/balances";
@@ -41,6 +41,9 @@ const ActivityFeed = dynamic(
   () => loadActivity().then((module) => module.ActivityFeed),
   { ssr: false, loading },
 );
+
+/** From here on the balances have a column of their own. */
+export const WIDE = "(min-width: 112rem)";
 
 interface Props {
   group: Group;
@@ -77,13 +80,17 @@ function Balances({
   return (
     <div className="space-y-6">
       <div>
-        <BalanceDisplay totals={totalsOf(group)} size="panel" />
+        <BalanceDisplay
+          totals={totalsOf(group)}
+          size="panel"
+          others={payments.length}
+        />
         <Turn {...props} />
       </div>
       <BalanceLine group={group} onSelect={onSelect} />
       {payments.length > 0 && (
         <div>
-          <h3 className="text-label text-muted-foreground">{s("fewest")}</h3>
+          <h3 className="text-label text-muted-foreground">{s("whoPays")}</h3>
           <TransferList group={group} transfers={payments} limit={5} />
         </div>
       )}
@@ -137,7 +144,7 @@ export function BalancesPanel(props: Props) {
 
 function Idle(props: Props) {
   const t = useT(messages);
-  const wide = useMedia("(min-width: 112rem)");
+  const wide = useMedia(WIDE);
   if (!wide) return <BalancesPanel {...props} />;
   return (
     <Panel title={t("latest")}>

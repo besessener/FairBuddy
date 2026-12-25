@@ -49,10 +49,12 @@ def test_what_is_due_is_created_at_once(world, team, rent):
     assert (result["group"]["entryCount"], result["group"]["ruleCount"]) == (2, 1)
     assert team.balances() == {"Ada": 4000, "Ben": -2000, "Mia": -2000}
     entry = team.owner.get(f"{team.path}/entries")["items"][0]
-    assert (entry["ruleId"], entry["createdBy"], entry["confirmed"]) == (rule["id"], None, None)
+    made_by = {"id": team.spots["Ada"], "name": "Ada"}
+    assert (entry["ruleId"], entry["createdBy"], entry["confirmed"]) == (rule["id"], made_by, None)
     assert (entry["title"], entry["kind"], entry["rate"], entry["baseAmount"]) == ("Rent", "expense", None, 3000)
     assert team.activity() == ["group.created", "rule.created", "entry.created", "entry.created"]
-    assert team.read()["unread"] == 2
+    assert team.last_record()["actor"] == made_by
+    assert team.read()["unread"] == 0
     before = world.dump()
     assert team.owner.post(f"{team.path}/rules", rule, 200) == {**result, "group": team.read()}
     assert world.dump() == before
@@ -69,6 +71,9 @@ def test_whoever_looks_next_creates_what_is_due(world, team, rent, path):
     seen = ben.get("/home")["groups"][0] if path == "/home" else ben.get(team.path)["group"]
     assert (seen["entryCount"], seen["members"][1]["balance"]) == (1, -1000)
     assert days(team) == ["2026-07-01"]
+    assert team.owner.get(f"{team.path}/entries")["items"][0]["createdBy"] is None
+    assert (team.last_record()["type"], team.last_record()["actor"]) == ("entry.created", None)
+    assert ben.get(team.path)["group"]["unread"] == 2
     before = world.dump()
     ben.get("/home")
     ben.get(team.path)
@@ -174,15 +179,99 @@ def test_changes_of_the_schedule(team, rent):
     assert (again["status"], again["next"]) == ("active", "2026-06-22")
 
 
-def test_a_rule_that_never_ran_creates_no_more_than_a_year(world, team, rent):
-    rule = rent("2026-01-01", every="year", end="2026-06-10")
-    result = team.owner.post(f"{team.path}/rules", {**rule, "from": "2026-06-01"})
-    assert (result["rule"]["status"], result["rule"]["next"]) == ("ended", None)
-    world.pass_days(730)
+def test_a_rule_that_never_ran_creates_no_more_than_a_year(team, rent):
+    rule = rent("2027-01-01")
+    team.owner.post(f"{team.path}/rules", rule)
+    result = team.owner.put(f"{team.path}/rules/{rule['id']}", update(rule, 1, start="2020-01-01"))
+    assert (days(team)[-1], days(team)[0], len(days(team))) == ("2025-07-01", "2026-06-01", 12)
+    assert result["rule"]["next"] == "2026-07-01"
+
+
+@pytest.mark.parametrize(
+    ("begin", "start", "following"),
+    [
+        (None, "2026-07-01", ("2026-07-01", "2026-06-20")),
+        (None, "2026-08-01", ("2026-08-01", "2026-06-20")),
+        ("2026-09-20", "2026-07-01", ("2026-10-01", "2026-09-20")),
+        ("2026-09-20", "2026-11-01", ("2026-11-01", "2026-09-20")),
+    ],
+)
+def test_the_first_day_moves(team, rent, begin, start, following):
+    """A day from which on a rule creates something stays only when somebody has set it apart."""
+    rule = rent("2026-07-14")
     path = f"{team.path}/rules/{rule['id']}"
-    result = team.owner.put(path, update(rule, 1, every="month", end=None))
-    assert (days(team)[-1], days(team)[0], len(days(team))) == ("2027-07-01", "2028-06-01", 12)
-    assert result["rule"]["next"] == "2028-07-01"
+    team.owner.post(f"{team.path}/rules", {**rule, "from": begin} if begin else rule)
+    for version, day in enumerate((start, "2026-06-20"), 1):
+        result = team.owner.put(path, update(rule, version, start=day))
+        assert result["rule"]["next"] == following[version - 1]
+    assert days(team) == []
+
+
+def test_an_ended_rule_goes_on_without_filling_the_gap(world, team, rent):
+    rule = rent("2026-03-01", end="2026-04-01")
+    path = f"{team.path}/rules/{rule['id']}"
+    assert team.owner.post(f"{team.path}/rules", rule)["rule"]["status"] == "ended"
+    result = team.owner.put(path, update(rule, 1, end=None))["rule"]
+    assert (result["status"], result["next"]) == ("active", "2026-07-01")
+    assert days(team) == ["2026-04-01", "2026-03-01"]
+    world.pass_days(16)
+    assert team.read()["entryCount"] == 3
+
+
+def test_a_rule_that_names_somebody_who_is_gone(world, team, rent):
+    """Spots that a rule names stay, but there are rules from before that."""
+    jonas = world.id("MEMB")
+    good = rent("2026-07-01")
+    team.owner.post(f"{team.path}/rules", good)
+    key = store.rule_key(team.id, good["id"])
+    data = world.stored(key)["data"]
+    members = [*good["template"]["split"]["members"], jonas]
+    broken = {**data["template"], "split": {"mode": "equal", "members": members}}
+    store.transact([store.update_item(key, {"data": {**data, "template": broken}})])
+    assert read_rule(team)["template"] == good["template"]
+    path = f"{team.path}/rules/{good['id']}"
+    assert team.owner.call("PUT", path, update(good, 9, status="paused")).body["error"]["current"] == read_rule(team)
+    assert team.owner.call("DELETE", path, version=9).body["error"]["current"] == read_rule(team)
+    paused = team.owner.put(path, update(good, 1, status="paused"))["rule"]
+    assert (paused["status"], paused["template"]) == ("paused", good["template"])
+    assert jonas not in str(world.stored(key))
+
+    alone = {**data["template"], "payers": {jonas: 3000}}
+    store.transact([store.update_item(key, {"data": {**data, "template": alone}})])
+    assert read_rule(team)["template"] == alone
+    paused = team.owner.put(path, update({**good, "template": alone}, 2, status="paused"))["rule"]
+    assert (paused["status"], paused["template"]) == ("paused", alone)
+
+
+def test_a_pause_counts_as_work_too(world, team, rent, monkeypatch):
+    other = world.group(team.owner, "Ben")
+    for group in (team, other):
+        members = {"mode": "equal", "members": [group.spots["Ada"]]}
+        template = {**rent()["template"], "payers": {group.spots["Ben"]: 3000}, "split": members}
+        group.owner.post(f"{group.path}/rules", rent("2026-07-01", template=template))
+        group.owner.delete(f"{group.path}/members/{group.spots['Ben']}")
+    world.pass_days(20)
+    monkeypatch.setattr("fairbuddy_api.rules.MOST_AT_ONCE", 1)
+    for paused in (1, 2):
+        team.owner.get("/home")
+        rules = [store.get(store.rule_key(group.id, read_rule(group)["id"])) for group in (team, other)]
+        assert [rule and rule["data"]["status"] for rule in rules].count("paused") == paused
+
+
+def test_the_start_page_stops_when_it_has_created_enough(world, team, rent, monkeypatch):
+    team.owner.post(f"{team.path}/rules", rent("2026-06-16", every="week"))
+    for _ in range(3):
+        other = world.group(team.owner)
+        mine = other.spots["Ada"]
+        split = {"mode": "equal", "members": [mine]}
+        template = {**rent()["template"], "payers": {mine: 3000}, "split": split}
+        other.owner.post(f"{other.path}/rules", rent("2026-06-17", every="week", template=template))
+    world.pass_days(7 * 40)
+    read, asked = store.of_group, []
+    monkeypatch.setattr(store, "of_group", lambda *args, **options: asked.append(args) or read(*args, **options))
+    groups = team.owner.get("/home")["groups"]
+    assert len(asked) == 1
+    assert sum(group["entryCount"] for group in groups) == 25
 
 
 def test_a_change_of_nothing(world, team, rent):

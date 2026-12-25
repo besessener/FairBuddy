@@ -47,15 +47,16 @@ export NEXT_PUBLIC_USER_POOL_CLIENT_ID=local
 ./buddy.sh frontend start
 ```
 
-| Variable of the build             | Meaning                                                          |
-| --------------------------------- | ---------------------------------------------------------------- |
-| `PAGES_BASE_URL`                  | Address of the site; its path becomes the base path              |
-| `NEXT_PUBLIC_API_URL`             | API; without it there is only trial mode                         |
-| `NEXT_PUBLIC_AUTH_URL`            | Cognito; without it there is only trial mode                     |
-| `NEXT_PUBLIC_USER_POOL_CLIENT_ID` | Client id of the user pool                                       |
-| `NEXT_PUBLIC_IMAGES_URL`          | Bucket with receipts and group photos                            |
-| `NEXT_PUBLIC_SUPPORT_URL`         | Target of the help link; default: the issues of this repository  |
-| `NEXT_PUBLIC_VERSION`             | Shown in Settings; `./buddy.sh frontend build` takes it from Git |
+| Variable of the build             | Meaning                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `PAGES_BASE_URL`                  | Address of the site; its path becomes the base path                                                                                  |
+| `NEXT_PUBLIC_API_URL`             | API; without it there is only trial mode                                                                                             |
+| `NEXT_PUBLIC_AUTH_URL`            | Cognito; without it there is only trial mode                                                                                         |
+| `NEXT_PUBLIC_USER_POOL_CLIENT_ID` | Client id of the user pool                                                                                                           |
+| `NEXT_PUBLIC_IMAGES_URL`          | Bucket with receipts and group photos                                                                                                |
+| `NEXT_PUBLIC_SUPPORT_URL`         | Target of the help link; default: the issues of this repository                                                                      |
+| `NEXT_PUBLIC_HOSTING`             | `aws` when the stack hosts the site; `publish-site` sets it. The privacy page then names Amazon, and "Stay signed in" is on at first |
+| `NEXT_PUBLIC_VERSION`             | Shown in Settings; `./buddy.sh frontend build` takes it from Git                                                                     |
 
 None of them is secret: all of them end up in the site.
 

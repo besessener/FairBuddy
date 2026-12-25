@@ -32,7 +32,7 @@ interface Props {
 }
 
 /** The picture of a draft, which so far is only on this device. */
-function usePreview(blobId: string | null): string | null {
+export function usePreview(blobId: string | null): string | null {
   const { readPhoto } = useActions();
   const [shown, show] = useState<{ blobId: string; url: string } | null>(null);
   useEffect(() => {
@@ -106,7 +106,13 @@ function NotePart({ api }: { api: DraftApi }) {
   );
 }
 
-function DatePart({ api, onDone }: { api: DraftApi; onDone?: () => void }) {
+export function DatePart({
+  api,
+  onDone,
+}: {
+  api: DraftApi;
+  onDone?: () => void;
+}) {
   const t = useT(messages);
   const format = useFormat();
   const today = todayLocal();
@@ -292,19 +298,22 @@ function Chips({ group, api }: Props) {
   );
 }
 
-/** Date, photo, note, repeat and money back: as chips that open sheets, or as fields one below the other. */
+/**
+ * Date, photo, note, repeat and money back as chips that open sheets, or as fields one below the other. The date
+ * field, and a photo that is there already, stand further up in the panel of the desktop.
+ */
 export function ExtraFields({
   group,
   api,
   look,
-}: Props & { look: "chips" | "fields" }) {
+  hidesPhoto = false,
+}: Props & { look: "chips" | "fields"; hidesPhoto?: boolean }) {
   const t = useT(messages);
   if (look === "chips") return <Chips group={group} api={api} />;
   return (
     <div className="space-y-5">
-      <DatePart api={api} />
       <NotePart api={api} />
-      <PhotoPart group={group} api={api} />
+      {!hidesPhoto && <PhotoPart group={group} api={api} />}
       {!api.draft.stored?.ruleId && (
         <section>
           <h3 className="mb-1.5 text-small font-semibold">{t("repeat")}</h3>

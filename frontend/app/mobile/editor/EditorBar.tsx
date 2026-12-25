@@ -32,7 +32,9 @@ function GroupChoice({ group, api }: { group: Group; api: DraftApi }) {
   return (
     <span className="relative flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-control pr-1 has-focus-visible:outline-2 has-focus-visible:outline-foreground">
       <GroupMark group={group} size={36} />
-      <span className="min-w-0 truncate text-row">{group.name}</span>
+      <span className="line-clamp-2 min-w-0 text-row wrap-anywhere">
+        {group.name}
+      </span>
       {hasChoice && <Icon name="down" size={16} />}
       {hasChoice && (
         <select
@@ -70,7 +72,9 @@ export function EditorBar({
     <div className="sticky top-0 z-10 -mx-4 flex min-h-14 items-center gap-1 bg-background px-1 pt-[env(safe-area-inset-top)] md:-mx-6 md:px-3">
       <IconButton icon="close" label={c("close")} onClick={onClose} />
       {stored ? (
-        <h1 className="min-w-0 flex-1 truncate text-title">{t("editTitle")}</h1>
+        <h1 className="line-clamp-2 min-w-0 flex-1 text-title wrap-anywhere">
+          {t("editTitle")}
+        </h1>
       ) : (
         <div className="flex min-w-0 flex-1">
           <h1 className="sr-only">{t("new")}</h1>

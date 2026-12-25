@@ -5,7 +5,7 @@ import { type ChangeEvent, useId } from "react";
 import { useT } from "../hooks/i18n";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
-import { messages } from "./messages";
+import { messages } from "./photo/messages";
 import { Photo } from "./Photo";
 import { Spinner } from "./Spinner";
 

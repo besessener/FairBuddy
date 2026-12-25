@@ -11,7 +11,7 @@ export const messages = defineMessages(
     emoji: "Emoji",
     anyEmoji: "Any other emoji",
     noEmoji: "Type or paste one emoji.",
-    color: "Color",
+    color: "Colour",
     saved: "Profile saved",
   },
   {

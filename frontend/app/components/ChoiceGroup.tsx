@@ -21,7 +21,8 @@ export function ChoiceGroup({
   const name = useId();
   const chips = look === "chips";
   return (
-    <fieldset className="min-w-0">
+    // While the text of a field is selected, browsers ignore the first tap on a label that can be selected, too.
+    <fieldset className="min-w-0 select-none">
       <legend
         className={hideLegend ? "sr-only" : "mb-1.5 text-small font-semibold"}
       >

@@ -12,7 +12,7 @@ import type {
 } from "../client";
 import { convert, isRate } from "./convert";
 import { isCurrency } from "./currencies";
-import { seed } from "./ids";
+import { byAscii, seed } from "./ids";
 import { LIMITS } from "./limits";
 import { addDays } from "./schedule";
 import { allocate, splitError, splitWeights } from "./split";
@@ -53,6 +53,18 @@ export function membersOf(
   return [
     ...new Set([...Object.keys(entry.payers), ...splitMembers(entry.split)]),
   ];
+}
+
+/** Newest day first, and on one day what was added last. The id alone cannot tell: the first part of a recurring one is its day. */
+export function byNewest(
+  a: Pick<Entry, "id" | "date" | "createdAt">,
+  b: Pick<Entry, "id" | "date" | "createdAt">,
+): number {
+  return (
+    byAscii(b.date, a.date) ||
+    byAscii(b.createdAt, a.createdAt) ||
+    byAscii(b.id, a.id)
+  );
 }
 
 export function isDate(text: string): boolean {

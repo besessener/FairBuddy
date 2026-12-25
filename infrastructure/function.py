@@ -6,7 +6,7 @@ import pulumi
 import pulumi_aws as aws
 from buckets import policy_document
 from cognito import auth_url
-from dynamodb import table
+from dynamodb import INDEX, table
 from images import bucket
 from settings import prefix
 
@@ -22,7 +22,12 @@ role = aws.iam.Role(
     ),
 )
 
-log_group = aws.cloudwatch.LogGroup(f"{prefix}-lambda", name=f"/aws/lambda/{prefix}-api", retention_in_days=14)
+LOG_DAYS = 14
+log_group = aws.cloudwatch.LogGroup(
+    f"{prefix}-lambda",
+    name=f"/aws/lambda/{prefix}-api",
+    retention_in_days=LOG_DAYS,
+)
 
 
 def permissions(arns: list[str]) -> str:
@@ -51,7 +56,7 @@ def permissions(arns: list[str]) -> str:
             ],
             "Resource": items,
         },
-        {"Effect": "Allow", "Action": "dynamodb:Query", "Resource": f"{items}/index/gsi1"},
+        {"Effect": "Allow", "Action": "dynamodb:Query", "Resource": f"{items}/index/{INDEX}"},
         {
             "Effect": "Allow",
             "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],

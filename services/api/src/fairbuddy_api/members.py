@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Any, cast
 
-from fairbuddy_api import clock, store
+from fairbuddy_api import clock, rules, store
 from fairbuddy_api.domain import limits
 from fairbuddy_api.domain.members import default_color, detach, next_owner
 from fairbuddy_api.domain.problems import Code, Problem
@@ -15,6 +15,9 @@ if TYPE_CHECKING:  # pragma: no mutate
     from fairbuddy_api.domain.members import Spot
     from fairbuddy_api.schemas import Known, NewMember
     from fairbuddy_api.store import Action, Item, Key
+
+
+_MOST_LINKS = 300
 
 
 def open_spot(member_id: str, name: str) -> dict[str, Any]:
@@ -30,15 +33,26 @@ def open_spot(member_id: str, name: str) -> dict[str, Any]:
 
 
 def new_link(user: str, group_id: str, member_id: str, seen: int) -> Item:
-    """Return what an account keeps about a group it joins. Everything up to now counts as seen."""
+    """Return what an account keeps about a group. `seen` is 0 until that person opens it or does something there."""
     key = store.link_key(user, group_id)
     return store.new_item(key, memberId=member_id, seen=seen, pinned=False, archived=False)
 
 
+def _links(user: str) -> list[Item]:
+    return list(store.query(store.profile_key(user).pk, ("GROUP#", "GROUP#~")))
+
+
 def require_room(user: str) -> None:
-    """Refuse to put an account into more groups than its start page can show."""
-    links = store.query(store.profile_key(user).pk, ("GROUP#", "GROUP#~"))
-    if sum(1 for _ in links) >= limits.GROUPS:
+    """Refuse to let me into more groups than my start page can show.
+
+    Groups that were deleted do not count. But their links stay for a while, so there is a limit for these too.
+    """
+    links = _links(user)
+    if len(links) < limits.GROUPS:
+        return
+    headers = store.batch_get([store.header_key(store.id_of(link)) for link in links])
+    live = sum(1 for header in headers if header and "deletedAt" not in header)
+    if live >= limits.GROUPS or len(links) >= _MOST_LINKS:
         raise limit_reached(Code.GROUPS)
 
 
@@ -85,18 +99,22 @@ def new_spots(members: Sequence[NewMember], user: str, prefix: str = "") -> dict
     return spots
 
 
-def link_accounts(group_id: str, spots: dict[str, dict[str, Any]], seen: int) -> list[Action]:
-    """Return the links to a group for the accounts behind new spots."""
+def link_accounts(group_id: str, spots: dict[str, dict[str, Any]]) -> list[Action]:
+    """Return the links to a group for the accounts behind new spots, who have seen nothing of it yet.
+
+    An account that is deleted at this moment lets the write fail.
+    """
     users = [spot["user"] for spot in spots.values() if spot["user"]]
     for profile in store.batch_get([store.profile_key(user) for user in users]):
         if not profile or "deleted" in profile:
             check([Problem("known", Code.KNOWN_PERSON)])
-    for user in users:
-        require_room(user)
+    # Deleted groups count here, so nobody can fill up the account of somebody else.
+    if any(len(_links(user)) >= limits.GROUPS for user in users):
+        raise limit_reached(Code.GROUPS)
+    links = [new_link(spot["user"], group_id, member_id, 0) for member_id, spot in spots.items() if spot["user"]]
     return [
-        store.add_item(new_link(spot["user"], group_id, member_id, seen))
-        for member_id, spot in spots.items()
-        if spot["user"]
+        *map(store.add_item, links),
+        *(store.check_item(store.profile_key(user), {"deleted": None}) for user in users),
     ]
 
 
@@ -117,7 +135,7 @@ def add_member(group_id: str, user: str, member: NewMember) -> tuple[dict[str, A
     edit.members.update(spots)
     check_size(edit)
     edit.include(member.id)
-    edit.actions += link_accounts(group_id, spots, group.header["acts"] + 1)
+    edit.actions += link_accounts(group_id, spots)
     edit.tell("member.added", group.actor(), member={"id": member.id, "name": member.name})
     return edit.save().view(), True
 
@@ -138,17 +156,22 @@ def rename_member(group_id: str, user: str, member_id: str, name: str) -> dict[s
     return edit.save().view()
 
 
+def _uses(group: Group, member_id: str) -> int:
+    """Return how many entries name somebody, or how many rules when it is no entry."""
+    return group.used(member_id) or rules.count_naming(group, member_id)
+
+
 def _detach(edit: Edit, member_id: str) -> None:
     """Take the account off a spot. What becomes of the spot depends on what entries still need it for."""
     group = edit.group
     spot = edit.members[member_id]
-    outcome = detach(group.balance(member_id), group.used(member_id))
+    outcome = detach(group.balance(member_id), _uses(group, member_id))
     edit.watch(member_id)
     if spot["user"]:
         edit.actions.append(store.remove_item(store.link_key(spot["user"], group.id)))
     if outcome == "deleted":
         del edit.members[member_id]
-        edit.changes |= {f"bal#{member_id}": None, f"use#{member_id}": None}
+        edit.changes |= {f"bal#{member_id}": None, f"use#{member_id}": None, f"wait#{member_id}": None}
     else:
         # Only the name stays, so that the others can finish their accounts.
         edit.members[member_id] = {
@@ -173,8 +196,13 @@ def _remove(group: Group, member_id: str) -> Group:
     is_me = member_id == group.me
     edit = Edit(group)
     edit.tell("member.left" if is_me else "member.removed", group.actor(), member=group.actor(member_id))
+    invite = group.settings["invite"]
     if is_me:
         edit.link = None
+    elif group.members[member_id]["user"] and invite:
+        # They know the code, and whoever was removed must not come back with it.
+        edit.settings["invite"] = None
+        edit.actions.append(store.remove_item(store.invite_key(invite["code"])))
     _detach(edit, member_id)
     return edit.save()
 
@@ -191,7 +219,7 @@ def remove_member(group_id: str, user: str, member_id: str) -> dict[str, Any] | 
         return None
     if spot["user"] and not group.is_owner:
         raise ApiError(Refusal.OWNER_ONLY)
-    if not spot["user"] and group.used(member_id):
+    if not spot["user"] and _uses(group, member_id):
         if spot["archived"]:
             return group.view()
         if group.balance(member_id):
@@ -223,7 +251,10 @@ def take_spot(edit: Edit, member_id: str, account: dict[str, Any]) -> None:
 
 @store.until_unchanged
 def claim_member(group_id: str, user: str, member_id: str) -> dict[str, Any]:
-    """Move my account to an open spot, after I joined as somebody new. My present spot goes away."""
+    """Move my account to an open spot, after I joined as somebody new. My present spot goes away.
+
+    It is still me, so the rules that name me go on with the new spot.
+    """
     group = load_group(group_id, user)
     if member_id == group.me:
         return group.view()
@@ -234,9 +265,10 @@ def claim_member(group_id: str, user: str, member_id: str) -> dict[str, Any]:
         raise ApiError(Refusal.SPOT_IN_USE)
     edit.exclude(group.me)
     edit.watch(group.me)
-    edit.changes |= {f"bal#{group.me}": None, f"use#{group.me}": None}
+    edit.changes |= {f"bal#{group.me}": None, f"use#{group.me}": None, f"wait#{group.me}": None}
     if group.is_owner:
         edit.settings["owner"] = member_id
+    rules.hand_over(edit, group.me, member_id)
     edit.link = {"memberId": member_id}
     actor = group.actor(member_id)
     edit.tell("member.joined", actor, member=actor)

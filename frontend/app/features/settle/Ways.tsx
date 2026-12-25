@@ -22,7 +22,7 @@ import { bankReference, epcPayload } from "../../lib/payments/bank";
 import { paypalAsks, paypalUrl } from "../../lib/payments/paypal";
 import { shareOrCopy, sharePicture } from "../../lib/share";
 import { showToast } from "../../lib/toast";
-import { settingsUrl } from "../../lib/urls";
+import { groupUrl, settingsUrl } from "../../lib/urls";
 import { messages } from "./messages";
 import { hasDetails, spacedIban, wasJustChanged } from "./settle";
 
@@ -31,7 +31,7 @@ interface Way {
   amount: Minor;
   method: PaymentMethod;
   details: PaymentDetails | null;
-  /** On the desktop the code is large and stands first. */
+  /** On the desktop the code is large and stands first. The rows that go with it are elsewhere. */
   wide: boolean;
 }
 
@@ -65,25 +65,26 @@ function Folded({ children }: { children: ReactNode }) {
   );
 }
 
-const referenceOf = (group: Group, payer: string) =>
-  bankReference(`${group.name}, ${payer}`) || "FairBuddy";
+const referenceOf = (group: Group, payer: Member) =>
+  bankReference(`${group.name}, ${payer.name}`) || "FairBuddy";
 
 /** Everything a banking app asks for, one row to copy each. */
-function BankRows({
+export function BankRows({
   bank,
-  reference,
+  group,
+  payer,
   amount,
-  currency,
   onCopy,
 }: {
   bank: BankDetails;
-  reference: string;
+  group: Group;
+  payer: Member;
   amount: Minor;
-  currency: string;
   onCopy?: () => void;
 }) {
   const t = useT(messages);
   const format = useFormat();
+  const { currency } = group;
   return (
     <div className="divide-y">
       <CopyRow label={t("accountName")} value={bank.name} />
@@ -99,7 +100,7 @@ function BankRows({
         value={format.money(amount, currency)}
         copy={format.plain(amount, currency)}
       />
-      <CopyRow label={t("reference")} value={reference} />
+      <CopyRow label={t("reference")} value={referenceOf(group, payer)} />
     </div>
   );
 }
@@ -125,9 +126,12 @@ export function PayWay({
   wide,
   payee,
   calm,
+  isUnopened,
   onLeave,
 }: Way & {
   payee: Member;
+  /** The other person has not been in this group yet, so nobody sees the details. */
+  isUnopened: boolean;
   /** Another button is the first one now. */
   calm: boolean;
   /** Somebody goes off to send the money. */
@@ -139,14 +143,15 @@ export function PayWay({
   const { name } = payee;
   const money = format.money(amount, group.currency);
   const limits = useLimits(amount, group.currency);
-  const me = group.members.find(({ id }) => id === group.me)!.name;
+  const me = group.members.find(({ id }) => id === group.me)!;
 
   const ask = async () => {
-    const text = t("askText", {
+    const path = isUnopened ? groupUrl({ g: group.id }) : settingsUrl();
+    const text = t(isUnopened ? "openGroupText" : "askText", {
       name,
       amount: money,
       group: group.name,
-      link: location.origin + settingsUrl(),
+      link: location.origin + path,
     });
     const result = await shareOrCopy({ text });
     if (result === "copied") showToast({ text: t("textCopied") });
@@ -154,6 +159,16 @@ export function PayWay({
       showToast({ text: t("copyFailed"), tone: "error" });
   };
 
+  if (isUnopened)
+    return (
+      <div className="space-y-3">
+        {method === "cash" && <Hint icon="check">{t("cashPay")}</Hint>}
+        <p className="text-body">{t("notOpened", { name })}</p>
+        <Button icon="share" onClick={ask}>
+          {t("openGroup", { name })}
+        </Button>
+      </div>
+    );
   if (method === "cash") return <Hint icon="check">{t("cashPay")}</Hint>;
 
   const chosen = details?.[method];
@@ -245,9 +260,10 @@ export function PayWay({
   }
 
   const bank = details.bank!;
-  const reference = referenceOf(group, me);
   const code =
-    group.currency === "EUR" ? epcPayload(bank, amount, reference) : null;
+    group.currency === "EUR"
+      ? epcPayload(bank, amount, referenceOf(group, me))
+      : null;
   const share = async () => {
     const { qrPng } = await import("../../lib/qr");
     onLeave("bank");
@@ -265,13 +281,13 @@ export function PayWay({
     <div className="space-y-3">
       {warning}
       {wide && picture}
-      <BankRows
-        bank={bank}
-        reference={reference}
-        amount={amount}
-        currency={group.currency}
-        onCopy={() => onLeave("bank")}
-      />
+      {!wide && (
+        <BankRows
+          {...{ bank, group, amount }}
+          payer={me}
+          onCopy={() => onLeave("bank")}
+        />
+      )}
       {code ? (
         !wide && (
           <>
@@ -364,9 +380,10 @@ export function GetWay({
   }
 
   const bank = details.bank!;
-  const reference = referenceOf(group, name);
   const code =
-    group.currency === "EUR" ? epcPayload(bank, amount, reference) : null;
+    group.currency === "EUR"
+      ? epcPayload(bank, amount, referenceOf(group, payer))
+      : null;
   return code ? (
     <CodeOf
       key={`${amount}${bank.iban}`}
@@ -376,12 +393,7 @@ export function GetWay({
     />
   ) : (
     <div className="space-y-3">
-      <BankRows
-        bank={bank}
-        reference={reference}
-        amount={amount}
-        currency={group.currency}
-      />
+      <BankRows {...{ bank, group, payer, amount }} />
       <Hint icon="qr">{t("bankEuro")}</Hint>
     </div>
   );

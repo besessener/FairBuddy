@@ -23,6 +23,7 @@ export function PartField({
   unit,
   field,
   invalid = false,
+  describedBy,
   onChange,
 }: {
   label: string;
@@ -32,6 +33,7 @@ export function PartField({
   /** Set for the one that takes the focus when something is wrong. */
   field?: string;
   invalid?: boolean;
+  describedBy?: string;
   onChange: (value: string) => void;
 }) {
   return (
@@ -41,6 +43,7 @@ export function PartField({
         data-field={field}
         aria-label={label}
         aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         value={value}
         placeholder={placeholder}
         inputMode="decimal"

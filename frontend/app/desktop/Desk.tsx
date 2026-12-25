@@ -77,7 +77,7 @@ export function Panel({
         data-panel
         className={`sticky top-0 h-dvh overflow-y-auto overscroll-contain [grid-area:1/1] ${footer ? "pb-28" : "pb-12"}`}
       >
-        <div className="sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-background/95 px-4">
+        <div className="sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-background px-4">
           {onBack}
           {!hideTitle && (
             <h2

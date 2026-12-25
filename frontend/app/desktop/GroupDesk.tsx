@@ -1,7 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { AppLink } from "../components/AppLink";
 import { AvatarStack } from "../components/AvatarStack";
@@ -12,9 +19,11 @@ import { GroupMark } from "../components/GroupMark";
 import { Icon } from "../components/Icon";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { useGroup } from "../hooks/data";
+import { useMedia } from "../hooks/media";
 import { useT } from "../hooks/i18n";
+import { useOnlineOnly } from "../hooks/online";
 import { useGroupUrl } from "../hooks/screen";
-import type { Entry, Group, GroupId } from "../lib/client";
+import type { Entry, EntryId, Group, GroupId } from "../lib/client";
 import { common } from "../lib/i18n/messages";
 import { getSaved } from "../lib/forms/saved";
 import { closeOverlay, moveOverlay, openOverlay } from "../lib/navigate";
@@ -26,18 +35,20 @@ import {
   withoutOverlay,
 } from "../lib/urls";
 import { Desk } from "./Desk";
-import { leavePanel } from "./focus";
+import { focusedRow, leavePanel } from "./focus";
 import { LedgerView } from "./LedgerView";
 import { CARD, SMALL_BUTTON } from "./looks";
 import { messages } from "./messages";
+import { onDemand } from "./onDemand";
 import { PrintView } from "./PrintView";
-import { BalancesPanel, Side } from "./Side";
+import { BalancesPanel, Side, WIDE } from "./Side";
 import { NOTHING, type Selection, visible } from "./selection";
 import { useCommands } from "./useCommands";
 import { filtersOf } from "../lib/filters";
 import {
   loadActivity,
   loadInsights,
+  loadInvite,
   loadRecurring,
   loadSettings,
   loadSettle,
@@ -60,16 +71,11 @@ const GroupSettings = dynamic(
   () => loadSettings().then((module) => module.GroupSettings),
   { ssr: false, loading: small },
 );
-const InviteDialog = dynamic(
-  () =>
-    import("../features/invite/InviteDialog").then(
-      (module) => module.InviteDialog,
-    ),
-  { ssr: false },
+const InviteDialog = onDemand(() =>
+  loadInvite().then((module) => module.InviteDialog),
 );
-const SettleDialog = dynamic(
-  () => loadSettle().then((module) => module.SettleDialog),
-  { ssr: false },
+const SettleDialog = onDemand(() =>
+  loadSettle().then((module) => module.SettleDialog),
 );
 
 const VIEWS: GroupViewName[] = [
@@ -85,14 +91,16 @@ const mainView = ({ view }: GroupUrl): GroupViewName =>
 
 function Title({ group, url }: { group: Group; url: GroupUrl }) {
   const t = useT(messages);
+  const { guard } = useOnlineOnly();
   const [inviting, setInviting] = useState(false);
+  const invite = () => guard(() => setInviting(true));
   const people = group.members.filter(({ archived }) => !archived);
   const count = t("people", { count: people.length });
   const settle = groupUrl({ ...withoutOverlay(url), settle: true });
   const isAlone = group.members.length < 2;
   useCommands({
     settle: isAlone ? undefined : () => openOverlay(settle),
-    invite: () => setInviting(true),
+    invite,
   });
   return (
     <div className="flex min-h-14 items-center gap-3">
@@ -108,10 +116,10 @@ function Title({ group, url }: { group: Group; url: GroupUrl }) {
         <AvatarStack members={people} max={4} />
         <span className="sr-only">{count}</span>
       </AppLink>
-      <div className="ml-auto flex flex-none items-center gap-2">
+      <div className="ml-auto flex flex-none items-center gap-2 print:hidden">
         <button
           type="button"
-          onClick={() => setInviting(true)}
+          onClick={invite}
           className={`button ${SMALL_BUTTON}`}
         >
           <Icon name="qr" />
@@ -143,7 +151,7 @@ function ViewLinks({ url }: { url: GroupUrl }) {
   const t = useT(messages);
   const current = mainView(url);
   return (
-    <nav aria-label={t("views")} className="mt-2 border-b">
+    <nav aria-label={t("views")} className="mt-2 border-b print:hidden">
       <ul className="-mx-2 flex flex-wrap">
         {VIEWS.map((view) => (
           <li key={view}>
@@ -190,7 +198,12 @@ function View({
     case "activity":
       return <ActivityFeed groupId={group.id} />;
     case "settings":
-      return <GroupSettings group={group} />;
+      return (
+        // On a phone it stands in the middle, here below the title and the tabs.
+        <div className="*:mx-0">
+          <GroupSettings group={group} />
+        </div>
+      );
     default:
       return (
         <LedgerView
@@ -206,17 +219,27 @@ function View({
 }
 
 function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
+  "use memo";
   const c = useT(common);
   const { status, group, entries, complete, retry } = useGroup(id);
+  // A long list takes a while to change, and whatever was pressed must not wait for it.
+  const now = useMemo(() => ({ group, entries }), [group, entries]);
+  const late = useDeferredValue(now);
+  // The first list comes with its group, not after a moment without any entries.
+  const listed = late.group ? late : now;
+  const isListed = listed === now;
   const view = mainView(url);
   const [picked, setSelection] = useState(NOTHING);
   const selection = visible(
     picked,
     JSON.stringify([view, filtersOf(url)]),
-    entries.map((entry) => entry.id),
+    listed.entries.map((entry) => entry.id),
   );
   const isEditing = Boolean(url.new || url.edit);
   const isOpen = isEditing || Boolean(url.e);
+  const isWide = useMedia(WIDE);
+  /** The row to go back to when the editor for a new expense closes. */
+  const from = useRef<EntryId | null>(null);
 
   /** The editor of an entry goes back to that entry, everything else to the list. */
   const close = () => {
@@ -228,10 +251,12 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
     else void closeOverlay(below);
   };
   useCommands({
-    new: () =>
+    new: () => {
+      from.current = focusedRow() ?? url.e ?? null;
       (isOpen ? moveOverlay : openOverlay)(
         groupUrl({ ...withoutOverlay(url), new: true }),
-      ),
+      );
+    },
     close: isEditing
       ? close
       : selection.ids.length > 0
@@ -243,9 +268,14 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
 
   const last = useRef<string | undefined>(undefined);
   useEffect(() => {
+    // The row that was just saved is about to appear.
+    if (!isListed) return;
     if (last.current && !isOpen) leavePanel(getSaved() ?? last.current);
-    last.current = isOpen ? (url.e ?? "new") : undefined;
-  }, [isOpen, url.e]);
+    last.current = isOpen
+      ? (url.e ?? url.copy ?? from.current ?? "new")
+      : undefined;
+    if (!isOpen) from.current = null;
+  }, [isOpen, isListed, url.e, url.copy]);
 
   if (!group) {
     if (status === "missing") return <Gone />;
@@ -264,14 +294,17 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
   return (
     <>
       <PrintView
-        group={group}
-        entries={entries}
+        group={listed.group ?? group}
+        entries={listed.entries}
         complete={complete}
         url={url}
       />
       <Desk
         side={
-          <Side group={group} entries={entries} url={url} onClose={close} />
+          // On a very wide screen it would only repeat the list of the activity.
+          isWide && view === "activity" && !isOpen ? undefined : (
+            <Side group={group} entries={entries} url={url} onClose={close} />
+          )
         }
         extra={<BalancesPanel group={group} entries={entries} url={url} />}
       >
@@ -280,8 +313,8 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
         <Boundary key={view}>
           <div className={view === "expenses" ? "" : "pt-6"}>
             <View
-              group={group}
-              entries={entries}
+              group={listed.group ?? group}
+              entries={listed.entries}
               complete={complete}
               url={url}
               selection={selection}
@@ -290,7 +323,13 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
           </div>
         </Boundary>
       </Desk>
-      {url.settle && <SettleDialog group={group} url={url} />}
+      {url.settle && (
+        <SettleDialog
+          group={group}
+          url={url}
+          onClose={() => void closeOverlay(groupUrl(withoutOverlay(url)))}
+        />
+      )}
     </>
   );
 }

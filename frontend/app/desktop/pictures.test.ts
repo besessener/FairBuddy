@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import {
   givePicture,
   hasFiles,
-  pictureOf,
+  picturesOf,
   takePictures,
   targetOf,
 } from "./pictures";
@@ -17,16 +17,16 @@ it("knows files from dragged text", () => {
   expect(hasFiles(null)).toBe(false);
 });
 
-it("finds the first picture", () => {
+it("finds the pictures among the files", () => {
   const [pdf, png, jpeg] = [
     file("application/pdf"),
     file("image/png"),
     file("image/jpeg"),
   ];
-  expect(pictureOf({ files: [pdf, png, jpeg] })).toBe(png);
-  expect(pictureOf({ files: [pdf] })).toBeNull();
-  expect(pictureOf({ files: [] })).toBeUndefined();
-  expect(pictureOf(null)).toBeUndefined();
+  expect(picturesOf({ files: [pdf, png, jpeg] })).toEqual([png, jpeg]);
+  expect(picturesOf({ files: [pdf] })).toEqual([]);
+  expect(picturesOf({ files: [] })).toBeUndefined();
+  expect(picturesOf(null)).toBeUndefined();
 });
 
 it("puts it on the row, into the editor or into a new expense", () => {
@@ -43,20 +43,20 @@ it("puts it on the row, into the editor or into a new expense", () => {
 it("keeps a picture until an editor is there", () => {
   const [first, second, third] = ["a", "b", "c"].map(() => file("image/png"));
   const [editor, next] = [vi.fn(), vi.fn()];
-  givePicture(first!);
+  givePicture(first!, 2);
   const leave = takePictures(editor);
-  expect(editor).toHaveBeenLastCalledWith(first);
-  givePicture(second!);
-  expect(editor).toHaveBeenLastCalledWith(second);
+  expect(editor).toHaveBeenLastCalledWith(first, 2);
+  givePicture(second!, 0);
+  expect(editor).toHaveBeenLastCalledWith(second, 0);
 
   // The next editor can be there before the last one has gone.
   const leaveNext = takePictures(next);
   expect(next).not.toHaveBeenCalled();
   leave();
-  givePicture(third!);
-  expect(next).toHaveBeenCalledExactlyOnceWith(third);
+  givePicture(third!, 0);
+  expect(next).toHaveBeenCalledExactlyOnceWith(third, 0);
   leaveNext();
-  givePicture(first!);
+  givePicture(first!, 0);
   expect(next).toHaveBeenCalledTimes(1);
   takePictures(editor)();
   expect(editor).toHaveBeenCalledTimes(3);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Activity, ActivityType, Group } from "../../lib/client";
 import { messages } from "./messages";
-import { sentenceOf } from "./sentence";
+import { sentenceOf, subjectOf } from "./sentence";
 
 const group = { me: "me" } as Group;
 const ME = { id: "me", name: "Ada" };
@@ -75,6 +75,66 @@ describe("sentenceOf", () => {
     expect(say({ entry: entry("refund") }).key).toBe("entryCreated");
   });
 
+  const MIA = { id: "mia", name: "Mia" };
+  const paid = (
+    type: ActivityType,
+    actor: typeof ME,
+    payer: typeof ME,
+    payee: typeof ME,
+    changes: Activity["changes"] = [],
+  ) =>
+    say({
+      type,
+      actor,
+      changes,
+      entry: { ...entry("payment", "")!, payer, payee },
+    });
+
+  it.each([
+    [ME, BEN, "paidByMe"],
+    [BEN, ME, "paidToMe"],
+    [BEN, MIA, "paid"],
+  ])("tells who paid whom: %j to %j", (payer, payee, key) => {
+    // Both sides can write it down.
+    for (const actor of [payer, payee]) {
+      expect(paid("entry.created", actor, payer, payee)).toMatchObject({
+        key,
+        payer: payer.name,
+        payee: payee.name,
+      });
+    }
+  });
+
+  it("names whoever wrote down a payment between others", () => {
+    const LEO = { id: "leo", name: "Leo" };
+    const by = (actor: typeof ME, payer: typeof ME, payee: typeof ME) =>
+      paid("entry.created", actor, payer, payee).key;
+    expect(by(LEO, BEN, MIA)).toBe("told");
+    expect(by(ME, BEN, MIA)).toBe("toldByMe");
+    expect(by(LEO, ME, MIA)).toBe("toldOfMe");
+    expect(by(LEO, BEN, ME)).toBe("toldToMe");
+  });
+
+  it("tells the payer what became of the payment", () => {
+    const denied: Activity["changes"] = [
+      { field: "confirmed", from: false, to: null },
+    ];
+    const gone = (actor: typeof ME, payer: typeof ME, payee: typeof ME) =>
+      paid("entry.deleted", actor, payer, payee, denied).key;
+    expect(gone(BEN, ME, BEN)).toBe("deniedOfMe");
+    expect(gone(ME, BEN, ME)).toBe("deniedByMe");
+    expect(gone(MIA, BEN, MIA)).toBe("denied");
+    // Deleting it for another reason says nothing about the money.
+    expect(paid("entry.deleted", BEN, BEN, ME).key).toBe("paymentDeleted");
+
+    const confirmed = (actor: typeof ME, payer: typeof ME) =>
+      paid("entry.confirmed", actor, payer, actor).key;
+    expect(confirmed(BEN, ME)).toBe("paymentConfirmedOfMe");
+    expect(confirmed(ME, BEN)).toBe("paymentConfirmedByMe");
+    expect(confirmed(MIA, BEN)).toBe("paymentConfirmed");
+    expect(paid("entry.updated", BEN, BEN, ME).key).toBe("entryUpdated");
+  });
+
   it("says that nobody did it when a rule did", () => {
     expect(say({ actor: null, entry: entry("expense") })).toMatchObject({
       key: "entryAutomatic",
@@ -123,6 +183,8 @@ describe("sentenceOf", () => {
       member: "Ben",
       from: "",
       to: "",
+      payer: "",
+      payee: "",
       count: 3,
     });
     expect(say({ entry: entry("expense", "") })).toMatchObject({
@@ -130,5 +192,30 @@ describe("sentenceOf", () => {
       member: "",
       count: 0,
     });
+  });
+});
+
+describe("subjectOf", () => {
+  const MIA = { id: "mia", name: "Mia" };
+  const of = (actor: typeof ME, payer: typeof ME, payee: typeof ME) =>
+    subjectOf(
+      {
+        ...{ type: "entry.created", actor, changes: [] },
+        entry: { ...entry("payment"), payer, payee },
+      } as unknown as Activity,
+      group,
+    );
+
+  it("is whoever paid, also when the other one wrote it down", () => {
+    expect(of(ME, BEN, ME)).toBe(BEN);
+    expect(of(BEN, ME, BEN)).toBe(ME);
+    expect(of(BEN, BEN, MIA)).toBe(BEN);
+  });
+
+  it("is whoever did it otherwise", () => {
+    expect(of(MIA, BEN, ME)).toBe(MIA);
+    const added = { type: "entry.created", actor: BEN, changes: [] };
+    const plain = { ...added, entry: entry("expense") } as unknown as Activity;
+    expect(subjectOf(plain, group)).toBe(BEN);
   });
 });

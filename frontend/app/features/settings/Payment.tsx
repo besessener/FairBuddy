@@ -7,7 +7,6 @@ import { Button } from "../../components/Button";
 import { ErrorBlock } from "../../components/ErrorBlock";
 import { IconButton } from "../../components/IconButton";
 import { Menu } from "../../components/Menu";
-import { SkeletonRows } from "../../components/SkeletonRows";
 import { useResource } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
@@ -160,7 +159,16 @@ export function Payment() {
           <Row title={c("needsConnection")} hint={t("paymentOffline")} />
         )
       ) : (
-        <SkeletonRows rows={3} />
+        // As high as the rows that come.
+        METHODS.map((method) => (
+          <Row
+            key={method}
+            title={t(method)}
+            hint={<span className="invisible">{t(EMPTY[method])}</span>}
+          >
+            <span aria-hidden="true" className="bone h-12 w-20" />
+          </Row>
+        ))
       )}
       <p className="py-3 text-small text-muted-foreground">{t("privacy")}</p>
     </Section>

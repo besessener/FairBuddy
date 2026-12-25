@@ -84,8 +84,10 @@ function setUp(
     readLast: vi.fn(() => Promise.resolve(last)),
     writeLast: spy(() => Promise.resolve()),
   };
+  const shown = vi.fn(() => Promise.resolve());
   const ports = {
     ...{ separator: ".", rates: { getRate }, prepareImage, actions },
+    shown,
   } as unknown as EditorPorts;
   const full: World = { entries: [], isOnline: true, ...world, group: of };
   const editor = new Editor(ports, full, source);
@@ -93,7 +95,7 @@ function setUp(
   const settle = () => vi.advanceTimersByTimeAsync(0);
   return {
     ...{ editor, state, actions, client, getRate, prepareImage, undo },
-    ...{ settle, world: full, id: of.id, rule },
+    ...{ settle, shown, world: full, id: of.id, rule },
   };
 }
 
@@ -432,6 +434,20 @@ describe("a photo", () => {
 });
 
 describe("saving a new expense", () => {
+  it("lets the button answer before the work starts", async () => {
+    const { editor, state, actions, shown } = setUp();
+    editor.set({ amount: "30", title: "Taxi" });
+    const seen = Promise.withResolvers<void>();
+    shown.mockReturnValue(seen.promise);
+    const saving = editor.save();
+    expect(state().isSaving).toBe(true);
+    await Promise.resolve();
+    expect(actions.createEntry).not.toHaveBeenCalled();
+    seen.resolve();
+    expect((await saving).kind).toBe("saved");
+    expect(actions.createEntry).toHaveBeenCalledOnce();
+  });
+
   it("creates it and says what it means for me", async () => {
     const { editor, state, actions, undo, id } = setUp();
     editor.set({ amount: "30", title: "Taxi" });
@@ -470,6 +486,19 @@ describe("saving a new expense", () => {
     expect(actions.createEntry).not.toHaveBeenCalled();
     editor.set({ amount: "1" });
     expect(state().problem).toBeNull();
+  });
+
+  it("shows what is wrong with one field before saving", () => {
+    const { editor, state } = setUp();
+    editor.set({ amount: "10" });
+    editor.setMode("exact");
+    const { split } = state().draft;
+    const amounts = { [ADA]: "1", [BEN]: "1", [MIA]: "1" };
+    editor.set({ split: { ...split, amounts } });
+    editor.reject("payers");
+    expect(state().problem).toBeNull();
+    editor.reject("split");
+    expect(state().problem).toEqual({ field: "split", code: "exact_sum" });
   });
 
   it("waits for the rate, takes the photo along and remembers the currency", async () => {
@@ -599,6 +628,81 @@ describe("an expense that repeats", () => {
     await settle();
     expect(client.deleteRule).toHaveBeenCalledWith(id, made.id, 1);
     expect(actions.deleteEntries).toHaveBeenCalledWith(id, [first]);
+  });
+
+  /** The first try arrives, but its answer does not. */
+  async function lost(change: Partial<Rule> = {}) {
+    const all = setUp();
+    all.editor.set({ amount: "9", title: "Rent", repeat, date: "2026-06-16" });
+    const { ruleId } = all.state().draft;
+    all.actions.run.mockRejectedValueOnce({ code: "network" });
+    expect((await all.editor.save()).kind).toBe("failed");
+    const stored = {
+      ...{ id: ruleId, version: 1, start: "2026-06-16", next: "2026-07-16" },
+      ...repeat,
+      template: {
+        ...{ payers: { [ADA]: 900 }, title: "Rent", note: "", amount: 900 },
+        ...{ split: { members: [MIA, ADA, BEN], mode: "equal" } },
+        category: all.state().draft.category,
+      },
+      ...change,
+    };
+    all.client.createRule.mockResolvedValueOnce({ rule: stored });
+    return { ...all, ruleId };
+  }
+
+  it("is not made twice when the first answer was lost", async () => {
+    const { editor, client, actions, ruleId } = await lost();
+    expect(await editor.save()).toMatchObject({
+      ...{ kind: "saved", entryId: occurrenceId(ruleId, 0, "2026-06-16") },
+    });
+    expect(client.createRule).toHaveBeenCalledTimes(1);
+    expect(client.createRule.mock.calls[0]![1].id).toBe(ruleId);
+    expect(client.deleteRule).not.toHaveBeenCalled();
+    expect(actions.deleteEntries).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<Rule>, number[]]>([
+    ["every", { every: "week", next: "2026-06-23" }, [0]],
+    ["start", { start: "2026-06-15", next: "2026-07-15" }, [0]],
+    ["end", { end: "2026-08-01", next: null }, [0, 1]],
+    ["what", { template: { title: "Car" } as never }, [0]],
+  ])(
+    "takes the place of a first try with another %s",
+    async (_, change, made) => {
+      const { editor, client, actions, ruleId, id, state } = await lost(change);
+      const outcome = await editor.save();
+      expect(client.deleteRule).toHaveBeenCalledWith(id, ruleId, 1);
+      const start = change.start ?? "2026-06-16";
+      const days = [start, "2026-07-16"];
+      expect(actions.deleteEntries).toHaveBeenCalledWith(
+        id,
+        made.map((k) => occurrenceId(ruleId, k, days[k]!)),
+      );
+      const second = state().draft.ruleId;
+      expect(second).not.toBe(ruleId);
+      expect(client.createRule).toHaveBeenLastCalledWith(
+        id,
+        expect.objectContaining({ id: second, ...repeat }),
+      );
+      expect(outcome).toMatchObject({
+        entryId: occurrenceId(second, 0, "2026-06-16"),
+      });
+    },
+  );
+
+  it("starts anew with every draft", async () => {
+    const { editor, state } = setUp();
+    editor.set({ amount: "9", repeat });
+    const { ruleId } = state().draft;
+    await editor.save({ andNew: true });
+    expect(state().draft.ruleId).not.toBe(ruleId);
+    // A draft that an earlier version has left.
+    const old = kept(false);
+    delete (old.draft as Partial<typeof old.draft>).ruleId;
+    const again = setUp({}, {}, old);
+    await again.editor.start();
+    expect(again.state().draft.ruleId).toMatch(/^[0-9A-Z]{26}$/);
   });
 
   it("has nothing to show yet when it starts later", async () => {

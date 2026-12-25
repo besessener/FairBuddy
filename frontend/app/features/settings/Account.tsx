@@ -76,7 +76,7 @@ function SignedIn({ session }: { session: Session }) {
           {t("change")}
         </Button>
       </Row>
-      <Row title={t("password")} hint={t("passwordHint")}>
+      <Row title={t("password")}>
         <Button
           aria-disabled={blocked}
           aria-label={t("changeOf", { what: t("password") })}

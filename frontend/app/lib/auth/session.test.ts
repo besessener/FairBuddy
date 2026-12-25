@@ -130,7 +130,7 @@ let stays: boolean;
 let lock: Promise<unknown>;
 let tabs: (() => void)[];
 
-function open(): Session {
+function open(tab = new Map<string, string>()): Session {
   let own: () => void = () => undefined;
   const check = () => {
     if (isBlocked) throw new DOMException("no", "SecurityError");
@@ -149,6 +149,20 @@ function open(): Session {
       removeItem: (key) => {
         check();
         items.delete(key);
+      },
+    },
+    tab: {
+      getItem: (key) => {
+        check();
+        return tab.get(key) ?? null;
+      },
+      setItem: (key, value) => {
+        check();
+        tab.set(key, value);
+      },
+      removeItem: (key) => {
+        check();
+        tab.delete(key);
       },
     },
     now: () => now,
@@ -214,6 +228,37 @@ describe("signing in", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(items.size).toBe(0);
     expect(open().getState().status).toBe("signed-out");
+  });
+
+  it("knows after a reload why nobody is signed in any more", async () => {
+    const tab = new Map<string, string>();
+    const session = open(tab);
+    await session.signIn(EMAIL, PASSWORD, false);
+    const again = open(tab);
+    expect(again.getState()).toMatchObject({
+      status: "signed-out",
+      ended: "reload",
+    });
+    // Another tab has lost nothing.
+    expect(open().getState().ended).toBe(false);
+
+    await again.signIn(EMAIL, PASSWORD, true);
+    expect(again.getState().ended).toBe(false);
+    const stayed = open(tab);
+    expect(stayed.getState()).toMatchObject({
+      status: "signed-in",
+      ended: false,
+    });
+    await stayed.signOut();
+    expect(open(tab).getState().ended).toBe(false);
+  });
+
+  it("does not call signing out a reload", async () => {
+    const tab = new Map<string, string>();
+    const session = open(tab);
+    await session.signIn(EMAIL, PASSWORD, false);
+    await session.signOut();
+    expect(open(tab).getState().ended).toBe(false);
   });
 
   it("stores only the refresh token when asked to stay", async () => {

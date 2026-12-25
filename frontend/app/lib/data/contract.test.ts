@@ -130,6 +130,7 @@ const STATUS: Record<string, number> = {
   owner_only: 403,
   not_yours: 403,
   not_owing: 403,
+  not_opened: 403,
   not_found: 404,
   invite_invalid: 404,
   account_deleted: 410,

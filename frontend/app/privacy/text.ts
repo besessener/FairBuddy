@@ -15,6 +15,12 @@ export const CONTACT: Record<Language, { title: string; link: string }> = {
   de: { title: "Fragen?", link: "Schreib uns auf GitHub" },
 };
 
+/** Who delivers the page and so sees the IP address of everybody: this site can be published in two places. */
+const HOST =
+  process.env.NEXT_PUBLIC_HOSTING === "aws"
+    ? { name: "Amazon CloudFront", owner: "Amazon" }
+    : { name: "GitHub Pages", owner: "GitHub" };
+
 /** Has to stay true: who changes what is stored or sent changes this too. */
 export const SECTIONS: Record<Language, Section[]> = {
   en: [
@@ -43,7 +49,7 @@ export const SECTIONS: Record<Language, Section[]> = {
     {
       title: "Other services",
       text: [
-        "The website itself comes from GitHub Pages. Like every web server, GitHub sees your IP address when the page loads.",
+        `The website itself comes from ${HOST.name}. Like every web server, ${HOST.owner} sees your IP address when the page loads.`,
         "Exchange rates come from frankfurter.dev. It receives two currency codes, a date and your IP address, and only when you enter an expense in another currency.",
         "PayPal opens only when somebody taps the PayPal link. Your bank is involved only when somebody scans the QR code with a banking app. The QR code is made on your device.",
       ],
@@ -52,6 +58,7 @@ export const SECTIONS: Record<Language, Section[]> = {
       title: "How long",
       text: [
         "Your data stays until you delete it. Deleted groups and expenses can be restored for 30 days, then they are erased. Copies in our backups disappear up to 35 days later.",
+        "To find faults and misuse, our servers note every request for 14 days: the internal number of your account, the time, whether it worked and how long it took. Your IP address, names and amounts are not in it.",
       ],
     },
     {
@@ -89,7 +96,7 @@ export const SECTIONS: Record<Language, Section[]> = {
     {
       title: "Andere Dienste",
       text: [
-        "Die Website selbst kommt von GitHub Pages. Wie jeder Webserver sieht GitHub beim Laden deine IP-Adresse.",
+        `Die Website selbst kommt von ${HOST.name}. Wie jeder Webserver sieht ${HOST.owner} beim Laden deine IP-Adresse.`,
         "Wechselkurse kommen von frankfurter.dev. Der Dienst bekommt zwei Währungskürzel, ein Datum und deine IP-Adresse, und nur dann, wenn du eine Ausgabe in einer anderen Währung einträgst.",
         "PayPal öffnet sich nur, wenn jemand auf den PayPal-Link tippt. Deine Bank ist nur beteiligt, wenn jemand den QR-Code mit einer Banking-App scannt. Der QR-Code entsteht auf deinem Gerät.",
       ],
@@ -98,6 +105,7 @@ export const SECTIONS: Record<Language, Section[]> = {
       title: "Wie lange",
       text: [
         "Deine Daten bleiben, bis du sie löschst. Gelöschte Gruppen und Ausgaben lassen sich 30 Tage lang wiederherstellen, danach werden sie entfernt. Kopien in unseren Sicherungen verschwinden bis zu 35 Tage später.",
+        "Um Fehler und Missbrauch zu finden, notieren unsere Server jede Anfrage für 14 Tage: die interne Nummer deines Kontos, die Uhrzeit, ob es geklappt hat und wie lange es gedauert hat. Deine IP-Adresse, Namen und Beträge stehen nicht darin.",
       ],
     },
     {

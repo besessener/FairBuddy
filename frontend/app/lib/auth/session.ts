@@ -7,8 +7,10 @@ export interface SessionState {
   status: "loading" | "signed-out" | "signed-in";
   /** My own `sub`. Null while signed in: this device was offline since the start, so nobody has checked. */
   user: string | null;
-  /** Signed out by the server and not by the person: the login page says so. */
-  ended: boolean;
+  /**
+   * Signed out by the server or, without "Stay signed in", by a reload, and not by the person: the login page says so.
+   */
+  ended: boolean | "reload";
   /** "Stay signed in" is on, so data may be kept on this device too. */
   stays: boolean;
 }
@@ -43,11 +45,15 @@ export interface Session {
 }
 
 export const SESSION_KEY = "fairbuddy.session";
+/** In the storage of the tab while somebody is signed in for this visit only. */
+const VISIT_KEY = "fairbuddy.visit";
 const SPARE_MS = 60_000;
 
 export interface SessionPorts {
   cognito: Cognito;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  /** Survives a reload, but not closing the tab. */
+  tab: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   now(): number;
   /** One refresh at a time in all tabs. */
   exclusive<R>(run: () => Promise<R>): Promise<R>;
@@ -75,7 +81,7 @@ function userOf(accessToken: string): string | null {
 const clean = (email: string) => email.trim().toLowerCase();
 
 export function createSession(ports: SessionPorts): Session {
-  const { cognito, storage, channel } = ports;
+  const { cognito, storage, tab, channel } = ports;
   const listeners = new Set<() => void>();
   const signOutListeners = new Set<() => void>();
   let held: Partial<Held> = {};
@@ -114,13 +120,30 @@ export function createSession(ports: SessionPorts): Session {
     }
   }
 
+  function wasVisiting(): boolean {
+    try {
+      return tab.getItem(VISIT_KEY) !== null;
+    } catch {
+      return false;
+    }
+  }
+
+  function markVisit(isVisiting: boolean): void {
+    try {
+      if (isVisiting) tab.setItem(VISIT_KEY, "1");
+      else tab.removeItem(VISIT_KEY);
+    } catch {
+      // Blocked: then nobody hears why the session is gone.
+    }
+  }
+
   const stored = readStored();
   isStored = stored !== null;
   if (stored) held = { refreshToken: stored };
   let state: SessionState = {
     status: stored ? "signed-in" : "signed-out",
     user: null,
-    ended: false,
+    ended: !stored && wasVisiting() && "reload",
     stays: isStored,
   };
 
@@ -139,6 +162,7 @@ export function createSession(ports: SessionPorts): Session {
     const user = userOf(tokens.accessToken);
     held = { ...tokens, user, expiresAt: ports.now() + tokens.expiresInMs };
     if (stay || isStored) writeStored(stay ? tokens.refreshToken : null);
+    markVisit(!isStored);
     waiting = null;
     turn += 1;
     show({ status: "signed-in", user, ended: false });
@@ -149,6 +173,7 @@ export function createSession(ports: SessionPorts): Session {
     held = {};
     turn += 1;
     if (isStored) writeStored(null);
+    markVisit(false);
     show({ status: "signed-out", user: null, ended });
   }
 
@@ -404,6 +429,11 @@ function browserSession(authUrl: string, clientId: string): Session {
       getItem: (key) => localStorage.getItem(key),
       setItem: (key, value) => localStorage.setItem(key, value),
       removeItem: (key) => localStorage.removeItem(key),
+    },
+    tab: {
+      getItem: (key) => sessionStorage.getItem(key),
+      setItem: (key, value) => sessionStorage.setItem(key, value),
+      removeItem: (key) => sessionStorage.removeItem(key),
     },
     now: () => Date.now(),
     exclusive: exclusiveIn("fairbuddy.refresh"),

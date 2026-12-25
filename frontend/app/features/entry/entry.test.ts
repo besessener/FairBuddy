@@ -12,13 +12,14 @@ import {
 import {
   canBringBack,
   differences,
+  effectOf,
   holdersOf,
   inputOf,
   partsOf,
   restOf,
   samePayers,
 } from "./entry";
-import { payersOf, receiverOf } from "./words/people";
+import { payersOf, receiverOf, whoPaid } from "./words/people";
 
 const items: Item[] = [
   { name: "Fish", price: 2000, units: { [ADA]: 2, [BEN]: 0 } },
@@ -30,6 +31,32 @@ it("knows who paid and who got it", () => {
   expect(payersOf({ payers: { [MIA]: 1, [ADA]: 2 } })).toEqual([ADA, MIA]);
   expect(receiverOf({ shares: { [BEN]: 5 } })).toBe(BEN);
   expect(receiverOf({ shares: {} })).toBeUndefined();
+});
+
+it("tells me alone from me with others", () => {
+  const paid = (...ids: string[]) =>
+    whoPaid({ payers: Object.fromEntries(ids.map((id) => [id, 1])) }, MIA);
+  expect(paid(MIA)).toEqual({ who: "Me", first: MIA, others: 0 });
+  expect(paid(ADA, MIA)).toEqual({ who: "Us", first: MIA, others: 1 });
+  expect(paid(BEN, ADA)).toEqual({ who: "", first: ADA, others: 1 });
+  expect(paid(BEN)).toEqual({ who: "", first: BEN, others: 0 });
+});
+
+it("says what an entry did to my balance", () => {
+  const effect = (kind: "expense" | "refund", mine: number, share: number) => {
+    const paid = { [MIA]: mine, [ADA]: 6000 - mine };
+    const shares = { [MIA]: share, [BEN]: 6000 - share };
+    return effectOf(entry({ kind, paid, shares }), MIA);
+  };
+  // I paid only a part of it, and still less than I had.
+  const some = { amount: 1000, isGood: true };
+  expect(effect("expense", 3000, 2000)).toEqual({ key: "lentByMe", ...some });
+  expect(effect("refund", 1000, 2000)).toEqual({ key: "backToMe", ...some });
+  const bad = { ...some, isGood: false };
+  expect(effect("expense", 1000, 2000)).toEqual({ key: "lentToMe", ...bad });
+  expect(effect("refund", 3000, 2000)).toEqual({ key: "backToOthers", ...bad });
+  expect(effect("expense", 2000, 2000).key).toBe("effectNone");
+  expect(effectOf(entry({ paid: {}, shares: {} }), MIA).key).toBe("effectNot");
 });
 
 it("lists parts in the order of the group, without zeros", () => {

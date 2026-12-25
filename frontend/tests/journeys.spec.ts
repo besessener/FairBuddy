@@ -219,7 +219,7 @@ test("money back reduces what everybody owes", async ({ app, page }) => {
   await page.getByRole("textbox", { name: "What came back?" }).fill("Deposit");
   await app.save.click();
   await expect(app.entry("Deposit").first()).toContainText(
-    `you owe ${money(3000)}`,
+    `for the others ${money(3000)}`,
   );
 });
 

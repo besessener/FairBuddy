@@ -59,25 +59,25 @@ JSON over HTTPS, on one HTTP API in front of one Lambda. The exact shape of ever
 | `setEntryImage`    | `PUT /groups/{g}/entries/{e}/image`    | `EntryResult`           | `{imageId}`. Never conflicts with an edit                                            |
 | `deleteEntryImage` | `DELETE /groups/{g}/entries/{e}/image` | `EntryResult`           |                                                                                      |
 
-Only JPEG, at most 1 MiB. An upload that is never attached disappears after a day.
+Only JPEG, at most 1 MiB. An upload that is never attached disappears after a day or two. One picture belongs to one entry or group; attached to a second one, the answer is `image_missing`.
 
 ### Members
 
-| Operation                 | Route                                         | Answer                    | Notes                                                            |
-| ------------------------- | --------------------------------------------- | ------------------------- | ---------------------------------------------------------------- |
-| `addMember`               | `POST /groups/{g}/members`                    | 201 `Group`               |                                                                  |
-| `renameMember`            | `PATCH /groups/{g}/members/{m}`               | `Group`                   | Myself or an open spot                                           |
-| `removeMember`            | `DELETE /groups/{g}/members/{m}`              | `Group`; 204 if it was me | Myself, any open spot, or as the owner anybody                   |
-| `claimMember`             | `POST /groups/{g}/members/{m}/claim`          | `Group`                   | "That's me": I take an open spot and give up my unused one       |
-| `getMemberPaymentDetails` | `GET /groups/{g}/members/{m}/payment-details` | `PaymentDetails`          | Only while I owe money in the group and the other gets some back |
+| Operation                 | Route                                         | Answer                    | Notes                                                                                                                              |
+| ------------------------- | --------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `addMember`               | `POST /groups/{g}/members`                    | 201 `Group`               |                                                                                                                                    |
+| `renameMember`            | `PATCH /groups/{g}/members/{m}`               | `Group`                   | Myself or an open spot                                                                                                             |
+| `removeMember`            | `DELETE /groups/{g}/members/{m}`              | `Group`; 204 if it was me | Myself, any open spot, or as the owner anybody. If the owner removes somebody with an account, the invitation ends too             |
+| `claimMember`             | `POST /groups/{g}/members/{m}/claim`          | `Group`                   | "That's me": I take an open spot and give up my unused one                                                                         |
+| `getMemberPaymentDetails` | `GET /groups/{g}/members/{m}/payment-details` | `PaymentDetails`          | Only while I owe money in the group and the other gets some back (`not_owing`), and once they have opened the group (`not_opened`) |
 
 What happens to a spot when its account leaves:
 
-| The spot                 | Result                          |
-| ------------------------ | ------------------------------- |
-| is in no entry           | It is deleted                   |
-| is in entries, balance 0 | It is archived                  |
-| has a balance            | It stays open, with the balance |
+| The spot                   | Result                          |
+| -------------------------- | ------------------------------- |
+| is in no entry and no rule | It is deleted                   |
+| is in some, balance 0      | It is archived                  |
+| has a balance              | It stays open, with the balance |
 
 If the owner leaves, the member who joined first takes over. If the last account leaves, the group is deleted.
 
@@ -111,14 +111,14 @@ A new entry may name the `baseCurrency` that its `baseAmount` was worked out in.
 
 ### Rules and activity
 
-| Operation           | Route                                          | Answer              | Notes                                                              |
-| ------------------- | ---------------------------------------------- | ------------------- | ------------------------------------------------------------------ |
-| `listRules`         | `GET /groups/{g}/rules`                        | `{"items": Rule[]}` |                                                                    |
-| `createRule`        | `POST /groups/{g}/rules`                       | 201 `RuleResult`    | Expenses in the main currency only. What is due is created at once |
-| `updateRule`        | `PUT /groups/{g}/rules/{r}`                    | `RuleResult`        | Entries of the past never change                                   |
-| `deleteRule`        | `DELETE /groups/{g}/rules/{r}?version=`        | `Group`             |                                                                    |
-| `listGroupActivity` | `GET /groups/{g}/activity?before&limit=1..100` | Page of `Activity`  | Default 30                                                         |
-| `listActivity`      | `GET /activity?before&limit=1..100`            | Page of `Activity`  | All my groups                                                      |
+| Operation           | Route                                          | Answer              | Notes                                                                                                           |
+| ------------------- | ---------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `listRules`         | `GET /groups/{g}/rules`                        | `{"items": Rule[]}` |                                                                                                                 |
+| `createRule`        | `POST /groups/{g}/rules`                       | 201 `RuleResult`    | Expenses in the main currency only. What is due is created at once, by me; later entries have `createdBy: null` |
+| `updateRule`        | `PUT /groups/{g}/rules/{r}`                    | `RuleResult`        | Entries of the past never change                                                                                |
+| `deleteRule`        | `DELETE /groups/{g}/rules/{r}?version=`        | `Group`             |                                                                                                                 |
+| `listGroupActivity` | `GET /groups/{g}/activity?before&limit=1..100` | Page of `Activity`  | Default 30                                                                                                      |
+| `listActivity`      | `GET /activity?before&limit=1..100`            | Page of `Activity`  | All my groups                                                                                                   |
 
 ## An example
 
@@ -185,7 +185,7 @@ The reference is `services/api/src/fairbuddy_api/domain/`; `tests/vectors/` has 
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 400    | `bad_json`                                                                                                                                                                                       |
 | 401    | No valid access token; answered by API Gateway in its own format                                                                                                                                 |
-| 403    | `owner_only`, `not_yours`, `not_owing`                                                                                                                                                           |
+| 403    | `owner_only`, `not_yours`, `not_owing`, `not_opened`                                                                                                                                             |
 | 404    | `not_found`, `invite_invalid` (unknown, expired and reset codes look the same)                                                                                                                   |
 | 409    | `version_conflict` and `entry_deleted` (both with `current`), `id_taken`, `profile_required`, `spot_taken`, `spot_in_use`, `already_member`, `currency_locked`, `limit_reached`, `image_missing` |
 | 410    | `account_deleted`                                                                                                                                                                                |

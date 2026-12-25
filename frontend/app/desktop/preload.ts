@@ -4,10 +4,14 @@ import { preloadLater } from "../lib/preload";
 export const loadEditor = () => import("./EditorPanel");
 export const loadEntry = () => import("./EntryPanel");
 export const loadQuickRow = () => import("./palette/QuickRow");
-export const loadDraftRow = () => import("./DraftRow");
+export const loadDraftNote = () => import("./DraftNote");
 export const loadFailed = () => import("../features/entry/FailedItems");
 export const loadPending = () => import("../features/home/PendingPayments");
+export const loadSettleNext = () => import("../features/home/SettleNext");
+export const loadNewGroup = () => import("../features/newGroup/NewGroupDialog");
 export const loadPalette = () => import("./palette/Palette");
+export const loadShortcuts = () => import("./Shortcuts");
+export const loadRepeating = () => import("./DeleteRepeating");
 export const loadSettle = () => import("./SettleDialog");
 export const loadActivity = () => import("../features/activity/ActivityFeed");
 export const loadInsights = () => import("../features/insights/InsightsPanel");
@@ -15,12 +19,13 @@ export const loadRecurring = () =>
   import("../features/recurring/RecurringPanel");
 export const loadSettings = () =>
   import("../features/groupSettings/GroupSettings");
+export const loadInvite = () => import("../features/invite/InviteDialog");
 export const loadMember = () => import("../features/member/MemberAudit");
 export const loadFriend = () => import("../features/friends/FriendPanel");
 export const loadFriends = () => import("../features/friends/FriendList");
 
 /** One click or key away. */
-const FIRST = [loadPalette, loadEditor, loadEntry, loadQuickRow, loadDraftRow];
+const FIRST = [loadPalette, loadEditor, loadEntry, loadQuickRow, loadDraftNote];
 const THEN = [
   loadPending,
   loadFailed,
@@ -30,6 +35,10 @@ const THEN = [
   loadRecurring,
   loadSettings,
   loadMember,
+  loadInvite,
+  loadNewGroup,
+  loadRepeating,
+  loadShortcuts,
   loadFriends,
   loadFriend,
   () => import("../features/editor/SplitItems"),

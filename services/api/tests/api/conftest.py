@@ -333,6 +333,15 @@ class Team:
         balances = {member["id"]: member["balance"] for member in self.read()["members"]}
         return {name: balances[i] for name, i in self.spots.items() if i in balances}
 
+    def waiting(self, by: Person) -> tuple[int, int]:
+        """Return how many payments somebody has to confirm: on the start page and in the group."""
+        (shown,) = [group for group in by.get("/home")["groups"] if group["id"] == self.id]
+        return shown["toConfirm"], self.read(by)["toConfirm"]
+
+    def last_record(self) -> dict[str, Any]:
+        """Return what happened last."""
+        return self.owner.get(f"{self.path}/activity", limit=1)["items"][0]
+
     def activity(self) -> list[str]:
         """Return what happened, oldest first."""
         records = self.owner.get(f"{self.path}/activity", limit=100)["items"]
@@ -344,7 +353,7 @@ class Team:
         counters: Counter[str] = Counter()
         for item in store.of_group(self.id, "EXP"):
             counters.update(entries.counters(item))
-        stored = {name: value for name, value in header.items() if re.match("bal#|use#|entries", name) and value}
+        stored = {name: value for name, value in header.items() if re.match("bal#|use#|wait#|entries", name) and value}
         assert stored == {name: value for name, value in counters.items() if value}
         assert sum(value for name, value in stored.items() if name.startswith("bal#")) == 0
 

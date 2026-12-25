@@ -33,13 +33,22 @@ Property tests with Hypothesis and fast-check add random cases: shares always ad
 
 They change the code in many small ways and expect a test to fail each time. At least 80 % of the changes must be noticed.
 
-| Part            | Tool       | Settings                                                                |
-| --------------- | ---------- | ----------------------------------------------------------------------- |
-| Domain          | cosmic-ray | `cosmic-ray.toml`; run with `./buddy.sh test mutation 80 domain`        |
-| Rest of the API | cosmic-ray | `cosmic-ray-api.toml`; run with `./buddy.sh test mutation 80 api`       |
-| Site logic      | Stryker    | `frontend/stryker.config.json`; run with `./buddy.sh frontend mutation` |
+| Part            | Tool       | Settings                                                               |
+| --------------- | ---------- | ---------------------------------------------------------------------- |
+| Domain          | cosmic-ray | `cosmic-ray.toml`; run with `./buddy.sh test mutation 80 domain`       |
+| Rest of the API | cosmic-ray | `cosmic-ray-api.toml`; run with `./buddy.sh test mutation 80 api`      |
+| Site logic      | Stryker    | `frontend/stryker.config.mjs`; run with `./buddy.sh frontend mutation` |
 
-The only files left out are the text catalogues (`messages.ts`): they are data, and a test of their own checks them. The badge in the README shows the lower of the two Python scores.
+All of it takes hours, so CI splits it: the rest of the API into three parts, the site into eight. Each part has to reach 80 % by itself. The same parts work here, and a small one is a quick look:
+
+```bash
+./buddy.sh test mutation 80 api 1/3
+./buddy.sh frontend mutation 1/8
+```
+
+The Python tests need the ports 9871 to 9874. The site keeps its results in `frontend/reports/stryker-incremental.json` and next time tests only what has changed.
+
+Left out are the text catalogues (`messages.ts`), which are data with a test of their own, and in Python the `|` between types, which has no effect. The badge in the README shows the lowest score of the Python parts.
 
 ### Browser tests
 
@@ -99,18 +108,19 @@ The times are those of Lighthouse's slow phone on a first visit with an empty ca
 
 ## In CI
 
-A pull request runs everything except the tests against AWS, which wait until the rest is green and are skipped in a fork without a state bucket. The browser tests and Lighthouse use one build for the local API; the published site is built separately with the real addresses.
+A pull request runs everything except the tests against AWS, which wait until the rest is green and are skipped in a fork without a state bucket. Each browser has a job of its own; `chromium` includes `mobile`. The browser tests and Lighthouse use one build for the local API; the published site is built separately with the real addresses.
 
-| Job                                 | When it is red                                                                             |
-| ----------------------------------- | ------------------------------------------------------------------------------------------ |
-| `static-analysis`                   | Run `./buddy.sh security opengrep`                                                         |
-| `prek-check`                        | Run `./buddy.sh test precommit`; for a secret in the history `./buddy.sh security secrets` |
-| `services-checks`                   | Run `./buddy.sh test coverage`                                                             |
-| `mutation-testing`                  | The summary of the run lists the changes that no test noticed                              |
-| `frontend-checks`, `frontend-build` | Run the command that the red step names                                                    |
-| `frontend-e2e`                      | Download `playwright-report` from the run: it has screenshots and traces                   |
-| `lighthouse`                        | The log names the page and the value                                                       |
-| `integration-tests`                 | Look for a stack `test-...` that was left behind and destroy it                            |
+| Job                                 | When it is red                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `static-analysis`                   | Run `./buddy.sh security opengrep`                                                                     |
+| `prek-check`                        | Run `./buddy.sh test precommit`; for a secret in the history `./buddy.sh security secrets`             |
+| `services-checks`                   | Run `./buddy.sh test coverage`                                                                         |
+| `mutation-testing`                  | The summary of the run lists the changes that no test noticed                                          |
+| `frontend-mutation`                 | The log lists the changes that no test noticed. Out of time: run it again, it goes on where it stopped |
+| `frontend-checks`, `frontend-build` | Run the command that the red step names                                                                |
+| `frontend-e2e`                      | Download `playwright-report` from the run: it has screenshots and traces                               |
+| `lighthouse`                        | The log names the page and the value                                                                   |
+| `integration-tests`                 | Look for a stack `test-...` that was left behind and destroy it                                        |
 
 ## Load test
 

@@ -9,6 +9,20 @@ def leave(person, team, name):
     return person.delete(f"{team.path}/members/{team.spots[name]}", 204)
 
 
+def future_rule(world, team, payer, people):
+    template = {
+        "title": "Rent",
+        "note": "",
+        "category": "home",
+        "amount": 3000,
+        "payers": {team.spots[payer]: 3000},
+        "split": {"mode": "equal", "members": [team.spots[name] for name in people]},
+    }
+    rule = {"id": world.id("RENT"), "every": "month", "start": "2026-07-01", "end": None, "template": template}
+    team.owner.post(f"{team.path}/rules", rule)
+    return rule
+
+
 def test_add_a_member(world, team):
     member = {"id": world.id("MEMB"), "name": " Jonas "}
     group = team.owner.post(f"{team.path}/members", member)
@@ -40,7 +54,8 @@ def test_add_somebody_i_know(world, team):
     assert (added["name"], added["account"], added["emoji"]) == ("Benjamin", True, "🦊")
     ben = world.account("Ben")
     assert ben.get("/home")["groups"][-1]["id"] == other.id
-    assert ben.get(other.path)["group"]["unread"] == 0
+    group = ben.get(other.path)["group"]
+    assert group["unread"] == group["activityCount"] == 2
     answer = team.owner.call("POST", f"{other.path}/members", {**member, "id": world.id("MEMB")})
     assert (answer.status, answer.code) == (409, "already_member")
 
@@ -48,7 +63,7 @@ def test_add_somebody_i_know(world, team):
     wanted |= {"me": {"id": world.id("MEMB"), "name": "Ada"}, "members": [{**member, "id": world.id("MEMB")}]}
     group = team.owner.post("/groups", wanted)
     assert [m["account"] for m in group["members"]] == [True, True]
-    assert ben.get(f"/groups/{group['id']}")["group"]["unread"] == 0
+    assert ben.get(f"/groups/{group['id']}")["group"]["unread"] == 1
     twice = [{**member, "id": world.id("MEMB")}, {**member, "id": world.id("MEMB")}]
     answer = team.owner.call("POST", "/groups", {**wanted, "id": world.id("GRQP"), "members": twice})
     assert answer.code == "already_member"
@@ -181,6 +196,79 @@ def test_the_owner_can_remove_accounts(team):
     assert ben.call("GET", team.path).code == "not_found"
     record = team.owner.get(f"{team.path}/activity")["items"][0]
     assert (record["type"], record["actor"]["name"], record["member"]["name"]) == ("member.removed", "Ada", "Ben")
+
+
+def test_whoever_was_removed_cannot_come_back_with_the_old_link(world, team):
+    ben, mia = team.join("Ben"), team.join("Mia")
+    path = f"{team.path}/members/"
+
+    def code():
+        return team.owner.post(f"{team.path}/invite", {"reset": False}, 200)["code"]
+
+    old = code()
+    mia.delete(path + team.spots["Mia"], 204)
+    team.owner.delete(path + team.owner.post(path[:-1], {"id": world.id("MEMB"), "name": "X"})["members"][-1]["id"])
+    assert code() == old
+    team.owner.delete(path + team.spots["Ben"])
+    assert world.items("INVITE#") == []
+    new = {"new": {"id": world.id("MEMB"), "name": "Ben"}}
+    assert ben.call("POST", f"/invites/{old}/join", new).code == "invite_invalid"
+    assert code() != old
+    ben.post(f"/invites/{code()}/join", new, 200)
+
+
+def test_removing_an_account_without_a_link(world, team):
+    ben = team.join("Ben")
+    other = world.group(team.owner)
+    known = {"groupId": team.id, "memberId": team.spots["Ben"]}
+    spot = world.id("MEMB")
+    other.owner.post(f"{other.path}/members", {"id": spot, "name": "Ben", "known": known})
+    other.owner.delete(f"{other.path}/members/{spot}")
+    assert ben.call("GET", other.path).code == "not_found"
+
+
+@pytest.mark.parametrize("name", ["Mia", "Ben"])
+def test_whoever_a_rule_names_is_archived(world, team, name):
+    team.join("Ben")
+    rule = future_rule(world, team, "Ada", ["Ada", name])
+    path = f"{team.path}/members/{team.spots[name]}"
+    team.owner.delete(path)
+    spot = team.member(name)
+    assert (spot["archived"], spot["used"], spot["account"]) == (True, False, False)
+    before = world.dump()
+    team.owner.delete(path)
+    assert world.dump() == before
+    team.owner.delete(f"{team.path}/rules/{rule['id']}", version=1)
+    team.owner.delete(path)
+    assert team.spots[name] not in str(team.read()["members"])
+
+
+def test_claiming_takes_the_rules_along(world, team):
+    ben = world.person("Ben")
+    team.spots["New"] = world.id("MEMB")
+    code = team.owner.post(f"{team.path}/invite", {"reset": False}, 200)["code"]
+    ben.post(f"/invites/{code}/join", {"new": {"id": team.spots["New"], "name": "Ben"}}, 200)
+    rule = future_rule(world, team, "New", ["Ada", "New"])
+    other = future_rule(world, team, "Ada", ["Ada", "Mia"])
+    ben.post(f"{team.path}/members/{team.spots['Ben']}/claim", status=200)
+    rules = {each["id"]: each for each in ben.get(f"{team.path}/rules")["items"]}
+    template = rules[rule["id"]]["template"]
+    assert template["payers"] == {team.spots["Ben"]: 3000}
+    assert template["split"]["members"] == [team.spots["Ada"], team.spots["Ben"]]
+    assert rules[rule["id"]]["version"] == 2
+    assert rules[other["id"]] == {**other, "version": 1, "next": "2026-07-01", "status": "active", "reason": None}
+    world.pass_days(20)
+    del team.spots["New"]
+    assert team.balances() == {"Ada": 0, "Ben": 1500, "Mia": -1500}
+
+
+def test_a_rule_that_names_both_spots(world, team):
+    ben = team.join("Ben")
+    future_rule(world, team, "Ada", ["Ben", "Mia"])
+    before = world.dump()
+    answer = ben.call("POST", f"{team.path}/members/{team.spots['Mia']}/claim")
+    assert (answer.status, answer.code) == (409, "spot_in_use")
+    assert world.dump() == before
 
 
 def test_when_the_owner_leaves_the_longest_member_takes_over(world, team):

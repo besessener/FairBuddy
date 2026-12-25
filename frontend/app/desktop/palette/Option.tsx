@@ -31,6 +31,7 @@ export function Option({
       id={id}
       role="option"
       aria-selected={isActive}
+      aria-disabled={!item.run && item.line === undefined ? true : undefined}
       data-key={item.key}
       className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-control px-3 py-1.5 ${isActive ? "bg-muted shadow-[inset_3px_0_0_var(--foreground)]" : ""}`}
     >

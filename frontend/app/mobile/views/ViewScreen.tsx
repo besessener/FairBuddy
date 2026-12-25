@@ -61,6 +61,7 @@ export function ViewScreen({
     <>
       <Bar
         title={t(view)}
+        group={group}
         onBack={() => void closeOverlay(groupUrl({ g: group.id }))}
       />
       <div className="pt-2">{panels[view]}</div>

@@ -188,15 +188,20 @@ export function People({ group }: { group: Group }) {
           </ul>
         </details>
       )}
-      <div className="mt-3 grid gap-3 min-[22.5rem]:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 min-[24rem]:grid-cols-2">
         <Button
           icon="plus"
+          className="flex-wrap px-3"
           aria-disabled={blocked}
           onClick={() => guard(() => setOpen({ what: "add" }))}
         >
           {t("add")}
         </Button>
-        <Button icon="qr" onClick={() => setOpen({ what: "invite" })}>
+        <Button
+          icon="qr"
+          className="flex-wrap px-3"
+          onClick={() => setOpen({ what: "invite" })}
+        >
           {t("invite")}
         </Button>
       </div>

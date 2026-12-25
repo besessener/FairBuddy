@@ -60,9 +60,10 @@ export function SettingsDesk() {
   const { shown, current } = useSections();
   return (
     <Desk>
-      <div className="mx-auto flex max-w-232 gap-12">
+      <PageBar title={t("settings")} />
+      <div className="flex gap-12">
         <nav aria-label={t("sections")} className="w-52 flex-none">
-          <ul className="sticky top-4 mt-18 space-y-0.5">
+          <ul className="sticky top-4 -ml-3 space-y-0.5">
             {shown.map((id) => (
               <li key={id}>
                 <a
@@ -85,7 +86,6 @@ export function SettingsDesk() {
           </ul>
         </nav>
         <div className="max-w-176 min-w-0 flex-1 [&_section]:scroll-mt-6">
-          <PageBar title={t("settings")} />
           <SettingsSections />
         </div>
       </div>

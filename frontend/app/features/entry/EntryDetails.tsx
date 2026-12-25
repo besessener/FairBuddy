@@ -16,11 +16,10 @@ import { useGroup } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOverlayFocus } from "../../hooks/screen";
 import type { Entry, EntryId, Group, Minor } from "../../lib/client";
-import { myEffect } from "../../lib/ledger";
 import { groupUrl } from "../../lib/urls";
 import { localDay } from "../activity/feed";
 import { PendingPayments } from "../home/PendingPayments";
-import { holdersOf, partsOf, restOf } from "./entry";
+import { effectOf, holdersOf, partsOf, restOf } from "./entry";
 import { payersOf, receiverOf } from "./words/people";
 import { messages } from "./messages";
 import { useEntryWords } from "./words/useEntryWords";
@@ -60,12 +59,11 @@ function Subheading({
 function PaidOn({ group, entry }: Props) {
   const t = useT(messages);
   const format = useFormat();
-  const { isMe, name } = useEntryWords(group).payer(entry);
+  const { who, name } = useEntryWords(group).payer(entry);
   const date = format.date(entry.date, "long");
   if (entry.kind === "payment") return t("onDate", { date });
-  if (entry.kind === "refund")
-    return isMe ? t("youGotBackOn", { date }) : t("gotBackOn", { name, date });
-  return isMe ? t("youPaidOn", { date }) : t("paidOn", { name, date });
+  const isRefund = entry.kind === "refund";
+  return t(`${isRefund ? "gotBackOn" : "paidOn"}${who}`, { name, date });
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -226,15 +224,14 @@ function Original({ entry }: { entry: Entry }) {
 function Effect({ group, entry }: Props) {
   const t = useT(messages);
   const format = useFormat();
-  const effect = myEffect(entry, group.me);
-  const text = () => {
-    if (effect === null) return t("effectNot");
-    if (effect === 0) return t("effectNone");
-    const amount = format.money(Math.abs(effect), group.currency);
-    return t(effect > 0 ? "effectBack" : "effectOwe", { amount });
-  };
-  const tone = !effect ? "" : effect > 0 ? "text-positive" : "text-negative";
-  return <p className={`mt-3 text-body font-semibold ${tone}`}>{text()}</p>;
+  const { key, amount, isGood } = effectOf(entry, group.me);
+  return (
+    <p
+      className={`mt-3 text-body font-semibold ${isGood ? "text-positive" : ""}`}
+    >
+      {t(key, { amount: format.money(amount, group.currency) })}
+    </p>
+  );
 }
 
 function PaymentState({ group, entry }: Props) {
@@ -249,16 +246,22 @@ function PaymentState({ group, entry }: Props) {
         <PendingPayments group={group} entries={[entry]} />
       </div>
     );
+  // It counts at once when the other person has no account, but nobody has said that it came.
+  const hasAccount = group.members.some(
+    ({ id, account }) => id === to && account,
+  );
   return (
     <div className="mt-4 space-y-1">
-      <p className="flex items-center gap-2">
-        <Icon name={entry.confirmed ? "check" : "clock"} />
-        {entry.confirmed
-          ? isMe
-            ? t("confirmedByYou")
-            : t("confirmed", { name })
-          : t("waiting", { name })}
-      </p>
+      {(hasAccount || !entry.confirmed) && (
+        <p className="flex items-center gap-2">
+          <Icon name={entry.confirmed ? "check" : "clock"} />
+          {entry.confirmed
+            ? isMe
+              ? t("confirmedByYou")
+              : t("confirmed", { name })
+            : t("waiting", { name })}
+        </p>
+      )}
       {entry.method && (
         <p className="text-small text-muted-foreground">
           {t("method", { method: t(entry.method) })}
@@ -367,7 +370,7 @@ function Details({
                 />
               </Section>
             )}
-            <Section title={t(isRefund ? "whoGets" : "whoOwes")}>
+            <Section title={t("parts")}>
               <People
                 group={group}
                 parts={entry.shares}

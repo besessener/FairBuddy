@@ -158,6 +158,15 @@ export function reloadOnce(): boolean {
   return true;
 }
 
+/** Gets a part that was missing offline, unless somebody is typing next to it. */
+export function reloadWhenOnline(): () => void {
+  const reload = () => {
+    if (!document.activeElement?.matches("input, textarea")) location.reload();
+  };
+  addEventListener("online", reload);
+  return () => removeEventListener("online", reload);
+}
+
 /** For a bug report: no names, amounts or ids. */
 export function crashDetails(error: unknown): string {
   const text = error instanceof Error ? `${error.name}: ${error.message}` : "";

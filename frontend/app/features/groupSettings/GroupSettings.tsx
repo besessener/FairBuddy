@@ -56,7 +56,7 @@ function Basics({ group }: { group: Group }) {
   return (
     <Card id="basics" title={t("group")}>
       <div className="space-y-5">
-        <div className="grid grid-cols-[auto_1fr] items-start gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           <button
             type="button"
             aria-label={t("changeLook")}
@@ -70,13 +70,15 @@ function Basics({ group }: { group: Group }) {
               <Icon name="edit" size={16} />
             </span>
           </button>
-          <SavedField
-            field="groupName"
-            label={t("name")}
-            stored={group.name}
-            errors={{ required: t("nameMissing"), length: t("nameLong") }}
-            onSave={(name) => updateGroup(group.id, { name })}
-          />
+          <div className="min-w-0 flex-[1_1_8rem]">
+            <SavedField
+              field="groupName"
+              label={t("name")}
+              stored={group.name}
+              errors={{ required: t("nameMissing"), length: t("nameLong") }}
+              onSave={(name) => updateGroup(group.id, { name })}
+            />
+          </div>
         </div>
         {me && (
           <SavedField
@@ -277,7 +279,7 @@ export function GroupSettings({ group }: { group: Group }) {
   const t = useT(messages);
   const { online } = useOnlineOnly();
   return (
-    <div className="mx-auto max-w-2xl space-y-4 py-4">
+    <div className="max-w-2xl space-y-4 py-4">
       {!online && (
         <p role="status" className="flex gap-2 text-small">
           <Icon name="offline" />

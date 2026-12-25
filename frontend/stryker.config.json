@@ -1,7 +1,0 @@
-{
-  "testRunner": "vitest",
-  "mutate": ["app/**/*.ts", "!app/**/*.test.ts", "!app/**/messages.ts"],
-  "incremental": true,
-  "incrementalFile": "reports/stryker-incremental.json",
-  "thresholds": { "break": 80 }
-}

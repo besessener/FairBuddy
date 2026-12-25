@@ -56,7 +56,7 @@ export function JoinSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="flex min-h-[26rem] flex-col items-center gap-4"
+      className="flex min-h-[22rem] flex-col items-center gap-4"
     >
       <div className="bone size-16" />
       <div className="bone h-5 w-36" />

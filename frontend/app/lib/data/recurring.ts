@@ -12,11 +12,12 @@ import type {
   RuleTemplate,
   Split,
 } from "../client";
-import { isDate, validateEntry } from "../domain/entry";
+import { isDate, membersOf, sameEntry, validateEntry } from "../domain/entry";
 import { addDays, occurrence } from "../domain/schedule";
 import { allocate } from "../domain/split";
 
-const DAYS_BACK = 366;
+/** How far a rule can reach into the past. */
+export const DAYS_BACK = 366;
 const DAY_MS = 86_400_000;
 const PERCENT = 10_000;
 
@@ -63,6 +64,23 @@ export function entryOfTemplate(
     baseAmount: amount,
     method: null,
   };
+}
+
+export function sameTemplate(a: RuleTemplate, b: RuleTemplate): boolean {
+  const entry = (template: RuleTemplate) => entryOfTemplate(template, "", "");
+  return sameEntry(entry(a), entry(b));
+}
+
+/** Whether a rule says the same, whatever it has created. One that has ended is only waiting for a new last day. */
+export function sameRule(a: Rule, b: Rule): boolean {
+  const isPaused = ({ status }: Rule) => status === "paused";
+  return (
+    a.every === b.every &&
+    a.start === b.start &&
+    a.end === b.end &&
+    isPaused(a) === isPaused(b) &&
+    sameTemplate(a.template, b.template)
+  );
 }
 
 export function validateRule(
@@ -136,4 +154,17 @@ export function templateFor(
   const split = splitFor(template.split, template.amount, active);
   if (!split) return "nobody_left";
   return { ...template, payers: allocate(template.amount, payers, 0), split };
+}
+
+/**
+ * A person can be deleted while a template still names them, at least in older data. Then it means the others. Null:
+ * nobody is left who pays or takes part.
+ */
+export function withoutGone(
+  template: RuleTemplate,
+  members: MemberId[],
+): RuleTemplate | null {
+  if (membersOf(template).every((id) => members.includes(id))) return template;
+  const rest = templateFor(template, members);
+  return typeof rest === "string" ? null : rest;
 }

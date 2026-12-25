@@ -32,7 +32,7 @@ async function step(split: Locator, label: string, times: number) {
 
 test("equally, among those who are ticked", async ({ app }) => {
   const split = await editorWith(app, "30");
-  await split.getByRole("button", { name: "No one" }).click();
+  await split.getByRole("button", { name: "Select none" }).click();
   await expect(split).toContainText("Pick at least one person.");
   await split.getByRole("checkbox", { name: "You" }).check();
   await split.getByRole("checkbox", { name: "Mia" }).check();
@@ -44,9 +44,9 @@ test("equally, among those who are ticked", async ({ app }) => {
 
 test("a cent that cannot be divided has a name", async ({ app }) => {
   const split = await editorWith(app, "0.01");
-  const note = split.getByText(/^The extra cent goes to .+ this time\.$/);
+  const note = split.getByText(/^One cent more this time: .+\.$/);
   await expect(note).toBeVisible();
-  const [, name = ""] = /goes to (.+) this/.exec(await note.innerText()) ?? [];
+  const [, name = ""] = /time: (.+)\./.exec(await note.innerText()) ?? [];
   await app.closeSplit();
   const person = name === "you" ? "You" : name;
   await expectShares(app, { [person]: 1 });
@@ -189,6 +189,20 @@ test("another way to split starts with the present result", async ({ app }) => {
   await expectShares(app, { You: 4000, Ben: 1000, Mia: 1000 });
 });
 
+test("one tap is enough to change the way while a number is selected", async ({
+  app,
+}) => {
+  const split = await editorWith(app, "60");
+  await app.choose("Amounts", split);
+  const field = split.getByRole("textbox", { name: "Amount for You" });
+  await field.fill("40");
+  await field.selectText();
+  await app.choose("Percent", split);
+  await expect(
+    split.getByRole("textbox", { name: "Percent for You" }),
+  ).toBeVisible();
+});
+
 test("several people can have paid", async ({ app, page }) => {
   await app.open(demo({ new: true }));
   await app.typeAmount("60");
@@ -205,7 +219,7 @@ test("several people can have paid", async ({ app, page }) => {
   await app.title.fill(TITLE);
   await app.save.click();
   // I paid the other 35 and owe 15 of it.
-  await expect(app.entry(TITLE)).toContainText(`you get back ${money(2000)}`);
+  await expect(app.entry(TITLE)).toContainText(`you lent ${money(2000)}`);
 });
 
 test("a split can become the usual one of the group", async ({ app }) => {
