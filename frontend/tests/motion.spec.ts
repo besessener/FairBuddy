@@ -65,7 +65,13 @@ test("with the colors of the system everything keeps an edge", async ({
   // A camera needs dark on light, whatever the system wants.
   await app.press(/Settle up/).click();
   const code = page.getByRole("img", { name: /^Bank QR code/ });
-  await expect(code).toHaveCSS("forced-color-adjust", "none");
+  const adjust = await code.evaluate((element) =>
+    // Safari has no such colors, and so nothing to keep away.
+    CSS.supports("forced-color-adjust", "none")
+      ? getComputedStyle(element).forcedColorAdjust
+      : "none",
+  );
+  expect(adjust).toBe("none");
 });
 
 test("more contrast is given where it is asked for", async ({ app, page }) => {

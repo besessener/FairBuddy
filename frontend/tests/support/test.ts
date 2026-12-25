@@ -20,7 +20,10 @@ const RATE = 0.8;
 /** Everything a browser complains about fails the test, unless the test has said what it expects. */
 class Watch {
   private readonly problems: string[] = [];
-  private readonly expected: RegExp[] = [];
+  private readonly expected: RegExp[] = [
+    // Safari does not know it and needs it less: there the keyboard lies above the page.
+    /Viewport argument key "interactive-widget" not recognized/,
+  ];
 
   /** The browser itself reports failed requests. Name those that the test causes. */
   allow(...texts: RegExp[]): void {

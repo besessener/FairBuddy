@@ -223,28 +223,30 @@ for (const [size, viewport] of [
     await app.entry("Souvenirs").waitFor();
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press("Tab");
-      const problem = await page.evaluate(() => {
-        const element = document.activeElement;
-        if (!element || element === document.body) return null;
-        // A radio button or a checkbox is drawn by its label.
-        const drawn = element.closest("label") ?? element;
-        const styles = [element, drawn].map((part) => getComputedStyle(part));
-        const { left, top, width, height } = drawn.getBoundingClientRect();
-        const found = document.elementFromPoint(
-          left + width / 2,
-          top + height / 2,
-        );
-        const isMarked = styles.some(
-          ({ outlineStyle, outlineWidth, boxShadow }) =>
-            (outlineStyle !== "none" && outlineWidth !== "0px") ||
-            boxShadow !== "none",
-        );
-        const isCovered = !(drawn.contains(found) || found?.contains(drawn));
-        return isMarked && !isCovered
-          ? null
-          : `${isMarked ? "covered" : "not marked"}: ${drawn.outerHTML.slice(0, 200)}`;
-      });
-      expect(problem).toBeNull();
+      const problem = () =>
+        page.evaluate(() => {
+          const element = document.activeElement;
+          if (!element || element === document.body) return null;
+          // A radio button or a checkbox is drawn by its label.
+          const drawn = element.closest("label") ?? element;
+          const styles = [element, drawn].map((part) => getComputedStyle(part));
+          const { left, top, width, height } = drawn.getBoundingClientRect();
+          const found = document.elementFromPoint(
+            left + width / 2,
+            top + height / 2,
+          );
+          const isMarked = styles.some(
+            ({ outlineStyle, outlineWidth, boxShadow }) =>
+              (outlineStyle !== "none" && outlineWidth !== "0px") ||
+              boxShadow !== "none",
+          );
+          const isCovered = !(drawn.contains(found) || found?.contains(drawn));
+          return isMarked && !isCovered
+            ? null
+            : `${isMarked ? "covered" : "not marked"}: ${drawn.outerHTML.slice(0, 200)}`;
+        });
+      // Safari scrolls to it a moment later.
+      await expect.poll(problem).toBeNull();
     }
   });
 }
