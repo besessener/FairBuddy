@@ -270,10 +270,10 @@ export function completions<K>(
   sign: "@" | "#",
   options: readonly { key: K; label: string; names: readonly string[] }[],
 ): Completion<K>[] {
-  const [, before, typed] =
-    new RegExp(`^(.*?)(?<!\\S)${sign}(\\S*)$`, "s").exec(line) ?? [];
-  if (before === undefined || typed === undefined) return [];
-  const wanted = plainName(typed);
+  const start = line.search(/\S*$/);
+  if (!line.startsWith(sign, start)) return [];
+  const before = line.slice(0, start);
+  const wanted = plainName(line.slice(start + sign.length));
   const starts = (name: string) => plainName(name).startsWith(wanted);
   const byLabel = options.filter(({ label }) => starts(label));
   const byName = options.filter(

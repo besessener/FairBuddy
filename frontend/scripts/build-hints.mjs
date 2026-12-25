@@ -95,7 +95,6 @@ function start(files, folder, origins) {
       });
   };
   const query = location.search;
-  const has = (names) => new RegExp(`[?&](${names})=`).test(query);
   try {
     const isDemo =
       /\bdemo=1/.test(query) || sessionStorage.getItem("fairbuddy.demo");
@@ -111,14 +110,14 @@ function start(files, folder, origins) {
     // Storage is blocked.
   }
   if (matchMedia("(min-width:64rem)").matches) load("desktop");
-  else if (has("new|edit")) load("edit");
-  else if (has("settle")) load("settle");
-  else if (has("e")) load("entry");
+  else if (/[?&](new|edit)=/.test(query)) load("edit");
+  else if (/[?&]settle=/.test(query)) load("settle");
+  else if (/[?&]e=/.test(query)) load("entry");
   else if (/view=balances/.test(query)) load("balances");
-  else if (has("view")) {
+  else if (/[?&]view=/.test(query)) {
     load("view");
     load(/view=(activity|insights|recurring|settings)/.exec(query)?.[1]);
-  } else if (has("g")) ["menu", "waiting", "short"].forEach(load);
+  } else if (/[?&]g=/.test(query)) ["menu", "waiting", "short"].forEach(load);
   // The first formatter takes 10 ms, all others together 5. Until the scripts are here, nothing else has to be done.
   setTimeout(() => new Intl.NumberFormat());
 }

@@ -81,7 +81,7 @@ export function readReceipt(text: string, currency: CurrencyCode): Receipt {
   // Whole numbers are table numbers or dates as soon as there are real prices.
   const decimals = exponentOf(currency);
   const isExact = (price: string) =>
-    decimals > 0 && new RegExp(`[.,]\\d{${decimals}}$`).test(price);
+    /[.,](\d+)$/.exec(price)?.[1]?.length === decimals;
   const mustBeExact = lines.some(({ price }) => price && isExact(price));
 
   const items: ReceiptItem[] = [];

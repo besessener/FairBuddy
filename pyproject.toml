@@ -2,6 +2,8 @@
 members = ["infrastructure", "services/api"]
 
 [tool.uv]
+# As long as Dependabot waits: bad versions are often found within days.
+exclude-newer = "7 days"
 # awscli holds on to a version with known holes, for `aws help` alone. It works with the current one.
 override-dependencies = ["docutils>=0.23.1"]
 
@@ -16,8 +18,8 @@ dev = [
   "ty>=1.4.0",
   "cosmic-ray>=8.9.0",
   "moto>=5.2.7",
-  "commitizen>=4.21.1",
-  "hypothesis>=6.178.0",
+  "commitizen>=4.20.1",
+  "hypothesis>=6.177.1",
   "pyyaml>=6.0.3",
   "vulture>=2.16",
   "import-linter>=2.18",

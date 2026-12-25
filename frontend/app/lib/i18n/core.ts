@@ -82,7 +82,7 @@ export function resolveLocale(
   browser: readonly string[],
 ): string {
   return (
-    browser.find((tag) => new RegExp(`^${language}(-|$)`, "i").test(tag)) ??
+    browser.find((tag) => tag.split("-")[0]!.toLowerCase() === language) ??
     language
   );
 }
