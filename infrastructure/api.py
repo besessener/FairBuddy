@@ -70,6 +70,7 @@ access_log = aws.cloudwatch.LogGroup(
 )
 # Neither the path nor the address: the path can hold the code of an invitation.
 LOGGED = {
+    "id": "$context.requestId",  # Without an id AWS refuses the format.
     "account": "$context.authorizer.claims.sub",
     "route": "$context.routeKey",
     "status": "$context.status",

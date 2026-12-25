@@ -302,6 +302,7 @@ def test_the_access_log_names_the_account_but_no_path_and_no_address(stack):
 
     assert settings["destinationArn"] == "arn:aws:aws:cloudwatch/logGroup:LogGroup:fairbuddy-test-access"
     assert json.loads(settings["format"]) == {
+        "id": "$context.requestId",
         "account": "$context.authorizer.claims.sub",
         "route": "$context.routeKey",
         "status": "$context.status",
