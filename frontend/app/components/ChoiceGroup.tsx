@@ -31,7 +31,7 @@ export function ChoiceGroup({
         className={
           chips
             ? "flex flex-wrap gap-2"
-            : "grid auto-cols-fr grid-flow-col gap-1 rounded-control bg-muted p-1"
+            : "flex flex-wrap gap-1 rounded-control bg-muted p-1 *:flex-1"
         }
       >
         {options.map((option) => (

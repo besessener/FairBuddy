@@ -1,10 +1,6 @@
-const Placeholder = () => null;
-
-export {
-  Placeholder as ActivityDesk,
-  Placeholder as DesktopTools,
-  Placeholder as FriendsDesk,
-  Placeholder as GroupDesk,
-  Placeholder as GroupsDesk,
-  Placeholder as SettingsDesk,
-};
+export { ActivityDesk } from "./ActivityDesk";
+export { DesktopTools } from "./DesktopTools";
+export { FriendsDesk } from "./FriendsDesk";
+export { GroupDesk } from "./GroupDesk";
+export { GroupsDesk } from "./GroupsDesk";
+export { SettingsDesk } from "./SettingsDesk";

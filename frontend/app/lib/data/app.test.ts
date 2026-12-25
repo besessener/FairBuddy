@@ -953,6 +953,24 @@ describe("calls that wait for their answer", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it("notices a connection that is back, and loads again what had failed", async () => {
+    const { app, server } = await openCloud();
+    const reload = vi.fn();
+    app.onResources(reload);
+    server.isDown = true;
+    await expect(app.getClient()!.listActivity({})).rejects.toThrow();
+    expect(app.getSync()).toMatchObject({ online: false });
+    server.isDown = false;
+    device.isOnline = false;
+    await app.refresh();
+    expect(app.getSync()).toMatchObject({ online: false });
+    expect(reload).not.toHaveBeenCalled();
+    device.isOnline = true;
+    await app.refresh();
+    expect(app.getSync()).toMatchObject({ online: true });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it("exports all groups or only some", async () => {
     const { app } = await openCloud();
     app.createEntry(G, entry({ title: "Pizza" }));

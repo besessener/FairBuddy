@@ -61,13 +61,19 @@ export function groupChanges(
   );
 }
 
+/** Whoever pays alone still does when only the amount is another one. */
+function withPayers(entry: EntryInput) {
+  const people = Object.keys(entry.payers);
+  return { ...entry, payers: people.length > 1 ? entry.payers : people };
+}
+
 export function entryChanges(
   before: EntryInput,
   after: EntryInput,
 ): ActivityChange[] {
   return changesOf(
-    before,
-    after,
+    withPayers(before),
+    withPayers(after),
     ["title", "amount", "currency", "date", "category", "kind"],
     ["note", "payers", "split"],
   );

@@ -12,7 +12,7 @@ export type RuleId = Ulid;
 export type ActivityId = Ulid;
 export type ImageId = Ulid;
 /** 16 hex characters; the same person has a different id for every viewer. */
-export type PersonId = string;
+type PersonId = string;
 /** ISO 4217, upper case, one of the codes in API.md section 3. */
 export type CurrencyCode = string;
 /** `YYYY-MM-DD` */
@@ -58,7 +58,7 @@ interface DetailsMeta {
   /** True when this method ever held another value. Drives the "details changed" warning. */
   changed: boolean;
 }
-export interface PaypalDetails {
+interface PaypalDetails {
   handle: string;
 }
 export interface BankDetails {
@@ -67,7 +67,7 @@ export interface BankDetails {
   iban: string;
   bic: string | null;
 }
-export interface OtherDetails {
+interface OtherDetails {
   text: string;
 }
 export interface PaymentDetails {
@@ -254,7 +254,7 @@ export interface NewEntry extends EntryInput {
    */
   baseCurrency?: CurrencyCode;
 }
-export interface EntryUpdate extends EntryInput {
+interface EntryUpdate extends EntryInput {
   version: number;
 }
 
@@ -283,7 +283,7 @@ export interface Entry extends EntryInput {
   deletedAt: IsoTime | null;
 }
 
-export interface Balances {
+interface Balances {
   revision: number;
   members: PerMember;
 }
@@ -291,17 +291,17 @@ export interface EntryResult {
   entry: Entry;
   balances: Balances;
 }
-export interface ImportResult {
+interface ImportResult {
   created: number;
   skipped: number;
   balances: Balances;
 }
-export interface EntryDetail {
+interface EntryDetail {
   entry: Entry;
   /** Newest 50. */
   history: EntryActivity[];
 }
-export interface EntryQuery {
+interface EntryQuery {
   from?: IsoDate;
   to?: IsoDate;
   before?: string;
@@ -349,7 +349,7 @@ export interface RuleUpdate {
   status: "active" | "paused";
   template: RuleTemplate;
 }
-export interface RuleResult {
+interface RuleResult {
   rule: Rule;
   group: Group;
 }
@@ -428,7 +428,7 @@ export interface EntryActivity extends Activity {
   /** The entry before this change, for "Bring back". */
   before: EntryInput | null;
 }
-export interface ActivityQuery {
+interface ActivityQuery {
   before?: string;
   limit?: number;
 }
@@ -450,9 +450,8 @@ export interface InviteDetails extends InvitePreview {
   spots: { id: MemberId; name: string }[];
   joinedGroupId: GroupId | null;
 }
-export type JoinInput =
-  { claim: MemberId } | { new: { id: MemberId; name: string } };
-export interface JoinResult {
+type JoinInput = { claim: MemberId } | { new: { id: MemberId; name: string } };
+interface JoinResult {
   groupId: GroupId;
   memberId: MemberId;
 }

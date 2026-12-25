@@ -30,7 +30,7 @@ export type Sort =
   | "-payer";
 
 /** Lower case without accents, so that "cafe" finds "Café". */
-function fold(text: string): string {
+export function fold(text: string): string {
   return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -131,6 +131,33 @@ export function byMonth(
     months.set(month, group);
   }
   return [...months.values()];
+}
+
+export interface Section {
+  /** `YYYY-MM`. Null: not in order of time, so there are no months. */
+  month: string | null;
+  total: Minor;
+  entries: Entry[];
+}
+
+/** The first `limit` rows by month. Each month keeps the total of all its rows. */
+export function sectionsOf(
+  entries: Entry[],
+  sort: Sort,
+  limit: number,
+): Section[] {
+  if (!sort.endsWith("date"))
+    return entries.length > 0
+      ? [{ month: null, total: 0, entries: entries.slice(0, limit) }]
+      : [];
+  const sections: Section[] = [];
+  let room = limit;
+  for (const section of byMonth(entries)) {
+    if (room <= 0) break;
+    sections.push({ ...section, entries: section.entries.slice(0, room) });
+    room -= section.entries.length;
+  }
+  return sections;
 }
 
 /** Totals of the result line, in the group's currency. */

@@ -76,13 +76,13 @@ class FakeCognito {
     },
     resend: async (email) => {
       await this.enter("resend", email);
-      if (this.accounts.get(email)?.isConfirmed) {
-        throw new AuthError("unknown", "InvalidParameterException");
-      }
       return {};
     },
     forgot: async (email) => {
       await this.enter("forgot", email);
+      if (this.accounts.get(email)?.isConfirmed === false) {
+        throw new AuthError("unknown", "InvalidParameterException");
+      }
       return {};
     },
     reset: async (email, code, password) => {
@@ -406,10 +406,10 @@ describe("a forgotten password", () => {
     cognito.accounts.get(EMAIL)!.isConfirmed = false;
     const session = open();
     expect(await session.forgot(EMAIL)).toBe("confirm");
-    expect(countOf("forgot")).toBe(0);
+    expect(countOf("resend")).toBe(1);
     expect(await session.confirm(EMAIL, "123456")).toBe("password-needed");
     expect(await session.forgot(EMAIL)).toBe("reset");
-    expect(countOf("forgot")).toBe(1);
+    expect(countOf("resend")).toBe(1);
   });
 
   it("does not sign in with a password from before", async () => {
@@ -422,9 +422,9 @@ describe("a forgotten password", () => {
 
   it("passes errors on", async () => {
     const session = open();
-    cognito.fail("resend", "tooMany");
+    cognito.fail("forgot", "tooMany");
     expect(await codeOf(session.forgot(EMAIL))).toBe("tooMany");
-    expect(countOf("forgot")).toBe(0);
+    expect(countOf("resend")).toBe(0);
     cognito.fail("reset", "codeWrong");
     expect(await codeOf(session.reset(EMAIL, "1", OTHER))).toBe("codeWrong");
     expect(countOf("signIn")).toBe(0);

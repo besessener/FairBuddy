@@ -121,7 +121,7 @@ Nothing is scheduled per person or group.
 
 ## Offline
 
-The service worker stores the whole site, desktop part included, so it opens without a network. With "Stay signed in", groups and entries are kept in IndexedDB. Offline you can read everything and add expenses with photos; other changes need a connection. Trial mode is never offline, because it has no server.
+The service worker stores the app pages with everything they and a group can open, so they work without a network. Parts that need a connection anyway (signing in, inviting, payment details) are stored when they are used first. Shortly after the start, each layout loads its editor, details and views ahead of time (`preload` in `mobile/` and `desktop/`), and the service worker stores those too. `import()` such a part in only one place: a second one can get files of its own, which nobody has loaded. With "Stay signed in", groups and entries are kept in IndexedDB. Offline you can read everything and add expenses with photos; other changes need a connection. Trial mode is never offline, because it has no server.
 
 ## Code of the API
 

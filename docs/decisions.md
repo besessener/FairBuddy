@@ -80,7 +80,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 ## Browser
 
 - The page always shows the confirmed state plus the queue of unsent changes. Trial mode uses the same code without a server.
-- Offline: a service worker of our own keeps the whole site, and IndexedDB the data. Only adding works offline, because it cannot conflict.
+- Offline: a service worker of our own keeps the app pages and all that opens from them, plus every other file once the device has used it, and IndexedDB the data. Before: the whole site. Reason: the whole site is about 1 MB, the budget 550 kB, and much of it needs a connection anyway. The build stops when a file that is left out cannot be told apart any more. Only adding works offline, because it cannot conflict.
 - **A new entry names the main currency it was made for** (`baseCurrency`, optional). Reason: a group without entries may change its currency, and an expense that waited offline would then be stored as so many of the new one. The server refuses it, and the person sees why.
 - **The content security policy is written into each page, with a hash per inline script.** GitHub Pages cannot send headers.
 - **The invitation code is in the fragment of the link** (`/join/#<code>`), so it reaches no server log.
@@ -104,6 +104,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - Browser tests and Lighthouse run on the built site under its base path, together with the real API code on emulated AWS, not on the development server. Reason: service worker, policy and base path exist only there.
 - The build fails when a page exceeds its [size budget](testing.md#lighthouse-and-budgets).
 - **App pages may load 195 kB of JavaScript, a group 200 kB, and show their largest content after 3.8 seconds in Lighthouse.** Planned were 180, 190 and 2.5. Reason: measured. Next.js and React are 142 kB, and with them alone a page that draws its content in the browser needs 2.8 seconds. The data layer (offline queue, several tabs, undo) is 25 kB, the frame 17. The parts for signing in and for the API load only when an account is used, and `next/link` is not used.
+- **The React Compiler works only where a component says `"use memo"`**: the lists of entries. Reason: compiled code is a fifth larger, which every page would pay, and only long lists gain from it.
 - Mutation tests have to notice 80 % of the changes. For Python they run in two parts, domain and rest, so that they finish. In the frontend only the text catalogues (`messages.ts`) are left out: they are data and have a test of their own.
 - Workflows call `./buddy.sh`, never the tools directly, so that CI and developers run the same thing.
 

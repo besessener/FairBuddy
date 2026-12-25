@@ -170,10 +170,9 @@ class Cognito:
 
     def _resend_confirmation_code(self, request: _Json) -> _Json:
         user = self._find(request)
-        if user and user.confirmed:
-            raise CognitoError("InvalidParameter", "User is already confirmed.")
-        if user:
+        if user and not user.confirmed:
             user.codes.add("signup")
+        # The real one says "sent" to everybody, even to somebody who is confirmed already.
         return self._sent(request["Username"])
 
     def _initiate_auth(self, request: _Json) -> _Json:
@@ -202,7 +201,10 @@ class Cognito:
 
     def _forgot_password(self, request: _Json) -> _Json:
         user = self._find(request)
-        if user and user.confirmed:
+        if user and not user.confirmed:
+            message = "Cannot reset password for the user as there is no registered/verified email or phone_number"
+            raise CognitoError("InvalidParameter", message)
+        if user:
             user.codes.add("reset")
         return self._sent(request["Username"])
 

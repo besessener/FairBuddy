@@ -23,9 +23,9 @@ import {
   knownMember,
   me,
   merge,
-  timeOf,
   without,
 } from "./rules";
+import { timeOf } from "../domain/ids";
 
 const H = "01JGGR0VP00000000000000002";
 let state: AppState;

@@ -1,3 +1,5 @@
+import { reloadOnce } from "./update";
+
 type Desktop = typeof import("../desktop");
 export type Layout = "mobile" | "desktop";
 
@@ -19,7 +21,11 @@ function update(wide: MediaQueryList): void {
       desktop = loaded;
       if (wide.matches) set("desktop");
     },
-    () => set("mobile"),
+    () => {
+      // Gone after a deploy: a page that has shown nothing yet can start again with the new files.
+      const isStarting = layout === undefined && navigator.onLine;
+      if (!isStarting || !reloadOnce()) set("mobile");
+    },
   );
 }
 

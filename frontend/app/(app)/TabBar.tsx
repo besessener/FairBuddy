@@ -20,7 +20,7 @@ function Tab({ place }: { place: (typeof PLACES)[keyof typeof PLACES] }) {
     <AppLink
       href={place.href()}
       aria-current={current}
-      className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[0.75rem] leading-4 focus-visible:-outline-offset-2 ${
+      className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[min(0.75rem,3.75vw)] leading-4 focus-visible:-outline-offset-2 ${
         current ? "font-semibold" : "text-muted-foreground"
       }`}
     >
@@ -45,10 +45,10 @@ function Bar({ add }: { add: AddLink }) {
       <div className="mx-auto flex h-16 max-w-176 items-stretch px-1">
         <Tab place={PLACES.groups} />
         <Tab place={PLACES.activity} />
-        <div className="grid flex-1 place-items-center">
+        <div className="grid min-w-0 flex-1 place-items-center">
           <AppLink
             {...add}
-            className="pressable grid size-14 place-items-center rounded-2xl border-2 border-action-edge bg-accent text-on-accent"
+            className="pressable grid size-[min(3.5rem,18vw)] place-items-center rounded-2xl border-2 border-action-edge bg-accent text-on-accent"
           >
             <Icon name="plus" size={24} />
             <span className="sr-only">

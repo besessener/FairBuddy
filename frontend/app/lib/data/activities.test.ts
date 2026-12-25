@@ -26,19 +26,22 @@ it("names values that can be read, and only the field for the others", () => {
     { field: "category", from: "food", to: "other" },
     { field: "kind", from: "expense", to: "refund" },
     { field: "note", from: null, to: null },
-    { field: "payers", from: null, to: null },
     { field: "split", from: null, to: null },
   ]);
   expect(entryChanges(before, { ...before })).toEqual([]);
 });
 
-it("does not care about the order of keys, but about that of lists", () => {
+it("does not care about the order of keys or the part of a single payer, but about lists", () => {
   const paid = (payers: Record<string, number>) => input({ payers });
   const [one, two] = [
     { [ADA]: 1, [BEN]: 2 },
     { [BEN]: 2, [ADA]: 1 },
   ];
   expect(entryChanges(paid(one), paid(two))).toEqual([]);
+  const payers = [{ field: "payers", from: null, to: null }];
+  expect(entryChanges(paid(one), paid({ [ADA]: 2, [BEN]: 1 }))).toEqual(payers);
+  expect(entryChanges(paid({ [ADA]: 1 }), paid({ [BEN]: 1 }))).toEqual(payers);
+  expect(entryChanges(paid({ [ADA]: 1 }), paid({ [ADA]: 2 }))).toEqual([]);
   const split = (members: string[]) =>
     input({ split: { mode: "equal", members } });
   expect(entryChanges(split([ADA, BEN]), split([BEN, ADA]))).toHaveLength(1);

@@ -40,6 +40,8 @@ class FakeContainer extends EventTarget {
 
 let container: FakeContainer;
 let page: EventTarget;
+/** The page that the present worker keeps. */
+let kept: string;
 let reload: ReturnType<typeof vi.fn>;
 let update: Module;
 let ready: ReturnType<typeof vi.fn<() => void>>;
@@ -57,6 +59,11 @@ beforeEach(async () => {
   vi.stubGlobal("navigator", { serviceWorker: container });
   vi.stubGlobal("location", { reload, pathname: "/base/group/" });
   vi.stubGlobal("document", { readyState: "complete" });
+  kept = "/base/group/";
+  vi.stubGlobal("caches", {
+    match: async (path: string, options: object) =>
+      path === kept && "ignoreSearch" in options ? {} : undefined,
+  });
   vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
   update = await import("./update");
   ready = vi.fn<() => void>();
@@ -143,6 +150,24 @@ describe("startUpdates", () => {
     expect(ready).toHaveBeenCalledOnce();
   });
 
+  it("lets the worker catch up with a page that is newer", async () => {
+    kept = "/base/groups/";
+    const [early, late] = [new FakeWorker("installed"), new FakeWorker()];
+    container.register.mockImplementation(async () => {
+      container.registration.waiting = early;
+      return container.registration;
+    });
+    await update.startUpdates();
+    container.registration.waiting = null;
+    container.registration.find(late);
+    expect(late.posted).toEqual([]);
+    late.become("installed");
+    expect([early.posted, late.posted]).toEqual([["activate"], ["activate"]]);
+    fire(container, "controllerchange");
+    expect(update.updateReady()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it("follows a version that is installing already", async () => {
     const worker = new FakeWorker();
     container.registration.installing = worker;
@@ -159,6 +184,27 @@ describe("startUpdates", () => {
     worker.become("installed");
     fire(container, "controllerchange");
     expect(update.updateReady()).toBe(false);
+  });
+
+  it("tells the first worker once which scripts came before it", async () => {
+    container.controller = null;
+    vi.stubGlobal("performance", {
+      getEntriesByType: (type: string) =>
+        type === "resource"
+          ? [
+              { name: "https://a.example/base/_next/static/chunks/1.js" },
+              { name: "https://api.example/v1/home" },
+            ]
+          : [],
+    });
+    await update.startUpdates();
+    const worker = new FakeWorker("activated");
+    container.controller = worker;
+    fire(container, "controllerchange");
+    fire(container, "controllerchange");
+    expect(worker.posted).toEqual([
+      { keep: ["https://a.example/base/_next/static/chunks/1.js"] },
+    ]);
   });
 
   it("tells when another tab has started the new version", async () => {
@@ -237,18 +283,59 @@ describe("after a deploy", () => {
     expect(update.isChunkError({ name: "ChunkLoadError" })).toBe(false);
   });
 
-  it("reloads once per version", () => {
+  const remember = () => {
     const kept = new Map<string, string>();
     vi.stubGlobal("sessionStorage", {
       getItem: (key: string) => kept.get(key) ?? null,
       setItem: (key: string, value: string) => kept.set(key, value),
     });
+    return kept;
+  };
+
+  it("reloads once per version", async () => {
+    const kept = remember();
     expect(update.reloadOnce()).toBe(true);
     expect(kept).toEqual(new Map([["fairbuddy.reloaded", "1.2.3"]]));
     expect(update.reloadOnce()).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
     expect(reload).toHaveBeenCalledOnce();
     vi.stubEnv("NEXT_PUBLIC_VERSION", "1.2.4");
     expect(update.reloadOnce()).toBe(true);
+  });
+
+  it("waits with the reload until the new version is installed", async () => {
+    remember();
+    await update.startUpdates();
+    const { registration } = container;
+    const worker = new FakeWorker();
+    registration.update.mockImplementation(async () => {
+      registration.installing = worker;
+    });
+    update.reloadOnce();
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(reload).not.toHaveBeenCalled();
+    worker.become("installed");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("does not wait forever for the new version", async () => {
+    remember();
+    await update.startUpdates();
+    container.registration.installing = new FakeWorker();
+    update.reloadOnce();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("reloads at once when it cannot look for a new version", async () => {
+    remember();
+    await update.startUpdates();
+    container.registration.installing = new FakeWorker();
+    container.registration.update.mockRejectedValue(new Error("offline"));
+    update.reloadOnce();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it("does not reload when it could not remember that", () => {

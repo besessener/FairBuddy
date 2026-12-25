@@ -1,10 +1,8 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { ApiClient, GroupView } from "../client";
 import { setClock } from "../clock";
+import { readVectors } from "../vectors.mjs";
 import { memoryDatabase } from "./database";
 import { ADA, BEN, entry, G, groupInput, JPEG, PROFILE } from "./fixtures.mjs";
 import { createHttpApi } from "./http";
@@ -28,11 +26,7 @@ interface Scenario {
   steps: Step[];
 }
 
-const FILE = fileURLToPath(
-  new URL("../../../../tests/vectors/scenario.json", import.meta.url),
-);
-
-const { today, steps } = JSON.parse(readFileSync(FILE, "utf8")) as Scenario;
+const { today, steps } = readVectors<Scenario>("scenario");
 
 /** Null when `expected` is part of `actual`, else the place where it is not. */
 function difference(

@@ -6,12 +6,15 @@ export function EmptyState({
   mark,
   title,
   body,
+  heading: Heading = "h2",
   children,
 }: {
   /** An emoji in place of the ÷. */
   mark?: string;
   title: string;
   body?: string;
+  /** h1 when there is nothing else on the page. */
+  heading?: "h1" | "h2";
   children?: ReactNode;
 }) {
   return (
@@ -23,7 +26,9 @@ export function EmptyState({
           <Divide />
         )}
       </span>
-      <h2 className="text-title">{title}</h2>
+      <Heading tabIndex={-1} className="text-title">
+        {title}
+      </Heading>
       {body && <p className="mt-1.5 text-body text-muted-foreground">{body}</p>}
       {children && (
         <div className="mt-6 flex w-full flex-wrap justify-center gap-3">

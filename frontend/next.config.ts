@@ -7,14 +7,15 @@ const nextConfig: NextConfig = {
   output: "export",
   basePath,
   trailingSlash: true,
-  reactCompiler: true,
+  // Only where a component says "use memo": compiled code is a fifth larger, and most screens are small.
+  reactCompiler: { compilationMode: "annotation" },
   // `next dev` would write an AGENTS.md into the repository.
   agentRules: false,
   experimental: {
     agentUpgrade: false,
     turbopackRustReactCompiler: true,
-    // Fewer, larger files compress better: 3 kB less on every page of the app.
-    turbopackChunking: { minChunkSize: 60_000 },
+    // Merging puts shared code into several files, so only what is tiny is merged.
+    turbopackChunking: { minChunkSize: 5_000, requestCost: 2_000 },
   },
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,

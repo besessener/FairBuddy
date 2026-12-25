@@ -540,7 +540,9 @@ export class App {
     if (this.isReached === isReached) return;
     this.isReached = isReached;
     this.notify();
-    if (isReached) void this.engine?.store.flush(true);
+    if (!isReached) return;
+    void this.engine?.store.flush(true);
+    this.reloadResources();
   }
 
   private async changedElsewhere(): Promise<void> {
@@ -558,7 +560,9 @@ export class App {
     this.notify();
     const { engine } = this;
     if (!engine) return;
-    await Promise.all([engine.store.flush(true), engine.reader.all()]);
+    // Only an answer tells that the server is there again, so what is fresh is read as well.
+    const isBack = this.ports.isOnline() && !this.isReached;
+    await Promise.all([engine.store.flush(true), engine.reader.all(isBack)]);
   }
 
   /** Whether closing the tab now would lose something. */

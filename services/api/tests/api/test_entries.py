@@ -86,6 +86,20 @@ def test_change_an_entry(team):
     team.check_counters()
 
 
+def test_who_paid_changes_with_the_people_or_their_parts(team):
+    entry = team.expense(3000)
+    team.add(entry)
+    ada, ben = team.spots["Ada"], team.spots["Ben"]
+    edits = [(600, {ada: 600}), (600, {ada: 500, ben: 100}), (600, {ada: 100, ben: 500})]
+    seen = []
+    for version, (amount, payers) in enumerate(edits, 1):
+        update = body(entry, amount=amount, baseAmount=amount, payers=payers, version=version)
+        team.owner.put(f"{team.path}/entries/{entry['id']}", update)
+        history = team.owner.get(f"{team.path}/entries/{entry['id']}")["history"]
+        seen.append([change["field"] for change in history[0]["changes"]])
+    assert seen == [["amount"], ["payers"], ["payers"]]
+
+
 def test_a_change_of_nothing(world, team):
     entry = team.expense()
     stored = team.add(entry)

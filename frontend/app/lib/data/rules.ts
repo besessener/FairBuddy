@@ -17,6 +17,7 @@ import type {
 } from "../client";
 import { effect, entryInput, membersOf, sameEntry } from "../domain/entry";
 import { addMember, applyDeltas } from "../domain/groups";
+import { timeOf } from "../domain/ids";
 import { defaultColor } from "../domain/limits";
 import { ulid } from "../ulid";
 
@@ -30,16 +31,6 @@ export const EMPTY_STATE: AppState = {
 /** The format of the server: whole seconds. */
 export function isoTime(ms: number): IsoTime {
   return new Date(ms).toISOString().replace(/\.[0-9]+Z$/, "Z");
-}
-
-/** The second in which an id was made. */
-export function timeOf(id: Ulid): IsoTime {
-  const digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-  const ms = Array.from(id.slice(0, 10)).reduce(
-    (sum, char) => sum * 32 + digits.indexOf(char),
-    0,
-  );
-  return isoTime(ms);
 }
 
 /** A copy that lacks one key. */

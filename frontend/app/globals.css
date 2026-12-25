@@ -1,4 +1,7 @@
-@import "tailwindcss";
+/* Class names are in .tsx files only. Elsewhere Tailwind would take ordinary words for them. */
+@import "tailwindcss" source(none);
+@source "./**/*.tsx";
+@source not inline("filter transform resize");
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @custom-variant compact (&:where([data-density="compact"] *));

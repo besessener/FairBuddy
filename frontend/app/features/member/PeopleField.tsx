@@ -1,0 +1,205 @@
+"use client";
+
+import { type ReactNode, useRef, useState } from "react";
+
+import { Avatar } from "../../components/Avatar";
+import { Button } from "../../components/Button";
+import { Chip } from "../../components/Chip";
+import { Icon } from "../../components/Icon";
+import { TextField } from "../../components/TextField";
+import { useAppState } from "../../hooks/data";
+import { useT } from "../../hooks/i18n";
+import { announce } from "../../lib/announce";
+import type { Group } from "../../lib/client";
+import { defaultColor, LIMITS } from "../../lib/domain/limits";
+import { haptic } from "../../lib/haptics";
+import { messages } from "./messages";
+import {
+  type Choice,
+  choiceFrom,
+  choiceOf,
+  repeatedName,
+  roomFor,
+  splitNames,
+  suggestions,
+  textError,
+} from "./people";
+
+const NOBODY: string[] = [];
+
+/** Names as chips. `take` adds what is still in the field and returns everybody, or null when something is wrong. */
+export function usePeople({
+  group,
+  present,
+  onDone,
+}: {
+  group: Group | null;
+  /** Names that are taken already. */
+  present: string[];
+  /** Enter in the empty field. */
+  onDone: () => void;
+}): {
+  choices: Choice[];
+  take: () => Choice[] | null;
+  focus: () => void;
+  field: ReactNode;
+} {
+  const t = useT(messages);
+  const groups = useAppState((state) => state.groups);
+  const hidden = useAppState((state) => state.profile?.hidden ?? NOBODY);
+  const [choices, setChoices] = useState<Choice[]>([]);
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string>();
+  const input = useRef<HTMLInputElement>(null);
+  // Takes the focus when a chip is gone. The input would open the keyboard of a phone.
+  const frame = useRef<HTMLDivElement>(null);
+
+  const refuse = (reason: string) => {
+    setError(reason);
+    haptic("rejected");
+    input.current?.focus();
+    return null;
+  };
+  /** Adds names. Those that do not work stay in the field. */
+  const addNames = (names: string[], rest: string): Choice[] | null => {
+    const bad = names.find((name) => textError("name", name));
+    if (bad) {
+      setText(bad);
+      return refuse(
+        t(textError("name", bad) === "length" ? "tooLong" : "badName"),
+      );
+    }
+    const next = [...choices, ...names.map(choiceOf)];
+    if (next.length > roomFor(group, LIMITS.activeMembers))
+      return refuse(t("full"));
+    setChoices(next);
+    setText(rest);
+    setError(undefined);
+    if (names.length > 0) announce(t("added", { name: names.join(", ") }));
+    return next;
+  };
+  const take = () => {
+    const { done, rest } = splitNames(`${text},`);
+    return addNames(done, rest);
+  };
+
+  const twice = repeatedName(choices, present);
+  const offered = suggestions({
+    groups: Object.values(groups),
+    hidden,
+    group,
+    choices,
+    typed: text,
+  });
+
+  const field = (
+    <div ref={frame} tabIndex={-1} className="space-y-4">
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (text.trim() === "") return onDone();
+          take();
+          input.current?.focus();
+        }}
+      >
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="min-w-0 flex-[1_1_11rem]">
+            <TextField
+              ref={input as React.Ref<HTMLInputElement | HTMLTextAreaElement>}
+              label={t("names")}
+              name="people"
+              value={text}
+              placeholder={t("placeholder")}
+              autoComplete="off"
+              hint={t("hint")}
+              error={error}
+              onChange={(value) => {
+                const { done, rest } = splitNames(value);
+                if (done.length > 0) addNames(done, rest);
+                else {
+                  setText(value);
+                  setError(undefined);
+                }
+              }}
+            />
+          </div>{" "}
+          <Button type="submit" className="mt-6.5 min-h-13">
+            {t("add")}
+          </Button>
+        </div>
+      </form>
+
+      {choices.length > 0 && (
+        <ul aria-label={t("chosen")} className="flex flex-wrap gap-2">
+          {choices.map((choice) => (
+            <li key={choice.id}>
+              <Chip
+                set
+                removeLabel={t("removeName", { name: choice.name })}
+                onRemove={() => {
+                  setChoices(choices.filter((other) => other !== choice));
+                  frame.current?.focus({ preventScroll: true });
+                }}
+              >
+                <span className="-ml-2 flex items-center gap-2">
+                  <Avatar
+                    name={choice.name}
+                    emoji={choice.emoji}
+                    color={choice.color ?? defaultColor(choice.id)}
+                    size={28}
+                  />
+                  <span className="max-w-40 truncate">{choice.name}</span>
+                </span>
+              </Chip>
+            </li>
+          ))}
+        </ul>
+      )}
+      {twice && (
+        <p className="flex gap-2 text-small text-muted-foreground">
+          <Icon name="friends" />
+          <span className="min-w-0">{t("twice", { name: twice })}</span>
+        </p>
+      )}
+
+      {offered.length > 0 && (
+        <div role="group" aria-label={t("known")}>
+          <p className="mb-2 text-small font-semibold">{t("known")}</p>
+          <div className="flex flex-wrap gap-2">
+            {offered.map((person) => (
+              <button
+                key={person.key}
+                type="button"
+                className="chip pl-1.5"
+                onClick={() => {
+                  if (choices.length >= roomFor(group, LIMITS.activeMembers))
+                    return void refuse(t("full"));
+                  setChoices([...choices, choiceFrom(person)]);
+                  setText("");
+                  announce(t("added", { name: person.name }));
+                  frame.current?.focus({ preventScroll: true });
+                }}
+              >
+                <Avatar
+                  name={person.name}
+                  emoji={person.emoji}
+                  color={person.color}
+                  size={28}
+                />
+                <span className="sr-only">
+                  {t("addName", { name: person.name })}
+                </span>
+                <span aria-hidden="true" className="max-w-40 truncate">
+                  {person.name}
+                </span>
+                <Icon name="plus" size={16} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+  return { choices, take, focus: () => input.current?.focus(), field };
+}

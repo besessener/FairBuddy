@@ -1,0 +1,93 @@
+"use client";
+
+import { type FormEvent, type Ref, useId, useRef, useState } from "react";
+
+import { Avatar } from "../../components/Avatar";
+import { Button } from "../../components/Button";
+import { ColorChoice } from "../../components/ColorChoice";
+import { Dialog } from "../../components/Dialog";
+import { TextField } from "../../components/TextField";
+import { useActions, useAppState } from "../../hooks/data";
+import { useT } from "../../hooks/i18n";
+import { COLORS } from "../../lib/domain/limits";
+import { haptic } from "../../lib/haptics";
+import { common } from "../../lib/i18n/messages";
+import { newProfile } from "../../lib/people";
+import { showToast } from "../../lib/toast";
+import { textError } from "../member/people";
+import { FaceChoice } from "./FaceChoice";
+import { messages } from "./profile/messages";
+
+export function ProfileDialog({ onClose }: { onClose: () => void }) {
+  const t = useT(messages);
+  const c = useT(common);
+  const { putProfile } = useActions();
+  const stored = useAppState((state) => state.profile);
+  const [profile, setProfile] = useState(
+    () => stored ?? newProfile("", navigator.languages),
+  );
+  const [error, setError] = useState<string>();
+  const field = useRef<HTMLInputElement>(null);
+  const form = useId();
+
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    const wrong = textError("name", profile.name);
+    if (wrong) {
+      setError(t(wrong));
+      field.current?.focus();
+      return;
+    }
+    const { undo } = putProfile({ ...profile, name: profile.name.trim() });
+    haptic("saved");
+    onClose();
+    showToast({ text: t("saved"), undo: undo ?? undefined });
+  };
+
+  return (
+    <Dialog
+      title={t("title")}
+      onClose={onClose}
+      footer={
+        <Button type="submit" form={form} variant="primary" full>
+          {c("save")}
+        </Button>
+      }
+    >
+      <form id={form} noValidate onSubmit={save} className="space-y-5">
+        <div className="flex justify-center">
+          <Avatar
+            name={profile.name}
+            emoji={profile.emoji}
+            color={profile.color}
+            size={64}
+          />
+        </div>
+        <TextField
+          ref={field as Ref<HTMLInputElement | HTMLTextAreaElement>}
+          label={t("name")}
+          name="name"
+          value={profile.name}
+          autoComplete="given-name"
+          maxLength={40}
+          error={error}
+          hint={stored ? t("hint") : undefined}
+          onChange={(name) => {
+            setProfile({ ...profile, name });
+            setError(undefined);
+          }}
+        />
+        <FaceChoice
+          value={profile.emoji}
+          onChange={(emoji) => setProfile((now) => ({ ...now, emoji }))}
+        />
+        <ColorChoice
+          legend={t("color")}
+          value={profile.color}
+          options={COLORS}
+          onChange={(color) => setProfile((now) => ({ ...now, color }))}
+        />
+      </form>
+    </Dialog>
+  );
+}

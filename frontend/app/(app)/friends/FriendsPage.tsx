@@ -1,12 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { use } from "react";
+import { use, useEffect, useRef } from "react";
 import { browser } from "react-dom";
 
 import { PageBar } from "../../components/PageBar";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { FriendList } from "../../features/friends/FriendList";
-import { FriendPanel } from "../../features/friends/FriendPanel";
 import { useAppState } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useLayout, useTitle } from "../../hooks/screen";
@@ -16,6 +17,27 @@ import { friendUrl } from "../../lib/urls";
 import { Column } from "../Column";
 import { messages } from "../messages";
 import { FriendsSkeleton } from "./FriendsSkeleton";
+
+const FriendPanel = dynamic(
+  () =>
+    import("../../features/friends/FriendPanel").then(
+      (module) => module.FriendPanel,
+    ),
+  { ssr: false, loading: () => <SkeletonRows rows={3} /> },
+);
+
+/** On a phone the list and a person are two screens of one route, which `RouteFocus` cannot tell apart. */
+function useScreenFocus(screen: string | null, isPhone: boolean): void {
+  const last = useRef(screen);
+  useEffect(() => {
+    if (last.current === screen) return;
+    last.current = screen;
+    if (!isPhone) return;
+    const title = document.querySelector<HTMLElement>("main h1");
+    title?.setAttribute("tabindex", "-1");
+    title?.focus({ preventScroll: true });
+  }, [screen, isPhone]);
+}
 
 export function FriendsPage() {
   use(browser());
@@ -27,6 +49,7 @@ export function FriendsPage() {
     ({ key }) => key === person,
   )?.name;
   useTitle(name ?? t("friends"));
+  useScreenFocus(person, layout === "mobile");
 
   if (!layout) return <FriendsSkeleton />;
   if (layout === "desktop") {

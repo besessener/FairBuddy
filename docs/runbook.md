@@ -12,7 +12,8 @@ lambda="$(uv run aws lambda list-functions --output text \
 Read the log of the last hour, errors only:
 
 ```bash
-uv run aws logs tail "/aws/lambda/fairbuddy-$STACK-api" --since 1h --filter-pattern ERROR
+uv run aws logs filter-log-events --log-group-name "/aws/lambda/fairbuddy-$STACK-api" \
+  --start-time "$(($(date +%s) - 3600))000" --filter-pattern ERROR --query "events[].message" --output text
 ```
 
 The log has the pattern of the route, never ids of invitations, tokens or bank details.
@@ -158,7 +159,7 @@ A table that you replaced after a restore stays: it is no longer part of the sta
 Some things can only be seen on real AWS. Check them once, and again after larger changes to sign-in or infrastructure.
 
 1. Sign up on the site. The browser console shows no CORS error from Cognito, and a wrong password gives a readable message.
-1. The API accepts the access token and answers 401 to the ID token.
+1. The API accepts the access token and answers 403 to the ID token.
 1. A preflight gets a 2xx answer although there is no `OPTIONS` route, and 401 and 429 carry CORS headers. `./buddy.sh test load` checks the first part.
 1. Refreshing gives a new refresh token, and the old one fails after 30 seconds. "Forgot password" works for a confirmed, an unconfirmed and an unknown address.
 1. A photo can be attached. The upload form refuses 2 MB, a wrong type, an expired form and a changed key. Attaching an id that was never uploaded answers `image_missing`, not 500.

@@ -76,12 +76,12 @@ export function BalanceLine({
         );
         const row = (
           <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1.5 py-3 text-left @lg:grid-cols-[10rem_1fr_11rem] @lg:items-center">
-            <span className="flex items-center gap-3">
+            <span className="flex flex-wrap items-center gap-x-3">
               <Avatar {...member} size={28} />
-              <span className="min-w-0 flex-1 truncate font-semibold">
+              <span className="min-w-0 flex-1 truncate font-semibold @max-[12rem]:basis-1/2">
                 {mine ? t("you") : member.name}
               </span>
-              <span className="text-right @lg:hidden">{balance}</span>
+              <span className="ml-auto text-right @lg:hidden">{balance}</span>
             </span>
             <Bar side={side} percent={percent} />
             <span className="hidden text-right @lg:block">{balance}</span>

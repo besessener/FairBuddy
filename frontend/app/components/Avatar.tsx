@@ -13,7 +13,7 @@ const EMOJI = {
   64: "text-[2.25rem]",
 };
 
-/** The emoji, else the initials. The name stands beside it, so this is decoration. */
+/** The emoji, else the initials, of which only one fits into the smallest. The name stands beside it, so this is decoration. */
 export function Avatar({
   name,
   emoji,
@@ -30,7 +30,7 @@ export function Avatar({
       aria-hidden="true"
       className={`grid flex-none place-items-center rounded-full font-display leading-none font-bold text-[#20241a] ${TILES[color]} ${SIZES[size]} ${emoji ? EMOJI[size] : ""}`}
     >
-      {emoji ?? initials(name)}
+      {emoji ?? [...initials(name)].slice(0, size === 28 ? 1 : 2)}
     </span>
   );
 }

@@ -6,6 +6,7 @@ import {
   balancesOf,
   headlines,
   initials,
+  sumTotals,
   totalsOf,
 } from "./balances";
 import type { Group, Member } from "./client";
@@ -114,4 +115,14 @@ it.each([
   ["", "•"],
 ])("writes the initials of %j", (name, text) => {
   expect(initials(name)).toBe(text);
+});
+
+it("adds up groups of the same currency only", () => {
+  const of = (balance: number, currency = "EUR") =>
+    ({ ...group(member("A", balance)), currency }) as Group;
+  expect(sumTotals([of(5), of(-3), of(-4), of(7, "CZK"), of(0)])).toEqual([
+    { currency: "EUR", back: 5, owe: 7 },
+    { currency: "CZK", back: 7, owe: 0 },
+  ]);
+  expect(sumTotals([])).toEqual([]);
 });

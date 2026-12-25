@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
-import { useT } from "../hooks/i18n";
+import { useT } from "../hooks/translate";
 import {
   type Announcement,
   announce,
@@ -12,7 +12,6 @@ import {
   subscribeAnnouncement,
 } from "../lib/announce";
 import { getHost, subscribeHost } from "../lib/host";
-import { common } from "../lib/i18n/messages";
 import { inField, shortcutOf } from "../lib/keys";
 import {
   closeToast,
@@ -56,12 +55,12 @@ function LiveRegion() {
 
 function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
   const t = useT(messages);
-  const c = useT(common);
   const ref = useRef<HTMLElement>(null);
   const isError = toast.tone === "error";
 
   useEffect(() => {
-    ref.current!.showPopover();
+    // A dialog that closes with the same change takes this card along; the page gets a new one.
+    if (ref.current!.isConnected) ref.current!.showPopover();
   }, []);
   useEffect(() => {
     announce(toast.text, isError);
@@ -109,7 +108,7 @@ function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
             onClick={undo}
             className="min-h-11 rounded-control px-3 text-row underline decoration-2 underline-offset-4"
           >
-            {c("undo")}
+            {t("undo")}
           </button>
         )}
         <IconButton

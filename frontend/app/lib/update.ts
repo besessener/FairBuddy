@@ -44,13 +44,31 @@ export function applyUpdate(): void {
   setTimeout(() => location.reload(), PATIENCE);
 }
 
-function watch(worker: ServiceWorker | null): void {
-  worker?.addEventListener("statechange", () => {
-    // Without a controller this is the first visit and nothing is old.
-    if (worker.state === "installed" && navigator.serviceWorker.controller) {
-      setReady();
-    }
+/**
+ * Pages like the one for signing in are not kept by the worker. They are as new as the site, and
+ * an old worker would lead from there into the old version.
+ */
+async function isNewerThanWorker(): Promise<boolean> {
+  return !(await caches.match(location.pathname, { ignoreSearch: true }));
+}
+
+function whenInstalled(
+  { waiting, installing }: ServiceWorkerRegistration,
+  found: (worker: ServiceWorker) => void,
+): void {
+  if (waiting) found(waiting);
+  installing?.addEventListener("statechange", () => {
+    if (installing.state === "installed") found(installing);
   });
+}
+
+/** On the first visit the page was there before the worker, which has not seen its scripts. */
+function keepLoaded(): void {
+  const keep = performance
+    .getEntriesByType("resource")
+    .map(({ name }) => name)
+    .filter((name) => name.includes("/_next/static/"));
+  navigator.serviceWorker.controller?.postMessage({ keep });
 }
 
 /**
@@ -68,7 +86,14 @@ export async function startUpdates(): Promise<void> {
     activate(registration.waiting);
   }
 
-  if (workers.controller) {
+  // Without a controller this is the first visit and nothing is old.
+  let found: (worker: ServiceWorker) => void = () => {};
+  if (!workers.controller) {
+    workers.addEventListener("controllerchange", keepLoaded, { once: true });
+  } else if (await isNewerThanWorker()) {
+    found = (worker) => worker.postMessage("activate");
+  } else {
+    found = setReady;
     workers.addEventListener("controllerchange", setReady);
   }
   if (document.readyState !== "complete") {
@@ -82,9 +107,8 @@ export async function startUpdates(): Promise<void> {
   });
   registration = current;
   // It may have finished installing while this page was loading.
-  if (current.waiting && workers.controller) setReady();
-  watch(current.installing);
-  current.addEventListener("updatefound", () => watch(current.installing));
+  whenInstalled(current, found);
+  current.addEventListener("updatefound", () => whenInstalled(current, found));
 
   let checked = Date.now();
   addEventListener("focus", () => {
@@ -95,21 +119,42 @@ export async function startUpdates(): Promise<void> {
   });
 }
 
+/** Resolves once a newer version is installed and waiting, or when there is none. */
+async function newest(): Promise<void> {
+  const found = await registration?.update().then(
+    () => registration!.installing,
+    () => null,
+  );
+  if (!found) return;
+  await new Promise<void>((resolve) => {
+    found.addEventListener("statechange", () => resolve(), { once: true });
+    setTimeout(resolve, PATIENCE);
+  });
+}
+
 /** After a deploy the old files are gone; a reload brings the new ones. */
 export function isChunkError(error: unknown): boolean {
   return error instanceof Error && error.name === "ChunkLoadError";
 }
 
 /** Once per version and tab, so that a file that stays missing cannot cause a loop. */
-export function reloadOnce(): boolean {
-  const version = process.env.NEXT_PUBLIC_VERSION!;
+export function canReload(): boolean {
   try {
-    if (sessionStorage.getItem(RELOADED) === version) return false;
-    sessionStorage.setItem(RELOADED, version);
+    return sessionStorage.getItem(RELOADED) !== process.env.NEXT_PUBLIC_VERSION;
   } catch {
     return false;
   }
-  location.reload();
+}
+
+export function reloadOnce(): boolean {
+  if (!canReload()) return false;
+  try {
+    sessionStorage.setItem(RELOADED, process.env.NEXT_PUBLIC_VERSION!);
+  } catch {
+    return false;
+  }
+  // With the old worker the reload would bring the old pages again.
+  void newest().finally(() => location.reload());
   return true;
 }
 

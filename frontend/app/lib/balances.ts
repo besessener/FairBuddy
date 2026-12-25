@@ -70,6 +70,20 @@ export function totalsOf(group: Group): Total[] {
   ];
 }
 
+/** The totals of several groups, one line per currency. */
+export function sumTotals(groups: readonly Group[]): Total[] {
+  const sums = new Map<CurrencyCode, Total>();
+  for (const { currency, back, owe } of groups.flatMap(totalsOf)) {
+    const sum = sums.get(currency) ?? { currency, back: 0, owe: 0 };
+    sums.set(currency, {
+      currency,
+      back: sum.back + back,
+      owe: sum.owe + owe,
+    });
+  }
+  return [...sums.values()];
+}
+
 export function balanceOf(
   group: Pick<Group, "members">,
   member: MemberId,

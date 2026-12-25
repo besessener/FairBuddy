@@ -47,6 +47,8 @@ const MAX_SPOTS = 100;
 const MAX_RULES = 50;
 
 const isText: Check = (value) => typeof value === "string";
+const isTime: Check = (value) =>
+  typeof value === "string" && !Number.isNaN(Date.parse(value));
 const isInteger: Check = Number.isSafeInteger;
 const oneOf =
   (...options: readonly unknown[]): Check =>
@@ -149,7 +151,7 @@ const isRule = shape(
 const isBackup = shape({
   format: oneOf("fairbuddy"),
   version: oneOf(1),
-  exportedAt: isText,
+  exportedAt: isTime,
   groups: listOf(
     shape({
       group: isGroupInput,

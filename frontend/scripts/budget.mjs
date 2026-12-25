@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 import { exported, OUT } from "./files.mjs";
-import { precached } from "./precache.mjs";
+import { precached, scriptsOf } from "./precache.mjs";
 
 const SCRIPTS = {
   "index.html": 155,
@@ -38,35 +38,33 @@ const sum = (files) =>
 const results = [];
 const check = (name, actual, limit) => results.push({ name, actual, limit });
 
-/** Files named by the tags of a page. */
-function linked(html, tag, keep = () => true) {
-  return [...html.matchAll(new RegExp(`<${tag}[^>]*>`, "gi"))]
-    .filter(([text]) => keep(text))
-    .map(([text]) => /_next\/[^"]+/.exec(text)?.[0])
-    .filter(Boolean);
-}
+const fontsOf = (html) =>
+  [...html.matchAll(/<link[^>]*as="font"[^>]*>/gi)].map(
+    ([tag]) => /_next\/[^"]+/.exec(tag)[0],
+  );
 
 const files = exported();
+/** Browsers without modules load this; they cannot run the app. */
+const LEGACY = /_next\/[^"]+/.exec(
+  /<script[^>]*\snomodule[^>]*>/i.exec(read("index.html").toString())[0],
+)[0];
 const first = new Set();
 for (const page of files.filter((file) =>
   /^(404|(.+\/)?index)\.html$/.test(file),
 )) {
   if (/^(404|_not-found)\//.test(page)) continue;
-  const html = read(page).toString();
-  const scripts = linked(html, "script", (tag) => !/\snomodule/i.test(tag));
+  const scripts = scriptsOf(page);
   scripts.forEach((file) => first.add(file));
   check(`JS ${page}`, sum(scripts), SCRIPTS[page] ?? OTHER_SCRIPTS);
   check(`HTML ${page}`, size(page), HTML);
-  check(
-    `Fonts ${page}`,
-    sum(linked(html, "link", (tag) => tag.includes('as="font"'))),
-    FONTS,
-  );
+  check(`Fonts ${page}`, sum(fontsOf(read(page).toString())), FONTS);
 }
 
-const cached = precached();
-const chunks = cached.filter(
-  (file) => file.endsWith(".js") && !first.has(file),
+const chunks = files.filter(
+  (file) =>
+    /^_next\/static\/chunks\/.+\.js$/.test(file) &&
+    !first.has(file) &&
+    file !== LEGACY,
 );
 const [desktop, lazy] = [true, false].map((wanted) =>
   chunks
@@ -78,7 +76,7 @@ lazy.forEach((file, rank) =>
   check(`Lazy ${file}`, size(file), rank === 0 ? EDITOR : LAZY),
 );
 check("CSS", sum(files.filter((file) => file.endsWith(".css"))), CSS);
-check("Precache", sum(cached), PRECACHE);
+check("Precache", sum(precached()), PRECACHE);
 
 const over = results.filter(({ actual, limit }) => actual > limit);
 for (const { name, actual, limit } of results) {

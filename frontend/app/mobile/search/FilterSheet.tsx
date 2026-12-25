@@ -1,0 +1,156 @@
+"use client";
+
+import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
+import { SelectField } from "../../components/SelectField";
+import { TextField } from "../../components/TextField";
+import { useT } from "../../hooks/i18n";
+import type { Entry, EntryKind, Group } from "../../lib/client";
+import { CATEGORIES } from "../../lib/domain/limits";
+import {
+  categories,
+  CATEGORY_EMOJI,
+  common,
+  kinds,
+} from "../../lib/i18n/messages";
+import type { Filters } from "../../lib/ledger";
+import { messages } from "./messages";
+import { flip, payersIn } from "../../lib/filters";
+import { type ListSort, SORTS } from "./choices";
+
+const KINDS: EntryKind[] = ["expense", "refund", "payment"];
+const SORT_WORDS = {
+  "-date": "newest",
+  date: "oldest",
+  "-amount": "highest",
+  amount: "lowest",
+} as const;
+
+function Choices<V extends string>({
+  legend,
+  options,
+  chosen = [],
+  onChange,
+}: {
+  legend: string;
+  options: { value: V; label: string; mark?: string }[];
+  chosen?: V[];
+  onChange: (chosen: V[] | undefined) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-small font-semibold">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map(({ value, label, mark }) => (
+          <label key={value} className="chip">
+            <input
+              type="checkbox"
+              checked={chosen.includes(value)}
+              onChange={() => onChange(flip(chosen, value))}
+              className="sr-only"
+            />
+            {mark && <span aria-hidden="true">{mark}</span>}
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function FilterSheet({
+  group,
+  entries,
+  filters,
+  sort,
+  count,
+  onChange,
+  onClose,
+}: {
+  group: Group;
+  entries: Entry[];
+  filters: Filters;
+  sort: ListSort;
+  /** How many entries match now. */
+  count: number;
+  onChange: (change: Filters & { sort?: ListSort }) => void;
+  onClose: () => void;
+}) {
+  const t = useT(messages);
+  const c = useT(common);
+  const category = useT(categories);
+  const kind = useT(kinds);
+  const reset = () =>
+    onChange({
+      ...{ cat: undefined, by: undefined, kind: undefined },
+      ...{ from: undefined, to: undefined, sort: "-date" },
+    });
+  return (
+    <Dialog
+      title={t("filter")}
+      onClose={onClose}
+      footer={
+        <div className="grid grid-cols-[auto_1fr] gap-3">
+          <Button onClick={reset}>{t("reset")}</Button>
+          <Button variant="primary" onClick={onClose}>
+            {t("show", { count })}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-5">
+        <Choices
+          legend={t("category")}
+          options={CATEGORIES.map((value) => ({
+            value,
+            label: category(value),
+            mark: CATEGORY_EMOJI[value],
+          }))}
+          chosen={filters.cat}
+          onChange={(cat) => onChange({ cat })}
+        />
+        <SelectField
+          label={t("payer")}
+          name="by"
+          value={filters.by ?? ""}
+          onChange={(by) => onChange({ by: by || undefined })}
+          options={[
+            { value: "", label: t("anyone") },
+            ...payersIn(group, entries).map(({ id, name }) => ({
+              value: id,
+              label: id === group.me ? c("you") : name,
+            })),
+          ]}
+        />
+        <div className="grid grid-cols-1 gap-3 min-[22.5rem]:grid-cols-2">
+          {(["from", "to"] as const).map((edge) => (
+            <TextField
+              key={edge}
+              label={t(edge)}
+              name={edge}
+              type="date"
+              value={filters[edge] ?? ""}
+              onChange={(date) => onChange({ [edge]: date || undefined })}
+            />
+          ))}
+        </div>
+        <Choices
+          legend={t("type")}
+          options={KINDS.map((value) => ({ value, label: kind(value) }))}
+          chosen={filters.kind}
+          onChange={(chosen) => onChange({ kind: chosen })}
+        />
+        <SelectField
+          label={t("sort")}
+          name="sort"
+          value={sort}
+          onChange={(value) => onChange({ sort: value as ListSort })}
+          options={SORTS.map((value) => ({
+            value,
+            label: t(SORT_WORDS[value]),
+          }))}
+        />
+      </div>
+    </Dialog>
+  );
+}

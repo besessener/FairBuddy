@@ -2,7 +2,7 @@
 
 import { type Ref, useId, useState } from "react";
 
-import { useT } from "../hooks/i18n";
+import { useT } from "../hooks/translate";
 import { describedBy, FieldFrame } from "./FieldFrame";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";

@@ -1,6 +1,6 @@
 type Errors<V> = Partial<Record<keyof V, string>>;
 
-export interface FormState<V> {
+interface FormState<V> {
   values: V;
   errors: Errors<V>;
   status: "idle" | "sending" | "failed";

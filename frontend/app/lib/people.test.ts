@@ -114,13 +114,16 @@ test("the key of an open spot is its name", () => {
 });
 
 test("a new profile needs only a name", () => {
-  const { color, ...profile } = newProfile("Ada", ["cs-CZ"]);
+  const { color, emoji, ...profile } = newProfile("Ada", ["cs-CZ"]);
   expect(profile).toEqual({
     name: "Ada",
-    emoji: "🙂",
     currency: "CZK",
     hidden: [],
   });
+  expect(emoji).toMatch(/^\p{Extended_Pictographic}$/u);
+  const others = Array.from({ length: 99 }, () => newProfile("Ben", []).emoji);
+  expect(others).not.toContain(undefined);
+  expect(new Set(others).size).toBeGreaterThan(4);
   expect(color).toMatch(/^[a-z]+$/);
   expect(isUlid(color)).toBe(false);
 });

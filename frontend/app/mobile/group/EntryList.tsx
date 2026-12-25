@@ -1,0 +1,104 @@
+"use client";
+
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+import { Button } from "../../components/Button";
+import { Money } from "../../components/Money";
+import { Spinner } from "../../components/Spinner";
+import { useSync } from "../../hooks/data";
+import { useFormat, useT } from "../../hooks/i18n";
+import type { Entry, EntryId, Group } from "../../lib/client";
+import { getSaved, subscribeSaved } from "../../lib/forms/saved";
+import type { Sort } from "../../lib/ledger";
+import { messages } from "./messages";
+import { EntryRow } from "./EntryRow";
+import { sectionsOf } from "../../lib/ledger";
+import { FIRST_ROWS, MORE_ROWS, rowsFor } from "./list";
+
+/** Presses itself a little before it comes into view. */
+function MoreButton({ onMore }: { onMore: () => void }) {
+  const t = useT(messages);
+  const button = useRef<HTMLButtonElement>(null);
+  const more = useEffectEvent(onMore);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (seen) => seen.some((entry) => entry.isIntersecting) && more(),
+      { rootMargin: "800px" },
+    );
+    observer.observe(button.current!);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <Button ref={button} full onClick={onMore}>
+      {t("showMore")}
+    </Button>
+  );
+}
+
+/** Entries as cards, one for each month. */
+export function EntryList({
+  group,
+  entries,
+  sort,
+  complete,
+  hrefOf,
+}: {
+  group: Group;
+  entries: Entry[];
+  sort: Sort;
+  /** False while older entries are still on their way. */
+  complete: boolean;
+  hrefOf: (id: EntryId) => string;
+}) {
+  "use memo";
+  const t = useT(messages);
+  const format = useFormat();
+  const { online, queue } = useSync();
+  const saved = useSyncExternalStore(subscribeSaved, getSaved, () => null);
+  const [limit, setLimit] = useState(FIRST_ROWS);
+  const rows = rowsFor(limit, entries, saved);
+  const waiting = new Set(online ? [] : queue.map(({ entryId }) => entryId));
+
+  return (
+    // The room at the end lets the last row, just saved, stay clear of the toast.
+    <div className="space-y-5 pb-20 md:pb-0">
+      {sectionsOf(entries, sort, rows).map(({ month, total, entries }) => (
+        <section key={month} aria-labelledby={month ? `m${month}` : undefined}>
+          {month && (
+            <div className="mb-2 flex items-baseline justify-between gap-3 text-label text-muted-foreground">
+              <h2 id={`m${month}`}>{format.date(`${month}-01`, "month")}</h2>
+              <Money amount={total} currency={group.currency} />
+            </div>
+          )}
+          <ul className="divide-y overflow-hidden rounded-card bg-card card-lift">
+            {entries.map((entry) => (
+              <EntryRow
+                key={entry.id}
+                group={group}
+                entry={entry}
+                href={hrefOf(entry.id)}
+                isNew={entry.id === saved}
+                isWaiting={waiting.has(entry.id)}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {entries.length > rows && (
+        <MoreButton key={rows} onMore={() => setLimit(rows + MORE_ROWS)} />
+      )}
+      {!complete && entries.length <= rows && (
+        <p className="flex min-h-11 items-center justify-center gap-2 text-small text-muted-foreground">
+          <Spinner />
+          {t("loadingOlder")}
+        </p>
+      )}
+    </div>
+  );
+}

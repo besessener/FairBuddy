@@ -1,0 +1,36 @@
+import { defineMessages } from "../../../lib/i18n/core";
+
+export const messages = defineMessages(
+  {
+    andMore: "{name} +{count}",
+    youPaidTo: "You paid {b}",
+    paidYou: "{a} paid you",
+    paidTo: "{a} paid {b}",
+    waitingFor: "waiting for {name}",
+    waitingForYou: "waiting for you",
+    paidBy: "{name} paid",
+    paidByMe: "You paid",
+    gotBackBy: "{name} got money back",
+    gotBackByMe: "You got money back",
+    paid: "{name} paid {amount}",
+    youPaid: "You paid {amount}",
+    gotBack: "{name} got back {amount}",
+    youGotBack: "You got back {amount}",
+  },
+  {
+    andMore: "{name} +{count}",
+    youPaidTo: "Du hast {b} bezahlt",
+    paidYou: "{a} hat dir gezahlt",
+    paidTo: "{a} hat {b} gezahlt",
+    waitingFor: "wartet auf {name}",
+    waitingForYou: "wartet auf dich",
+    paidBy: "{name} hat bezahlt",
+    paidByMe: "Du hast bezahlt",
+    gotBackBy: "{name} hat Geld zurückbekommen",
+    gotBackByMe: "Du hast Geld zurückbekommen",
+    paid: "{name} zahlte {amount}",
+    youPaid: "Du zahltest {amount}",
+    gotBack: "{name} bekam {amount} zurück",
+    youGotBack: "Du bekamst {amount} zurück",
+  },
+);

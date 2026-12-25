@@ -32,7 +32,7 @@ export function PageBar({
       )}
       <h1
         tabIndex={-1}
-        className={`min-w-0 flex-1 truncate ${backHref ? "text-title" : "text-title-lg"}`}
+        className={`min-w-0 flex-1 py-1 wrap-anywhere hyphens-auto ${backHref ? "text-title" : "text-title-lg"}`}
       >
         {title}
       </h1>

@@ -1,10 +1,11 @@
 "use client";
 
 import { useFormat, useT } from "../hooks/i18n";
-import { headlines, type Total } from "../lib/balances";
+import { headlines, type Total as Sum } from "../lib/balances";
 import { Divide } from "./Divide";
 import { messages } from "./messages";
 import { Money } from "./Money";
+import { Total } from "./Total";
 
 const TONES = { getBack: "text-positive", owe: "text-negative", even: "" };
 
@@ -14,7 +15,7 @@ export function BalanceDisplay({
   size = "page",
   settle = false,
 }: {
-  totals: Total[];
+  totals: Sum[];
   size?: "page" | "panel";
   /** The last balance has just become 0 on this device. */
   settle?: boolean;
@@ -52,15 +53,15 @@ export function BalanceDisplay({
             <span
               className={`${TONES[word]} ${single ? "block w-fit max-w-full" : ""}`}
             >
-              <Money
-                amount={amount}
-                currency={currency}
-                className={`inline-block border-b-4 border-double border-current ${
-                  single
-                    ? "pb-0.5 text-amount-lg min-[22.5rem]:text-amount-xl"
-                    : "text-title-lg"
-                }`}
-              />
+              {single ? (
+                <Total amount={amount} currency={currency} size="xl" />
+              ) : (
+                <Money
+                  amount={amount}
+                  currency={currency}
+                  className="inline-block border-b-4 border-double border-current text-title-lg"
+                />
+              )}
             </span>
           </p>
           {both && (

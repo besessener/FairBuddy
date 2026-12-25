@@ -3,8 +3,6 @@ import { getPrefs } from "../prefs";
 import type { Cognito, Tokens } from "./cognito";
 import { AuthError } from "./errors";
 
-export { AuthError, type AuthErrorCode } from "./errors";
-
 export interface SessionState {
   status: "loading" | "signed-out" | "signed-in";
   /** My own `sub`. Null while signed in: this device was offline since the start, so nobody has checked. */
@@ -279,18 +277,18 @@ export function createSession(ports: SessionPorts): Session {
     const address = clean(email);
     waiting = null;
     hasReset = null;
-    // Asked for a password code, Cognito keeps quiet about an address that was never confirmed.
     try {
-      await cognito.resend(address);
-      return "confirm";
+      await cognito.forgot(address);
+      return "reset";
     } catch (error) {
-      const isConfirmed =
+      // Cognito's way to say that the address was never confirmed.
+      const isUnconfirmed =
         error instanceof AuthError &&
         error.type === "InvalidParameterException";
-      if (!isConfirmed) throw error;
+      if (!isUnconfirmed) throw error;
     }
-    await cognito.forgot(address);
-    return "reset";
+    await cognito.resend(address);
+    return "confirm";
   }
 
   /** Ends all sessions that were made with the old password and starts a new one. */

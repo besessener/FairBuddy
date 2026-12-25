@@ -1,0 +1,315 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+import { AppLink } from "../components/AppLink";
+import { AvatarStack } from "../components/AvatarStack";
+import { Boundary } from "../components/Boundary";
+import { EmptyState } from "../components/EmptyState";
+import { ErrorBlock } from "../components/ErrorBlock";
+import { GroupMark } from "../components/GroupMark";
+import { Icon } from "../components/Icon";
+import { SkeletonRows } from "../components/SkeletonRows";
+import { useGroup } from "../hooks/data";
+import { useT } from "../hooks/i18n";
+import { useGroupUrl } from "../hooks/screen";
+import type { Entry, Group, GroupId } from "../lib/client";
+import { common } from "../lib/i18n/messages";
+import { getSaved } from "../lib/forms/saved";
+import { closeOverlay, moveOverlay, openOverlay } from "../lib/navigate";
+import {
+  type GroupUrl,
+  type GroupViewName,
+  groupsUrl,
+  groupUrl,
+  withoutOverlay,
+} from "../lib/urls";
+import { Desk } from "./Desk";
+import { leavePanel } from "./focus";
+import { LedgerView } from "./LedgerView";
+import { CARD, SMALL_BUTTON } from "./looks";
+import { messages } from "./messages";
+import { PrintView } from "./PrintView";
+import { BalancesPanel, Side } from "./Side";
+import { NOTHING, type Selection, visible } from "./selection";
+import { useCommands } from "./useCommands";
+import { filtersOf } from "../lib/filters";
+import {
+  loadActivity,
+  loadInsights,
+  loadRecurring,
+  loadSettings,
+  loadSettle,
+} from "./preload";
+
+const small = () => <SkeletonRows rows={5} />;
+const InsightsPanel = dynamic(
+  () => loadInsights().then((module) => module.InsightsPanel),
+  { ssr: false, loading: small },
+);
+const RecurringPanel = dynamic(
+  () => loadRecurring().then((module) => module.RecurringPanel),
+  { ssr: false, loading: small },
+);
+const ActivityFeed = dynamic(
+  () => loadActivity().then((module) => module.ActivityFeed),
+  { ssr: false, loading: small },
+);
+const GroupSettings = dynamic(
+  () => loadSettings().then((module) => module.GroupSettings),
+  { ssr: false, loading: small },
+);
+const InviteDialog = dynamic(
+  () =>
+    import("../features/invite/InviteDialog").then(
+      (module) => module.InviteDialog,
+    ),
+  { ssr: false },
+);
+const SettleDialog = dynamic(
+  () => loadSettle().then((module) => module.SettleDialog),
+  { ssr: false },
+);
+
+const VIEWS: GroupViewName[] = [
+  "expenses",
+  "insights",
+  "recurring",
+  "activity",
+  "settings",
+];
+/** Balances are the inspector here, so that address shows the ledger. */
+const mainView = ({ view }: GroupUrl): GroupViewName =>
+  !view || view === "balances" ? "expenses" : view;
+
+function Title({ group, url }: { group: Group; url: GroupUrl }) {
+  const t = useT(messages);
+  const [inviting, setInviting] = useState(false);
+  const people = group.members.filter(({ archived }) => !archived);
+  const count = t("people", { count: people.length });
+  const settle = groupUrl({ ...withoutOverlay(url), settle: true });
+  const isAlone = group.members.length < 2;
+  useCommands({
+    settle: isAlone ? undefined : () => openOverlay(settle),
+    invite: () => setInviting(true),
+  });
+  return (
+    <div className="flex min-h-14 items-center gap-3">
+      <GroupMark group={group} />
+      <h1 tabIndex={-1} className="line-clamp-2 min-w-0 text-title-lg">
+        {group.name}
+      </h1>
+      <AppLink
+        href={groupUrl({ g: group.id, view: "settings" })}
+        title={count}
+        className="hidden min-h-11 flex-none items-center rounded-control @min-[39rem]/main:flex"
+      >
+        <AvatarStack members={people} max={4} />
+        <span className="sr-only">{count}</span>
+      </AppLink>
+      <div className="ml-auto flex flex-none items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setInviting(true)}
+          className={`button ${SMALL_BUTTON}`}
+        >
+          <Icon name="qr" />
+          <span className="sr-only @min-[44rem]/main:not-sr-only">
+            {t("invite")}
+          </span>
+        </button>
+        {!isAlone && (
+          <AppLink
+            href={settle}
+            overlay="push"
+            aria-keyshortcuts="s"
+            title="(S)"
+            className={`button ${SMALL_BUTTON}`}
+          >
+            <Icon name="transfer" />
+            {t("settleUp")}
+          </AppLink>
+        )}
+      </div>
+      {inviting && (
+        <InviteDialog group={group} onClose={() => setInviting(false)} />
+      )}
+    </div>
+  );
+}
+
+function ViewLinks({ url }: { url: GroupUrl }) {
+  const t = useT(messages);
+  const current = mainView(url);
+  return (
+    <nav aria-label={t("views")} className="mt-2 border-b">
+      <ul className="-mx-2 flex flex-wrap">
+        {VIEWS.map((view) => (
+          <li key={view}>
+            <AppLink
+              href={groupUrl({ g: url.g, view })}
+              aria-current={view === current ? "page" : undefined}
+              className={`relative flex min-h-11 items-center rounded-control px-2.5 text-[0.9375rem] focus-visible:-outline-offset-2 ${
+                view === current
+                  ? "font-semibold after:absolute after:inset-x-2.5 after:-bottom-px after:h-0.5 after:bg-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t(view as "expenses")}
+            </AppLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function View({
+  group,
+  entries,
+  complete,
+  url,
+  selection,
+  onSelect,
+}: {
+  group: Group;
+  entries: Entry[];
+  complete: boolean;
+  url: GroupUrl;
+  selection: Selection;
+  onSelect: (selection: Selection) => void;
+}): ReactNode {
+  switch (mainView(url)) {
+    case "insights":
+      return (
+        <InsightsPanel group={group} entries={entries} complete={complete} />
+      );
+    case "recurring":
+      return <RecurringPanel group={group} />;
+    case "activity":
+      return <ActivityFeed groupId={group.id} />;
+    case "settings":
+      return <GroupSettings group={group} />;
+    default:
+      return (
+        <LedgerView
+          group={group}
+          entries={entries}
+          complete={complete}
+          url={url}
+          selection={selection}
+          onSelect={onSelect}
+        />
+      );
+  }
+}
+
+function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
+  const c = useT(common);
+  const { status, group, entries, complete, retry } = useGroup(id);
+  const view = mainView(url);
+  const [picked, setSelection] = useState(NOTHING);
+  const selection = visible(
+    picked,
+    JSON.stringify([view, filtersOf(url)]),
+    entries.map((entry) => entry.id),
+  );
+  const isEditing = Boolean(url.new || url.edit);
+  const isOpen = isEditing || Boolean(url.e);
+
+  /** The editor of an entry goes back to that entry, everything else to the list. */
+  const close = () => {
+    const below = groupUrl({
+      ...withoutOverlay(url),
+      e: url.edit ? url.e : undefined,
+    });
+    if (url.edit) moveOverlay(below);
+    else void closeOverlay(below);
+  };
+  useCommands({
+    new: () =>
+      (isOpen ? moveOverlay : openOverlay)(
+        groupUrl({ ...withoutOverlay(url), new: true }),
+      ),
+    close: isEditing
+      ? close
+      : selection.ids.length > 0
+        ? () => setSelection(NOTHING)
+        : isOpen
+          ? close
+          : undefined,
+  });
+
+  const last = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (last.current && !isOpen) leavePanel(getSaved() ?? last.current);
+    last.current = isOpen ? (url.e ?? "new") : undefined;
+  }, [isOpen, url.e]);
+
+  if (!group) {
+    if (status === "missing") return <Gone />;
+    return (
+      <Desk side={<span />}>
+        {status === "failed" ? (
+          <ErrorBlock title={c("loadFailed")} onRetry={retry} />
+        ) : (
+          <div className={`mt-30 px-4 ${CARD}`}>
+            <SkeletonRows rows={8} />
+          </div>
+        )}
+      </Desk>
+    );
+  }
+  return (
+    <>
+      <PrintView
+        group={group}
+        entries={entries}
+        complete={complete}
+        url={url}
+      />
+      <Desk
+        side={
+          <Side group={group} entries={entries} url={url} onClose={close} />
+        }
+        extra={<BalancesPanel group={group} entries={entries} url={url} />}
+      >
+        <Title group={group} url={url} />
+        <ViewLinks url={url} />
+        <Boundary key={view}>
+          <div className={view === "expenses" ? "" : "pt-6"}>
+            <View
+              group={group}
+              entries={entries}
+              complete={complete}
+              url={url}
+              selection={selection}
+              onSelect={setSelection}
+            />
+          </div>
+        </Boundary>
+      </Desk>
+      {url.settle && <SettleDialog group={group} url={url} />}
+    </>
+  );
+}
+
+function Gone() {
+  const t = useT(messages);
+  return (
+    <div className="pt-16">
+      <h1 className="sr-only">{t("gone")}</h1>
+      <EmptyState title={t("gone")} body={t("goneBody")}>
+        <AppLink href={groupsUrl()} className="button">
+          {t("toGroups")}
+        </AppLink>
+      </EmptyState>
+    </div>
+  );
+}
+
+export function GroupDesk() {
+  const url = useGroupUrl();
+  return url ? <OpenGroup key={url.g} id={url.g} url={url} /> : <Gone />;
+}

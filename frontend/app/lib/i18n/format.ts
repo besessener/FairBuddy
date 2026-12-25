@@ -9,9 +9,9 @@ export interface Format {
   plain(amount: Minor, currency: CurrencyCode): string;
   /**
    * `short` says Today and Yesterday, `long` is always the full date for use inside a sentence,
-   * `month` is month and year.
+   * `day` leaves the year out, `month` is month and year.
    */
-  date(date: IsoDate, style?: "short" | "long" | "month"): string;
+  date(date: IsoDate, style?: "short" | "day" | "long" | "month"): string;
   time(at: IsoTime): string;
   list(items: string[]): string;
   currencyName(currency: CurrencyCode): string;
@@ -22,6 +22,7 @@ type Numeral = Intl.StringNumericLiteral;
 
 const DATE_STYLES = {
   short: { day: "numeric", month: "short" },
+  day: { day: "numeric", month: "short" },
   dated: { day: "numeric", month: "short", year: "numeric" },
   long: { day: "numeric", month: "long", year: "numeric" },
   month: { month: "long", year: "numeric" },

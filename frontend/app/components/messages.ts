@@ -6,6 +6,7 @@ export const messages = defineMessages(
     clear: "Clear",
     dismiss: "Close message",
     messages: "Messages",
+    undo: "Undo",
     undone: "Undone",
     copyLabel: "Copy: {label}",
     copyFailed: "Copying is not allowed here. Select the text instead.",
@@ -58,6 +59,7 @@ export const messages = defineMessages(
     clear: "Leeren",
     dismiss: "Meldung schließen",
     messages: "Meldungen",
+    undo: "Rückgängig",
     undone: "Rückgängig gemacht",
     copyLabel: "Kopieren: {label}",
     copyFailed:

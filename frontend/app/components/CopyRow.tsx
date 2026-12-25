@@ -45,7 +45,7 @@ export function CopyRow({
     <div className="flex min-h-16 items-center gap-3 py-2">
       <dl className="min-w-0 flex-1">
         <dt className="text-small text-muted-foreground">{label}</dt>
-        <dd className="text-body font-medium wrap-anywhere select-all">
+        <dd className="text-body font-medium text-balance wrap-anywhere select-all">
           {value}
         </dd>
       </dl>

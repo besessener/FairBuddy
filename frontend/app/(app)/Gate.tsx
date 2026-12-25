@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useMode } from "../hooks/data";
 import { session } from "../lib/auth/session";
+import { closeLayers } from "../lib/navigate";
 import { landingUrl, loginUrl, routeOf } from "../lib/urls";
 
 const never = () => () => {};
@@ -34,7 +35,8 @@ export function Gate({ children }: { children: ReactNode }) {
     const here = location.pathname + location.search;
     const target =
       session && !hasLeft ? loginUrl("signin", here) : landingUrl();
-    router.replace(routeOf(target));
+    // The dialog that ended it still leaves its history entry, which would call this navigation off.
+    void closeLayers().then(() => router.replace(routeOf(target)));
   }, [mode, outside, router]);
 
   return outside ? null : children;

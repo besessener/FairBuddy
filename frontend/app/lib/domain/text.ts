@@ -35,3 +35,8 @@ export function checkText(
   if (length > max) return { error: "length" };
   return { value };
 }
+
+/** To see whether two names are the same to people. */
+export function foldName(name: string): string {
+  return name.trim().toLowerCase();
+}

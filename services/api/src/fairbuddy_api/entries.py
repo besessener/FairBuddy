@@ -13,7 +13,7 @@ from fairbuddy_api.errors import ApiError, Refusal, check, limit_reached
 from fairbuddy_api.ledger import Edit, Group, load, load_group
 
 if TYPE_CHECKING:  # pragma: no mutate
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
     from fairbuddy_api.schemas import EntryQuery
     from fairbuddy_api.store import Item
@@ -50,6 +50,12 @@ def view(item: Item) -> dict[str, Any]:
 
 def _result(item: Item, group: Group) -> dict[str, Any]:
     return {"entry": view(item), "balances": group.balances()}
+
+
+def _with_payers(data: Mapping[str, Any]) -> dict[str, Any]:
+    """Whoever pays alone still does when only the amount is another one."""
+    payers = data["payers"]
+    return {**data, "payers": payers if len(payers) > 1 else [*payers]}
 
 
 def _about(item: Item) -> dict[str, Any]:
@@ -287,7 +293,7 @@ def update_entry(group_id: str, user: str, entry_id: str, update: EntryInput, ve
         group.actor(),
         entry=_about(new),
         before=_input(old),
-        changes=activity.changes(old, update, _NAMED_CHANGES, _OTHER_CHANGES),
+        changes=activity.changes(_with_payers(old), _with_payers(update), _NAMED_CHANGES, _OTHER_CHANGES),
     )
     action = store.update_item(store.key_of(item), changes, version)
     return _write(edit, item, {**changes, "version": version + 1}, action)

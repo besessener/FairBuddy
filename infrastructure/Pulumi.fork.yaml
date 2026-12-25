@@ -1,0 +1,5 @@
+encryptionsalt: v1:OGiNIggsJ4E=:v1:shPw46+Keh0xH7X7:VBrT4MYT4Gr0E0p6UMLroUefx7HENw==
+config:
+  aws:region: eu-central-1
+  fairbuddy:hostSite: "true"
+  fairbuddy:siteUrl: https://besessener.github.io/FairBuddy

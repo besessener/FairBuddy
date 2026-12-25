@@ -113,14 +113,15 @@ def test_who_cannot_sign_up(pool):
 
 
 def test_an_address_that_was_never_confirmed(pool):
-    """Cognito pretends to have sent a code, so this person has to confirm first."""
+    """Without a confirmed address there is no way to reset a password."""
     pool.sign_up()
-    pool("ForgotPassword", ClientId="c", Username=EMAIL)
+    assert pool.refused("ForgotPassword", ClientId="c", Username=EMAIL) == "InvalidParameterException"
     reset = {"ClientId": "c", "Username": EMAIL, "ConfirmationCode": "123456", "Password": "another long password"}
     assert pool.refused("ConfirmForgotPassword", **reset) == "ExpiredCodeException"
     pool("ResendConfirmationCode", ClientId="c", Username=EMAIL)
     pool.confirm()
-    assert pool.refused("ResendConfirmationCode", ClientId="c", Username=EMAIL) == "InvalidParameterException"
+    pool("ResendConfirmationCode", ClientId="c", Username=EMAIL)
+    assert pool.refused("ConfirmForgotPassword", **reset) == "ExpiredCodeException"
     pool("ForgotPassword", ClientId="c", Username=EMAIL)
     assert pool.refused("ConfirmForgotPassword", **{**reset, "Password": "x"}) == "InvalidPasswordException"
     pool("ConfirmForgotPassword", **reset)

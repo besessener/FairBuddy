@@ -30,7 +30,7 @@ export function Header({
 }) {
   return (
     <header
-      className={`sticky top-0 z-20 border-b bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md print:hidden ${className}`}
+      className={`sticky top-0 z-20 border-b bg-background/90 pt-[env(safe-area-inset-top)] [backdrop-filter:blur(12px)] print:hidden ${className}`}
     >
       <div className="mx-auto flex h-14 max-w-176 items-center justify-between gap-3 px-4 lg:px-6">
         {children}

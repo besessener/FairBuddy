@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const reloadOnce = vi.fn<() => boolean>();
 const desktop = { GroupsDesk: () => null };
 
 let wide: { matches: boolean; change: () => void };
@@ -8,6 +9,9 @@ let printing: boolean;
 beforeEach(() => {
   vi.resetModules();
   vi.doMock("../desktop", () => desktop);
+  vi.doMock("./update", () => ({ reloadOnce }));
+  reloadOnce.mockReset().mockReturnValue(true);
+  vi.stubGlobal("navigator", { onLine: true });
   wide = { matches: false, change: () => {} };
   printing = false;
   vi.stubGlobal("window", {});
@@ -45,13 +49,43 @@ it("is unknown on a wide screen until the desktop code is there", async () => {
   expect(getDesktop().GroupsDesk).toBe(desktop.GroupsDesk);
 });
 
-it("falls back to mobile when the desktop code does not load", async () => {
-  vi.doMock("../desktop", () => {
-    throw new Error("offline");
+describe("when the desktop code does not load", () => {
+  beforeEach(() => {
+    vi.doMock("../desktop", () => {
+      throw new Error("not found");
+    });
   });
-  wide.matches = true;
-  const { getLayout } = await load();
-  await vi.waitFor(() => expect(getLayout()).toBe("mobile"));
+
+  it("starts again once, because the files may be gone after a deploy", async () => {
+    wide.matches = true;
+    const { getLayout } = await load();
+    await vi.waitFor(() => expect(reloadOnce).toHaveBeenCalledTimes(1));
+    expect(getLayout()).toBeUndefined();
+  });
+
+  it("falls back to mobile when that did not help", async () => {
+    reloadOnce.mockReturnValue(false);
+    wide.matches = true;
+    const { getLayout } = await load();
+    await vi.waitFor(() => expect(getLayout()).toBe("mobile"));
+  });
+
+  it("falls back to mobile when offline", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    wide.matches = true;
+    const { getLayout } = await load();
+    await vi.waitFor(() => expect(getLayout()).toBe("mobile"));
+    expect(reloadOnce).not.toHaveBeenCalled();
+  });
+
+  it("does not reload under somebody who widens the window", async () => {
+    const { getLayout } = await load();
+    wide.matches = true;
+    wide.change();
+    await vi.dynamicImportSettled();
+    expect(getLayout()).toBe("mobile");
+    expect(reloadOnce).not.toHaveBeenCalled();
+  });
 });
 
 it("follows the window and keeps mobile until desktop is loaded", async () => {

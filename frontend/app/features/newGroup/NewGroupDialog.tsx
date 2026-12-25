@@ -1,0 +1,235 @@
+"use client";
+
+import { useRef, useState } from "react";
+
+import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
+import { GroupMark } from "../../components/GroupMark";
+import { Icon } from "../../components/Icon";
+import { SelectField } from "../../components/SelectField";
+import { TextField } from "../../components/TextField";
+import { useActions, useAppState } from "../../hooks/data";
+import { useFormat, useT } from "../../hooks/i18n";
+import { useOnlineOnly } from "../../hooks/online";
+import { useGo } from "../../hooks/screen";
+import type { Color } from "../../lib/client";
+import { currencyOfLocales } from "../../lib/domain/currencies";
+import { defaultColor } from "../../lib/domain/limits";
+import { haptic } from "../../lib/haptics";
+import { closeOverlay } from "../../lib/navigate";
+import { newProfile } from "../../lib/people";
+import { ulid } from "../../lib/ulid";
+import { groupsUrl, groupUrl } from "../../lib/urls";
+import { textError, toMembers } from "../member/people";
+import { usePeople } from "../member/PeopleField";
+import { currencyOptions, likelyCurrencies } from "./currencies";
+import { emojiFor } from "./look";
+import { LookPicker } from "./LookPicker";
+import { messages } from "./messages";
+import { useLocalPhoto } from "./usePicture";
+
+const NAME_ERRORS = {
+  required: "nameMissing",
+  length: "nameLong",
+  characters: "nameBad",
+} as const;
+const MY_NAME_ERRORS = {
+  ...NAME_ERRORS,
+  required: "meMissing",
+  length: "meLong",
+} as const;
+
+export function NewGroupDialog({
+  preset,
+  onClose,
+}: {
+  preset?: { name: string; emoji: string };
+  onClose: () => void;
+}) {
+  const t = useT(messages);
+  const format = useFormat();
+  const go = useGo();
+  const { createGroup, putProfile, setGroupImage } = useActions();
+  const { blocked, guard } = useOnlineOnly();
+  const profile = useAppState((state) => state.profile);
+  const groups = useAppState((state) => state.groups);
+
+  const [id] = useState(ulid);
+  const [name, setName] = useState(preset?.name ?? "");
+  const [myName, setMyName] = useState("");
+  const [emoji, setEmoji] = useState<string | null>(preset?.emoji ?? null);
+  const [color, setColor] = useState<Color>(() => defaultColor(id));
+  const [photo, setPhoto] = useLocalPhoto();
+  const [currency, setCurrency] = useState(
+    () => profile?.currency ?? currencyOfLocales(navigator.languages),
+  );
+  const [errors, setErrors] = useState<{ name?: string; me?: string }>({});
+  const [picking, setPicking] = useState(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const myNameField = useRef<HTMLInputElement>(null);
+
+  const me = profile?.name ?? myName;
+  const { take, focus, field } = usePeople({
+    group: null,
+    present: me ? [me] : [],
+    onDone: () => guard(() => void create()),
+  });
+  const mark = {
+    emoji: emoji ?? emojiFor(name),
+    color,
+    imageUrl: photo?.url ?? null,
+  };
+
+  async function create() {
+    const nameWrong = textError("groupName", name);
+    const meWrong = textError("name", me);
+    setErrors({
+      name: nameWrong ? t(NAME_ERRORS[nameWrong]) : undefined,
+      me: meWrong ? t(MY_NAME_ERRORS[meWrong]) : undefined,
+    });
+    if (nameWrong || meWrong) {
+      haptic("rejected");
+      (nameWrong ? nameField : myNameField).current?.focus();
+      return;
+    }
+    const people = take();
+    if (!people) return;
+    if (!profile)
+      putProfile({
+        ...newProfile(me.trim(), navigator.languages),
+        currency,
+      });
+    createGroup({
+      id,
+      name: name.trim(),
+      emoji: mark.emoji,
+      color,
+      currency,
+      me: { id: ulid(), name: me.trim() },
+      members: toMembers(people),
+    });
+    if (photo) setGroupImage(id, photo.jpeg);
+    haptic("saved");
+    // Opened by its address: that page is left first, or Back would open the form again.
+    if (new URLSearchParams(location.search).has("create"))
+      await closeOverlay(groupsUrl());
+    await go(groupUrl({ g: id }));
+  }
+
+  if (picking) {
+    return (
+      <Dialog
+        key="look"
+        title={t("look")}
+        onClose={() => setPicking(false)}
+        onBack={() => setPicking(false)}
+      >
+        <LookPicker
+          mark={mark}
+          photo={photo && { kind: "local", url: photo.url }}
+          onEmoji={setEmoji}
+          onColor={setColor}
+          onPhoto={setPhoto}
+        />
+      </Dialog>
+    );
+  }
+
+  return (
+    <Dialog
+      key="group"
+      title={t("title")}
+      onClose={onClose}
+      footer={
+        <Button
+          variant="primary"
+          full
+          aria-disabled={blocked}
+          onClick={() => guard(() => void create())}
+        >
+          {t("create")}
+        </Button>
+      }
+    >
+      <div className="space-y-5">
+        <form
+          noValidate
+          className="grid grid-cols-[auto_1fr] items-start gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            // Enter goes from field to field; in the empty last one it creates the group.
+            const isName = document.activeElement === nameField.current;
+            if (isName && !profile) myNameField.current?.focus();
+            else focus();
+          }}
+        >
+          <button
+            type="button"
+            aria-label={t("changeLook")}
+            title={t("changeLook")}
+            onClick={() => setPicking(true)}
+            className="pressable relative mt-3.5 rounded-card"
+          >
+            <GroupMark group={mark} size={64} />
+            <span className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border border-control-border bg-card">
+              <Icon name="edit" size={16} />
+            </span>
+          </button>
+          <TextField
+            data-focus-first=""
+            ref={nameField as React.Ref<HTMLInputElement | HTMLTextAreaElement>}
+            label={t("name")}
+            name="group"
+            value={name}
+            placeholder={t("namePlaceholder")}
+            autoComplete="off"
+            maxLength={60}
+            error={errors.name}
+            onChange={(value) => {
+              setName(value);
+              setErrors({ ...errors, name: undefined });
+            }}
+          />
+          {!profile && (
+            <div className="col-span-2 mt-2">
+              <TextField
+                ref={
+                  myNameField as React.Ref<
+                    HTMLInputElement | HTMLTextAreaElement
+                  >
+                }
+                label={t("me")}
+                name="me"
+                value={myName}
+                autoComplete="given-name"
+                maxLength={40}
+                error={errors.me}
+                onChange={(value) => {
+                  setMyName(value);
+                  setErrors({ ...errors, me: undefined });
+                }}
+              />
+            </div>
+          )}
+          {/* Lets Enter submit a form with two fields. */}
+          <button type="submit" hidden />
+        </form>
+        {field}
+        <SelectField
+          label={t("currency")}
+          name="currency"
+          value={currency}
+          onChange={setCurrency}
+          options={currencyOptions(
+            likelyCurrencies(
+              profile?.currency ?? currencyOfLocales(navigator.languages),
+              Object.values(groups),
+            ),
+            format.currencyName,
+            { likely: t("likely"), all: t("all") },
+          )}
+        />
+      </div>
+    </Dialog>
+  );
+}

@@ -1,5 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type {
   BankDetails,
@@ -17,6 +16,7 @@ import type {
   Transfer,
   Ulid,
 } from "../client";
+import { FOLDER, readVectors } from "../vectors.mjs";
 import { epcPayload } from "../payments/bank";
 import { checkPaymentField, type PaymentField } from "../payments/details";
 import { paypalUrl } from "../payments/paypal";
@@ -36,21 +36,12 @@ interface Case<I, O> {
   error?: FieldCode;
 }
 
-/** Mutation tests run in a copy of this folder, so the way up to the repository differs. */
-function vectorFolder(from: string): string {
-  const folder = join(from, "tests", "vectors");
-  return existsSync(folder) ? folder : vectorFolder(dirname(from));
-}
-const FOLDER = vectorFolder(process.cwd());
-
 function load<I, O>(name: string): Case<I, O>[] {
-  const file = JSON.parse(
-    readFileSync(join(FOLDER, `${name}.json`), "utf8"),
-  ) as {
+  const file = readVectors<{
     version: number;
     function: string;
     cases: Case<I, O>[];
-  };
+  }>(name);
   expect(Object.keys(file).sort()).toEqual(["cases", "function", "version"]);
   expect([file.version, file.function]).toEqual([1, name]);
   for (const one of file.cases) {

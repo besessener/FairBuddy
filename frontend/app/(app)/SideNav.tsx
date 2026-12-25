@@ -1,13 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Suspense, useSyncExternalStore } from "react";
+import { Suspense } from "react";
 
 import { AppLink } from "../components/AppLink";
 import { Brand } from "../components/Header";
 import { Icon, type IconName } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
 import { useT } from "../hooks/i18n";
+import { useMedia } from "../hooks/media";
 import { useGroupUrl } from "../hooks/screen";
 import { modKey } from "../lib/keys";
 import { openPalette } from "../lib/palette";
@@ -93,19 +94,8 @@ function AddHere() {
   return <AddButton add={addTo(useGroupUrl())} />;
 }
 
-const WIDE = "(min-width: 48rem)";
-const subscribeWide = (listener: () => void) => {
-  const query = matchMedia(WIDE);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
-};
-
 export function SideNav() {
-  const isShown = useSyncExternalStore(
-    subscribeWide,
-    () => matchMedia(WIDE).matches,
-    () => false,
-  );
+  const isShown = useMedia("(min-width: 48rem)");
   const t = useT(messages);
   return (
     <nav

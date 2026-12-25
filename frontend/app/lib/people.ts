@@ -78,11 +78,13 @@ export function people(groups: Group[], hidden: string[]): Person[] {
     .sort((a, b) => a.name.localeCompare(b.name) || byAscii(a.key, b.key));
 }
 
-/** The profile somebody starts with when only the name is known. */
+const ANIMALS = "🦊 🐻 🐼 🦉 🐸 🐙 🐱 🐶 🦁 🐝 🦄 🐢".split(" ");
+
+/** The profile somebody starts with when only the name is known: two new people rarely look the same. */
 export function newProfile(name: string, locales: readonly string[]): Profile {
   return {
     name,
-    emoji: "🙂",
+    emoji: ANIMALS[crypto.getRandomValues(new Uint8Array(1))[0]! % 12]!,
     color: defaultColor(ulid()),
     currency: currencyOfLocales(locales),
     hidden: [],

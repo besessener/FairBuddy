@@ -1,0 +1,36 @@
+import { defineMessages } from "../../lib/i18n/core";
+
+export const messages = defineMessages(
+  {
+    title: "Waiting for you",
+    says: "{name} says they paid you {amount}.",
+    sub: "{method} · {date}",
+    paypal: "PayPal",
+    bank: "Bank transfer",
+    other: "Another way",
+    cash: "Cash",
+    gotIt: "Got it",
+    notReceived: "Not received",
+    confirmed: "{amount} from {name} confirmed.",
+    denied: "{name} will see this, and {amount} is open again.",
+    settleNext: "Settle next",
+    youPay: "You pay {name}",
+    paysYou: "{name} pays you",
+  },
+  {
+    title: "Wartet auf dich",
+    says: "{name} hat dir laut eigener Angabe {amount} gezahlt.",
+    sub: "{method} · {date}",
+    paypal: "PayPal",
+    bank: "Überweisung",
+    other: "Anderer Weg",
+    cash: "Bar",
+    gotIt: "Erhalten",
+    notReceived: "Nicht erhalten",
+    confirmed: "{amount} von {name} bestätigt.",
+    denied: "{name} sieht das, und {amount} ist wieder offen.",
+    settleNext: "Als Nächstes ausgleichen",
+    youPay: "Du zahlst an {name}",
+    paysYou: "{name} zahlt an dich",
+  },
+);

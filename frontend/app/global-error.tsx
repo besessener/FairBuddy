@@ -19,7 +19,7 @@ export default function GlobalError({ error }: { error: unknown }) {
       <body>
         <RootEffects />
         <main className="grid min-h-dvh place-items-center">
-          <Crash error={error} />
+          <Crash page error={error} />
         </main>
       </body>
     </html>

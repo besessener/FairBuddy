@@ -131,6 +131,7 @@ describe("parseBackup", () => {
     }
     expect(read({ ...backup(), extra: 1 })).toBeNull();
     expect(read({ ...backup(), exportedAt: 1 })).toBeNull();
+    expect(read({ ...backup(), exportedAt: "someday" })).toBeNull();
     expect(read({ ...backup(), groups: {} })).toBeNull();
     expect(
       read({ ...backup(), groups: [...backup().groups, ...backup().groups] }),

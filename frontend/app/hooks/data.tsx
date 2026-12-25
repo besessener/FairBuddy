@@ -42,7 +42,7 @@ import { ApiError } from "../lib/data/retry";
 import { EMPTY_STATE } from "../lib/data/rules";
 import type { Backup } from "../lib/export/backup";
 
-export type { Done, SyncStatus } from "../lib/data/app";
+export type { SyncStatus } from "../lib/data/app";
 export type { QueueItem } from "../lib/data/queue";
 
 // While a page is prerendered, and for the first moment in the browser, nothing is known.

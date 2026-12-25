@@ -4,6 +4,7 @@ import {
   byMonth,
   filterEntries,
   myEffect,
+  sectionsOf,
   sortEntries,
   totals,
   type Filters,
@@ -153,4 +154,26 @@ test("my effect is what I get back or owe", () => {
   expect(myEffect(entry("6", { paid: { A: 5 }, shares: { A: 5 } }), "A")).toBe(
     0,
   );
+});
+
+test("sections are cut, and keep the total of the whole month", () => {
+  const entries = [
+    entry("1", { date: "2026-06-10", baseAmount: 100 }),
+    entry("2", { date: "2026-06-01", baseAmount: 200 }),
+    entry("3", { date: "2026-05-31", baseAmount: 400 }),
+  ];
+  const shown = (limit: number, sort: "-date" | "date" | "amount" = "-date") =>
+    sectionsOf(entries, sort, limit).map(({ month, total, entries: rows }) => [
+      month,
+      total,
+      rows.length,
+    ]);
+  expect(shown(9)).toEqual([
+    ["2026-06", 300, 2],
+    ["2026-05", 400, 1],
+  ]);
+  expect(shown(1, "date")).toEqual([["2026-06", 300, 1]]);
+  expect(shown(2)).toEqual([["2026-06", 300, 2]]);
+  expect(shown(2, "amount")).toEqual([[null, 0, 2]]);
+  expect(sectionsOf([], "amount", 9)).toEqual([]);
 });

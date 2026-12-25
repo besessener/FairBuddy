@@ -1,4 +1,4 @@
-import type { Category, EntryKind } from "../client";
+import type { Category, Color, EntryKind } from "../client";
 import { defineMessages } from "./core";
 
 export const common = defineMessages(
@@ -129,6 +129,29 @@ export const kinds = defineMessages(
     expense: "Ausgabe",
     refund: "Geld zurück",
     payment: "Zahlung",
+  },
+);
+
+export const colors = defineMessages(
+  {
+    marigold: "Marigold",
+    coral: "Coral",
+    rose: "Rose",
+    lilac: "Lilac",
+    sky: "Sky",
+    mint: "Mint",
+    lime: "Lime",
+    sand: "Sand",
+  } satisfies Record<Color, string>,
+  {
+    marigold: "Ringelblume",
+    coral: "Koralle",
+    rose: "Rosé",
+    lilac: "Flieder",
+    sky: "Himmel",
+    mint: "Minze",
+    lime: "Limette",
+    sand: "Sand",
   },
 );
 

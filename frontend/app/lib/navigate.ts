@@ -98,6 +98,8 @@ export function hasLayers(): boolean {
 
 /** Closes all dialogs above the page, before a link in one of them leads elsewhere. */
 export async function closeLayers(): Promise<void> {
+  // One that has closed in this moment leaves its history entry a microtask later.
+  await Promise.resolve();
   await traversal;
   if (depth() > 0) await traverse(depth());
 }
