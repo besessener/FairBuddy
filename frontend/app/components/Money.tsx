@@ -16,7 +16,7 @@ export function Money({
 }) {
   const format = useFormat();
   return (
-    <span className={`whitespace-nowrap tabular-nums ${className}`}>
+    <span className={`whitespace-nowrap figures ${className}`}>
       {format.money(amount, currency, signed)}
     </span>
   );

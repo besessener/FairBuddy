@@ -40,7 +40,7 @@ export function SignOutDialog({
 
   return (
     <ConfirmDialog
-      title={t("signOut")}
+      title={t(everywhere ? "signOutEverywhere" : "signOut")}
       body={
         unsent > 0
           ? t("signOutUnsent", { count: unsent })

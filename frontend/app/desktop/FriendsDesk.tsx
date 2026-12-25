@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
-import { EmptyState } from "../components/EmptyState";
+import { Avatar } from "../components/Avatar";
 import { PageBar } from "../components/PageBar";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { useAppState } from "../hooks/data";
@@ -41,6 +41,15 @@ export function FriendsDesk() {
           <Panel
             key={key}
             title={person?.name ?? t("friends")}
+            mark={
+              person && (
+                <Avatar
+                  name={person.name}
+                  emoji={person.emoji}
+                  color={person.color}
+                />
+              )
+            }
             focusKey={key}
             onClose={close}
           >
@@ -48,17 +57,15 @@ export function FriendsDesk() {
           </Panel>
         ) : (
           everybody.length > 0 && (
-            <div className="sticky top-0 grid h-dvh place-items-center self-start px-6">
-              <EmptyState title={t("noFriend")} body={t("pickFriend")} />
-            </div>
+            <Panel title={t("noFriend")}>
+              <p className="text-muted">{t("pickFriend")}</p>
+            </Panel>
           )
         )
       }
     >
-      <div className="max-w-176">
-        <PageBar title={t("friends")} />
-        <FriendList selected={key ?? undefined} />
-      </div>
+      <PageBar title={t("friends")} />
+      <FriendList selected={key ?? undefined} />
     </Desk>
   );
 }

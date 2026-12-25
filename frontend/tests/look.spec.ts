@@ -9,7 +9,8 @@ for (const viewport of [PHONE, DESKTOP]) {
     await page.setViewportSize(viewport);
     await app.open("./");
     await expect(page).toHaveTitle("FairBuddy");
-    await expect(app.heading).toHaveText("FairBuddy");
+    await expect(app.heading).toContainText("who paid what");
+    await expect(app.page.getByRole("banner")).toContainText("FairBuddy");
     await expect(app.heading).toBeInViewport({ ratio: 1 });
     await expect(app.press("Try it without an account")).toBeInViewport();
 
@@ -26,11 +27,14 @@ for (const viewport of [PHONE, DESKTOP]) {
     expect(failed).toEqual([]);
     const isThere = (font: string) =>
       page.evaluate((font) => document.fonts.check(font), font);
-    const families = await app.heading.evaluate((element) =>
-      [element, document.body].map(
-        (part) => getComputedStyle(part).fontFamily.split(",")[0]!,
-      ),
-    );
+    const families = await page
+      .getByRole("banner")
+      .getByText("Buddy")
+      .evaluate((element) =>
+        [element, document.body].map(
+          (part) => getComputedStyle(part).fontFamily.split(",")[0]!,
+        ),
+      );
     for (const family of families)
       expect(await isThere(`700 16px ${family}`)).toBe(true);
   });

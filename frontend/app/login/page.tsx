@@ -14,12 +14,10 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <PlainPage>
-      <div className="mx-auto max-w-sm">
-        <Suspense fallback={<LoginSkeleton />}>
-          <LoginPage />
-        </Suspense>
-      </div>
+    <PlainPage narrow>
+      <Suspense fallback={<LoginSkeleton />}>
+        <LoginPage />
+      </Suspense>
       <PageFooter />
       <ToastHost />
     </PlainPage>

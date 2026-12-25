@@ -49,34 +49,38 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
       title={t("title")}
       onClose={onClose}
       footer={
-        <Slab type="submit" form={form}>
+        <Slab icon="check" type="submit" form={form}>
           {c("save")}
         </Slab>
       }
     >
       <form id={form} noValidate onSubmit={save} className="space-y-5">
-        <div>
-          <Avatar
-            name={profile.name}
-            emoji={profile.emoji}
-            color={profile.color}
-            size={52}
-          />
+        <div className="flex gap-3">
+          <span className="pt-5.5">
+            <Avatar
+              name={profile.name}
+              emoji={profile.emoji}
+              color={profile.color}
+              size={52}
+            />
+          </span>
+          <div className="min-w-0 flex-1">
+            <TextField
+              ref={field as Ref<HTMLInputElement | HTMLTextAreaElement>}
+              label={t("name")}
+              name="name"
+              value={profile.name}
+              autoComplete="given-name"
+              maxLength={40}
+              error={error}
+              hint={stored ? t("hint") : undefined}
+              onChange={(name) => {
+                setProfile({ ...profile, name });
+                setError(undefined);
+              }}
+            />
+          </div>
         </div>
-        <TextField
-          ref={field as Ref<HTMLInputElement | HTMLTextAreaElement>}
-          label={t("name")}
-          name="name"
-          value={profile.name}
-          autoComplete="given-name"
-          maxLength={40}
-          error={error}
-          hint={stored ? t("hint") : undefined}
-          onChange={(name) => {
-            setProfile({ ...profile, name });
-            setError(undefined);
-          }}
-        />
         <FaceChoice
           value={profile.emoji}
           onChange={(emoji) => setProfile((now) => ({ ...now, emoji }))}

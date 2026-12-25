@@ -4,8 +4,9 @@ import { useId, useRef, useState } from "react";
 
 import { Icon } from "../../components/Icon";
 import { useT } from "../../hooks/i18n";
+import { LINE_FIELD } from "../looks";
 import { messages } from "./messages";
-import { Key, Option, useOptionClicks } from "./Option";
+import { Enter, Key, Option, useOptionClicks } from "./Option";
 import { move } from "./search";
 import { type Item, useAdd } from "./useAdd";
 
@@ -43,7 +44,7 @@ export function QuickRow() {
 
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 left-0 grid w-11 place-items-center">
+      <span className="pointer-events-none absolute inset-y-0 left-0 grid place-items-center">
         <Icon name="plus" />
       </span>
       <input
@@ -76,15 +77,18 @@ export function QuickRow() {
           else return;
           event.preventDefault();
         }}
-        className="h-11 w-full bg-transparent pr-4 pl-13 -outline-offset-3"
+        className={`${LINE_FIELD} h-12 pr-8 pl-16`}
       />
+      <span className="pointer-events-none absolute inset-y-0 right-1 grid place-items-center text-muted">
+        <Enter />
+      </span>
       <div
         ref={list}
         id={`${id}-list`}
         role="listbox"
         aria-label={t("quickTitle")}
         hidden={!isOpen}
-        className="absolute top-full left-2 z-20 mt-1 max-h-80 w-full max-w-[min(28rem,calc(100%-1rem))] overflow-y-auto raised py-2 text-left"
+        className="raised absolute inset-x-0 top-full z-20 max-h-80 overflow-y-auto py-1"
       >
         {items.map((item) => (
           <Option
@@ -98,14 +102,20 @@ export function QuickRow() {
           <p
             role="presentation"
             aria-hidden="true"
-            className="flex gap-4 px-3 pt-2 pb-1 text-meta text-muted"
+            className="flex justify-end gap-6 px-4 pt-1 pb-1.5 text-meta text-muted"
           >
-            <span>
-              <Key>↵</Key> {t(current.edit ? "save" : "edit")}
+            <span className="flex items-center gap-1.5">
+              <Key>
+                <Enter />
+              </Key>
+              {t(current.edit ? "save" : "edit")}
             </span>
             {current.edit && (
-              <span>
-                <Key>⇧ ↵</Key> {t("edit")}
+              <span className="flex items-center gap-1.5">
+                <Key>
+                  Shift <Enter />
+                </Key>
+                {t("edit")}
               </span>
             )}
           </p>

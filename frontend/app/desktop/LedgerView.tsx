@@ -30,7 +30,7 @@ import {
 import { moveOverlay, openOverlay } from "../lib/navigate";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { focusedRow, stayHere, stepRow } from "./focus";
-import { Ledger } from "./Ledger";
+import { Ledger, LedgerFrame } from "./Ledger";
 import type { RowActions } from "./LedgerRow";
 import { messages } from "./messages";
 import { onDemand } from "./onDemand";
@@ -56,7 +56,7 @@ const FailedItems = onDemand(() =>
 /** As high as so many payments that wait for me, or the list would jump under the pointer. */
 function Waiting({ count }: { count: number }) {
   return Array.from({ length: count }, (_, at) => (
-    <div key={at} className="h-26 @min-[40rem]/main:h-16" />
+    <div key={at} className="h-20 @min-[40rem]/main:h-13" />
   ));
 }
 const PendingPayments = onDemand(
@@ -287,6 +287,7 @@ export function LedgerView({
   const isEmpty = entries.length === 0 && complete;
   const isAlone =
     isEmpty && group.members.filter(({ archived }) => !archived).length < 2;
+  const hasTable = rows.length > 0 || !complete;
   const hasFailed = queue.some(
     ({ groupId, state }) => groupId === group.id && state === "failed",
   );
@@ -300,7 +301,7 @@ export function LedgerView({
   return (
     <>
       {dialog}
-      <div className="empty:hidden *:mt-3">
+      <div className="[--m:var(--gutter)] empty:hidden">
         {hasFailed && <FailedItems group={group} />}
         {entries.length === 0 ? (
           <Waiting count={group.toConfirm} />
@@ -310,7 +311,7 @@ export function LedgerView({
       </div>
       <div className={isEmpty ? "pt-6" : "[--ledger-top:3rem]"}>
         {!isEmpty && (
-          <div className="sticky top-0 z-20 -mx-1 bg-ground px-1">
+          <div className="sticky top-0 z-20 -mx-(--gutter) bg-ground px-(--gutter)">
             {picked.length > 0 ? (
               <BulkBar
                 group={group}
@@ -347,9 +348,12 @@ export function LedgerView({
         {isAlone ? (
           <Nobody group={group} />
         ) : (
-          // The line for a new expense stays the same one, also when the first entry or a search changes what is below.
-          <div>
-            <div className="flex items-center border-b">
+          // The line for a new expense stays the same one, also when the first entry or a search changes what is
+          // around it. Of a table it is the first row, so it lies in the gap below the head.
+          <LedgerFrame group={group} entries={rows}>
+            <div
+              className={`flex h-12 items-center border-b ${hasTable ? "absolute inset-x-0 top-9" : ""}`}
+            >
               <div className="min-w-0 flex-1">
                 <QuickRow />
               </div>
@@ -357,7 +361,7 @@ export function LedgerView({
             </div>
             {isEmpty ? (
               <Empty url={url} />
-            ) : rows.length === 0 && complete ? (
+            ) : !hasTable ? (
               <EmptyState
                 title={
                   filters.q
@@ -388,7 +392,7 @@ export function LedgerView({
                 onBlocked={online ? undefined : steady.onBlocked}
               />
             )}
-          </div>
+          </LedgerFrame>
         )}
         {!complete && rows.length > 0 && (
           <p role="status" className="py-3 text-meta text-muted">

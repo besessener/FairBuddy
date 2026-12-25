@@ -7,9 +7,9 @@ const text = localFont({
   fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 
-/** The signs of this font are small. Drawn larger from the same file, so nothing more is loaded. */
+/** The signs of this font are small, so they are drawn larger: from a file with only + − × ÷, 1 kB. */
 const signs = localFont({
-  src: "./fonts/special-gothic/special-gothic-latin-wght-normal.woff2",
+  src: "./fonts/special-gothic/special-gothic-signs.woff2",
   weight: "400 700",
   variable: "--font-signs",
   preload: false,

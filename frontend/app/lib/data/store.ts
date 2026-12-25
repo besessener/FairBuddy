@@ -6,7 +6,9 @@ import type {
   Mutation,
   Ulid,
 } from "../client";
+import { ulid } from "../ulid";
 import { type Database, memoryDatabase, StorageError } from "./database";
+import type { Journal } from "./journal";
 import {
   readAll,
   readGeneration,
@@ -15,23 +17,21 @@ import {
   withEntries,
 } from "./persist";
 import {
+  applyEdit,
   blobOf,
-  discard,
-  enqueueAll,
-  groupOf,
+  type Edit,
+  groupsOf,
   hasWaiting,
   itemsOf,
-  keepMine,
   NOTHING,
   type Queued,
   type QueueItem,
   refuse,
-  retry,
+  seenIn,
   settle,
   type Step,
   type Stored,
   take,
-  undo,
   viewOf,
 } from "./queue";
 import { ApiError, backoffMs, isTransient } from "./retry";
@@ -46,12 +46,16 @@ interface Pending {
   input: Stored;
   output: Stored;
   result: unknown;
+  /** Set when somebody did it, so that it must not get lost. */
+  edit: [Ulid, Edit] | null;
 }
 
 export interface StorePorts {
   client: ApiClient;
   database: Database;
   blobs: Blobs & { drop(id: Ulid): Promise<void> };
+  /** Null when nothing may stay on this device. */
+  journal: Journal | null;
   now(): number;
   /** Runs one after the other across all tabs. */
   exclusive: Exclusive;
@@ -77,7 +81,8 @@ function toApiError(error: unknown): ApiError {
 
 /**
  * The state of one account on this device: what the server confirmed plus a queue of own changes. All changes go
- * through `commit`, which shows them at once and saves them in one transaction.
+ * through `commit`, which shows them at once and saves them in one transaction. What is shown before it is saved is in
+ * the journal, so that it also survives when the page is gone in between.
  */
 export class Store {
   private database: Database;
@@ -93,6 +98,8 @@ export class Store {
   private items: QueueItem[] = [];
   private writing: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
+  /** Whether a page that opens now would find everything that is shown. */
+  isSafe = true;
 
   private sending: Promise<void> | null = null;
   private again = false;
@@ -130,10 +137,14 @@ export class Store {
   }
 
   /** `groups`: whose entries the change needs. Resolves once it is saved, with the result that counts. */
-  commit<R>(change: Change<R>, groups: GroupId[] = []): Promise<R> {
+  commit<R>(
+    change: Change<R>,
+    groups: GroupId[] = [],
+    edit: Pending["edit"] = null,
+  ): Promise<R> {
     const input = this.current;
     const [output, result] = change(input);
-    const pending: Pending = { change, input, output, result };
+    const pending: Pending = { change, input, output, result, edit };
     this.pending.push(pending);
     this.show(output);
     const saved = this.writing.then(() => this.write(pending, groups));
@@ -208,7 +219,18 @@ export class Store {
     }, this.saved);
   }
 
+  /** The journal has the edits that are on their way to the disk, and a queue in memory until it is sent. */
+  private keep({ queue }: Stored): void {
+    const records = new Map<Ulid, Edit | Queued>();
+    if (this.database.kind === "disk") {
+      for (const { edit } of this.pending) if (edit) records.set(...edit);
+    } else for (const item of queue) records.set(item.id, item);
+    const { journal } = this.ports;
+    this.isSafe = journal ? journal.keep(records) : records.size === 0;
+  }
+
   private show(stored: Stored): void {
+    this.keep(stored);
     if (stored === this.current) return;
     const { base, queue } = this.current;
     this.current = stored;
@@ -227,54 +249,79 @@ export class Store {
 
   dispatch(mutations: Mutation[], notBefore = 0): void {
     const view = this.get();
-    void this.edit(
-      (stored) => enqueueAll(stored, mutations, view, notBefore),
-      mutations,
-    );
+    const seen = mutations.map((mutation) => seenIn(view, mutation));
+    void this.edit(["enqueueAll", mutations, seen, notBefore]);
   }
 
   undo(steps: Step[]): void {
-    void this.edit(
-      (stored) => undo(stored, steps),
-      steps.map(({ inverse }) => inverse),
-    );
+    void this.edit(["undo", steps]);
   }
 
   retry(id: Ulid): void {
-    void this.edit((stored) => retry(stored, id));
+    void this.edit(["retry", id]);
   }
 
   discard(id: Ulid): void {
-    void this.edit((stored) => discard(stored, id));
+    void this.edit(["discard", id]);
   }
 
   keepMine(id: Ulid, restoreId: Ulid): void {
-    void this.edit((stored) => keepMine(stored, id, restoreId));
+    void this.edit(["keepMine", id, restoreId]);
   }
 
   /** The change may be sent now. */
-  sendNow(id: Ulid): Promise<void> {
-    return this.edit((stored) => ({
-      ...stored,
-      queue: stored.queue.map((item) =>
+  async sendNow(id: Ulid): Promise<void> {
+    await this.commit((stored) => {
+      const queue = stored.queue.map((item) =>
         item.id === id ? { ...item, notBefore: 0 } : item,
-      ),
-    }));
+      );
+      return [{ ...stored, queue }, undefined];
+    });
+    await this.flush();
   }
 
-  private async edit(
-    change: (stored: Stored) => Stored,
-    mutations: Mutation[] = [],
-  ): Promise<void> {
-    const groups = mutations.map(groupOf).filter((id) => id !== null);
+  private async edit(edit: Edit): Promise<void> {
     try {
-      await this.commit((stored) => [change(stored), undefined], groups);
+      await this.save(ulid(), edit);
     } catch (error) {
       // Another tab has signed out: there is no account left to change.
       if (error instanceof StorageError) return;
       throw error;
     }
     await this.flush();
+  }
+
+  private save(id: Ulid, edit: Edit): Promise<void> {
+    return this.commit(
+      (stored) => [applyEdit(stored, id, edit), undefined],
+      groupsOf(edit),
+      [id, edit],
+    );
+  }
+
+  /** Finishes what pages that are gone have shown but not saved. Sending it is up to the caller. */
+  async recover(): Promise<void> {
+    const { journal } = this.ports;
+    const found = journal?.read() ?? [];
+    if (found.length === 0) return;
+    const edits: [Ulid, Edit][] = [];
+    const items: Queued[] = [];
+    for (const [id, value] of found) {
+      if (Array.isArray(value)) edits.push([id, value as Edit]);
+      else if (value) items.push(value as Queued);
+    }
+    if (items.length > 0) {
+      items.sort((a, b) => a.position - b.position);
+      edits.unshift([ulid(), ["restore", items]]);
+    }
+    for (const [id, edit] of edits) {
+      try {
+        await this.save(id, edit);
+      } catch {
+        // Written by another version that this one does not understand. It must not be in the way for ever.
+      }
+    }
+    found.forEach(([id]) => journal?.remove(id));
   }
 
   // ----------------------------------------------------------------- sending
@@ -405,6 +452,7 @@ export class Store {
   /** Nothing is sent or shown any more. */
   close(): void {
     this.closed = true;
+    this.ports.journal?.close();
     clearTimeout(this.timer);
     this.listeners.clear();
   }

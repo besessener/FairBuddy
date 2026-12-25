@@ -1,5 +1,6 @@
 import type { ImageId, Ulid } from "../client";
 import { now } from "../clock";
+import { ulid } from "../ulid";
 import { type Database, StorageError } from "./database";
 import type { Blobs } from "./send";
 
@@ -18,6 +19,9 @@ export class LocalImages implements Blobs {
   private readonly shown = new Map<string, Blob>();
   private readonly urls = new Map<string, string>();
   private readonly images = new Map<Ulid, ImageId | null>();
+  /** Pictures that are on the disk but not part of a change yet, for example those of drafts. */
+  private readonly ready = new Map<Blob, Ulid>();
+  private writing = 0;
 
   constructor(private readonly database: Database) {}
 
@@ -55,6 +59,30 @@ export class LocalImages implements Blobs {
     );
   }
 
+  /** Keeps a picture before a change needs it, so that a change that is saved never waits for its picture. */
+  async prepare(jpeg: Blob): Promise<Ulid> {
+    const id = ulid();
+    await this.put(id, jpeg);
+    this.ready.set(jpeg, id);
+    return id;
+  }
+
+  /** The id under which a change can name the picture. */
+  use(jpeg: Blob): Ulid {
+    const known = this.ready.get(jpeg);
+    this.ready.delete(jpeg); // Once sent it leaves the disk, so nothing else may rely on it.
+    if (known) return known;
+    const id = ulid();
+    this.writing += 1;
+    void this.put(id, jpeg).finally(() => (this.writing -= 1));
+    return id;
+  }
+
+  /** False while a change that is shown still waits for its picture to be saved. */
+  get isSafe(): boolean {
+    return this.writing === 0;
+  }
+
   async get(id: Ulid): Promise<Blob | null> {
     const shown = this.shown.get(id);
     if (shown) return shown;
@@ -62,6 +90,7 @@ export class LocalImages implements Blobs {
     if (!saved) return null;
     const jpeg = new Blob([saved.jpeg], { type: "image/jpeg" });
     this.shown.set(id, jpeg);
+    this.ready.set(jpeg, id);
     return jpeg;
   }
 

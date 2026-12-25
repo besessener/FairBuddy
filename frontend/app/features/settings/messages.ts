@@ -12,9 +12,7 @@ export const messages = defineMessages(
     account: "Account",
     about: "About",
 
-    change: "Change",
     changeOf: "Change: {what}",
-    add: "Add",
     addOf: "Add: {what}",
     nameless: "Add your name",
     namelessHint: "It is also asked when you start your first group.",
@@ -72,7 +70,6 @@ export const messages = defineMessages(
     preparing: "Preparing the file",
     restore: "Restore a backup",
     restoreHint: "Adds the groups in it as copies. Nothing is overwritten.",
-    chooseFile: "Choose file",
     notBackup: "This file is not a FairBuddy backup.",
     deleted: "Deleted groups",
     deletedUntil: "Gone for good on {date}",
@@ -81,7 +78,6 @@ export const messages = defineMessages(
     hidden: "Hidden people",
     hiddenHint: "They are left out of your friends and suggestions.",
     show: "Show again",
-    showName: "Show {name} again",
 
     email: "Email",
     password: "Password",
@@ -114,9 +110,7 @@ export const messages = defineMessages(
     account: "Konto",
     about: "Über FairBuddy",
 
-    change: "Ändern",
     changeOf: "Ändern: {what}",
-    add: "Hinzufügen",
     addOf: "Hinzufügen: {what}",
     nameless: "Namen hinzufügen",
     namelessHint: "Danach fragt auch deine erste Gruppe.",
@@ -175,7 +169,6 @@ export const messages = defineMessages(
     restore: "Sicherung wiederherstellen",
     restoreHint:
       "Fügt die Gruppen daraus als Kopien hinzu. Nichts wird überschrieben.",
-    chooseFile: "Datei auswählen",
     notBackup: "Diese Datei ist keine Sicherung von FairBuddy.",
     deleted: "Gelöschte Gruppen",
     deletedUntil: "Endgültig weg am {date}",
@@ -184,7 +177,6 @@ export const messages = defineMessages(
     hidden: "Ausgeblendete Personen",
     hiddenHint: "Sie fehlen bei deinen Freunden und Vorschlägen.",
     show: "Wieder zeigen",
-    showName: "{name} wieder zeigen",
 
     email: "E-Mail",
     password: "Passwort",

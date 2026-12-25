@@ -335,7 +335,7 @@ test("a friend shows what is open and where, and can be hidden", async ({
   await app.press("Hide from friends").click();
   await expect(mia).toBeHidden();
   await app.go("Settings");
-  await app.press("Show Mia again").click();
+  await app.press("Show again: Mia").click();
   await app.go("Friends");
   await expect(mia).toBeVisible();
 });
@@ -398,7 +398,7 @@ test.describe("without an account", () => {
     await app.press("Try it without an account").click();
     await expect(app.press("Something else")).toBeVisible();
     await app.open("settings/");
-    const choose = app.press("Choose file");
+    const choose = app.press("Restore a backup");
     await app.giveFile(choose, {
       name: "holiday.json",
       mimeType: "application/json",
@@ -418,7 +418,7 @@ test.describe("without an account", () => {
     await app.open("groups/");
     await page
       .getByRole("main")
-      .getByRole("link", { name: /Oslo/ })
+      .getByRole("link", { name: /^Oslo/ })
       .first()
       .click();
     await expect(app.entry("Ferry")).toContainText(money(1500, "USD"));

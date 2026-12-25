@@ -43,11 +43,13 @@ export const receipt = defineMessages(
 
 export const start = defineMessages(
   {
+    signIn: "Sign in",
     withEmail: "Continue with email",
     tryIt: "Try it without an account",
     example: "Look around an example",
   },
   {
+    signIn: "Anmelden",
     withEmail: "Mit E-Mail weiter",
     tryIt: "Ohne Konto ausprobieren",
     example: "Beispiel ansehen",

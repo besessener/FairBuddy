@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
+import { ActionRow } from "../../components/ActionRow";
 import { AppLink } from "../../components/AppLink";
-import { Button } from "../../components/Button";
 import { useActions, useMode } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
@@ -12,7 +12,7 @@ import { type Session, session } from "../../lib/auth/session";
 import { common } from "../../lib/i18n/messages";
 import { groupsUrl, loginUrl } from "../../lib/urls";
 import { messages } from "./messages";
-import { Row, Section } from "./Section";
+import { Section } from "./Section";
 
 const EmailDialog = dynamic(
   () => import("./EmailDialog").then((module) => module.EmailDialog),
@@ -52,6 +52,12 @@ function SignedIn({ session }: { session: Session }) {
   const [email, setEmail] = useState("");
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
+  /** Without a connection these say so instead. */
+  const opens = (what: Open) => ({
+    "aria-haspopup": "dialog" as const,
+    "aria-disabled": blocked,
+    onClick: () => guard(() => setOpen(what)),
+  });
 
   useEffect(() => {
     let isGone = false;
@@ -67,45 +73,33 @@ function SignedIn({ session }: { session: Session }) {
 
   return (
     <Section id="account">
-      <Row title={t("email")} hint={email || "…"}>
-        <Button
-          aria-disabled={blocked}
-          aria-label={t("changeOf", { what: t("email") })}
-          onClick={() => guard(() => setOpen("email"))}
-        >
-          {t("change")}
-        </Button>
-      </Row>
-      <Row title={t("password")}>
-        <Button
-          aria-disabled={blocked}
-          aria-label={t("changeOf", { what: t("password") })}
-          onClick={() => guard(() => setOpen("password"))}
-        >
-          {t("change")}
-        </Button>
-      </Row>
-      <Row title={t("signOut")}>
-        <Button onClick={() => setOpen("out")}>{t("signOut")}</Button>
-      </Row>
-      <Row title={t("everywhere")} hint={t("everywhereHint")}>
-        <Button
-          aria-disabled={blocked}
-          aria-label={t("everywhere")}
-          onClick={() => guard(() => setOpen("everywhere"))}
-        >
-          {t("signOut")}
-        </Button>
-      </Row>
-      <Row title={t("deleteAccount")} hint={t("deleteAccountHint")}>
-        <Button
-          variant="danger"
-          aria-disabled={blocked}
-          onClick={() => guard(() => setOpen("delete"))}
-        >
-          {t("deleteAccount")}
-        </Button>
-      </Row>
+      <ActionRow
+        {...opens("email")}
+        title={t("email")}
+        hint={email || "…"}
+        aria-label={t("changeOf", { what: t("email") })}
+      />
+      <ActionRow
+        {...opens("password")}
+        title={t("password")}
+        aria-label={t("changeOf", { what: t("password") })}
+      />
+      <ActionRow
+        title={t("signOut")}
+        aria-haspopup="dialog"
+        onClick={() => setOpen("out")}
+      />
+      <ActionRow
+        {...opens("everywhere")}
+        title={t("everywhere")}
+        hint={t("everywhereHint")}
+      />
+      <ActionRow
+        {...opens("delete")}
+        danger
+        title={t("deleteAccount")}
+        hint={t("deleteAccountHint")}
+      />
       {open === "email" && (
         <EmailDialog session={session} onChanged={setEmail} onClose={close} />
       )}
@@ -128,25 +122,26 @@ function Trial() {
   const [isBusy, setIsBusy] = useState(false);
   return (
     <Section id="account">
-      <Row title={t("onlyHere")} hint={session ? t("onlyHereHint") : undefined}>
+      <div className="pt-2.5 pb-1">
+        <p className="font-medium">{t("onlyHere")}</p>
         {session && (
-          <AppLink
-            href={loginUrl("signup", groupsUrl())}
-            className="word word-main"
-          >
-            {c("createAccount")}
-          </AppLink>
+          <>
+            <p className="text-meta text-muted">{t("onlyHereHint")}</p>
+            <AppLink
+              href={loginUrl("signup", groupsUrl())}
+              className="word word-main"
+            >
+              {c("createAccount")}
+            </AppLink>
+          </>
         )}
-      </Row>
-      <Row title={t("endTrial")}>
-        <Button
-          variant="danger"
-          aria-label={t("endTrial")}
-          onClick={() => setIsAsking(true)}
-        >
-          {c("delete")}
-        </Button>
-      </Row>
+      </div>
+      <ActionRow
+        danger
+        title={t("endTrial")}
+        aria-haspopup="dialog"
+        onClick={() => setIsAsking(true)}
+      />
       {isAsking && (
         <ConfirmDialog
           title={t("endTrialTitle")}

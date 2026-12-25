@@ -64,6 +64,8 @@ export interface Stored {
   hasHome: boolean;
   /** Time of the last read. */
   syncedAt: IsoTime | null;
+  /** The last edits that are in here, so that none of them is made again from the journal. */
+  edits: Ulid[];
 }
 export const NOTHING: Stored = {
   base: EMPTY_STATE,
@@ -72,6 +74,7 @@ export const NOTHING: Stored = {
   queue: [],
   hasHome: false,
   syncedAt: null,
+  edits: [],
 };
 
 export function groupOf(mutation: Mutation): GroupId | null {
@@ -231,7 +234,7 @@ function withRealVersion(mutation: Mutation, state: AppState): Mutation {
 function onTopOf(
   mutation: Mutation,
   state: AppState,
-  seen: Entry | undefined,
+  seen: Entry | null | undefined,
 ): Mutation {
   const held = heldBy(mutation, state);
   return held && seen && sameEntry(held, seen)
@@ -239,18 +242,22 @@ function onTopOf(
     : withRealVersion(mutation, state);
 }
 
-/** Adds what somebody did while looking at `view`. */
-export function enqueueAll(
+/** The entry that somebody has changed while looking at `view`, as it was there. */
+export function seenIn(view: AppState, mutation: Mutation): Entry | null {
+  const shown = heldBy(mutation, view);
+  return shown?.version === versionOf(mutation) ? shown : null;
+}
+
+/** Adds what somebody did. `seen` belongs to the mutations one by one. */
+function enqueueAll(
   stored: Stored,
   mutations: Mutation[],
-  view: AppState,
-  notBefore = 0,
+  seen: (Entry | null)[],
+  notBefore: number,
 ): Stored {
   let state = viewOf(stored);
-  return mutations.reduce((next, mutation) => {
-    const shown = heldBy(mutation, view);
-    const seen = shown?.version === versionOf(mutation) ? shown : undefined;
-    const fitting = onTopOf(mutation, state, seen);
+  return mutations.reduce((next, mutation, index) => {
+    const fitting = onTopOf(mutation, state, seen[index]);
     state = apply(state, fitting);
     return enqueue(next, fitting, notBefore);
   }, stored);
@@ -384,7 +391,7 @@ export function refuse(stored: Stored, id: Ulid, error: ApiError): Stored {
   return { ...next, base: putEntry(next.base, group, theirs) };
 }
 
-export function retry(stored: Stored, id: Ulid): Stored {
+function retry(stored: Stored, id: Ulid): Stored {
   const item = stored.queue.find((queued) => queued.id === id);
   if (!item?.error) return stored;
   return replace(stored, { ...item, error: null, current: null });
@@ -394,7 +401,7 @@ export function retry(stored: Stored, id: Ulid): Stored {
  * Drops a change the server does not have, with everything that cannot exist without it.
  * One that may have arrived stays: only the inverse can take it back.
  */
-export function discard(stored: Stored, id: Ulid): Stored {
+function discard(stored: Stored, id: Ulid): Stored {
   const item = stored.queue.find((queued) => queued.id === id);
   if (!item || (item.attempts > 0 && !item.error)) return stored;
   const { mutation, position } = item;
@@ -417,7 +424,7 @@ function shiftVersion(item: Queued, by: number): Queued {
 }
 
 /** Sends a refused change again on top of what is stored now. `restoreId` is for bringing the entry back first. */
-export function keepMine(stored: Stored, id: Ulid, restoreId: Ulid): Stored {
+function keepMine(stored: Stored, id: Ulid, restoreId: Ulid): Stored {
   const item = stored.queue.find((queued) => queued.id === id);
   if (!item?.error) return stored;
   const { mutation, current, position } = item;
@@ -510,8 +517,53 @@ function undoStep(stored: Stored, { done, inverse, after }: Step): Stored {
 }
 
 /** Cancels what was not sent and sends the inverse of the rest. */
-export function undo(stored: Stored, steps: Step[]): Stored {
+function undo(stored: Stored, steps: Step[]): Stored {
   return steps.reduceRight(undoStep, stored);
+}
+
+/** Goes on with the queue of a page that kept it in memory only. */
+function restore(stored: Stored, items: Queued[]): Stored {
+  return items.reduce((next, item) => {
+    const held = next.queue.find(({ id }) => id === item.id);
+    if (held) return replace(next, { ...item, position: held.position });
+    const position = (next.queue.at(-1)?.position ?? 0) + 1;
+    return { ...next, queue: [...next.queue, { ...item, position }] };
+  }, stored);
+}
+
+const EDITS = { enqueueAll, undo, retry, discard, keepMine, restore };
+type Rest<F> = F extends (stored: Stored, ...rest: infer R) => Stored
+  ? R
+  : never;
+/** What somebody did, as plain data: it can be written down and done again by another page. */
+export type Edit = {
+  [Name in keyof typeof EDITS]: [Name, ...Rest<(typeof EDITS)[Name]>];
+}[keyof typeof EDITS];
+
+/** More than one page can have on its way at the same time. */
+const MAX_EDITS = 100;
+
+/** Does it once: a page that goes away does not know whether it was saved, so the next one tries again. */
+export function applyEdit(stored: Stored, id: Ulid, edit: Edit): Stored {
+  if (stored.edits.includes(id)) return stored;
+  const [name, ...rest] = edit;
+  const run = EDITS[name] as (stored: Stored, ...rest: unknown[]) => Stored;
+  const next = run(stored, ...rest);
+  if (next === stored) return stored;
+  return { ...next, edits: [...stored.edits, id].slice(-MAX_EDITS) };
+}
+
+/** The groups whose entries an edit needs. */
+export function groupsOf(edit: Edit): GroupId[] {
+  const mutations =
+    edit[0] === "enqueueAll"
+      ? edit[1]
+      : edit[0] === "undo"
+        ? edit[1].map(({ inverse }) => inverse)
+        : edit[0] === "restore"
+          ? edit[1].map(({ mutation }) => mutation)
+          : [];
+  return mutations.map(groupOf).filter((id) => id !== null);
 }
 
 export interface QueueItem {

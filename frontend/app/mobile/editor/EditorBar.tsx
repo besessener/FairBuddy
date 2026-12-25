@@ -1,6 +1,5 @@
 "use client";
 
-import { GroupMark } from "../../components/GroupMark";
 import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
 import { Value } from "../../components/Value";
@@ -24,6 +23,7 @@ function GroupChoice({ group, api }: { group: Group; api: DraftApi }) {
     Object.values(useAppState((state) => state.groups)),
   ).active;
   const hasChoice = groups.length > 1;
+  const before = group.name.slice(0, group.name.lastIndexOf(" ") + 1);
 
   const move = (id: string) => {
     if (api.dirty) handOver(id, forOtherGroup(api.draft, group));
@@ -32,11 +32,17 @@ function GroupChoice({ group, api }: { group: Group; api: DraftApi }) {
   };
   return (
     <span className="relative flex min-h-11 max-w-full min-w-0 items-center gap-2 focus-box">
-      <GroupMark group={group} size={28} />
-      <span className="line-clamp-2 min-w-0 font-medium wrap-anywhere">
-        {group.name}
+      <span aria-hidden="true" className="text-[1.25rem] leading-none">
+        {group.emoji}
       </span>
-      {hasChoice && <Icon name="down" size={16} />}
+      <span className="line-clamp-3 min-w-0 leading-tight font-bold wrap-anywhere">
+        {before}
+        {/* The last word and the chevron share a line. */}
+        <span className="inline-flex max-w-full items-center gap-1.5">
+          <span className="min-w-0">{group.name.slice(before.length)}</span>
+          {hasChoice && <Icon name="down" size={16} />}
+        </span>
+      </span>
       {hasChoice && (
         <select
           aria-label={t("group")}
@@ -70,14 +76,14 @@ export function EditorBar({
   const c = useT(common);
   const { stored, currency } = api.draft;
   return (
-    <div className="bleed sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-ground pr-(--m) pl-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)]">
+    <div className="bleed sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-1 bg-ground pr-(--m) pl-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)]">
       <IconButton icon="close" label={c("close")} onClick={onClose} />
       {stored ? (
         <h1 className="line-clamp-2 min-w-0 flex-1 text-head wrap-anywhere">
           {t("editTitle")}
         </h1>
       ) : (
-        <div className="flex min-w-0 flex-1">
+        <div className="flex min-w-28 flex-1">
           <h1 className="sr-only">{t("new")}</h1>
           <GroupChoice group={group} api={api} />
         </div>
@@ -86,7 +92,7 @@ export function EditorBar({
         aria-haspopup="dialog"
         aria-label={`${t("currency")}: ${currency}`}
         onClick={onCurrency}
-        className="font-medium"
+        className="ml-auto font-medium"
       >
         {currency}
       </Value>

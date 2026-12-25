@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Foot } from "../../components/Foot";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
+import { Slab } from "../../components/Slab";
 import { useActions, useAppState, useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { QueueItem } from "../../hooks/data";
@@ -143,12 +144,20 @@ function Conflict({
           words={
             <>
               <Button onClick={drop.onClick}>{drop.label}</Button>
-              <Button variant="main" onClick={keep.onClick}>
-                {keep.label}
-              </Button>
+              {isDeletion && (
+                <Button variant="danger" onClick={keep.onClick}>
+                  {keep.label}
+                </Button>
+              )}
             </>
           }
-        />
+        >
+          {!isDeletion && (
+            <Slab icon="check" onClick={keep.onClick}>
+              {keep.label}
+            </Slab>
+          )}
+        </Foot>
       }
     >
       <p>{text()}</p>
@@ -167,7 +176,7 @@ function Conflict({
           </thead>
           <tbody>
             {rows.map(({ field, theirs, mine: own }) => (
-              <tr key={field} className="border-t align-top">
+              <tr key={field} className="border-t align-baseline">
                 <th
                   scope="row"
                   className="py-2.5 pr-3 text-meta font-normal text-muted"

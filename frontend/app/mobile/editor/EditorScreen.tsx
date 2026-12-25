@@ -133,6 +133,10 @@ function TitleField({
   );
 }
 
+/** More people than this are in the list of the split only. */
+const MOST_FACES = 8;
+
+/** Two values side by side, and below them everybody with their share, in the columns of the number pad. */
 function WhoAndHow({
   group,
   api,
@@ -143,55 +147,67 @@ function WhoAndHow({
   onOpen: (sheet: Sheet) => void;
 }) {
   const t = useT(messages);
+  const c = useT(common);
   const format = useFormat();
   const { draft, resolved, problem } = api;
+  const { payers } = draft;
   const people = peopleOf(draft, group);
-  const { mode } = draft.split;
-  const payers = people.filter((member) =>
-    draft.payers.by === "one"
-      ? draft.payers.member === member.id
-      : (resolved.payers[member.id] ?? 0) > 0,
-  );
-  const isBack = draft.kind === "refund";
-  const nameOf = ({ id, name }: { id: string; name: string }) =>
-    id === group.me ? t(isBack ? "youBack" : "youToo") : name;
-  const [payer] = payers;
-  const names = format.list(payers.map(nameOf)) || "…";
-  const paidBy = () => {
-    if (payers.length === 1 && payer?.id === group.me)
-      return t(isBack ? "backToYou" : "paidByYou");
-    if (isBack) return t("backTo", { names });
-    return t(payers.length === 1 ? "paidBy" : "paidBySeveral", { names });
-  };
+  const paying = people
+    .filter(({ id }) =>
+      payers.by === "one"
+        ? payers.member === id
+        : (resolved.payers[id] ?? 0) > 0,
+    )
+    .map(({ id, name }) => (id === group.me ? c("you") : name));
 
+  const all = people.length;
   const count = participants(draft, group).length;
   const split = {
-    equal:
-      count === people.length
-        ? t("splitEqual")
-        : t("splitSome", { count, all: String(people.length) }),
-    shares: t("splitShares"),
-    exact: t("splitExact"),
-    percent: t("splitPercent"),
-    items: t("splitItems"),
-  };
+    equal: count === all ? "splitEqual" : "splitSome",
+    shares: "splitShares",
+    exact: "splitExact",
+    percent: "splitPercent",
+    items: "splitItems",
+  } as const;
+  const isLarge = all > MOST_FACES;
+  const mine = resolved.shares[group.me];
+  const half = (field: "payers" | "split") => ({
+    "aria-haspopup": "dialog" as const,
+    className: problem?.field === field ? "text-error" : "",
+    onClick: () => onOpen(field),
+  });
   return (
-    <div className="flex flex-wrap gap-x-6">
-      <Value
-        aria-haspopup="dialog"
-        className={problem?.field === "payers" ? "text-error" : ""}
-        onClick={() => onOpen("payers")}
-      >
-        <span className="line-clamp-2 font-medium">{paidBy()}</span>
-      </Value>
-      <Value
-        aria-haspopup="dialog"
-        className={problem?.field === "split" ? "text-error" : ""}
-        onClick={() => onOpen("split")}
-      >
-        <span className="line-clamp-2 font-medium">{split[mode]}</span>
-      </Value>
-    </div>
+    <>
+      <div className="grid grid-cols-2 gap-x-4 *:justify-self-start">
+        <Value
+          label={t(draft.kind === "refund" ? "backTo" : "paidBy")}
+          {...half("payers")}
+        >
+          <span className="line-clamp-2 font-medium">
+            {format.list(paying) || "…"}
+          </span>
+        </Value>
+        <Value label={t("split")} {...half("split")}>
+          <span className="line-clamp-2 font-medium">
+            {t(split[draft.split.mode], { count, all: String(all) })}
+          </span>
+        </Value>
+        {isLarge && mine !== undefined && (
+          <p className="col-start-2 mb-3 text-meta text-muted figures">
+            {c("you")} {format.money(mine, group.currency)}
+          </p>
+        )}
+      </div>
+      <Problems api={api} field="payers" />
+      <Problems api={api} field="split" />
+      {!isLarge && (
+        <AvatarStrip
+          group={group}
+          api={api}
+          onOpenSplit={() => onOpen("split")}
+        />
+      )}
+    </>
   );
 }
 
@@ -273,11 +289,13 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
       ? (target as Element).closest<HTMLElement>("button, input, label")
       : null;
 
-  const label = draft.stored
-    ? t("saveChanges")
-    : resolved.amount === null
-      ? t("addPlain")
-      : t("add", { amount: format.money(resolved.amount, draft.currency) });
+  const label = () => {
+    if (api.missing) return api.missing;
+    if (draft.stored) return t("saveChanges");
+    return t("add", {
+      amount: format.money(resolved.amount ?? 0, draft.currency),
+    });
+  };
 
   return (
     // Only listens to what comes up from the fields.
@@ -315,30 +333,19 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
           onSave={onSave}
         />
         {api.waiting ? (
-          <div className="mt-2">
-            <DraftOffer group={group} api={api} />
-          </div>
+          <DraftOffer group={group} api={api} />
         ) : (
           !draft.stored && (
-            <div className="mt-2 min-h-11 [@media(height<46.25rem)]:hidden [@media(height<46.25rem)]:group-focus-within/title:block">
+            <div className="[@media(height<46.25rem)]:hidden [@media(height<46.25rem)]:group-focus-within/title:block">
               <Suggestions group={group} api={api} />
             </div>
           )
         )}
       </div>
-      <div className="mt-2">
+      <div className="mt-2 [@media(height>=46.25rem)]:mt-5">
         <WhoAndHow group={group} api={api} onOpen={setSheet} />
-        <Problems api={api} field="payers" />
-        <Problems api={api} field="split" />
       </div>
-      <div className="mt-1">
-        <AvatarStrip
-          group={group}
-          api={api}
-          onOpenSplit={() => setSheet("split")}
-        />
-      </div>
-      <div className="mt-1.5">
+      <div className="mt-1 [@media(height>=46.25rem)]:mt-5">
         <ExtraFields group={group} api={api} look="words" />
         <Problems api={api} field="date" />
         <Problems api={api} field="note" />
@@ -362,9 +369,11 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
         <Slab
           icon={draft.stored ? "check" : "plus"}
           busy={api.isSaving}
+          // It can still be pressed: that shows where it is missing.
+          aria-disabled={!api.isSaving && api.missing ? true : undefined}
           onClick={onSave}
         >
-          {label}
+          {label()}
         </Slab>
       </div>
 

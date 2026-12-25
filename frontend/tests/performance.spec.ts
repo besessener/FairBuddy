@@ -93,7 +93,7 @@ test.describe("a group with a thousand entries", () => {
       test.slow();
       await page.setViewportSize(viewport);
       await app.open("settings/");
-      await app.giveFile(app.press("Choose file"), {
+      await app.giveFile(app.press("Restore a backup"), {
         name: "large.json",
         mimeType: "application/json",
         buffer: Buffer.from(JSON.stringify(largeBackup(ENTRIES))),

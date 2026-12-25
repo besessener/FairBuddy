@@ -84,6 +84,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 ## Browser
 
 - The page always shows the confirmed state plus the queue of unsent changes. Trial mode uses the same code without a server.
+- **A change is written to `localStorage` before it is shown**, and removed once IndexedDB has it. Reason: IndexedDB answers after some milliseconds, and a page that is reloaded or closed in between loses what it has not finished. `beforeunload` can only ask, and does not exist on iPhones. A power cut within the first moment can still lose a change, because the browser decides when `localStorage` reaches the disk. Pictures are too large for it, so they are in IndexedDB before a change names them.
 - Offline: a service worker of our own keeps the app pages and all that opens from them, plus every other file once the device has used it, and IndexedDB the data. Before: the whole site. Reason: the whole site is about 1 MB, the budget 550 kB, and much of it needs a connection anyway. The build stops when a file that is left out cannot be told apart any more. Only adding works offline, because it cannot conflict.
 - **A new entry names the main currency it was made for** (`baseCurrency`, optional). Reason: a group without entries may change its currency, and an expense that waited offline would then be stored as so many of the new one. The server refuses it, and the person sees why.
 - **The content security policy is written into each page, with a hash per inline script.** GitHub Pages cannot send headers.
@@ -91,6 +92,18 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - The rules of money exist in Python and TypeScript. Common examples in `tests/vectors/` keep them equal.
 - `lean-qr` is the only package at runtime besides Next.js and React. Writing QR codes ourselves is not worth it; forms, dates, icons and queries are.
 - Exchange rates come from `https://api.frankfurter.dev`, asked by the browser. It needs no key, and the server stays without dependencies.
+
+## Look
+
+- **The amount is the interface.** White or nearly black ground, one typeface, lines instead of cards. No pills, no circles, no shadows, no gradients. Before: warm paper colours, cards, chips and outlined buttons. Reason: the owner found it dated and too round.
+- **The accent colour stands in one place per screen: the slab**, an area that reaches the edge and says the next step in words, such as "Settle up with Mia". The colour is always an area with black on it, never text, a line or an icon. Without a slab, the square plus of the tab bar has it.
+- What can be tapped shows it in one of five ways: the slab, an underlined word, a value with a small arrow, an icon of its own, or a row with an arrow or an amount. Grey text without one of these signs does nothing.
+- Owing money is black, not red. Green is only for money that comes to me and always has words beside it. Red is for errors and for what deletes.
+- Nothing that touches an edge is rounded; what floats has corners of 4 pixels.
+- **One typeface, Special Gothic**, 32 kB for all weights, plus 1.3 kB of Archivo for the letters of the wordmark. Before: Archivo, Inter and Plex Mono. Reason: calmer, and a third of the bytes.
+- Six accents to choose from, marigold first, because the logo has it. Coral is gone; whoever had it gets marigold.
+- The money bag and the wordmark belong to the brand and stay as they are.
+- **The start page adds what I owe and what I get back separately** and never takes one from the other. Before: only the difference. Reason: the two are settled with different people.
 
 ## Resilience
 

@@ -56,7 +56,7 @@ export function AmountField({
     if (isForeign) return <RateLine group={group} api={api} onOpen={onRate} />;
     if (!resolved.calculated || resolved.amount === null) return null;
     return (
-      <p className="text-muted tabular-nums">
+      <p className="text-muted figures">
         = {format.money(resolved.amount, currency)}
       </p>
     );
@@ -75,11 +75,11 @@ export function AmountField({
   );
 
   return (
-    <div className="@container pt-2">
+    <div className="@container pt-1">
       <label
         className={`flex cursor-text items-baseline text-number ${hasGap ? "gap-[0.19em]" : ""}`}
         // Lower screens keep room for the number pad.
-        style={{ fontSize: `min(${fontSize}, 12svh)` }}
+        style={{ fontSize: `min(${fontSize}, max(2.5rem, 19svh - 3.8rem))` }}
       >
         <span className="sr-only">{t("amount")}</span>
         {isBefore && sign}
@@ -106,7 +106,7 @@ export function AmountField({
               api.set({ amount: typedAmount(event.target.value) })
             }
             onKeyDown={onKeyDown}
-            className="absolute inset-0 w-full bg-transparent p-0 caret-ink outline-none placeholder:font-bold"
+            className="absolute inset-0 w-full bg-transparent p-0 caret-ink outline-none selection:bg-line selection:text-ink placeholder:font-bold"
           />
         </span>
         {!isBefore && sign}

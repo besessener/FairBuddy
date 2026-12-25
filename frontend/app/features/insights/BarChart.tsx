@@ -15,7 +15,9 @@ interface Bar {
 }
 export interface BarRow {
   key: string;
-  label: ReactNode;
+  label: string;
+  /** Decoration beside it: a face or an emoji. */
+  mark?: ReactNode;
   /** The entries behind it. */
   href: string;
   bars: Bar[];
@@ -33,34 +35,37 @@ function Bars({ row, isSingle }: { row: BarRow; isSingle: boolean }) {
       <AppLink
         href={row.href}
         overlay="push"
-        className="block py-2 hover:bg-wash"
+        className="flex items-center gap-3 py-2 hover:bg-wash active:bg-wash"
       >
-        <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <span className="min-w-0 wrap-anywhere">{row.label}</span>
-          {isSingle && (
-            <span className="ml-auto font-medium tabular-nums">
-              {row.bars[0]?.text}
-            </span>
-          )}
-        </span>
-        <span className="mt-1 block space-y-0.5">
-          {row.bars.map((bar, index) => (
-            <span key={bar.name} className="flex items-center gap-2">
-              {/* Decoration: name and amount are text. The border shows its length without colours. */}
-              <span aria-hidden="true" className="h-3 min-w-0 flex-1">
-                <span
-                  style={{ width: `${bar.length}%` }}
-                  className={`bar block h-full min-w-px ${FILLS[index]}`}
-                />
+        {row.mark}
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="min-w-0 wrap-anywhere">{row.label}</span>
+            {isSingle && (
+              <span className="ml-auto font-medium figures">
+                {row.bars[0]?.text}
               </span>
-              {!isSingle && (
-                <span className="min-w-20 text-right text-meta font-medium tabular-nums">
-                  <span className="sr-only">{bar.name} </span>
-                  {bar.text}
+            )}
+          </span>
+          <span className="mt-1 block space-y-0.5">
+            {row.bars.map((bar, index) => (
+              <span key={bar.name} className="flex items-center gap-2">
+                {/* Decoration: name and amount are text. The border shows its length without colours. */}
+                <span aria-hidden="true" className="h-3 min-w-0 flex-1">
+                  <span
+                    style={{ width: `${bar.length}%` }}
+                    className={`bar block h-full min-w-px ${FILLS[index]}`}
+                  />
                 </span>
-              )}
-            </span>
-          ))}
+                {!isSingle && (
+                  <span className="min-w-20 text-right text-meta figures">
+                    <span className="sr-only">{bar.name} </span>
+                    {bar.text}
+                  </span>
+                )}
+              </span>
+            ))}
+          </span>
         </span>
       </AppLink>
     </li>
@@ -97,17 +102,17 @@ export function BarChart({
         <p className="mt-0.5 text-meta text-muted">{summary}</p>
       </figcaption>
       {isTable ? (
-        <table className="mt-3 w-full text-left text-meta">
+        <table className="mt-3 w-full text-left">
           <thead>
-            <tr className="border-b">
-              <th scope="col" className="py-2 font-medium">
+            <tr className="border-b-2 border-ink text-meta text-muted">
+              <th scope="col" className="py-2 font-normal">
                 {column}
               </th>
               {names.map((name) => (
                 <th
                   key={name}
                   scope="col"
-                  className="py-2 pl-3 text-right font-medium"
+                  className="py-2 pl-3 text-right font-normal"
                 >
                   {name}
                 </th>
@@ -121,7 +126,7 @@ export function BarChart({
                   {label}
                 </th>
                 {bars.map(({ name, text }) => (
-                  <td key={name} className="py-2 pl-3 text-right tabular-nums">
+                  <td key={name} className="py-2 pl-3 text-right figures">
                     {text}
                   </td>
                 ))}
@@ -155,7 +160,7 @@ export function BarChart({
         <button
           type="button"
           onClick={() => setIsTable(!isTable)}
-          className="word text-meta"
+          className="word"
         >
           {t(isTable ? "showChart" : "showTable")}
         </button>

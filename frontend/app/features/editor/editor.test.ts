@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Entry, IsoDate, Rule } from "../../lib/client";
 import { setClock } from "../../lib/clock";
 import { occurrenceId } from "../../lib/domain/schedule";
-import type { KeptDraft } from "../../lib/forms/draft";
+import { draftOf, type KeptDraft } from "../../lib/forms/draft";
 import {
   ADA,
   BEN,
@@ -129,6 +129,38 @@ describe("opening", () => {
     expect(setUp({ preset: { title: "Taxi" } }).state().draft.title).toBe(
       "Taxi",
     );
+  });
+
+  it("does not offer what was saved right before a reload", async () => {
+    const boat = kept(false);
+    const { id } = boat.draft;
+    const saved = setUp({}, { entries: [entry({ id })] }, boat);
+    await saved.editor.start();
+    expect(saved.state()).toMatchObject({
+      draft: { amount: "" },
+      waiting: null,
+    });
+
+    const old = entry();
+    const change = (title: string, stored: Entry): KeptDraft => ({
+      ...boat,
+      draft: { ...draftOf(stored, group(), "."), title },
+    });
+    const start = async (now: Entry, title: string) => {
+      const { editor, state } = setUp(
+        { entryId: "e1" },
+        { entries: [now] },
+        change(title, old),
+      );
+      await editor.start();
+      return state().draft;
+    };
+    const next = { ...old, title: "Lunch", version: 2 };
+    expect((await start(next, "Lunch")).stored).toEqual(next);
+    expect(await start(next, "Brunch")).toMatchObject({ title: "Brunch" });
+    expect(await start(old, "Lunch")).toMatchObject({ title: "Lunch" });
+    // Only the picture is different, and it is not saved.
+    expect((await start({ ...old, version: 2 }, "Dinner")).stored).toEqual(old);
   });
 
   it("goes on after a reload", async () => {

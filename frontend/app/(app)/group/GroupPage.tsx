@@ -6,6 +6,7 @@ import { browser } from "react-dom";
 
 import { useActions, useAppState } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
+import { useMedia } from "../../hooks/media";
 import { isTask, useGroupUrl, useLayout, useTitle } from "../../hooks/screen";
 import { common, kinds } from "../../lib/i18n/messages";
 import { getDesktop } from "../../lib/layouts";
@@ -48,6 +49,7 @@ function useGroupTitle(): string {
 export function GroupPage() {
   use(browser());
   const layout = useLayout();
+  const isWide = useMedia("(min-width: 48rem)");
   const url = useGroupUrl();
   const group = useAppState((state) => (url ? state.groups[url.g] : undefined));
   useTitle(useGroupTitle());
@@ -64,12 +66,12 @@ export function GroupPage() {
     return <GroupDesk />;
   }
 
-  const beside = group && !url?.view && !isTask(url);
+  const beside = isWide && group && !url?.view && !isTask(url);
   return (
     <div
       className={
         beside
-          ? "mx-auto max-w-250 md:grid md:grid-cols-[minmax(0,1fr)_17.5rem]"
+          ? "mx-auto grid max-w-250 grid-cols-[minmax(0,1fr)_18.75rem]"
           : ""
       }
     >
@@ -77,7 +79,7 @@ export function GroupPage() {
         <GroupScreen />
       </Column>
       {beside && (
-        <aside className="hidden pt-4 pr-(--m) md:block">
+        <aside className="px-(--m) pt-4">
           <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <BalancePanel group={group} />
           </div>

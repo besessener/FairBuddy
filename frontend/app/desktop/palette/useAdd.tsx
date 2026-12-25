@@ -11,11 +11,7 @@ import { todayLocal } from "../../lib/clock";
 import { CATEGORIES } from "../../lib/domain/limits";
 import { resultFor } from "../../lib/forms/draft";
 import { handOver } from "../../lib/forms/handoff";
-import {
-  completions,
-  parseQuickAdd,
-  type QuickAdd,
-} from "../../lib/forms/quickAdd";
+import { completions, parseQuickAdd } from "../../lib/forms/quickAdd";
 import { markSaved } from "../../lib/forms/saved";
 import { groupForNewEntry } from "../../lib/groupList";
 import { haptic } from "../../lib/haptics";
@@ -28,7 +24,11 @@ import { entryOf, presetOf } from "./quick";
 
 export interface Item {
   key: string;
+  /** What it does, in one sentence. */
   label: string;
+  /** Shown instead, with the amount at the end of the row. */
+  title?: string;
+  amount?: string;
   detail?: string | undefined;
   mark: ReactNode;
   /** The shortcut that does the same. */
@@ -195,16 +195,19 @@ export function useAdd(text: string): {
     !isOpen && t("inGroup", { group: group.name }),
   ].filter(Boolean);
   const day = quick.date && quick.date !== today && format.date(quick.date);
+  const { minor, currency } = quick;
+  const amount = minor === null ? "" : format.money(minor, currency);
   const item: Item = {
     key: "add",
     label: made
-      ? t("addThis", { title: name, amount: amountText(quick, format.money) })
+      ? t("addThis", { title: name, amount })
       : t("check", { title: name }),
+    ...(made && { title: name }),
+    amount,
     detail: [
       day,
-      ...(made
-        ? [`${parts.join(", ")}.`]
-        : [amountText(quick, format.money), t("inEditor")]),
+      preset.category && category(preset.category),
+      made ? `${parts.join(", ")}.` : t("inEditor"),
     ]
       .filter(Boolean)
       .join(" · "),
@@ -213,11 +216,4 @@ export function useAdd(text: string): {
     ...(made && { edit }),
   };
   return { sections: [{ title: t("add"), items: [item] }], completion };
-}
-
-function amountText(
-  { minor, currency }: QuickAdd,
-  money: (amount: number, currency: string) => string,
-): string {
-  return minor === null ? "" : money(minor, currency);
 }

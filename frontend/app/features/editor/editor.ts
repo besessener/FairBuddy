@@ -232,10 +232,11 @@ export class Editor {
     if (this.isStarted) return;
     this.isStarted = true;
     const isPlain = !this.source.copy && !this.source.preset;
-    const [kept, last] = await Promise.all([
+    const [found, last] = await Promise.all([
       isPlain ? actions.readDraft<KeptDraft>(this.key) : null,
       actions.readLast<LastCurrency>(`currency.${this.world.group.id}`),
     ]);
+    const kept = found && this.isSaved(found.draft) ? null : found;
     if (this.isTouched || this.isDone) {
       const isOther = kept && kept.draft.id !== this.state.draft.id;
       if (isOther && hasContent(kept.draft))
@@ -254,6 +255,18 @@ export class Editor {
     const { draft } = this.state;
     if (isPlain && !draft.stored && currency && currency !== draft.currency)
       this.replace({ ...draft, currency });
+  }
+
+  /** The page was gone right after saving, before it could remove the draft. */
+  private isSaved(draft: Draft): boolean {
+    const held = this.world.entries.find(({ id }) => id === draft.id);
+    if (!held || !draft.stored) return held !== undefined;
+    const { input } = resolve(draft, this.world.group);
+    return (
+      input !== null &&
+      !sameEntry(input, draft.stored) &&
+      sameEntry(input, held)
+    );
   }
 
   /** `isLeaving` is false when the page goes away or changes its layout while the editor is open. */

@@ -223,7 +223,7 @@ export function Search({
             className="field-line field min-h-11 py-1.5"
           />
         </div>
-        <span className="relative">
+        <span className="relative flex">
           <IconButton
             ref={opener}
             icon="filter"
@@ -234,8 +234,10 @@ export function Search({
           {count > 0 && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-2 right-1.5 size-2 bg-ink"
-            />
+              className="pointer-events-none absolute top-1 right-1 text-meta leading-none font-bold"
+            >
+              {count}
+            </span>
           )}
         </span>
       </div>
@@ -247,8 +249,8 @@ export function Search({
           onChange={change}
         />
       )}
-      <p className="flex min-h-9 items-center text-meta text-muted tabular-nums">
-        {hasFilter && !isEmpty && result}
+      <p className="flex min-h-9 items-center text-meta text-muted figures">
+        {!isEmpty && result}
       </p>
       {isEmpty ? (
         <EmptyState title={nothing}>

@@ -3,6 +3,7 @@ import { defineMessages } from "../../lib/i18n/core";
 export const messages = defineMessages(
   {
     signOut: "Sign out?",
+    signOutEverywhere: "Sign out everywhere?",
     signOutBody: "Your groups stay in your account.",
     signOutUnsent: {
       one: "{count} change has not been sent yet and would be lost. Connect to the internet first to keep it.",
@@ -18,6 +19,7 @@ export const messages = defineMessages(
   },
   {
     signOut: "Abmelden?",
+    signOutEverywhere: "Überall abmelden?",
     signOutBody: "Deine Gruppen bleiben in deinem Konto.",
     signOutUnsent: {
       one: "{count} Änderung ist noch nicht gesendet und ginge verloren. Geh erst online, um sie zu behalten.",

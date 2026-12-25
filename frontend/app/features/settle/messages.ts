@@ -17,7 +17,7 @@ export const messages = defineMessages(
     amount: "Amount",
     editAmount: "Change the amount",
     part: "How much",
-    all: "All {amount}",
+    all: "All",
     half: "Half {amount}",
     noAmount: "Enter an amount first.",
     wrongAmount: "This amount doesn't work. Try something like {example}.",
@@ -89,7 +89,6 @@ export const messages = defineMessages(
     yesAgain: "Yes, another one",
     saved: "Marked as paid",
     savedPart: "{paid} paid, {left} left.",
-    loading: "Loading payment details",
 
     reminder: "Reminder for {name}",
     summary: "Share summary",
@@ -122,7 +121,7 @@ export const messages = defineMessages(
     amount: "Betrag",
     editAmount: "Betrag ändern",
     part: "Wie viel",
-    all: "Alles {amount}",
+    all: "Alles",
     half: "Hälfte {amount}",
     noAmount: "Gib zuerst einen Betrag ein.",
     wrongAmount: "Dieser Betrag geht nicht. Versuch etwas wie {example}.",
@@ -195,7 +194,6 @@ export const messages = defineMessages(
     yesAgain: "Ja, eine weitere",
     saved: "Als bezahlt markiert",
     savedPart: "{paid} bezahlt, noch {left}.",
-    loading: "Zahlungsdaten werden geladen",
 
     reminder: "Erinnerung an {name}",
     summary: "Übersicht teilen",

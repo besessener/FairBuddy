@@ -3,18 +3,18 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { ActionRow } from "../../components/ActionRow";
 import { CheckRow } from "../../components/CheckRow";
 import { GroupMark } from "../../components/GroupMark";
 import { Icon } from "../../components/Icon";
 import { SelectField } from "../../components/SelectField";
-import { Spinner } from "../../components/Spinner";
 import { useActions, useAppState, useGroup } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import type { Group } from "../../lib/client";
 import { showToast } from "../../lib/toast";
 import { currencyOptions, likelyCurrencies } from "../newGroup/currencies";
-import { Card, ROW } from "./Card";
+import { Card } from "./Card";
 import { messages } from "./messages";
 import { People } from "./People";
 import { SavedField } from "./SavedField";
@@ -54,23 +54,23 @@ function Basics({ group }: { group: Group }) {
   const { currency } = group;
 
   return (
-    <Card id="basics" title={t("group")}>
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-start gap-3">
+    <Card id="basics" title={t("group")} hideTitle>
+      <div className="space-y-5 pb-5">
+        <div className="flex items-start gap-3">
           <button
             type="button"
             aria-label={t("changeLook")}
             title={t("changeLook")}
             aria-disabled={blocked}
             onClick={() => guard(() => setOpen("look"))}
-            className="relative mt-3.5"
+            className="relative mt-1.5 flex-none"
           >
             <GroupMark group={group} size={64} />
-            <span className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded bg-ink text-ground">
+            <span className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-tl rounded-br bg-ink text-ground">
               <Icon name="edit" size={16} />
             </span>
           </button>
-          <div className="min-w-0 flex-[1_1_8rem]">
+          <div className="min-w-0 flex-1">
             <SavedField
               field="groupName"
               label={t("name")}
@@ -89,15 +89,7 @@ function Basics({ group }: { group: Group }) {
             onSave={(name) => renameMember(group.id, me.id, name)}
           />
         )}
-        {isLocked ? (
-          <dl>
-            <dt className="text-meta font-medium">{t("currency")}</dt>
-            <dd className="text-body">
-              {currency} · {format.currencyName(currency)}
-              <span className="block text-meta text-muted">{t("locked")}</span>
-            </dd>
-          </dl>
-        ) : (
+        {!isLocked && (
           <SelectField
             label={t("currency")}
             name="currency"
@@ -115,25 +107,26 @@ function Basics({ group }: { group: Group }) {
             )}
           />
         )}
-        <div className="border-t pt-2">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-disabled={blocked}
-            onClick={() => guard(() => setOpen("split"))}
-            className={ROW}
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block text-meta font-medium">{t("split")}</span>
-              {t(SPLITS[group.defaultSplit.mode])}
-              <span className="block text-meta text-muted">
-                {t("splitHint")}
-              </span>
-            </span>
-            <Icon name="forward" />
-          </button>
-        </div>
       </div>
+      {isLocked && (
+        <dl className="py-2.5">
+          <div className="flex flex-wrap justify-between gap-x-3">
+            <dt className="font-medium">{t("currency")}</dt>
+            <dd>
+              {currency} · {format.currencyName(currency)}
+            </dd>
+            <dd className="basis-full text-meta text-muted">{t("locked")}</dd>
+          </div>
+        </dl>
+      )}
+      <ActionRow
+        title={t("split")}
+        value={t(SPLITS[group.defaultSplit.mode])}
+        hint={t("splitHint")}
+        aria-haspopup="dialog"
+        aria-disabled={blocked}
+        onClick={() => guard(() => setOpen("split"))}
+      />
       {open === "look" && (
         <LookDialog group={group} onClose={() => setOpen(null)} />
       )}
@@ -151,45 +144,27 @@ function Export({ group }: { group: Group }) {
   const { busy, saveTable, saveCopy } = useExport(group);
   return (
     <Card id="export" title={t("export")}>
-      <div className="divide-y">
-        <div>
-          <button
-            type="button"
-            aria-disabled={!complete || busy !== null || undefined}
-            onClick={() => {
-              if (complete && !busy) void saveTable(entries);
-            }}
-            className={ROW}
-          >
-            {complete && busy !== "csv" ? (
-              <Icon name="download" />
-            ) : (
-              <Spinner />
-            )}
-            {t("csv")}
-          </button>
-        </div>
-        <div>
-          <button
-            type="button"
-            aria-disabled={blocked ?? (busy !== null || undefined)}
-            onClick={() =>
-              guard(() => {
-                if (!busy) void saveCopy();
-              })
-            }
-            className={ROW}
-          >
-            {busy === "backup" ? <Spinner /> : <Icon name="download" />}
-            <span className="min-w-0 flex-1">
-              {t("backup")}
-              <span className="block text-meta text-muted">
-                {t("backupHint")}
-              </span>
-            </span>
-          </button>
-        </div>
-      </div>
+      <ActionRow
+        title={t("csv")}
+        icon="download"
+        busy={!complete || busy === "csv"}
+        aria-disabled={!complete || busy !== null || undefined}
+        onClick={() => {
+          if (complete && !busy) void saveTable(entries);
+        }}
+      />
+      <ActionRow
+        title={t("backup")}
+        hint={t("backupHint")}
+        icon="download"
+        busy={busy === "backup"}
+        aria-disabled={blocked ?? (busy !== null || undefined)}
+        onClick={() =>
+          guard(() => {
+            if (!busy) void saveCopy();
+          })
+        }
+      />
     </Card>
   );
 }
@@ -200,25 +175,21 @@ function Mine({ group }: { group: Group }) {
   const { guard } = useOnlineOnly();
   return (
     <Card id="mine" title={t("mine")}>
-      <div className="divide-y">
-        <CheckRow
-          kind="switch"
-          label={t("pin")}
-          checked={group.pinned}
-          onChange={(pinned) =>
-            guard(() => void linkGroup(group.id, { pinned }))
-          }
-        />
-        <CheckRow
-          kind="switch"
-          label={t("archive")}
-          hint={t("archiveHint")}
-          checked={group.archived}
-          onChange={(archived) =>
-            guard(() => void linkGroup(group.id, { archived }))
-          }
-        />
-      </div>
+      <CheckRow
+        kind="switch"
+        label={t("pin")}
+        checked={group.pinned}
+        onChange={(pinned) => guard(() => void linkGroup(group.id, { pinned }))}
+      />
+      <CheckRow
+        kind="switch"
+        label={t("archive")}
+        hint={t("archiveHint")}
+        checked={group.archived}
+        onChange={(archived) =>
+          guard(() => void linkGroup(group.id, { archived }))
+        }
+      />
     </Card>
   );
 }
@@ -232,34 +203,21 @@ function End({ group }: { group: Group }) {
   );
   return (
     <Card id="end" title={t("end")}>
-      <div className="divide-y">
-        <div>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-disabled={blocked}
-            onClick={() => guard(() => setOpen("leave"))}
-            className={ROW}
-          >
-            <Icon name="arrow" />
-            {t("leave")}
-          </button>
-        </div>
-        {isOwner && (
-          <div>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-disabled={blocked}
-              onClick={() => guard(() => setOpen("delete"))}
-              className={`${ROW} text-error`}
-            >
-              <Icon name="trash" />
-              {t("delete")}
-            </button>
-          </div>
-        )}
-      </div>
+      <ActionRow
+        title={t("leave")}
+        aria-haspopup="dialog"
+        aria-disabled={blocked}
+        onClick={() => guard(() => setOpen("leave"))}
+      />
+      {isOwner && (
+        <ActionRow
+          danger
+          title={t("delete")}
+          aria-haspopup="dialog"
+          aria-disabled={blocked}
+          onClick={() => guard(() => setOpen("delete"))}
+        />
+      )}
       {open === "leave" && (
         <LeaveDialog group={group} onClose={() => setOpen(null)} />
       )}
@@ -275,10 +233,13 @@ export function GroupSettings({ group }: { group: Group }) {
   const t = useT(messages);
   const { online } = useOnlineOnly();
   return (
-    <div className="max-w-2xl space-y-9 py-4">
+    <div className="max-w-2xl space-y-8 pt-2 pb-6">
       {!online && (
-        <p role="status" className="flex gap-2 text-meta">
-          <Icon name="offline" />
+        <p
+          role="status"
+          className="flex items-center gap-2 text-meta text-muted"
+        >
+          <Icon name="offline" size={16} />
           {t("offline")}
         </p>
       )}

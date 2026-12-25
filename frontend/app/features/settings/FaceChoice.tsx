@@ -28,7 +28,7 @@ export function FaceChoice({
           {FACES.map((face) => (
             <label
               key={face}
-              className="grid h-12 cursor-pointer place-items-center rounded text-[1.625rem] leading-none focus-box hover:bg-wash has-checked:inset-ring-2 has-checked:inset-ring-ink"
+              className="grid h-12 cursor-pointer place-items-center text-[1.625rem] leading-none focus-box hover:bg-wash has-checked:mark-below"
             >
               <input
                 type="radio"

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
+import { FormAlert } from "../../components/FormAlert";
 import { GroupMark } from "../../components/GroupMark";
 import { useActions, useAppState } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
@@ -98,7 +99,7 @@ export function RestoreDialog({
       </p>
       <ul className="mt-2 divide-y">
         {copy.groups.map(({ group, entries }) => (
-          <li key={group.id} className="flex min-h-14 items-center gap-3 py-2">
+          <li key={group.id} className="flex min-h-15 items-center gap-3 py-2">
             <GroupMark group={{ ...group, imageUrl: null }} />
             <span className="min-w-0 flex-1">
               <span className="block font-medium wrap-anywhere">
@@ -118,11 +119,9 @@ export function RestoreDialog({
           <p className="text-meta text-muted">{t("stay")}</p>
         </div>
       )}
-      {error && (
-        <p role="alert" className="mt-4 text-error">
-          {error}
-        </p>
-      )}
+      <div className="pt-4">
+        <FormAlert text={error ?? null} />
+      </div>
     </Dialog>
   );
 }

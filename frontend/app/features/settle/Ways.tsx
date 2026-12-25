@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { AppLink } from "../../components/AppLink";
 import { Button } from "../../components/Button";
 import { CopyRow } from "../../components/CopyRow";
-import { Icon, type IconName } from "../../components/Icon";
+import { Icon } from "../../components/Icon";
 import { QrCode } from "../../components/QrCode";
 import { useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
@@ -31,32 +31,27 @@ interface Way {
   amount: Minor;
   method: PaymentMethod;
   details: PaymentDetails | null;
-  /** On the desktop the code is large and stands first. The rows that go with it are elsewhere. */
+  /** On the desktop the code stands first. */
   wide: boolean;
-}
-
-function Hint({ icon, children }: { icon: IconName; children: ReactNode }) {
-  return (
-    <p className="flex gap-2 text-meta text-muted">
-      <Icon name={icon} />
-      <span className="min-w-0">{children}</span>
-    </p>
-  );
 }
 
 function Notice({ children }: { children: ReactNode }) {
   return (
-    <p className="flex gap-2 border-l-3 border-ink pl-3 text-meta">
+    <p className="flex gap-2 text-meta">
+      <Icon name="warning" size={16} />
       <span className="min-w-0">{children}</span>
     </p>
   );
 }
+
+const show = (code: HTMLElement | null) =>
+  code?.scrollIntoView({ block: "nearest" });
 
 /** On a phone the code is for a second device, so it waits behind a button. */
 function Folded({ children }: { children: ReactNode }) {
   const t = useT(messages);
   const [open, setOpen] = useState(false);
-  if (open) return children;
+  if (open) return <div ref={show}>{children}</div>;
   return (
     <Button icon="qr" onClick={() => setOpen(true)}>
       {t("showCode")}
@@ -68,7 +63,7 @@ const referenceOf = (group: Group, payer: Member) =>
   bankReference(`${group.name}, ${payer.name}`) || "FairBuddy";
 
 /** Everything a banking app asks for, one row to copy each. */
-export function BankRows({
+function BankRows({
   bank,
   group,
   payer,
@@ -124,15 +119,15 @@ export function PayWay({
   details,
   wide,
   payee,
-  calm,
+  paypalLink,
   isUnopened,
   onLeave,
 }: Way & {
   payee: Member;
   /** The other person has not been in this group yet, so nobody sees the details. */
   isUnopened: boolean;
-  /** Another button is the first one now. */
-  calm: boolean;
+  /** To the page of PayPal, once another button is the first one. Before that it is the main action of the screen. */
+  paypalLink: ReactNode;
   /** Somebody goes off to send the money. */
   onLeave: (method: PaymentMethod) => void;
 }) {
@@ -161,14 +156,14 @@ export function PayWay({
   if (isUnopened)
     return (
       <div className="space-y-3">
-        {method === "cash" && <Hint icon="check">{t("cashPay")}</Hint>}
+        {method === "cash" && <p>{t("cashPay")}</p>}
         <p>{t("notOpened", { name })}</p>
         <Button icon="share" onClick={ask}>
           {t("openGroup", { name })}
         </Button>
       </div>
     );
-  if (method === "cash") return <Hint icon="check">{t("cashPay")}</Hint>;
+  if (method === "cash") return <p>{t("cashPay")}</p>;
 
   const chosen = details?.[method];
   if (!chosen) {
@@ -228,22 +223,15 @@ export function PayWay({
             caption={t("scanCameraSelf")}
           />
         )}
-        <p className="font-medium wrap-anywhere">paypal.me/{handle}</p>
+        <CopyRow
+          label={t("paypal")}
+          value={`paypal.me/${handle}`}
+          onCopy={() => onLeave("paypal")}
+        />
         {url && (
           <>
             <p className="text-meta text-muted">{t("checkPerson")}</p>
-            <div className={calm ? "" : "bleed"}>
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => onLeave("paypal")}
-                className={calm ? "word word-main" : "slab"}
-              >
-                {t("openPaypal", { amount: money })}
-                {!calm && <Icon name="arrow" />}
-              </a>
-            </div>
+            {paypalLink && <p>{paypalLink}</p>}
             {!wide && (
               <Folded>
                 <QrCode data={url} label={t("paypalCode", { amount: money })} />
@@ -270,20 +258,18 @@ export function PayWay({
       key={`${amount}${bank.iban}`}
       code={code}
       label={t("bankCode", { amount: money })}
-      caption={t("bankHow")}
+      caption={wide && t("bankHow")}
     />
   );
   return (
     <div className="space-y-3">
       {warning}
       {wide && picture}
-      {!wide && (
-        <BankRows
-          {...{ bank, group, amount }}
-          payer={me}
-          onCopy={() => onLeave("bank")}
-        />
-      )}
+      <BankRows
+        {...{ bank, group, amount }}
+        payer={me}
+        onCopy={() => onLeave("bank")}
+      />
       {code ? (
         !wide && (
           <>
@@ -295,7 +281,7 @@ export function PayWay({
           </>
         )
       ) : (
-        <Hint icon="qr">{t("bankEuro")}</Hint>
+        <p className="text-meta text-muted">{t("bankEuro")}</p>
       )}
     </div>
   );
@@ -309,7 +295,7 @@ function CodeOf({
 }: {
   code: Uint8Array<ArrayBuffer>;
   label: string;
-  caption: string;
+  caption: ReactNode;
 }) {
   const [data] = useState(code);
   return <QrCode data={data} label={label} caption={caption} />;
@@ -329,7 +315,7 @@ export function GetWay({
   const money = format.money(amount, group.currency);
   const limits = useLimits(amount, group.currency);
 
-  if (method === "cash") return <Hint icon="check">{t("cashGet")}</Hint>;
+  if (method === "cash") return <p>{t("cashGet")}</p>;
 
   if (!details?.[method]) {
     const hint = {
@@ -351,7 +337,7 @@ export function GetWay({
     return (
       <div>
         <p className="text-meta text-muted">{t("myOtherWay")}</p>
-        <p className="font-medium wrap-anywhere">{details.other!.text}</p>
+        <p className="wrap-anywhere">{details.other!.text}</p>
       </div>
     );
   }
@@ -387,7 +373,7 @@ export function GetWay({
   ) : (
     <div className="space-y-3">
       <BankRows {...{ bank, group, payer, amount }} />
-      <Hint icon="qr">{t("bankEuro")}</Hint>
+      <p className="text-meta text-muted">{t("bankEuro")}</p>
     </div>
   );
 }

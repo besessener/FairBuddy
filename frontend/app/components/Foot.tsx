@@ -21,3 +21,23 @@ export function Foot({
     </>
   );
 }
+
+/** The same at the end of the content, where the frame does not know it. It stays in view while that scrolls. */
+export function StickyFoot({
+  page = false,
+  children,
+  ...foot
+}: {
+  /** At the edge of the screen, not in a dialog. */
+  page?: boolean;
+  words?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className={`bleed foot sticky mt-5 ${page ? "bottom-0 bg-ground" : "-bottom-6 -mb-6 bg-raised"}`}
+    >
+      <Foot {...foot}>{children}</Foot>
+    </div>
+  );
+}

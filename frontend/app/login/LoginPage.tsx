@@ -192,7 +192,7 @@ function Steps({ session }: { session: Session }) {
         )}
       </div>
       {step !== "forgot" && !isCode && !isJoining && (
-        <div className="mt-6 border-t pt-6">
+        <div className="mt-3">
           <TrialLink />
         </div>
       )}

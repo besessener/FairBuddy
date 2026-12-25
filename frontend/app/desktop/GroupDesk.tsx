@@ -88,7 +88,19 @@ const VIEWS: GroupViewName[] = [
 const mainView = ({ view }: GroupUrl): GroupViewName =>
   !view || view === "balances" ? "expenses" : view;
 
-function Title({ group, url }: { group: Group; url: GroupUrl }) {
+/** Beside a long name there may be room for the icons only. */
+const LABEL = "@max-[30rem]/main:sr-only";
+
+function Title({
+  group,
+  url,
+  hasBalances,
+}: {
+  group: Group;
+  url: GroupUrl;
+  /** The column beside it says what is open, and how to settle it. */
+  hasBalances: boolean;
+}) {
   const t = useT(messages);
   const { guard } = useOnlineOnly();
   const [inviting, setInviting] = useState(false);
@@ -102,38 +114,42 @@ function Title({ group, url }: { group: Group; url: GroupUrl }) {
     invite,
   });
   return (
-    <div className="flex min-h-14 items-center gap-3">
+    // Together with the tabs as high as the slab beside them.
+    <div className="flex min-h-16 items-center gap-3 pt-1">
       <GroupMark group={group} />
-      <h1 tabIndex={-1} className="line-clamp-2 min-w-0 text-title">
+      <h1 tabIndex={-1} className="line-clamp-2 min-w-0 flex-1 text-title">
         {group.name}
       </h1>
-      <AppLink
-        href={groupUrl({ g: group.id, view: "settings" })}
-        title={count}
-        className="hidden min-h-11 flex-none items-center @min-[39rem]/main:flex"
-      >
-        <FaceRow members={people} max={4} />
-        <span className="sr-only">{count}</span>
-      </AppLink>
-      <div className="ml-auto flex flex-none items-center gap-5 print:hidden">
-        <button type="button" onClick={invite} className="word word-icon">
-          <Icon name="qr" />
-          <span className="sr-only @min-[44rem]/main:not-sr-only">
-            {t("invite")}
-          </span>
-        </button>
-        {!isAlone && (
+      <div className="flex flex-none items-center gap-5 print:hidden">
+        {!isAlone && !hasBalances && (
           <AppLink
             href={settle}
             overlay="push"
             aria-keyshortcuts="s"
-            title="(S)"
+            title={`${t("settleUp")} (S)`}
             className="word word-icon"
           >
             <Icon name="transfer" />
-            {t("settleUp")}
+            <span className={LABEL}>{t("settleUp")}</span>
           </AppLink>
         )}
+        <AppLink
+          href={groupUrl({ g: group.id, view: "settings" })}
+          title={count}
+          className="hidden min-h-11 items-center @min-[38rem]/main:flex"
+        >
+          <FaceRow members={people} max={4} />
+          <span className="sr-only">{count}</span>
+        </AppLink>
+        <button
+          type="button"
+          title={t("invite")}
+          onClick={invite}
+          className="word word-icon"
+        >
+          <Icon name="qr" />
+          <span className={LABEL}>{t("invite")}</span>
+        </button>
       </div>
       {inviting && (
         <InviteDialog group={group} onClose={() => setInviting(false)} />
@@ -146,14 +162,14 @@ function ViewLinks({ url }: { url: GroupUrl }) {
   const t = useT(messages);
   const current = mainView(url);
   return (
-    <nav aria-label={t("views")} className="mt-2 border-b print:hidden">
-      <ul className="flex flex-wrap gap-x-6">
+    <nav aria-label={t("views")} className="mt-[17px] border-b print:hidden">
+      <ul className="flex flex-wrap gap-x-5 @min-[39rem]/main:gap-x-6.5">
         {VIEWS.map((view) => (
           <li key={view}>
             <AppLink
               href={groupUrl({ g: url.g, view })}
               aria-current={view === current ? "page" : undefined}
-              className={`relative flex min-h-11 items-center text-go focus-visible:-outline-offset-3 ${
+              className={`relative flex min-h-11 items-center font-bold focus-visible:-outline-offset-3 ${
                 view === current
                   ? "after:absolute after:inset-x-0 after:-bottom-px after:h-[3px] after:bg-ink"
                   : "text-muted hover:text-ink"
@@ -279,8 +295,8 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
         {status === "failed" ? (
           <ErrorBlock title={c("loadFailed")} onRetry={retry} />
         ) : (
-          <div className="mt-30">
-            <SkeletonRows rows={8} />
+          <div className="mt-34">
+            <SkeletonRows rows={12} dense />
           </div>
         )}
       </Desk>
@@ -303,7 +319,7 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
         }
         extra={<BalancesPanel group={group} entries={entries} url={url} />}
       >
-        <Title group={group} url={url} />
+        <Title group={group} url={url} hasBalances={isWide || !isOpen} />
         <ViewLinks url={url} />
         <Boundary key={view}>
           <div className={view === "expenses" ? "" : "pt-6"}>

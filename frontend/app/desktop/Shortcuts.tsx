@@ -1,5 +1,7 @@
 "use client";
 
+import { Fragment } from "react";
+
 import { Dialog } from "../components/Dialog";
 import { useLanguage, useT } from "../hooks/i18n";
 import { usePrefs } from "../hooks/prefs";
@@ -125,23 +127,25 @@ function Keys({ keys }: { keys: string }) {
   const t = useT(messages);
   const mod = modKey(navigator.platform, useLanguage());
   return (
-    <span className="flex flex-none items-center gap-1 text-meta text-muted">
-      {keys.split(" ").map((part, index) =>
-        part === "|" || part === ">" ? (
-          <span key={index}>
-            {keys.includes("1 |") && part === "|"
-              ? "–"
-              : t(part === "|" ? "or" : "then")}
-          </span>
-        ) : (
-          <kbd
-            key={index}
-            className="min-w-7 rounded border border-edge bg-ground px-1.5 py-1 text-center text-meta text-ink"
-          >
-            {part === "mod" ? mod : part}
-          </kbd>
-        ),
-      )}
+    <span className="text-muted">
+      {keys.split(" ").map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 && " "}
+          {part === "|" ? (
+            keys.includes("1 |") ? (
+              "–"
+            ) : (
+              t("or")
+            )
+          ) : part === ">" ? (
+            t("then")
+          ) : (
+            <kbd className="font-medium text-ink">
+              {part === "mod" ? mod : part}
+            </kbd>
+          )}
+        </Fragment>
+      ))}
     </span>
   );
 }
@@ -159,15 +163,15 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
       >
         {LIST.map(({ title, rows }) => (
           <section key={title} className="mb-5 break-inside-avoid">
-            <h3 className="mb-1 text-meta text-muted">{t(title)}</h3>
+            <h3 className="mb-1 text-go">{t(title)}</h3>
             <dl className="divide-y">
               {rows.map(([combination, what]) => (
                 <div
                   key={what}
-                  className="flex min-h-10 items-center justify-between gap-4 py-1"
+                  className="flex min-h-9 items-center justify-between gap-4 py-1"
                 >
                   <dt>{t(what)}</dt>
-                  <dd>
+                  <dd className="flex-none">
                     <Keys keys={combination} />
                   </dd>
                 </div>

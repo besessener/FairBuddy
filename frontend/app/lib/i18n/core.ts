@@ -1,5 +1,6 @@
 export type Language = "en" | "de";
 
+/** English and German agree on when to use which, so `Intl.PluralRules`, slow to make, is not needed. */
 type Plural = { one: string; other: string };
 type Message = string | Plural;
 type Names<S extends string> = S extends `${string}{${infer N}}${infer R}`
@@ -28,24 +29,36 @@ export function defineMessages<const E extends Record<string, Message>>(
   return { en, de };
 }
 
+/** Asks `make` once for each key. The formatters of the browser are slow to make, so each is made when it is needed. */
+export function cached<K, V>(make: (key: K) => V): (key: K) => V {
+  const values = new Map<K, V>();
+  return (key) => {
+    if (!values.has(key)) values.set(key, make(key));
+    return values.get(key)!;
+  };
+}
+
+const numbersOf = cached(
+  (language: Language) => new Intl.NumberFormat(language),
+);
+
 export function translator<E>(
   catalogue: Catalogue<E>,
   language: Language,
 ): Translate<E> {
-  const plurals = new Intl.PluralRules(language);
-  const numbers = new Intl.NumberFormat(language);
-
   return (key, ...[params]) => {
     const message = catalogue[language][key] as Message;
     const values = (params ?? {}) as Record<string, string | number>;
     const text =
       typeof message === "string"
         ? message
-        : message[plurals.select(Number(values.count)) as keyof Plural];
+        : message[Number(values.count) === 1 ? "one" : "other"];
 
     return text.replace(/\{(\w+)\}/g, (_, name: string) => {
       const value = values[name]!;
-      return typeof value === "number" ? numbers.format(value) : value;
+      return typeof value === "number"
+        ? numbersOf(language).format(value)
+        : value;
     });
   };
 }

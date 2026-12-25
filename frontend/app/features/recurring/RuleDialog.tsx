@@ -80,7 +80,7 @@ export function RuleDialog({
       title={isOrphan ? t("payerLeft", { title }) : title}
       onClose={onClose}
       footer={
-        <Slab type="submit" form={form} busy={isBusy}>
+        <Slab icon="check" type="submit" form={form} busy={isBusy}>
           {c("save")}
         </Slab>
       }

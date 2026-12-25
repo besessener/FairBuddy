@@ -21,6 +21,54 @@ export function partsOf(
     .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 
+const MOST_TILES = 5;
+/** Of the strip, in rem. `globals.css` has the same two in the variant `tiles`. */
+const STRIPS = { narrow: 20, wide: 22.5 } as const;
+/** Beside the words of a tile; more in the first, which stands in line with the text above; and a gap. */
+const ROOM = { tile: 1, first: 0.75, gap: 0.125 };
+const LEAST = 2.75;
+
+/** How wide a text of a tile is at most, in rem. Dots, commas and spaces are narrow. */
+const widthOf = (text: string) =>
+  [...text].reduce(
+    (sum, sign) => sum + (/[.,'’\s]/.test(sign) ? 0.24 : 0.55),
+    0,
+  );
+
+/**
+ * From which width on the shares stand side by side as tiles, each as wide as its share. Null: always a list, because
+ * there are too many people, or the name or the amount of somebody does not fit.
+ */
+export function stripOf(
+  shares: Entry["shares"],
+  textOf: (id: MemberId, share: Minor) => { name: string; amount: string },
+): keyof typeof STRIPS | null {
+  const parts = Object.entries(shares);
+  if (parts.length === 0 || parts.length > MOST_TILES) return null;
+  if (parts.some(([, share]) => share <= 0)) return null;
+  const all = parts.reduce((sum, [, share]) => sum + share, 0);
+  const tiles = parts.map(([id, share]) => {
+    const { name, amount } = textOf(id, share);
+    return {
+      part: share / all,
+      name: widthOf(name) + ROOM.tile,
+      least: Math.max(LEAST, widthOf(amount) + ROOM.tile),
+    };
+  });
+  const least = tiles.reduce((sum, tile) => sum + tile.least, 0);
+  const fits = (strip: number) => {
+    const width = strip - ROOM.first - ROOM.gap * (tiles.length - 1);
+    return (
+      least <= width &&
+      tiles.every(
+        (tile) => tile.name <= Math.max(tile.least, tile.part * width),
+      )
+    );
+  };
+  if (fits(STRIPS.narrow)) return "narrow";
+  return fits(STRIPS.wide) ? "wide" : null;
+}
+
 type EffectKey =
   | "effectNot"
   | "effectNone"

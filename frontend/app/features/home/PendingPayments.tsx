@@ -2,12 +2,14 @@
 
 import { useId } from "react";
 
+import { AppLink } from "../../components/AppLink";
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useActions } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
-import type { Entry, Group } from "../../lib/client";
+import type { Entry, EntryId, Group } from "../../lib/client";
 import { haptic } from "../../lib/haptics";
 import { showToast } from "../../lib/toast";
 import { messages } from "./messages";
@@ -36,15 +38,16 @@ function focusAfter(item: Element | null): void {
   setTimeout(() => observer.disconnect(), 5000);
 }
 
-const ACTION = "min-h-12 @min-[40rem]/main:pointer-fine:min-h-10";
-
 /** "Ben says he paid you": only whoever got the money can tell. Renders nothing while nothing waits. */
 export function PendingPayments({
   group,
   entries,
+  hrefOf,
 }: {
   group: Group;
   entries: Entry[];
+  /** Leads to a payment. Left out where it is open already. */
+  hrefOf?: (id: EntryId) => string;
 }) {
   const t = useT(messages);
   const format = useFormat();
@@ -55,7 +58,7 @@ export function PendingPayments({
   if (pending.length === 0) return null;
 
   return (
-    <ul aria-label={t("title")} className="space-y-3">
+    <ul aria-label={t("title")} className="divide-y">
       {pending.map(({ entry, payer }) => {
         const names = {
           name: payer.name,
@@ -73,50 +76,60 @@ export function PendingPayments({
         return (
           <li
             key={entry.id}
-            className="bleed bg-wash px-(--m) pt-2.5 pb-1 @min-[40rem]/main:flex @min-[40rem]/main:items-center @min-[40rem]/main:gap-6 @min-[40rem]/main:py-3"
+            className="bleed relative flex flex-wrap items-center gap-x-3 bg-wash px-(--m) pt-2"
           >
-            <div className="flex min-w-0 items-center gap-3 @min-[40rem]/main:flex-1">
-              <Avatar {...payer} />
-              <div className="min-w-0">
-                <p id={id + entry.id} className="font-medium wrap-anywhere">
+            <Avatar {...payer} size={28} />
+            <p
+              id={id + entry.id}
+              className="min-w-0 flex-1 font-medium wrap-anywhere"
+            >
+              {hrefOf ? (
+                <AppLink
+                  href={hrefOf(entry.id)}
+                  overlay="push"
+                  className="after:absolute after:inset-x-0 after:top-0 after:h-11"
+                >
                   {t("says", names)}
-                </p>
-                <p className="text-meta text-muted">
-                  {t("sub", {
-                    method: t(entry.method ?? "other"),
-                    date: format.date(entry.date),
-                  })}
-                </p>
+                </AppLink>
+              ) : (
+                t("says", names)
+              )}
+            </p>
+            <div className="relative flex basis-full flex-wrap-reverse items-center gap-x-5 pl-10 @min-[40rem]/main:basis-auto @min-[40rem]/main:pl-0">
+              <div className="mr-auto flex flex-wrap gap-x-5">
+                <Button
+                  variant="main"
+                  aria-describedby={id + entry.id}
+                  aria-disabled={blocked}
+                  onClick={({ currentTarget }) =>
+                    guard(() => {
+                      focusAfter(currentTarget.closest("li"));
+                      confirm();
+                    })
+                  }
+                >
+                  <Icon name="check" size={16} />
+                  {t("gotIt")}
+                </Button>
+                <Button
+                  aria-describedby={id + entry.id}
+                  aria-disabled={blocked}
+                  onClick={({ currentTarget }) =>
+                    guard(() => {
+                      focusAfter(currentTarget.closest("li"));
+                      deny();
+                    })
+                  }
+                >
+                  {t("notReceived")}
+                </Button>
               </div>
-            </div>
-            <div className="flex flex-wrap gap-x-6 pl-12 @min-[40rem]/main:flex-none @min-[40rem]/main:pl-0">
-              <Button
-                variant="main"
-                aria-describedby={id + entry.id}
-                aria-disabled={blocked}
-                className={ACTION}
-                onClick={({ currentTarget }) =>
-                  guard(() => {
-                    focusAfter(currentTarget.closest("li"));
-                    confirm();
-                  })
-                }
-              >
-                {t("gotIt")}
-              </Button>
-              <Button
-                aria-describedby={id + entry.id}
-                aria-disabled={blocked}
-                className={ACTION}
-                onClick={({ currentTarget }) =>
-                  guard(() => {
-                    focusAfter(currentTarget.closest("li"));
-                    deny();
-                  })
-                }
-              >
-                {t("notReceived")}
-              </Button>
+              <span className="text-meta text-muted">
+                {t("sub", {
+                  method: t(entry.method ?? "other"),
+                  date: format.date(entry.date),
+                })}
+              </span>
             </div>
           </li>
         );

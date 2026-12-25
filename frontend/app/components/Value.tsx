@@ -19,13 +19,15 @@ export function Value({
     <button
       type="button"
       {...rest}
-      className={`inline-flex min-h-11 min-w-0 items-center gap-1.5 text-left ${className}`}
+      className={`inline-flex min-h-11 min-w-0 items-center text-left ${className}`}
     >
       <span className="min-w-0">
         {label && <span className="block text-meta text-muted">{label} </span>}
-        {children}
+        <span className="flex items-center gap-1.5">
+          {children}
+          <Icon name="down" size={16} />
+        </span>
       </span>
-      <Icon name="down" size={16} />
     </button>
   );
 }

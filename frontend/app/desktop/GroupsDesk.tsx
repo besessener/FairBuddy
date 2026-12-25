@@ -6,13 +6,14 @@ import { useState } from "react";
 
 import { AppLink } from "../components/AppLink";
 import { FaceRow } from "../components/Avatar";
-import { BalanceDisplay } from "../components/BalanceDisplay";
 import { BalanceText } from "../components/BalanceText";
 import { Button } from "../components/Button";
 import { ErrorBlock } from "../components/ErrorBlock";
 import { GroupMark } from "../components/GroupMark";
 import { Icon } from "../components/Icon";
-import { SkeletonRows } from "../components/SkeletonRows";
+import { PageBar } from "../components/PageBar";
+import { SkeletonRows, SlabBone } from "../components/SkeletonRows";
+import { HomeBalance } from "../features/home/HomeBalance";
 import { nextPayments } from "../features/home/payments";
 import { useAppState, useHome } from "../hooks/data";
 import { useT } from "../hooks/i18n";
@@ -24,19 +25,15 @@ import { common } from "../lib/i18n/messages";
 import { groupsUrl, groupUrl } from "../lib/urls";
 import { Desk, Panel } from "./Desk";
 import { messages } from "./messages";
-import { sumTotals } from "../lib/balances";
 import { onDemand } from "./onDemand";
 import { loadActivity, loadNewGroup, loadSettleNext } from "./preload";
 
 const SettleNext = onDemand(
   () => loadSettleNext().then((module) => module.SettleNext),
   // As high as the list, or the groups below would jump.
-  ({ groups }) => {
-    const { length } = nextPayments(groups);
-    return (
-      length > 0 && <div style={{ height: `${2.0625 + length * 4.0625}rem` }} />
-    );
-  },
+  ({ next }) => (
+    <div style={{ height: `${2.0625 + next.length * 4.0625}rem` }} />
+  ),
 );
 const ActivityFeed = dynamic(
   () => loadActivity().then((module) => module.ActivityFeed),
@@ -58,7 +55,7 @@ function GroupRow({ group }: { group: Group }) {
     <li>
       <AppLink
         href={groupUrl({ g: group.id })}
-        className="flex min-h-15 items-center gap-3.5 py-2 hover:bg-wash focus-visible:-outline-offset-3"
+        className="bleed flex min-h-15 items-center gap-3.5 px-(--m) py-2 hover:bg-wash focus-visible:-outline-offset-3 compact:min-h-13 compact:py-1"
       >
         <GroupMark group={group} size={36} />
         <span className="min-w-0 flex-1">
@@ -117,7 +114,7 @@ function FirstGroup({ onPick }: { onPick: (preset: Preset | null) => void }) {
             <button
               type="button"
               onClick={() => onPick(idea)}
-              className="flex min-h-15 w-full items-center gap-4 text-left hover:bg-wash"
+              className="flex min-h-15 w-full items-center gap-4 text-left hover:bg-wash focus-visible:-outline-offset-3"
             >
               <span aria-hidden="true" className="text-[1.625rem] leading-none">
                 {idea.emoji}
@@ -142,6 +139,11 @@ export function GroupsDesk() {
   const { status, retry } = useHome();
   const groups = Object.values(useAppState((state) => state.groups));
   const { active, archived } = sortGroups(groups);
+  const next = nextPayments(active);
+  // A single payment in one direction is a step of its own already.
+  const several = next.filter(
+    ({ iPay }) => next.filter((other) => other.iPay === iPay).length > 1,
+  );
   const asked = useSearchParams().get("create") === "1";
   const [creating, setCreating] = useState<{ preset: Preset | null } | null>(
     null,
@@ -156,18 +158,35 @@ export function GroupsDesk() {
     />
   );
 
-  if (groups.length === 0) {
+  if (groups.length === 0 && status === "ready") {
     return (
       <Desk>
         <h1 className="sr-only">{t("groups")}</h1>
-        {status === "ready" ? (
-          <FirstGroup onPick={(preset) => setCreating({ preset })} />
-        ) : status === "failed" ? (
-          <ErrorBlock title={c("loadFailed")} onRetry={retry} />
-        ) : (
-          <div className="mt-8">
+        <FirstGroup onPick={(preset) => setCreating({ preset })} />
+        {dialog}
+      </Desk>
+    );
+  }
+  if (groups.length === 0) {
+    const isLoading = status === "loading";
+    return (
+      <Desk
+        side={
+          isLoading && (
+            <div aria-hidden="true" className="h-dvh px-(--m)">
+              <SlabBone height="mb-14 h-44" />
+              <SkeletonRows rows={5} />
+            </div>
+          )
+        }
+      >
+        <PageBar title={t("groups")} />
+        {isLoading ? (
+          <div className="mt-2">
             <SkeletonRows rows={4} />
           </div>
+        ) : (
+          <ErrorBlock title={c("loadFailed")} onRetry={retry} />
         )}
         {dialog}
       </Desk>
@@ -176,29 +195,40 @@ export function GroupsDesk() {
   return (
     <Desk
       side={
-        <Panel title={t("latest")}>
+        <Panel
+          title={t("latest")}
+          lead={
+            <>
+              <HomeBalance groups={groups} />
+              {several.length > 0 && (
+                <div className="pt-5">
+                  <SettleNext next={several} />
+                </div>
+              )}
+            </>
+          }
+        >
           <ActivityFeed limit={10} />
         </Panel>
       }
     >
-      <h1 className="sr-only">{t("groups")}</h1>
-      <div className="grid items-start gap-x-10 gap-y-8 pt-4 @min-[48rem]/main:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-        <BalanceDisplay totals={sumTotals(groups)} />
-        <SettleNext groups={active} />
-      </div>
-      <section className="mt-10">
-        <div className="flex items-center justify-between border-b">
-          <h2 className="text-head">{t("groups")}</h2>
-          <Button icon="plus" onClick={() => setCreating({ preset: null })}>
+      <PageBar
+        title={t("groups")}
+        actions={
+          <Button
+            icon="plus"
+            className="px-3"
+            onClick={() => setCreating({ preset: null })}
+          >
             {t("newGroup")}
           </Button>
-        </div>
-        <ul className="divide-y">
-          {active.map((group) => (
-            <GroupRow key={group.id} group={group} />
-          ))}
-        </ul>
-      </section>
+        }
+      />
+      <ul className="mt-2 divide-y">
+        {active.map((group) => (
+          <GroupRow key={group.id} group={group} />
+        ))}
+      </ul>
       {archived.length > 0 && (
         <details className="group mt-8">
           <summary className="word word-icon w-fit list-none">

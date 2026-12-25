@@ -73,9 +73,9 @@ function Row({
   return (
     <li className="flex min-h-15 items-center gap-3 py-2">
       <Avatar {...member} />
-      {/* Below each other on narrow phones. */}
-      <div className="min-w-0 flex-1 items-center justify-between gap-3 min-[22.5rem]:flex">
-        <p className="min-w-0 font-medium wrap-anywhere">
+      {/* Below each other when there is little room. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+        <p className="min-w-0 flex-[1_1_6rem] font-medium wrap-anywhere">
           {isMe ? t("you", { name }) : name}
           {notes.length > 0 && (
             <span className="block text-meta font-normal text-muted">
@@ -84,12 +84,12 @@ function Row({
           )}
         </p>
         {balance === 0 ? (
-          <span className="text-meta text-muted">{c("settled")}</span>
+          <span className="ml-auto text-meta text-muted">{c("settled")}</span>
         ) : (
           <span
-            className={`flex-none min-[22.5rem]:text-right ${balance > 0 ? "text-plus" : ""}`}
+            className={`ml-auto flex flex-col-reverse items-end ${balance > 0 ? "text-plus" : ""}`}
           >
-            <span className="text-meta min-[22.5rem]:block">
+            <span className={`text-meta ${balance > 0 ? "" : "text-muted"}`}>
               {t(
                 balance > 0
                   ? isMe
@@ -109,17 +109,19 @@ function Row({
         )}
       </div>
       {actions.length > 0 ? (
-        <Menu
-          label={isMe ? t("myActions") : t("actions", { name })}
-          items={actions.map((action) => ({
-            label: t(action === "invite" ? "inviteSpot" : action),
-            icon: ICONS[action],
-            danger: action === "remove",
-            onSelect: () => onAction(action),
-          }))}
-        />
+        <span className="-mr-[min(0.75rem,var(--m))]">
+          <Menu
+            label={isMe ? t("myActions") : t("actions", { name })}
+            items={actions.map((action) => ({
+              label: t(action === "invite" ? "inviteSpot" : action),
+              icon: ICONS[action],
+              danger: action === "remove",
+              onSelect: () => onAction(action),
+            }))}
+          />
+        </span>
       ) : (
-        <span className="w-11 flex-none" />
+        <span className="w-8 flex-none" />
       )}
     </li>
   );
@@ -154,7 +156,24 @@ export function People({ group }: { group: Group }) {
   };
 
   return (
-    <Card id="people" title={t("people")}>
+    <Card
+      id="people"
+      title={t("people")}
+      actions={
+        <>
+          <Button icon="qr" onClick={() => setOpen({ what: "invite" })}>
+            {t("invite")}
+          </Button>
+          <Button
+            icon="plus"
+            aria-disabled={blocked}
+            onClick={() => guard(() => setOpen({ what: "add" }))}
+          >
+            {t("add")}
+          </Button>
+        </>
+      }
+    >
       <ul className="divide-y">
         {here.map((member) => (
           <Row
@@ -166,12 +185,12 @@ export function People({ group }: { group: Group }) {
         ))}
       </ul>
       {left.length > 0 && (
-        <details className="group border-t">
-          <summary className="word word-icon list-none font-normal text-muted">
-            <span className="group-open:rotate-90">
-              <Icon name="forward" size={16} />
-            </span>
+        <details className="group">
+          <summary className="word word-icon w-fit list-none">
             {t("gone", { count: left.length })}
+            <span className="group-open:rotate-180">
+              <Icon name="down" size={16} />
+            </span>
           </summary>
           <ul className="divide-y pb-2">
             {left.map((member) => (
@@ -186,19 +205,6 @@ export function People({ group }: { group: Group }) {
           </ul>
         </details>
       )}
-      <div className="flex flex-wrap gap-x-6 border-t">
-        <Button
-          variant="main"
-          aria-disabled={blocked}
-          onClick={() => guard(() => setOpen({ what: "add" }))}
-        >
-          {t("add")}
-        </Button>
-        <Button onClick={() => setOpen({ what: "invite" })}>
-          {t("invite")}
-        </Button>
-      </div>
-
       {open?.what === "add" && (
         <AddPeopleDialog group={group} onClose={close} />
       )}

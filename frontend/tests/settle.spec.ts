@@ -203,4 +203,31 @@ test.describe("when friends owe me", () => {
     await expect(app.message).toContainText("Marked as paid");
     await expect(page.getByText("All settled up").first()).toBeVisible();
   });
+
+  test("the start page keeps what I owe apart from what I get back", async ({
+    app,
+    page,
+  }) => {
+    await app.startGroup({ name: "Cabin", me: "Robin", people: ["Kim"] });
+    await app.addExpense("25", "Firewood");
+    await app.startGroup({ name: "Boat", people: ["Lee"] });
+    await app.newExpense.click();
+    await app.typeAmount("40");
+    if (app.isPhone) {
+      await app.press("Paid by You").click();
+      await app.dialog.getByText("Lee", { exact: true }).click();
+    } else {
+      await page.getByRole("combobox", { name: "Paid by" }).selectOption("Lee");
+    }
+    await app.save.click();
+    await expect(app.save).toBeHidden();
+
+    await app.go("Groups");
+    const main = page.getByRole("main");
+    await expect(
+      main.getByRole("link", { name: /Settle up with Lee/ }),
+    ).toContainText(money(2000, "USD"));
+    await main.getByRole("link", { name: /You get back \$12\.50/ }).click();
+    await expect(app.press("Got the money")).toBeVisible();
+  });
 });

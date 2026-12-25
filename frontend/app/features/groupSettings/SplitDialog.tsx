@@ -75,14 +75,16 @@ export function SplitDialog({
       onClose={onClose}
       footer={
         <>
-          <p
-            role={isRefused ? "alert" : "status"}
-            className={`px-(--m) text-meta ${problem ? "border-t py-3 text-error" : ""}`}
-          >
+          {/* The slab says it to the eyes. */}
+          <p role={isRefused ? "alert" : "status"} className="sr-only">
             {problem}
           </p>
-          <Slab aria-disabled={blocked} onClick={() => guard(save)}>
-            {c("save")}
+          <Slab
+            icon="check"
+            aria-disabled={blocked ?? (problem ? true : undefined)}
+            onClick={() => guard(save)}
+          >
+            {problem ?? c("save")}
           </Slab>
         </>
       }
@@ -90,7 +92,7 @@ export function SplitDialog({
       <ChoiceGroup
         legend={t("split")}
         hideLegend
-        look="words"
+        className="run-off"
         value={mode}
         onChange={(next) => change({ mode: next as SplitChoice["mode"] })}
         options={MODES.map((value) => ({ value, label: t(value) }))}
@@ -102,9 +104,12 @@ export function SplitDialog({
           {members.map((member) => {
             const { id, name } = member;
             return (
-              <li key={id} className="flex min-h-15 items-center gap-3 py-2">
+              <li
+                key={id}
+                className="flex min-h-15 flex-wrap items-center justify-end gap-3 py-2"
+              >
                 <Avatar {...member} />
-                <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+                <span className="min-w-0 flex-[1_1_3.5rem] font-medium wrap-anywhere">
                   {id === group.me ? c("you") : name}
                 </span>
                 {mode === "shares" ? (

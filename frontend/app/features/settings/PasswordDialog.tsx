@@ -48,7 +48,7 @@ export function PasswordDialog({
       title={t("passwordTitle")}
       onClose={onClose}
       footer={
-        <Slab type="submit" form={form} busy={isBusy}>
+        <Slab icon="check" type="submit" form={form} busy={isBusy}>
           {t("setPassword")}
         </Slab>
       }

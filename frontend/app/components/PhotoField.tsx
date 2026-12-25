@@ -3,9 +3,9 @@
 import { type ChangeEvent, useId } from "react";
 
 import { useT } from "../hooks/i18n";
+import { Button } from "./Button";
 import { FieldError } from "./FieldFrame";
 import { Icon } from "./Icon";
-import { IconButton } from "./IconButton";
 import { messages } from "./photo/messages";
 import { Photo } from "./Photo";
 import { Spinner } from "./Spinner";
@@ -41,7 +41,7 @@ export function PhotoField({
   return (
     <div>
       {value && (
-        <div className="mb-2 grid grid-cols-[10rem_auto] items-start justify-start gap-2">
+        <div className="mb-2 max-w-40">
           {value.kind === "stored" ? (
             <Photo {...value} alt={t("photoAlt")} width={4} height={3} />
           ) : (
@@ -52,27 +52,25 @@ export function PhotoField({
               className="aspect-4/3 w-full rounded bg-wash object-contain"
             />
           )}
-          <IconButton
-            icon="close"
-            label={t("removePhoto")}
-            onClick={onRemove}
-          />
         </div>
       )}
-      <div className="focus-box word word-icon relative">
-        {busy ? <Spinner /> : <Icon name="camera" />}
-        <label htmlFor={id} className="font-medium">
-          {label}
-        </label>
-        <input
-          id={id}
-          type="file"
-          accept="image/*"
-          onChange={pick}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          className="absolute inset-0 cursor-pointer opacity-0"
-        />
+      <div className="flex flex-wrap items-center gap-x-6">
+        <div className="focus-box word word-icon relative">
+          {busy ? <Spinner /> : <Icon name="camera" />}
+          <label htmlFor={id} className="font-medium">
+            {label}
+          </label>
+          <input
+            id={id}
+            type="file"
+            accept="image/*"
+            onChange={pick}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          />
+        </div>
+        {value && <Button onClick={onRemove}>{t("removePhoto")}</Button>}
       </div>
       {error && <FieldError id={`${id}-error`} text={error} isAlert />}
     </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Fragment,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -10,9 +9,11 @@ import {
   useState,
 } from "react";
 
-import { FaceRow } from "../../components/Avatar";
+import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
 import { Slab } from "../../components/Slab";
+import { Foot, StickyFoot } from "../../components/Foot";
+import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { ErrorBlock } from "../../components/ErrorBlock";
@@ -27,6 +28,7 @@ import type {
   Entry,
   Group,
   IsoDate,
+  Member,
   MemberId,
   Minor,
   PaymentDetails,
@@ -36,6 +38,7 @@ import { todayLocal } from "../../lib/clock";
 import { parseAmount } from "../../lib/forms/amount";
 import { haptic } from "../../lib/haptics";
 import { common } from "../../lib/i18n/messages";
+import { paypalUrl } from "../../lib/payments/paypal";
 import { showToast } from "../../lib/toast";
 import { ulid } from "../../lib/ulid";
 import { AmountInput } from "./AmountInput";
@@ -57,7 +60,7 @@ import {
   paymentEntry,
   samePayment,
 } from "./settle";
-import { BankRows, GetWay, PayWay } from "./Ways";
+import { GetWay, PayWay } from "./Ways";
 
 const NO_ENTRIES: Record<string, Entry> = {};
 
@@ -79,17 +82,35 @@ function Ask({
   onNo: () => void;
 }) {
   return (
-    <div role="group" aria-label={text} className="foot border-t">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 px-(--m) py-2">
-        <p ref={useOverlayFocus()} tabIndex={-1} className="font-medium">
-          {text}
-        </p>
-        <Button onClick={onNo}>{no}</Button>
-      </div>
-      <Slab icon="check" onClick={onYes}>
-        {yes}
-      </Slab>
+    <div role="group" aria-label={text} className="foot">
+      <Foot
+        words={
+          <>
+            <p
+              ref={useOverlayFocus()}
+              tabIndex={-1}
+              className="min-w-0 py-2 font-medium"
+            >
+              {text}
+            </p>
+            <Button onClick={onNo}>{no}</Button>
+          </>
+        }
+      >
+        <Slab icon="check" onClick={onYes}>
+          {yes}
+        </Slab>
+      </Foot>
     </div>
+  );
+}
+
+function Person({ member, text }: { member: Member; text: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <Avatar {...member} />
+      <span className="min-w-0 wrap-anywhere">{text}</span>
+    </span>
   );
 }
 
@@ -242,48 +263,54 @@ function Settle({
       : t("tooMuch", { amount: money(-left), name: payee.name });
   };
 
-  const bank = data?.bank;
-  /** The rows to copy stand below the buttons then, and only the code beside them. */
-  const splitsWay = wide && pays && method === "bank" && bank && !loading;
   const leave = (by: PaymentMethod) => {
     if (amount === null) return;
     setTyped(text);
     keepSent({ ...pair, group: group.id, amount, method: by });
   };
-  const way = (theirs || gets) && (
-    <div>
-      {loading ? (
-        <SkeletonRows rows={3} />
-      ) : status === "failed" && !isUnopened ? (
-        <ErrorBlock title={c("loadFailed")} onRetry={reload} />
-      ) : amount === null ? (
-        <p className="text-muted">{t("noAmount")}</p>
-      ) : pays ? (
-        <PayWay
-          group={group}
-          payee={payee}
-          amount={amount}
-          method={method}
-          details={data}
-          wide={wide}
-          calm={question !== null}
-          isUnopened={isUnopened}
-          onLeave={leave}
-        />
-      ) : (
-        <GetWay
-          group={group}
-          payer={payer}
-          amount={amount}
-          method={method}
-          details={data}
-        />
-      )}
-    </div>
+  const paypal =
+    pays && method === "paypal" && data?.paypal && amount !== null
+      ? paypalUrl(data.paypal.handle, amount, currency)
+      : null;
+  /** The main action, until somebody comes back from PayPal. */
+  const openPaypal = (look: string) => (
+    <a
+      href={paypal!}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => leave("paypal")}
+      className={look}
+    >
+      {t("openPaypal", { amount: money(amount!) })}
+      {look === "slab" && <Icon name="arrow" />}
+    </a>
   );
-  const linkFirst = pays && method === "paypal" && Boolean(data?.paypal);
+  const way = loading ? (
+    <SkeletonRows rows={3} />
+  ) : status === "failed" && !isUnopened ? (
+    <ErrorBlock title={c("loadFailed")} onRetry={reload} />
+  ) : !loads || amount === null ? null : pays ? (
+    <PayWay
+      group={group}
+      payee={payee}
+      amount={amount}
+      method={method}
+      details={data}
+      wide={wide}
+      paypalLink={question && openPaypal("word word-main")}
+      isUnopened={isUnopened}
+      onLeave={leave}
+    />
+  ) : (
+    <GetWay
+      group={group}
+      payer={payer}
+      amount={amount}
+      method={method}
+      details={data}
+    />
+  );
 
-  const canRemind = gets && open > 0;
   const actions = question ? (
     <Ask
       text={
@@ -304,133 +331,131 @@ function Settle({
         setQuestion(null);
       }}
     />
+  ) : paypal ? (
+    <Foot
+      words={
+        <Button variant="main" onClick={submit} className="min-h-14 w-full">
+          {t("markPaid")}
+        </Button>
+      }
+    >
+      {openPaypal("slab")}
+    </Foot>
   ) : (
-    <div className="foot">
-      {canRemind && (
-        <div className="px-(--m)">
+    <Foot
+      words={
+        gets &&
+        open > 0 && (
           <Button ref={remindButton} onClick={() => onRemind(amount ?? open)}>
             {t("remind")}
           </Button>
-        </div>
-      )}
-      {linkFirst ? (
-        <div className="px-(--m)">
-          <Button onClick={submit}>{t("markPaid")}</Button>
-        </div>
-      ) : (
-        <Slab icon="check" onClick={submit}>
-          {t(gets ? "gotMoney" : "markPaid")}
-        </Slab>
-      )}
-    </div>
+        )
+      }
+    >
+      <Slab
+        icon="check"
+        aria-disabled={text.trim() === "" || undefined}
+        onClick={submit}
+      >
+        {t(text.trim() === "" ? "noAmount" : gets ? "gotMoney" : "markPaid")}
+      </Slab>
+    </Foot>
   );
 
-  const small = [
-    gets && wasReminded && t("remindedToday", { name: payer.name }),
-    !gets && payee.account && t("willConfirm", { name: payee.name }),
-    t("noTransfer"),
-  ].filter(Boolean);
+  const footnote = (
+    <p className="text-meta text-muted">
+      {[
+        gets && wasReminded && t("remindedToday", { name: payer.name }),
+        !gets && payee.account && t("willConfirm", { name: payee.name }),
+        t("noTransfer"),
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    </p>
+  );
+  // The face of the payee stands before the name, wherever a language puts it.
+  const [lead = "", rest] = (
+    pays
+      ? t("youPay", { name: "|" })
+      : gets
+        ? t("paysYou", { name: payer.name })
+        : t("pays", { a: payer.name, b: "|" })
+  ).split("|");
 
-  const controls = (
-    <div className="space-y-5">
-      <div>
-        {heading && (
-          <>
-            <h2 className="mb-4 flex items-center gap-3 text-head">
-              <FaceRow members={[payer, payee]} size={36} />
-              {pays
-                ? t("youPay", { name: payee.name })
-                : gets
-                  ? t("paysYou", { name: payer.name })
-                  : t("pays", { a: payer.name, b: payee.name })}
+  return (
+    <div className="flex flex-1 flex-col">
+      <div
+        className={`flex-1 ${wide ? "grid grid-cols-2 items-start gap-x-10" : "space-y-4 short:space-y-2"}`}
+      >
+        <div>
+          {heading && (
+            <h2 className="mb-5 flex flex-wrap items-center gap-2.5 text-title short:mb-3">
+              <Person member={payer} text={lead} />
+              {rest !== undefined && (
+                <Person member={payee} text={payee.name} />
+              )}
             </h2>
-          </>
-        )}
-        <AmountInput
-          ref={input}
-          value={text}
-          currency={currency}
-          error={wrong}
-          note={note()}
-          onChange={(value) => {
-            setTyped(value);
-            setChecked(false);
-          }}
-        />
-        {open > 1 && (
-          <div className="mt-1">
+          )}
+          <AmountInput
+            ref={input}
+            value={text}
+            currency={currency}
+            error={wrong}
+            note={note()}
+            onChange={(value) => {
+              setTyped(value);
+              setChecked(false);
+            }}
+          >
+            {open > 1 && (
+              <ChoiceGroup
+                look="words"
+                legend={t("part")}
+                hideLegend
+                value={
+                  amount === open
+                    ? "all"
+                    : amount === halfOf(open)
+                      ? "half"
+                      : ""
+                }
+                onChange={(part) =>
+                  setTyped(
+                    part === "all"
+                      ? null
+                      : format.plain(halfOf(open), currency),
+                  )
+                }
+                options={[
+                  { value: "all", label: t("all") },
+                  {
+                    value: "half",
+                    label: t("half", { amount: money(halfOf(open)) }),
+                  },
+                ]}
+              />
+            )}
+          </AmountInput>
+          {wide && <div className="mt-4">{footnote}</div>}
+        </div>
+        <div className="space-y-4">
+          {loading ? (
+            <div className="h-11 border-b" />
+          ) : (
             <ChoiceGroup
-              look="words"
-              legend={t("part")}
               hideLegend
-              value={
-                amount === open ? "all" : amount === halfOf(open) ? "half" : ""
-              }
-              onChange={(part) =>
-                setTyped(
-                  part === "all" ? null : format.plain(halfOf(open), currency),
-                )
-              }
-              options={[
-                { value: "all", label: t("all", { amount: money(open) }) },
-                {
-                  value: "half",
-                  label: t("half", { amount: money(halfOf(open)) }),
-                },
-              ]}
-            />
-          </div>
-        )}
-      </div>
-      {loading ? (
-        <div className="h-11" />
-      ) : (
-        <ChoiceGroup
-          hideLegend
-          legend={t(pays ? "howPay" : gets ? "howGet" : "howOther")}
-          value={method}
-          onChange={(value) => setChosen(value as PaymentMethod)}
-          options={METHODS.map((value) => ({ value, label: t(value) }))}
-        />
-      )}
-    </div>
-  );
-  const footnote = <p className="text-meta text-muted">{small.join(" ")}</p>;
-
-  if (wide && way) {
-    return (
-      <div className="grid grid-cols-[minmax(0,1fr)_19.5rem] items-start gap-8">
-        <div className="sticky top-0 space-y-6">
-          {controls}
-          <div className="bleed">{actions}</div>
-          {footnote}
-          {splitsWay && amount !== null && (
-            <BankRows
-              bank={bank}
-              group={group}
-              payer={payer}
-              amount={amount}
-              onCopy={() => leave("bank")}
+              legend={t(pays ? "howPay" : gets ? "howGet" : "howOther")}
+              value={method}
+              onChange={(value) => setChosen(value as PaymentMethod)}
+              options={METHODS.map((value) => ({ value, label: t(value) }))}
+              className="justify-between"
             />
           )}
+          {way}
         </div>
-        {way}
       </div>
-    );
-  }
-  return (
-    <div className={`space-y-5 ${wide ? "mx-auto max-w-md" : ""}`}>
-      {controls}
-      {way}
-      <div
-        className={`bleed ${
-          // Paying comes first, so its link must not lie behind this.
-          wide || (linkFirst && !question) ? "" : "sticky bottom-0 bg-ground"
-        }`}
-      >
-        {actions}
-      </div>
-      {footnote}
+      {!wide && <div className="mt-6">{footnote}</div>}
+      <StickyFoot page={!wide}>{actions}</StickyFoot>
     </div>
   );
 }
@@ -440,18 +465,15 @@ function ReminderPanel(props: Parameters<typeof useReminder>[0]): ReactNode {
   const c = useT(common);
   const { title, fields, send } = useReminder(props);
   return (
-    <div className="mx-auto max-w-md space-y-5">
-      <h3 ref={useOverlayFocus()} tabIndex={-1} className="text-head">
+    <>
+      <h3 ref={useOverlayFocus()} tabIndex={-1} className="mb-5 text-title">
         {title}
       </h3>
-      {fields}
-      <div className="bleed foot">
-        <div className="px-(--m)">
-          <Button onClick={props.onClose}>{c("back")}</Button>
-        </div>
+      <div className="grid grid-cols-2 gap-x-10">{fields}</div>
+      <StickyFoot words={<Button onClick={props.onClose}>{c("back")}</Button>}>
         {send}
-      </div>
-    </div>
+      </StickyFoot>
+    </>
   );
 }
 
@@ -522,7 +544,13 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
   };
 
   return (
-    <>
+    <div
+      className={
+        wide
+          ? ""
+          : "-mb-[calc(6rem+env(safe-area-inset-bottom))] flex min-h-dvh flex-col md:-mb-12"
+      }
+    >
       {!wide && (
         <div className="bleed sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-ground px-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)]">
           <IconButton icon="back" label={c("back")} onClick={onClose} />
@@ -543,14 +571,23 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
           onClose={closeReminder}
         />
       )}
-      <div ref={content} hidden={wide && reminder !== null}>
+      <div
+        ref={content}
+        className={
+          wide && reminder !== null
+            ? "hidden"
+            : "flex flex-1 flex-col pt-2 short:pt-0"
+        }
+      >
         {!fixed && (
-          <div className={`space-y-4 pb-5 ${wide ? "mx-auto max-w-md" : ""}`}>
+          <div className={`space-y-4 pb-6 ${from && to ? "" : "flex-1"}`}>
             <div>
-              <h2 className="text-head">{t("who")}</h2>
-              <p className="text-meta text-muted">{t("whoHint")}</p>
+              <h2 className="text-title">{t("who")}</h2>
+              <p className="mt-1 text-meta text-muted">{t("whoHint")}</p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div
+              className={`grid gap-3 ${wide ? "grid-cols-3" : "grid-cols-2 *:last:col-span-2"}`}
+            >
               <SelectField
                 label={t("from")}
                 name="from"
@@ -565,14 +602,14 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
                 onChange={(id) => choose("to", id)}
                 options={withEmpty(to)}
               />
+              <TextField
+                label={t("date")}
+                name="date"
+                type="date"
+                value={date}
+                onChange={setDate}
+              />
             </div>
-            <TextField
-              label={t("date")}
-              name="date"
-              type="date"
-              value={date}
-              onChange={setDate}
-            />
           </div>
         )}
         {from !== "" && to !== "" ? (
@@ -589,9 +626,20 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
             onRemind={setReminder}
           />
         ) : (
-          <p className="border-t py-4 text-muted">{t("noPair")}</p>
+          <StickyFoot page={!wide}>
+            <Slab
+              aria-disabled
+              onClick={() =>
+                content.current
+                  ?.querySelector<HTMLElement>(`[name=${from ? "to" : "from"}]`)
+                  ?.focus()
+              }
+            >
+              {t("noPair")}
+            </Slab>
+          </StickyFoot>
         )}
       </div>
-    </>
+    </div>
   );
 }

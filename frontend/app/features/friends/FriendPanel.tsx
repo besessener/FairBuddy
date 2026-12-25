@@ -4,11 +4,11 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { AppLink } from "../../components/AppLink";
-import { Avatar } from "../../components/Avatar";
 import { BalanceDisplay } from "../../components/BalanceDisplay";
 import { BalanceText } from "../../components/BalanceText";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
+import { Divide } from "../../components/Divide";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorBlock } from "../../components/ErrorBlock";
 import { GroupMark } from "../../components/GroupMark";
@@ -38,15 +38,27 @@ const InviteDialog = dynamic(
   { ssr: false },
 );
 
-function Shared({ group, memberId, amount }: SharedGroup) {
-  const t = useT(messages);
+function settleUrl({ group, memberId, amount }: SharedGroup): string {
   const [payer, payee] =
     amount > 0 ? [memberId, group.me] : [group.me, memberId];
+  return groupUrl({ g: group.id, settle: true, payer, payee });
+}
+
+function Shared({
+  place,
+  isNext,
+}: {
+  place: SharedGroup;
+  /** The slab above leads there. */
+  isNext: boolean;
+}) {
+  const t = useT(messages);
+  const { group, amount } = place;
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+    <li className="flex flex-wrap items-center gap-x-3 py-2.5">
       <AppLink
         href={groupUrl({ g: group.id })}
-        className="flex min-h-11 min-w-0 flex-[1_1_10rem] items-center gap-3"
+        className="flex min-h-12 min-w-0 flex-[1_1_10rem] items-center gap-3"
       >
         <GroupMark group={group} />
         <span className="min-w-0">
@@ -54,11 +66,11 @@ function Shared({ group, memberId, amount }: SharedGroup) {
           <BalanceText amount={amount} currency={group.currency} />
         </span>
       </AppLink>
-      {amount !== 0 && (
+      {amount !== 0 && !isNext && (
         <AppLink
-          href={groupUrl({ g: group.id, settle: true, payer, payee })}
+          href={settleUrl(place)}
           aria-label={t("settleIn", { group: group.name })}
-          className="word"
+          className="word word-main"
         >
           {t("settleUp")}
         </AppLink>
@@ -151,7 +163,7 @@ function Actions({ person, groups }: { person: Person; groups: Group[] }) {
   );
 }
 
-/** One person. The frame around it shows the name as its heading. */
+/** One person. The frame around it shows the face, and the name as its heading. */
 export function FriendPanel({ person: key }: { person: string }) {
   const t = useT(messages);
   const c = useT(common);
@@ -167,7 +179,7 @@ export function FriendPanel({ person: key }: { person: string }) {
     }
     return (
       <EmptyState title={t("goneTitle")} body={t("goneBody")}>
-        <AppLink href={friendUrl()} className="word">
+        <AppLink href={friendUrl()} className="word word-main">
           {t("all")}
         </AppLink>
       </EmptyState>
@@ -175,30 +187,36 @@ export function FriendPanel({ person: key }: { person: string }) {
   }
   const { name, account } = person;
   const totals = totalsWith(person);
+  const shared = sharedGroups(groups, person);
+  const open = shared.filter(({ amount }) => amount !== 0);
+  /** With one debt there is one way to settle it, so that is the slab. */
+  const next = open.length === 1 && open[0]!.amount < 0 ? open[0] : undefined;
   return (
     <>
-      <div className="flex flex-wrap items-center gap-4 py-4">
-        <Avatar
-          name={name}
-          emoji={person.emoji}
-          color={person.color}
-          size={52}
+      {totals.length > 0 ? (
+        <BalanceDisplay
+          totals={totals}
+          max={5}
+          step={
+            next && {
+              text: t("settleIn", { group: next.group.name }),
+              href: settleUrl(next),
+            }
+          }
         />
-        <div className="min-w-0 flex-[1_1_10rem]">
-          {totals.length > 0 ? (
-            <BalanceDisplay totals={totals} max={3.5} />
-          ) : (
-            <p className="font-medium">{t("settledWith", { name })}</p>
-          )}
-        </div>
-      </div>
+      ) : (
+        <p className="flex items-center gap-3 py-4 text-head">
+          <Divide />
+          {t("settledWith", { name })}
+        </p>
+      )}
       {!account && (
-        <p className="pb-2 text-meta text-muted">{t("noAccountLong")}</p>
+        <p className="pt-2 text-meta text-muted">{t("noAccountLong")}</p>
       )}
       <h2 className="mt-6 text-head">{t("shared")}</h2>
       <ul className="divide-y">
-        {sharedGroups(groups, person).map((shared) => (
-          <Shared key={shared.memberId} {...shared} />
+        {shared.map((place) => (
+          <Shared key={place.memberId} place={place} isNext={place === next} />
         ))}
       </ul>
       <Actions person={person} groups={groups} />

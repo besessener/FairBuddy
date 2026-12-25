@@ -88,11 +88,19 @@ function PhotoPart({ group, api }: Props) {
   );
 }
 
-function NotePart({ api }: { api: DraftApi }) {
+function NotePart({
+  api,
+  hideLabel,
+}: {
+  api: DraftApi;
+  /** The title of the sheet says it already. */
+  hideLabel?: boolean;
+}) {
   const t = useT(messages);
   return (
     <TextField
       label={t("note")}
+      hideLabel={hideLabel}
       name="note"
       multiline
       maxLength={LIMITS.note}
@@ -157,6 +165,10 @@ export function DatePart({
   );
 }
 
+/** Icon over word, narrow enough for five in a row at 320 px. */
+const EXTRA =
+  "flex min-h-13 min-w-11 flex-col items-center justify-center gap-1 text-meta active:text-ink";
+
 function ExtraWord({
   icon,
   isSet = false,
@@ -175,7 +187,7 @@ function ExtraWord({
     <button
       type="button"
       {...button}
-      className={`word word-icon focus-visible:-outline-offset-3 ${isSet ? "" : "font-normal text-muted"}`}
+      className={`${EXTRA} focus-visible:-outline-offset-3 ${isSet ? "font-medium" : "text-muted"}`}
     >
       <Icon name={icon} />
       {children}
@@ -200,7 +212,7 @@ function PhotoWord({ api, onOpen }: { api: DraftApi; onOpen: () => void }) {
     if (file) void api.pickPhoto(file);
   };
   return (
-    <span className="word word-icon focus-box relative font-normal text-muted">
+    <span className={`${EXTRA} focus-box relative text-muted`}>
       {isBusy ? <Spinner /> : <Icon name="camera" />}
       <label htmlFor={id}>{t("photo")}</label>
       <input
@@ -232,7 +244,7 @@ function Words({ group, api }: Props) {
 
   return (
     <>
-      <div className="run-off gap-5 md:mx-0 md:flex-wrap md:gap-y-0 md:px-0">
+      <div className="run-off justify-between gap-1 md:mx-0 md:px-0">
         <ExtraWord
           icon="calendar"
           isSet={date !== todayLocal()}
@@ -280,7 +292,7 @@ function Words({ group, api }: Props) {
         >
           {sheet === "date" && <DatePart api={api} onDone={close} />}
           {sheet === "photo" && <PhotoPart group={group} api={api} />}
-          {sheet === "note" && <NotePart api={api} />}
+          {sheet === "note" && <NotePart api={api} hideLabel />}
           {sheet === "repeat" && <RepeatRows group={group} api={api} />}
         </Dialog>
       )}

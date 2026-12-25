@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  startTransition,
+  useDeferredValue,
   useEffect,
   useEffectEvent,
   useRef,
@@ -73,8 +75,16 @@ export function useAppState<S>(selector: (state: AppState) => S): S {
   return selector(useApp(app?.getState, EMPTY_STATE));
 }
 
+/**
+ * Still "loading" for a moment when the data is there. To draw everything at once would block a phone for a while; what
+ * waits behind a deferred value React draws in short steps.
+ */
+function useSteps<S extends { status: string }>(now: S, loading: S): S {
+  return useDeferredValue(now.status !== "loading") ? now : loading;
+}
+
 export function useHome(): HomeStatus & { retry: () => void } {
-  const { status } = useApp(app?.getHome, SERVER_HOME);
+  const { status } = useSteps(useApp(app?.getHome, SERVER_HOME), SERVER_HOME);
   return { status, retry: () => app?.retryHome() };
 }
 
@@ -87,7 +97,8 @@ export function useHeldGroup(id: GroupId): GroupStatus {
 /** Newest entries first. The group is kept up to date while it is on the screen. */
 export function useGroup(id: GroupId): GroupStatus & { retry: () => void } {
   useEffect(() => app?.openGroup(id), [id]);
-  return { ...useHeldGroup(id), retry: () => app?.retryGroup(id) };
+  const group = useSteps(useHeldGroup(id), SERVER_GROUP);
+  return { ...group, retry: () => app?.retryGroup(id) };
 }
 
 export function useSync(): SyncStatus {
@@ -121,7 +132,8 @@ export function useResource<R>(
     const watch = watchResource<R>(
       app,
       (client, signal) => run(client, signal),
-      (state) => show({ key, state }),
+      // Such a list can be long: as a transition it is drawn in short steps, and the page answers in between.
+      (state) => startTransition(() => show({ key, state })),
     );
     reload.current = watch.reload;
     return watch.close;

@@ -51,6 +51,23 @@ describe("pictures on this device", () => {
     expect(await reload().uploaded(IMAGE + "x")).toBeNull();
   });
 
+  it("are saved only once when a change uses what was prepared", async () => {
+    const id = await images.prepare(JPEG);
+    expect(await reload().get(id)).not.toBeNull();
+    expect(images.use(JPEG)).toBe(id);
+    expect(images.isSafe).toBe(true);
+
+    // The next change needs its own: this one leaves the disk with the first.
+    const other = images.use(JPEG);
+    expect(other).not.toBe(id);
+    expect(images.isSafe).toBe(false);
+    await vi.waitFor(() => expect(images.isSafe).toBe(true));
+    expect(await reload().get(other)).not.toBeNull();
+
+    const next = reload();
+    expect(next.use((await next.get(id)) as Blob)).toBe(id);
+  });
+
   it("stay visible in this tab after they have arrived", async () => {
     await images.put(ID, JPEG);
     await images.drop(ID);

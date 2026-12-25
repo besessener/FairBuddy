@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 
 import { useT } from "../hooks/i18n";
 import { encodeQr } from "../lib/qr";
@@ -11,16 +11,38 @@ import { messages } from "./copy/messages";
 type Encoded = { size: number; path: string };
 type Data = string | Uint8Array<ArrayBuffer>;
 
-/** Pure black on white in both themes, with the quiet zone that scanners need. */
-function Code({ code, label }: { code: Encoded | null; label: string }) {
+/** Modules on each side, which scanners need. */
+const QUIET = 4;
+
+/** Pure black on white in both themes, with its quiet zone. */
+function Code({
+  code,
+  label,
+  width,
+}: {
+  code: Encoded | null;
+  label: string;
+  /** In rem. On a white page the quiet zone then reaches into the margin on the left, so that the code is in line with the text. */
+  width?: number;
+}) {
+  const all = (code?.size ?? 37) + QUIET * 2;
   return (
     <svg
       data-testid="qr-svg"
       role="img"
       aria-label={label}
-      viewBox={code ? `-4 -4 ${code.size + 8} ${code.size + 8}` : "0 0 1 1"}
+      viewBox={`-${QUIET} -${QUIET} ${all} ${all}`}
       shapeRendering="crispEdges"
-      className="keep-colors aspect-square w-full bg-white"
+      style={
+        width
+          ? ({
+              width: `${width}rem`,
+              // Never out of the page.
+              "--quiet": `max(1px - var(--m), ${(-width * QUIET) / all}rem)`,
+            } as CSSProperties)
+          : undefined
+      }
+      className={`keep-colors aspect-square max-w-full ${width ? "pointer-events-none ml-(--quiet) flex-none dark:ml-0 dark:bg-white" : "w-full bg-white"}`}
     >
       {code && <path d={code.path} fill="#000" />}
     </svg>
@@ -39,10 +61,13 @@ export function QrCode({
   data,
   label,
   caption,
+  width = 12,
 }: {
   data: Data;
   label: string;
   caption?: ReactNode;
+  /** In rem. */
+  width?: number;
 }) {
   const t = useT(messages);
   const [result, setResult] = useState<{
@@ -74,9 +99,9 @@ export function QrCode({
   const code = ready?.code ?? null;
 
   return (
-    <figure className="w-full max-w-64">
-      <Code code={code} label={label} />
-      <figcaption className="mt-1 text-meta text-muted">
+    <figure className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Code code={code} label={label} width={width} />
+      <figcaption className="flex-[1_1_6.5rem] text-meta text-muted">
         {caption}
         <Button
           onClick={() => setLarge(true)}

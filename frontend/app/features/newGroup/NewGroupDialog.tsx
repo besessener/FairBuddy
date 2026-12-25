@@ -176,10 +176,10 @@ function Form({ preset, onClose }: Props) {
             aria-label={t("changeLook")}
             title={t("changeLook")}
             onClick={() => setPicking(true)}
-            className="relative mt-3.5"
+            className="relative mt-2"
           >
             <GroupMark group={mark} size={64} />
-            <span className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded bg-ink text-ground">
+            <span className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-tl rounded-br bg-ink text-ground">
               <Icon name="edit" size={16} />
             </span>
           </button>

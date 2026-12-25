@@ -10,31 +10,14 @@ import { type GroupUrl, groupUrl } from "../lib/urls";
 import { BalanceDisplay } from "./BalanceDisplay";
 import { messages } from "./messages";
 
-/** Where I stand in one group, with the way to settle it. */
-export function GroupBalance({
-  group,
-  url = { g: group.id },
-  max,
-  onSeveral,
-  onOthers,
-}: {
-  group: Group;
-  /** The page below the dialog that opens. */
-  url?: GroupUrl;
-  /** Of the number, in rem. */
-  max?: number;
-  /** When there are several payments, one has to be picked first. Left out: the dialog asks. */
-  onSeveral?: () => void;
-  /** Shows what is open between the others. */
-  onOthers?: () => void;
-}) {
+/** The next payment of mine in words, and where it leads. */
+export function useStep(
+  group: Group,
+  url: GroupUrl = { g: group.id },
+  onSeveral?: () => void,
+) {
   const t = useT(messages);
   const payments = transfers(balancesOf(group));
-  const isEven = payments.length === 0;
-  // Only when the last debt goes away while somebody looks, the ÷ comes to rest.
-  const [wasOpen, setWasOpen] = useState(!isEven);
-  if (!isEven && !wasOpen) setWasOpen(true);
-
   const mine = payments.filter(({ from, to }) => [from, to].includes(group.me));
   const [only, another] = mine;
   const other = group.members.find(
@@ -57,13 +40,39 @@ export function GroupBalance({
           href: onSeveral ? undefined : groupUrl({ ...url, settle: true }),
           onClick: onSeveral,
         };
+  return { step: { ...step, overlay: "push" as const }, open: payments.length };
+}
+
+/** Where I stand in one group, with the way to settle it. */
+export function GroupBalance({
+  group,
+  url,
+  max,
+  onSeveral,
+  onOthers,
+}: {
+  group: Group;
+  /** The page below the dialog that opens. */
+  url?: GroupUrl;
+  /** Of the number, in rem. */
+  max?: number;
+  /** When there are several payments, one has to be picked first. Left out: the dialog asks. */
+  onSeveral?: () => void;
+  /** Shows what is open between the others. */
+  onOthers?: () => void;
+}) {
+  const { step, open } = useStep(group, url, onSeveral);
+  const isEven = open === 0;
+  // Only when the last debt goes away while somebody looks, the ÷ comes to rest.
+  const [wasOpen, setWasOpen] = useState(!isEven);
+  if (!isEven && !wasOpen) setWasOpen(true);
   return (
     <BalanceDisplay
       totals={totalsOf(group)}
-      step={{ ...step, overlay: "push" }}
+      step={step}
       max={max}
       settle={isEven && wasOpen}
-      others={payments.length}
+      others={open}
       onOthers={onOthers}
     />
   );

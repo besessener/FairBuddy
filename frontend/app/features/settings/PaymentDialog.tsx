@@ -70,7 +70,7 @@ function Frame({
       title={s(method)}
       onClose={onClose}
       footer={
-        <Slab type="submit" form={form} busy={isBusy}>
+        <Slab icon="check" type="submit" form={form} busy={isBusy}>
           {c("save")}
         </Slab>
       }
@@ -98,6 +98,7 @@ function PaypalForm(props: FormProps) {
       <TextField
         label={t("handle")}
         name="paypal"
+        look="line"
         value={text}
         autoComplete="off"
         placeholder="paypal.me/AdaExample"

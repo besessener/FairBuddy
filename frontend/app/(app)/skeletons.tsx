@@ -29,15 +29,6 @@ export function TitleBone() {
   );
 }
 
-export function BalanceBone() {
-  return (
-    <div className="space-y-3 py-4">
-      <span className="bone block h-5 w-28" />
-      <span className="bone block h-20 w-full max-w-80" />
-    </div>
-  );
-}
-
 export function RowsBone({ rows }: { rows: number }) {
   return <SkeletonRows rows={rows} />;
 }
@@ -53,7 +44,7 @@ export function DeskBone({
   return (
     <>
       <div className="min-w-0 flex-1 px-8 py-5">{main}</div>
-      <div className="w-84 flex-none border-l px-5 py-4 min-[112rem]:w-100">
+      <div className="w-84 flex-none border-l px-(--m) min-[112rem]:w-100">
         {side}
       </div>
     </>

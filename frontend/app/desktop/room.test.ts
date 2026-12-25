@@ -16,7 +16,7 @@ const entry = (amount: number, more: Partial<Entry> = {}) =>
     ...more,
   }) as Entry;
 const room = (entries: Entry[], currency = "EUR", totals: number[] = []) =>
-  moneyRoom(entries, totals, { currency, me: "a" }, money);
+  moneyRoom(entries, totals, { currency, me: "a" }, money).room;
 
 describe("moneyRoom", () => {
   it("leaves the columns alone while the amounts are usual", () => {
@@ -50,5 +50,21 @@ describe("moneyRoom", () => {
     expect(room([entry(100, { shares: { a: large } })])).toBeGreaterThan(0);
     expect(room([entry(100, { paid: { b: large } })])).toBe(0);
     expect(room([entry(100)], "EUR", [large * 10])).toBeGreaterThan(0);
+  });
+
+  it("leaves room for the largest amount in a currency of its own", () => {
+    const own = (entries: Entry[]) =>
+      moneyRoom(entries, [], { currency: "EUR", me: "a" }, money).own;
+    expect(own([entry(123_456_789)])).toBe(0);
+    const dollars = own([entry(100, { currency: "USD", amount: 12_000 })]);
+    // "$120.00" is 47 pixels wide, and the gap takes 8.
+    expect(dollars).toBeGreaterThanOrEqual(55 / 16);
+    expect(dollars).toBeLessThan(5);
+    expect(
+      own([
+        entry(100, { currency: "USD", amount: 12_000 }),
+        entry(100, { currency: "IDR", amount: 235_000_000 }),
+      ]),
+    ).toBeGreaterThan(dollars);
   });
 });

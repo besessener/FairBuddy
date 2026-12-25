@@ -141,10 +141,10 @@ export class App {
   get title(): Locator {
     return this.page.getByRole("textbox", { name: "What was it?" });
   }
-  /** The button that saves: on a phone it names the amount. */
+  /** The button that saves: it names the amount, or what is missing. */
   get save(): Locator {
     return this.page.getByRole("button", {
-      name: this.isPhone ? /^(Add( .\d.*)?|Save changes)$/ : /^Save$/,
+      name: /^(Add .\d.*|Save changes|Enter an amount)$/,
     });
   }
 
@@ -203,7 +203,7 @@ export class App {
   async openSplit(): Promise<Locator> {
     const { page } = this;
     if (!this.isPhone) return page.getByRole("region", { name: "Split" });
-    await this.press(/^(Split equally|Equally|By )/).click();
+    await this.press(/^Split (Equally|By )/).click();
     return this.dialog;
   }
   async closeSplit(): Promise<void> {

@@ -56,7 +56,7 @@ export function DraftNote({ group, url }: { group: Group; url: GroupUrl }) {
   const { title } = draft;
   const base = withoutOverlay(url);
   return (
-    <p className="flex max-w-1/2 flex-none items-center gap-1 pr-1.5 pl-2">
+    <p className="flex max-w-1/2 flex-none items-center gap-1 pl-2">
       <AppLink
         href={groupUrl(
           entryId
@@ -66,7 +66,7 @@ export function DraftNote({ group, url }: { group: Group; url: GroupUrl }) {
         overlay={url.e ? "replace" : "push"}
         // Goes on at once, without asking whether to.
         onClick={() => handOver(entryId ?? group.id, draft)}
-        className="flex min-h-9 min-w-0 items-center gap-2 rounded bg-wash px-3 text-meta font-medium pointer-coarse:min-h-11"
+        className="word word-icon min-w-0"
       >
         <Icon name="edit" size={16} />
         <span className="truncate">

@@ -14,8 +14,8 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
     turbopackRustReactCompiler: true,
-    // Merging puts shared code into several files, so only what is tiny is merged.
-    turbopackChunking: { minChunkSize: 8_000, requestCost: 4_000 },
+    // Measured with `scripts/budget.mjs`: larger numbers mean fewer requests, but put shared code into several files.
+    turbopackChunking: { minChunkSize: 10_000, requestCost: 8_000 },
   },
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,

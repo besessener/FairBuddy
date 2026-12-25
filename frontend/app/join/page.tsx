@@ -14,12 +14,10 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <PlainPage>
-      <div className="mx-auto max-w-sm">
-        <Suspense fallback={<JoinSkeleton />}>
-          <JoinPage />
-        </Suspense>
-      </div>
+    <PlainPage narrow>
+      <Suspense fallback={<JoinSkeleton />}>
+        <JoinPage />
+      </Suspense>
       <PageFooter />
       <ToastHost />
     </PlainPage>

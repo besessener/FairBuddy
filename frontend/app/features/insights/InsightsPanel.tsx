@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import { AppLink } from "../../components/AppLink";
+import { Avatar } from "../../components/Avatar";
+import { BigNumber } from "../../components/BigNumber";
 import { CategoryIcon } from "../../components/CategoryIcon";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { EmptyState } from "../../components/EmptyState";
@@ -10,7 +12,7 @@ import { Money } from "../../components/Money";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Entry, Group } from "../../lib/client";
 import { todayLocal } from "../../lib/clock";
-import { categories, CATEGORY_EMOJI, common } from "../../lib/i18n/messages";
+import { categories, common } from "../../lib/i18n/messages";
 import { type Insights, insights } from "../../lib/insights";
 import { groupUrl } from "../../lib/urls";
 import { BarChart } from "./BarChart";
@@ -32,13 +34,20 @@ type Part = { group: Group; found: Insights; range: Range };
 
 function Figures({ group, found }: Part) {
   const t = useT(messages);
+  const { currency } = group;
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 @min-[17.75rem]:grid-cols-2 @min-[36.25rem]:grid-cols-4">
-      {(["spent", "share", "paid", "perDay"] as const).map((key) => (
-        <div key={key} className="flex flex-col justify-between">
+    <dl className="flex flex-wrap gap-x-8 gap-y-3">
+      <div className="w-full">
+        <dt className="font-medium">{t("spent")}</dt>
+        <dd className="mt-1.5">
+          <BigNumber amount={found.spent} currency={currency} max={4} />
+        </dd>
+      </div>
+      {(["share", "paid", "perDay"] as const).map((key) => (
+        <div key={key}>
           <dt className="text-meta text-muted">{t(key)}</dt>
-          <dd className="mt-1 text-head wrap-anywhere">
-            <Money amount={found[key]} currency={group.currency} />
+          <dd className="text-go">
+            <Money amount={found[key]} currency={currency} />
           </dd>
         </div>
       ))}
@@ -81,7 +90,7 @@ function Months({ group, found }: Part) {
           <button
             type="button"
             onClick={() => setShowsAll(true)}
-            className="word text-meta"
+            className="word"
           >
             {t("allMonths", { count: months.length })}
           </button>
@@ -111,12 +120,8 @@ function Categories({ group, found, range }: Part) {
       column={t("category")}
       rows={found.categories.map(({ category, total }) => ({
         key: category,
-        label: (
-          <>
-            <span aria-hidden="true">{CATEGORY_EMOJI[category]} </span>
-            {c(category)}
-          </>
-        ),
+        label: c(category),
+        mark: <CategoryIcon category={category} kind="expense" />,
         href: groupUrl({ g: group.id, cat: [category], ...range }),
         bars: [
           {
@@ -138,10 +143,10 @@ function People({ group, found, range }: Part) {
   if (!first) return null;
   const money = (amount: number) => format.money(amount, group.currency);
   const amounts = found.people.flatMap(({ paid, share }) => [paid, share]);
+  const personOf = (id: string) =>
+    group.members.find((member) => member.id === id);
   const nameOf = (id: string) =>
-    id === group.me
-      ? c("you")
-      : (group.members.find((member) => member.id === id)?.name ?? "");
+    id === group.me ? c("you") : (personOf(id)?.name ?? "");
   const amount = money(first.paid);
   return (
     <BarChart
@@ -155,6 +160,7 @@ function People({ group, found, range }: Part) {
       rows={found.people.map(({ member, paid, share }) => ({
         key: member,
         label: nameOf(member),
+        mark: personOf(member) && <Avatar {...personOf(member)!} />,
         href: groupUrl({ g: group.id, by: member, ...range }),
         bars: [
           {
@@ -249,7 +255,7 @@ export function InsightsPanel({
   // A single month is what the figures above say already.
   const hasMonths = found.months.length > 1;
   return (
-    <div className="@container space-y-5">
+    <div className="@container space-y-7">
       <div className="print:hidden">
         <ChoiceGroup
           legend={t("period")}
@@ -257,11 +263,13 @@ export function InsightsPanel({
           value={period}
           onChange={(value) => setPeriod(value as Period)}
           options={PERIODS.map((value) => ({ value, label: t(value) }))}
+          look="words"
+          className="run-off flex-nowrap!"
         />
       </div>
       {/* On paper the choice is gone, but it still matters. */}
       <p className="hidden font-medium print:block">{t(period)}</p>
-      <p role="status" className="text-meta text-muted">
+      <p role="status" className="text-meta text-muted empty:hidden">
         {!complete && t("loading")}
       </p>
       {found.months.length === 0 ? (

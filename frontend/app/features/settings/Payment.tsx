@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { type ReactNode, useState } from "react";
 
-import { Button } from "../../components/Button";
+import { ActionRow } from "../../components/ActionRow";
 import { ErrorBlock } from "../../components/ErrorBlock";
 import { IconButton } from "../../components/IconButton";
 import { Menu } from "../../components/Menu";
@@ -52,7 +52,7 @@ function Details({
       <>
         {bank.name}
         <br />
-        <span className="tabular-nums">
+        <span className="figures">
           {isShown ? groupedIban(bank.iban) : maskedIban(bank.iban)}
         </span>
       </>
@@ -74,57 +74,60 @@ function Details({
       {METHODS.map((method) => {
         const name = t(method);
         const value = values[method];
+        if (!value)
+          return (
+            <ActionRow
+              key={method}
+              title={name}
+              hint={t(EMPTY[method])}
+              icon="plus"
+              aria-haspopup="dialog"
+              aria-disabled={blocked}
+              aria-label={t("addOf", { what: name })}
+              onClick={() => guard(() => setOpen(method))}
+            />
+          );
         return (
-          <Row key={method} title={name} hint={value || t(EMPTY[method])}>
-            {!value ? (
-              <Button
-                aria-disabled={blocked}
-                aria-label={t("addOf", { what: name })}
-                onClick={() => guard(() => setOpen(method))}
-              >
-                {t("add")}
-              </Button>
-            ) : (
-              <div className="-mr-3 flex items-center">
-                {method === "bank" && (
-                  <IconButton
-                    icon={isShown ? "eyeOff" : "eye"}
-                    label={t(isShown ? "hideIban" : "showIban")}
-                    onClick={() => setIsShown(!isShown)}
-                  />
-                )}
-                <Menu
-                  label={t("changeOf", { what: name })}
-                  items={[
-                    ...(method === "paypal" && paypal
-                      ? [
-                          {
-                            label: t("openPage"),
-                            icon: "forward" as const,
-                            onSelect: () =>
-                              void window.open(
-                                paypalPage(paypal.handle),
-                                "_blank",
-                                "noopener",
-                              ),
-                          },
-                        ]
-                      : []),
-                    {
-                      label: c("edit"),
-                      icon: "edit",
-                      onSelect: () => guard(() => setOpen(method)),
-                    },
-                    {
-                      label: c("remove"),
-                      icon: "trash",
-                      danger: true,
-                      onSelect: () => guard(() => void remove(method)),
-                    },
-                  ]}
+          <Row key={method} title={name} hint={value}>
+            <div className="-mr-[min(0.75rem,var(--m))] flex items-center">
+              {method === "bank" && (
+                <IconButton
+                  icon={isShown ? "eyeOff" : "eye"}
+                  label={t(isShown ? "hideIban" : "showIban")}
+                  onClick={() => setIsShown(!isShown)}
                 />
-              </div>
-            )}
+              )}
+              <Menu
+                label={t("changeOf", { what: name })}
+                items={[
+                  ...(method === "paypal" && paypal
+                    ? [
+                        {
+                          label: t("openPage"),
+                          icon: "forward" as const,
+                          onSelect: () =>
+                            void window.open(
+                              paypalPage(paypal.handle),
+                              "_blank",
+                              "noopener",
+                            ),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: c("edit"),
+                    icon: "edit",
+                    onSelect: () => guard(() => setOpen(method)),
+                  },
+                  {
+                    label: c("remove"),
+                    icon: "trash",
+                    danger: true,
+                    onSelect: () => guard(() => void remove(method)),
+                  },
+                ]}
+              />
+            </div>
           </Row>
         );
       })}
@@ -166,7 +169,7 @@ export function Payment() {
             title={t(method)}
             hint={<span className="invisible">{t(EMPTY[method])}</span>}
           >
-            <span aria-hidden="true" className="bone h-12 w-20" />
+            <span aria-hidden="true" className="bone size-5" />
           </Row>
         ))
       )}

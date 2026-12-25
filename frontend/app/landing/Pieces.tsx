@@ -11,8 +11,8 @@ const say = bilingual(pieces);
 
 function Piece({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <section className="md:row-span-2 md:grid md:grid-rows-subgrid">
-      <h2 className="mb-2 self-end text-head md:mb-0">{title}</h2>
+    <section className="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+      <h2 className="mb-2 self-end text-head lg:mb-0">{title}</h2>
       <div className="self-start divide-y">{children}</div>
     </section>
   );
@@ -62,7 +62,7 @@ function Expense({
       detail={say((t) => t(payer))}
     >
       <div className="ml-auto text-right">
-        <p className="font-medium tabular-nums">
+        <p className="font-medium figures">
           {say((_, money) => money(amount))}
         </p>
         <p className={`text-meta ${isMine ? "text-plus" : "text-muted"}`}>
@@ -102,7 +102,7 @@ function Payment({
       }
       title={say((t) => t(text))}
     >
-      <span className="ml-auto font-medium tabular-nums">
+      <span className="ml-auto font-medium figures">
         {say((_, money) => money(amount))}
       </span>
     </Row>
@@ -120,7 +120,7 @@ function Mark({ icon }: { icon: "transfer" | "qr" }) {
 /** The three promises as rows of the app. The payments settle exactly these two expenses, by 3. */
 export function Pieces() {
   return (
-    <div className="grid gap-8 md:grid-cols-3 md:gap-x-6 md:gap-y-3">
+    <div className="grid gap-10 lg:grid-cols-3 lg:gap-x-12 lg:gap-y-3">
       <Piece title={say((t) => t("addTitle"))}>
         <Expense
           category="food"
@@ -141,14 +141,14 @@ export function Pieces() {
         <Payment
           name="Ben"
           emoji="🐻"
-          color="sky"
+          color="coral"
           text="benPays"
           amount={3800}
         />
         <Payment
           name="Mia"
-          emoji="🐸"
-          color="rose"
+          emoji="🦉"
+          color="lilac"
           text="miaPays"
           amount={1400}
         />

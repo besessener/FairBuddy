@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { EntryInput, Item } from "../../lib/client";
 import {
@@ -18,6 +18,7 @@ import {
   partsOf,
   restOf,
   samePayers,
+  stripOf,
 } from "./entry";
 import { payersOf, receiverOf, whoPaid } from "./words/people";
 
@@ -126,4 +127,47 @@ it("sees that the same people paid another amount", () => {
   ).toBe(true);
   expect(samePayers(paid({ [ADA]: 1 }), paid({ [BEN]: 1 }))).toBe(false);
   expect(samePayers(null, paid({ [BEN]: 1 }))).toBe(false);
+});
+
+describe("stripOf", () => {
+  const strip = (
+    shares: Record<string, number>,
+    names: Record<string, string> = {},
+  ) =>
+    stripOf(shares, (id, share) => ({
+      name: names[id] ?? id,
+      amount: `€${(share / 100).toFixed(2)}`,
+    }));
+
+  it("stands side by side on every phone while there is room", () => {
+    expect(strip({ Ada: 2786, Ben: 4425, Mia: 2786, Jonas: 1803 })).toBe(
+      "narrow",
+    );
+    expect(strip({ Ada: 1000 })).toBe("narrow");
+  });
+
+  it("needs a wider place for five", () => {
+    const five = { Ada: 2000, Ben: 2000, Mia: 2000, Jo: 2000, Li: 2000 };
+    expect(strip(five)).toBe("wide");
+    expect(strip({ ...five, Sven: 2000 })).toBeNull();
+  });
+
+  it("is a list when an amount does not fit", () => {
+    const large = 1_220_386;
+    expect(strip({ Ada: large, Ben: large })).toBe("narrow");
+    expect(strip({ Ada: large, Ben: large, Mia: large })).toBe("narrow");
+    expect(strip({ Ada: large, Ben: large, Mia: large, Jo: large })).toBeNull();
+  });
+
+  it("is a list when a name does not fit into its tile", () => {
+    const names = { b: "Alexandra Oberhauser" };
+    expect(strip({ a: 100, b: 9900 }, names)).toBe("narrow");
+    expect(strip({ a: 5000, b: 5000 }, names)).toBeNull();
+  });
+
+  it("is a list when somebody has nothing, or nobody has a share", () => {
+    expect(strip({ Ada: 1000, Ben: 0 })).toBeNull();
+    expect(strip({ Ada: 1000, Ben: -5 })).toBeNull();
+    expect(strip({})).toBeNull();
+  });
 });

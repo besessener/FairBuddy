@@ -4,7 +4,11 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 
 const LOOKS = {
   tabs: ["tabs", "tab"],
-  words: ["flex flex-wrap gap-x-6", "word relative cursor-pointer"],
+  // The target is wider than a short word, but does not move the next one away.
+  words: [
+    "flex flex-wrap gap-x-6",
+    "word relative min-w-0 cursor-pointer before:absolute before:inset-y-0 before:-inset-x-3",
+  ],
 };
 
 /**

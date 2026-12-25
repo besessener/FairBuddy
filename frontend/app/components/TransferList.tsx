@@ -37,7 +37,7 @@ function TransferRow(props: Row) {
       <AppLink
         href={groupUrl({ g: group.id, settle: true, payer: from, payee: to })}
         overlay="push"
-        className="flex min-h-15 items-center gap-3 py-1 hover:bg-wash focus-visible:-outline-offset-2"
+        className="flex min-h-15 lg:min-h-12 items-center gap-3 py-1 hover:bg-wash focus-visible:-outline-offset-2"
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
           <FaceRow members={[payer, payee]} />
@@ -50,7 +50,7 @@ function TransferRow(props: Row) {
             />
           </span>
         </span>
-        <span className="text-muted">
+        <span className="text-muted @max-xs:hidden">
           <Icon name="forward" size={16} />
         </span>
       </AppLink>
@@ -99,7 +99,7 @@ export function TransferList({
   }));
   return (
     <>
-      <ul className="divide-y">
+      <ul className="@container divide-y">
         {rows.map(({ key, ...row }) => (
           <TransferRow key={key} {...row} />
         ))}

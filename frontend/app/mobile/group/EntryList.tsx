@@ -14,6 +14,7 @@ import { Spinner } from "../../components/Spinner";
 import { useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Entry, EntryId, Group } from "../../lib/client";
+import { todayLocal } from "../../lib/clock";
 import { getSaved, subscribeSaved } from "../../lib/forms/saved";
 import type { Sort } from "../../lib/ledger";
 import { messages } from "./messages";
@@ -41,7 +42,7 @@ function MoreButton({ onMore }: { onMore: () => void }) {
   );
 }
 
-/** Entries, a heading for each month. */
+/** Entries, a heading for each month, the days in the margin. */
 export function EntryList({
   group,
   entries,
@@ -62,6 +63,7 @@ export function EntryList({
   const { online, queue } = useSync();
   const saved = useSyncExternalStore(subscribeSaved, getSaved, () => null);
   const [limit, setLimit] = useState(FIRST_ROWS);
+  const today = todayLocal();
   const rows = rowsFor(limit, entries, saved);
   const waiting = new Set(online ? [] : queue.map(({ entryId }) => entryId));
 
@@ -69,9 +71,13 @@ export function EntryList({
     // The room at the end lets the last row, just saved, stay clear of the toast.
     <div className="pb-20 md:pb-0">
       {sectionsOf(entries, sort, rows).map(({ month, total, entries }) => (
-        <section key={month} aria-labelledby={month ? `m${month}` : undefined}>
+        <section
+          key={month}
+          className="not-first:mt-2"
+          aria-labelledby={month ? `m${month}` : undefined}
+        >
           {month && (
-            <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 border-b text-meta text-muted">
+            <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 text-meta text-muted">
               <h2 id={`m${month}`}>{format.date(`${month}-01`, "month")}</h2>
               <span>
                 <span className="sr-only">{t("total")} </span>
@@ -79,13 +85,25 @@ export function EntryList({
               </span>
             </div>
           )}
-          <ul className="divide-y border-b">
-            {entries.map((entry) => (
+          <ul>
+            {entries.map((entry, index) => (
               <EntryRow
                 key={entry.id}
                 group={group}
                 entry={entry}
                 href={hrefOf(entry.id)}
+                day={
+                  month
+                    ? {
+                        number: Number(entry.date.slice(8)),
+                        name: format.date(
+                          entry.date,
+                          entry.date === today ? "short" : "weekday",
+                        ),
+                        isFirst: entry.date !== entries[index - 1]?.date,
+                      }
+                    : null
+                }
                 isNew={entry.id === saved}
                 isWaiting={waiting.has(entry.id)}
               />

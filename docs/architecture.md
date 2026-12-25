@@ -121,7 +121,7 @@ Nothing is scheduled per person or group.
 
 ## Offline
 
-The service worker stores the app pages with everything they and a group can open, so they work without a network. Parts that need a connection anyway (signing in, inviting, payment details) are stored when they are used first. Shortly after the start, each layout loads its editor, details and views ahead of time (`preload` in `mobile/` and `desktop/`), and the service worker stores those too. `import()` such a part in only one place: a second one can get files of its own, which nobody has loaded. With "Stay signed in", groups and entries are kept in IndexedDB. Offline you can read everything and add expenses with photos; other changes need a connection. Trial mode is never offline, because it has no server.
+The service worker stores the app pages with everything they and a group can open, so they work without a network. Parts that need a connection anyway (signing in, inviting, payment details) are stored when they are used first. Shortly after the start, each layout loads its editor, details and views ahead of time (`preload` in `mobile/` and `desktop/`), and the service worker stores those too. `import()` such a part in only one place: a second one can get files of its own, which nobody has loaded. On a first visit the head of each app page already asks for the data code and the screen of its address (`scripts/build-hints.mjs`), so that they load together with the page. The script knows these parts by the names of their exports, and the build stops when one is missing. With "Stay signed in", groups and entries are kept in IndexedDB. A change is shown before IndexedDB has it, so it is first written to `localStorage` in the same step (`lib/data/journal.ts`): a page that opens after a reload, a closed tab or a crash finishes it, and does so only once. Offline you can read everything and add expenses with photos; other changes need a connection. Trial mode is never offline, because it has no server.
 
 ## Code of the API
 
@@ -144,5 +144,7 @@ The service worker stores the app pages with everything they and a group can ope
 | `mobile`, `desktop`          | The two layouts; the desktop part is loaded from 64rem on | the above, never each other |
 
 ESLint enforces the right-hand column.
+
+Colours, sizes and the few shared classes (`slab`, `word`, `tabs`, `field`) are in `app/globals.css`, the parts that use them in `components`. Look there before writing a new style: all CSS together may have 14 kB. The rules behind the look are in [Decisions](decisions.md#look).
 
 The [table layout](decisions.md#data-model) is part of the decisions, every resource is on the page [Infrastructure](infrastructure.md). `architecture.drawio` is the first drawing, from before the sign-in moved into the site; this page replaces it.

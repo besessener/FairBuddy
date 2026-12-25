@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { exported, OUT } from "./files.mjs";
+// First, because it adds scripts that the policy has to allow.
+import "./build-hints.mjs";
 
 const RATES = "https://api.frankfurter.dev";
 

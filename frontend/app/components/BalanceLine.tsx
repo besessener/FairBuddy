@@ -77,7 +77,7 @@ export function BalanceLine({
         );
         const row = (
           <span
-            className={`grid min-w-0 flex-1 gap-x-4 gap-y-1.5 text-left ${bars ? "py-3 @lg:grid-cols-[10rem_1fr_11rem] @lg:items-center" : "py-2"}`}
+            className={`grid min-w-0 flex-1 gap-x-4 gap-y-1 text-left ${bars ? "py-2.5 @lg:grid-cols-[10rem_1fr_11rem] @lg:items-center" : "py-2"}`}
           >
             <span className="flex flex-wrap items-center gap-x-3">
               <span className="flex min-w-0 items-center gap-3">
@@ -109,7 +109,7 @@ export function BalanceLine({
                 className="flex w-full items-center gap-2 focus-visible:-outline-offset-2"
               >
                 {row}
-                <span className="text-muted">
+                <span className="text-muted @max-xs:hidden">
                   <Icon name="forward" size={16} />
                 </span>
               </button>

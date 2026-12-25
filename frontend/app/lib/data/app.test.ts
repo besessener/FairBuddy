@@ -13,6 +13,7 @@ import {
   BEN,
   entry,
   FakeServer,
+  FakeStorage,
   G,
   groupInput,
   input,
@@ -26,26 +27,6 @@ import { ApiError } from "./retry";
 import type { Channel } from "./tabs";
 
 const OTHER_GROUP = "01JGGR0VP00000000000000002";
-
-class FakeStorage {
-  readonly items = new Map<string, string>();
-  isBlocked = false;
-  private check() {
-    if (this.isBlocked) throw new DOMException("no", "SecurityError");
-  }
-  getItem(key: string) {
-    this.check();
-    return this.items.get(key) ?? null;
-  }
-  setItem(key: string, value: string) {
-    this.check();
-    this.items.set(key, value);
-  }
-  removeItem(key: string) {
-    this.check();
-    this.items.delete(key);
-  }
-}
 
 /** Signs in without passwords. Tokens are the names of the users. */
 class FakeSession {
@@ -333,6 +314,24 @@ describe("modes", () => {
     });
     await settle();
     expect(app.getSync().queue).toEqual([]);
+  });
+
+  it("gives the same status until something of it changes", async () => {
+    const { app } = await openTrial();
+    const before = app.getSync();
+    let told = 0;
+    const stop = app.subscribe(() => {
+      told += 1;
+      app.getSync();
+    });
+    await app.refresh();
+    await settle();
+    stop();
+    expect(told).toBeGreaterThan(0);
+    expect(app.getSync()).toBe(before);
+    app.createEntry(G, entry({ title: "Pizza" }));
+    expect(app.getSync()).not.toBe(before);
+    expect(app.getSync().queue).toHaveLength(1);
   });
 
   it("keeps a trial on this device", async () => {
@@ -911,6 +910,121 @@ describe("photos", () => {
     await settle();
     expect(second.app.getSync().queue).toEqual([]);
     expect((await first.server.api.getGroup(G))?.group.imageId).not.toBeNull();
+  });
+});
+
+describe("a page that is gone right after saving", () => {
+  /** Nothing of the page runs any more, so what it has not saved by now is lost. */
+  async function vanish(opened: OpenTab): Promise<void> {
+    const left = new Map(device.local.items);
+    vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(() => {
+      throw new DOMException("gone", "InvalidStateError");
+    });
+    device.close(opened);
+    await settle();
+    vi.restoreAllMocks();
+    device.local.items = left;
+  }
+  const journal = () =>
+    [...device.local.items.keys()].filter((key) => key.includes(":"));
+
+  it("loses nothing of a trial", async () => {
+    const first = await openTrial();
+    first.app.createGroup(groupInput({ id: OTHER_GROUP, name: "Flat" }));
+    first.app.createEntry(G, entry({ title: "Pizza" }));
+    expect(titles(first.app)).toEqual(["Pizza"]);
+    expect(first.app.hasUnsaved()).toBe(false);
+    await vanish(first);
+
+    const second = await device.open();
+    second.app.openGroup(G);
+    await settle();
+    expect(titles(second.app)).toEqual(["Pizza"]);
+    expect(second.app.getState().groups[OTHER_GROUP]?.name).toBe("Flat");
+    expect(second.app.getSync().queue).toEqual([]);
+    expect(journal()).toEqual([]);
+    expect(await onDisk("fairbuddy.trial")).toContain("Pizza");
+  });
+
+  it("loses nothing of an account, and nobody else gets it", async () => {
+    const first = await openCloud({ stays: true });
+    first.app.createEntry(G, entry({ title: "Pizza" }));
+    expect(first.app.hasUnsaved()).toBe(false);
+    await vanish(first);
+    expect(journal()).toEqual([
+      expect.stringMatching(/^fairbuddy\.cloud:ada:\w{26}$/),
+    ]);
+    const left = new Map(device.local.items);
+
+    const second = await device.open();
+    second.app.openGroup(G);
+    await settle();
+    expect(titles(second.app)).toEqual(["Pizza"]);
+    expect(await first.server.titles()).toEqual(["Pizza"]);
+    expect(journal()).toEqual([]);
+
+    device.close(second);
+    await settle();
+    device.local.items = left;
+    const { server } = await openCloud({ stays: true, user: "ben" });
+    expect(await server.titles()).toEqual([]);
+    expect(journal()).toEqual([]);
+  });
+
+  it("is made up for by a page that is still open", async () => {
+    const [first, second] = [await openTrial(), await device.open()];
+    second.app.openGroup(G);
+    first.app.createEntry(G, entry({ title: "Pizza" }));
+    const left = new Map(device.local.items);
+    await vanish(first);
+    device.local.items = left;
+    await second.app.refresh();
+    await settle();
+    expect(titles(second.app)).toEqual(["Pizza"]);
+    expect(journal()).toEqual([]);
+  });
+
+  it("leaves nothing behind when the trial ends or somebody signs out", async () => {
+    const trial = await openTrial();
+    device.local.items.set("fairbuddy.trial:1", "[]");
+    await trial.app.endTrial();
+    expect(journal()).toEqual([]);
+    const { app } = await openCloud({ stays: true });
+    device.local.items.set("fairbuddy.cloud:ada:1", "[]");
+    await app.signedOut();
+    expect(journal()).toEqual([]);
+  });
+
+  it("writes nothing down for somebody who does not stay signed in", async () => {
+    const { app } = await openCloud();
+    app.createEntry(G, entry({ title: "Pizza" }));
+    expect(journal()).toEqual([]);
+    expect(app.hasUnsaved()).toBe(true);
+  });
+
+  it("keeps a picture that was chosen before", async () => {
+    const first = await openTrial();
+    const id = await first.app.keepImage(JPEG);
+    const photo = (await first.app.readImage(id)) as Blob;
+    const pizza = entry({ title: "Pizza" });
+    first.app.createEntry(G, pizza, photo);
+    expect(first.app.hasUnsaved()).toBe(false);
+    await vanish(first);
+    const second = await device.open();
+    second.app.openGroup(G);
+    await settle();
+    expect(second.app.getSync().queue).toEqual([]);
+    expect(
+      second.app.getState().entries[G]?.[pizza.id]?.imageId,
+    ).not.toBeNull();
+  });
+
+  it("is warned about while a new picture is being saved", async () => {
+    const { app } = await openTrial();
+    app.setGroupImage(G, JPEG);
+    expect(app.hasUnsaved()).toBe(true);
+    await settle();
+    expect(app.hasUnsaved()).toBe(false);
   });
 });
 

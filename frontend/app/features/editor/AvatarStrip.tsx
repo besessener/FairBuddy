@@ -8,7 +8,7 @@ import { common } from "../../lib/i18n/messages";
 import { messages } from "./messages";
 import type { DraftApi } from "./useEntryDraft";
 
-/** Everybody over their live share. A tap takes a person out or in, or opens the split when that needs more. */
+/** Everybody over their live share; from five people on the line moves sideways. A tap takes a person out or in, or opens the split when that needs more. */
 export function AvatarStrip({
   group,
   api,
@@ -34,7 +34,7 @@ export function AvatarStrip({
     <div
       role="group"
       aria-label={t("takesPart")}
-      className={`run-off ${people.length > 4 ? "gap-2" : ""}`}
+      className="run-off mt-1.5 px-0 md:mx-0"
     >
       {people.map((member) => {
         const isIn = inIt.includes(member.id);
@@ -46,17 +46,19 @@ export function AvatarStrip({
             type="button"
             aria-pressed={canToggle ? isIn : undefined}
             onClick={() => (canToggle ? api.toggle(member.id) : onOpenSplit())}
-            className="flex min-w-14 flex-1 flex-col items-center py-1 focus-visible:-outline-offset-3"
+            className={`flex flex-col items-center px-1 py-1 -outline-offset-3 ${people.length > 4 ? "basis-[22%]" : "basis-1/4"}`}
           >
-            <span className={isIn ? undefined : "opacity-35 grayscale"}>
+            <span
+              className={isIn ? undefined : "opacity-35 [filter:grayscale(1)]"}
+            >
               <Avatar {...member} size={44} />
             </span>
             <span
-              className={`mt-1 max-w-20 truncate text-meta ${isIn ? "" : "text-muted"}`}
+              className={`mt-1 max-w-20 truncate text-meta ${isIn ? "font-medium" : "text-muted"}`}
             >
               {name}
             </span>
-            <span className="text-meta whitespace-nowrap text-muted tabular-nums">
+            <span className={`text-meta figures ${isIn ? "" : "text-muted"}`}>
               {isIn && hasShares
                 ? format.money(share, group.currency)
                 : isIn

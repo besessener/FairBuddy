@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 
 import { Button } from "../../components/Button";
+import { FieldError } from "../../components/FieldFrame";
+import { Foot } from "../../components/Foot";
 import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { CategoryRows } from "../../features/editor/CategoryRows";
@@ -11,11 +13,16 @@ import { messages } from "../../features/editor/messages";
 import { useReceipt } from "../../features/editor/PasteReceipt";
 import { PayerRows } from "../../features/editor/PayerRows";
 import { SplitRows } from "../../features/editor/SplitRows";
-import { SplitStatus, useStatus } from "../../features/editor/SplitStatus";
+import {
+  statusId,
+  useSpoken,
+  useStatus,
+} from "../../features/editor/SplitStatus";
 import { type DraftApi, focusField } from "../../features/editor/useEntryDraft";
 import { useFormat, useT } from "../../hooks/i18n";
 import { announce } from "../../lib/announce";
 import type { Group } from "../../lib/client";
+import { spreadRest } from "../../lib/forms/draft";
 import { common } from "../../lib/i18n/messages";
 
 export type Sheet =
@@ -27,19 +34,89 @@ interface Props {
   onClose: () => void;
 }
 
-function SplitSheet({ group, api, onClose }: Props) {
+/** "Done", and whether it adds up. As long as it does not, a tap leads to where something is missing. */
+function StatusSlab({
+  group,
+  api,
+  of,
+  onClose,
+}: Props & { of: "split" | "payers" }) {
   const t = useT(messages);
   const c = useT(common);
-  const format = useFormat();
+  const { separator } = useFormat();
   const { draft, resolved } = api;
-  const status = useStatus(group, api, "split");
   const receipt = useReceipt(api);
+  const { text, tone, isOpen } = useStatus(group, api, of);
+  const isSplit = of === "split";
+  const isPasting = isSplit && receipt.isOpen;
+  // It could be saved, but it is hardly what somebody wants, so it takes more words.
+  const isWarning = tone === "wrong" && !isOpen;
+  useSpoken(isPasting ? "" : text);
+
   const done = () => {
-    if (receipt.isOpen) return void receipt.add();
-    if (!status.isOpen) return onClose();
-    announce(status.text, true);
-    api.reject("split");
+    if (isPasting) return void receipt.add();
+    if (!isOpen) return onClose();
+    announce(text, true);
+    api.reject(of);
   };
+  return (
+    <>
+      {isSplit && resolved.left > 0 && (
+        <div className="border-t px-(--m)">
+          <Button
+            onClick={() =>
+              api.set({ split: spreadRest(draft, group, separator).split })
+            }
+          >
+            {t("rest")}
+          </Button>
+        </div>
+      )}
+      {isWarning && !isPasting && (
+        <div className="border-t px-(--m) pt-1 pb-3">
+          <FieldError id={statusId(of)} text={text} />
+        </div>
+      )}
+      {/* One button for all of it, so that the focus stays on it. */}
+      <Slab
+        icon="check"
+        onClick={done}
+        className={
+          isOpen && !isPasting
+            ? "border-t bg-wash text-muted [&>svg]:hidden"
+            : ""
+        }
+      >
+        {isPasting ? (
+          t("pasteAdd")
+        ) : (
+          <span className="flex items-center justify-between gap-4">
+            {c("done")}
+            {!isWarning && (
+              <span
+                id={statusId(of)}
+                className={
+                  tone === "plain"
+                    ? "text-right text-meta font-normal"
+                    : `text-right text-body font-medium ${isOpen ? "text-ink" : ""}`
+                }
+              >
+                {text}
+              </span>
+            )}
+          </span>
+        )}
+      </Slab>
+    </>
+  );
+}
+
+function SplitSheet(props: Props) {
+  const t = useT(messages);
+  const format = useFormat();
+  const { api, onClose } = props;
+  const { draft, resolved } = api;
+  const receipt = useReceipt(api);
   return (
     <Dialog
       title={
@@ -51,48 +128,25 @@ function SplitSheet({ group, api, onClose }: Props) {
       }
       onClose={onClose}
       onBack={receipt.isOpen ? () => receipt.set(undefined) : undefined}
-      footer={
-        <>
-          {!receipt.isOpen && (
-            <div className="border-t px-(--m)">
-              <SplitStatus group={group} api={api} />
-            </div>
-          )}
-          {/* One button for both, so that the focus stays on it. */}
-          <Slab icon="check" onClick={done}>
-            {receipt.isOpen ? t("pasteAdd") : c("done")}
-          </Slab>
-        </>
-      }
+      footer={<StatusSlab {...props} of="split" />}
     >
-      <SplitRows group={group} api={api} showsStatus={false} />
+      <SplitRows {...props} showsStatus={false} />
     </Dialog>
   );
 }
 
-function PayerSheet({ group, api, onClose }: Props) {
+function PayerSheet(props: Props) {
   const t = useT(messages);
-  const c = useT(common);
-  const isMany = api.draft.payers.by === "many";
-  const { text, isOpen } = useStatus(group, api, "payers");
-  const done = () => {
-    if (!isOpen) return onClose();
-    announce(text, true);
-    api.reject("payers");
-  };
+  const { api, onClose } = props;
   return (
     <Dialog
       title={t(api.draft.kind === "refund" ? "whoGot" : "whoPaid")}
       onClose={onClose}
       footer={
-        isMany && (
-          <Slab icon="check" onClick={done}>
-            {c("done")}
-          </Slab>
-        )
+        api.draft.payers.by === "many" && <StatusSlab {...props} of="payers" />
       }
     >
-      <PayerRows group={group} api={api} onDone={onClose} />
+      <PayerRows {...props} showsStatus={false} onDone={onClose} />
     </Dialog>
   );
 }
@@ -154,12 +208,13 @@ export function EditorSheet({
           title={t("futureTitle")}
           onClose={onClose}
           footer={
-            <>
-              <div className="px-(--m) pb-2">
+            <Foot
+              words={
                 <Button onClick={() => onSave(true)}>{t("allFuture")}</Button>
-              </div>
+              }
+            >
               <Slab onClick={() => onSave(false)}>{t("onlyThis")}</Slab>
-            </>
+            </Foot>
           }
         >
           <p>{t("futureBody")}</p>

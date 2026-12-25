@@ -15,13 +15,16 @@ function widthOf(text: string): number {
   );
 }
 
-/** How many rem the two columns with money need on top of the usual, so that no amount runs into its neighbour. */
+/**
+ * How many rem the two columns with money need on top of the usual, so that no amount runs into its neighbour, and
+ * how many more so that an amount in its own currency fits beside the other one.
+ */
 export function moneyRoom(
   entries: readonly Entry[],
   monthTotals: readonly Minor[],
   { currency, me }: Pick<Group, "currency" | "me">,
   format: (amount: Minor, currency: CurrencyCode, signed?: boolean) => string,
-): number {
+): { room: number; own: number } {
   // Only the largest and the smallest are written out, because formatting a thousand amounts takes a while.
   const widest = (
     amounts: Iterable<Minor>,
@@ -45,18 +48,23 @@ export function moneyRoom(
     entries.filter((entry) => entry.currency !== currency),
     (entry) => entry.currency,
   );
-  const needed = Math.max(
-    widest(base, currency),
-    SMALL * widest(effects, currency, true),
-    SMALL * widest(monthTotals, currency),
+  const own = Math.max(
+    0,
     ...[...foreign].map(
-      ([own, list]) =>
+      ([currency, list]) =>
         SMALLER *
         widest(
           list.map(({ amount }) => amount),
-          own,
+          currency,
         ),
     ),
   );
-  return Math.max(0, Math.ceil((needed - USUAL) * 4) / 4);
+  const needed = Math.max(
+    own,
+    widest(base, currency),
+    SMALL * widest(effects, currency, true),
+    SMALL * widest(monthTotals, currency),
+  );
+  const quarters = (rem: number) => Math.max(0, Math.ceil(rem * 4) / 4);
+  return { room: quarters(needed - USUAL), own: quarters(own) };
 }

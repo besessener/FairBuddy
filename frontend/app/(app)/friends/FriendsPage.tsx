@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { use, useEffect, useRef } from "react";
 import { browser } from "react-dom";
 
+import { Avatar } from "../../components/Avatar";
 import { PageBar } from "../../components/PageBar";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { FriendList } from "../../features/friends/FriendList";
@@ -45,9 +46,10 @@ export function FriendsPage() {
   const layout = useLayout();
   const person = useSearchParams().get("f");
   const groups = useAppState((state) => state.groups);
-  const name = people(Object.values(groups), []).find(
+  const friend = people(Object.values(groups), []).find(
     ({ key }) => key === person,
-  )?.name;
+  );
+  const name = friend?.name;
   useTitle(name ?? t("friends"));
   useScreenFocus(person, layout === "mobile");
 
@@ -60,7 +62,19 @@ export function FriendsPage() {
     <Column>
       {person ? (
         <>
-          <PageBar title={name ?? t("friends")} backHref={friendUrl()} />
+          <PageBar
+            title={name ?? t("friends")}
+            mark={
+              friend && (
+                <Avatar
+                  name={friend.name}
+                  emoji={friend.emoji}
+                  color={friend.color}
+                />
+              )
+            }
+            backHref={friendUrl()}
+          />
           <FriendPanel person={person} />
         </>
       ) : (

@@ -1,7 +1,7 @@
 import type { Entry, EntryId } from "../../lib/client";
 import type { Filters } from "../../lib/ledger";
 
-export const FIRST_ROWS = 60;
+export const FIRST_ROWS = 40;
 export const MORE_ROWS = 100;
 
 /** How many things are set besides the text. A period counts once. */

@@ -3,8 +3,10 @@
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 
+import { ActionRow } from "../../components/ActionRow";
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
+import { FieldError } from "../../components/FieldFrame";
 import { GroupMark } from "../../components/GroupMark";
 import { useActions, useAppState, useTrialGroups } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
@@ -35,7 +37,9 @@ function TrialGroups() {
     <>
       {count > 0 && (
         <Row title={t("moveTrial", { count })}>
-          <Button onClick={() => setIsOpen(true)}>{t("move")}</Button>
+          <Button variant="main" onClick={() => setIsOpen(true)}>
+            {t("move")}
+          </Button>
         </Row>
       )}
       {isOpen && <MoveTrial onLater={close} onClose={close} />}
@@ -58,13 +62,14 @@ function RestoreRow() {
   };
   return (
     <>
-      <Row title={t("restore")} hint={t("restoreHint")}>
-        <Button
+      <div>
+        <ActionRow
+          title={t("restore")}
+          hint={t("restoreHint")}
+          icon="upload"
           aria-disabled={blocked}
           onClick={() => guard(() => input.current?.click())}
-        >
-          {t("chooseFile")}
-        </Button>
+        />
         <input
           ref={input}
           type="file"
@@ -78,11 +83,11 @@ function RestoreRow() {
           }}
         />
         {error && (
-          <p role="alert" className="basis-full text-meta text-error">
-            {t("notBackup")}
-          </p>
+          <div className="pb-3">
+            <FieldError text={t("notBackup")} isAlert />
+          </div>
         )}
-      </Row>
+      </div>
       {backup && (
         <RestoreDialog backup={backup} onClose={() => setBackup(null)} />
       )}
@@ -97,9 +102,9 @@ function DeletedGroups() {
   const { send, isBusy } = useSend();
   if (deleted.length === 0) return null;
   return (
-    <div className="py-3">
+    <div className="pt-5">
       <h3 className="font-medium">{t("deleted")}</h3>
-      <ul>
+      <ul className="divide-y">
         {deleted.map((group) => (
           <li key={group.id}>
             <Row
@@ -145,10 +150,10 @@ function HiddenPeople() {
   );
   if (hidden.length === 0) return null;
   return (
-    <div className="py-3">
+    <div className="pt-5">
       <h3 className="font-medium">{t("hidden")}</h3>
       <p className="text-meta text-muted">{t("hiddenHint")}</p>
-      <ul>
+      <ul className="divide-y">
         {hidden.map(({ key, name, emoji, color }) => (
           <li key={key}>
             <Row
@@ -157,7 +162,7 @@ function HiddenPeople() {
             >
               <Button
                 aria-disabled={blocked}
-                aria-label={t("showName", { name })}
+                aria-label={`${t("show")}: ${name}`}
                 onClick={() =>
                   guard(() => {
                     focusHeading("data");
@@ -184,17 +189,15 @@ export function Data() {
   return (
     <Section id="data">
       <TrialGroups />
-      <Row title={t("backup")} hint={t("backupHint")}>
-        <Button
-          icon="download"
-          busy={isBusy}
-          aria-disabled={blocked}
-          aria-label={`${t("download")}: ${t("backup")}`}
-          onClick={save}
-        >
-          {t("download")}
-        </Button>
-      </Row>
+      <ActionRow
+        title={t("backup")}
+        hint={t("backupHint")}
+        icon="download"
+        busy={isBusy}
+        aria-disabled={blocked}
+        aria-label={`${t("download")}: ${t("backup")}`}
+        onClick={() => !isBusy && save()}
+      />
       <RestoreRow />
       <DeletedGroups />
       <HiddenPeople />

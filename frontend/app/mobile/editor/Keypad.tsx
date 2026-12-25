@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 
+import { Icon } from "../../components/Icon";
 import { useFormat, useT } from "../../hooks/i18n";
 import { padKeys } from "../../features/editor/amountText";
 import { messages } from "../../features/editor/messages";
@@ -69,7 +70,7 @@ export function Keypad({
             }}
             className={`${LOOK} ${"÷×−+".includes(key) ? "text-[2rem]" : "text-[1.625rem] font-bold"}`}
           >
-            {key}
+            {isDelete ? <Icon name="keypadDelete" size={24} /> : key}
           </button>
         );
       })}

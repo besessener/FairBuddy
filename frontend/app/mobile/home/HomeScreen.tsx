@@ -11,7 +11,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { ErrorBlock } from "../../components/ErrorBlock";
 import { GroupMark } from "../../components/GroupMark";
 import { Icon } from "../../components/Icon";
-import { SkeletonRows } from "../../components/SkeletonRows";
+import { HomeBones } from "../../components/SkeletonRows";
 import { HomeBalance } from "../../features/home/HomeBalance";
 import { useAppState, useHome } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
@@ -55,10 +55,13 @@ function GroupRow({ group }: { group: Group }) {
                 <>
                   {/* Never alone on the next line. */}
                   {"\u00A0"}
-                  <span
-                    aria-hidden="true"
-                    className="ml-1 inline-block size-2 bg-ink align-middle"
-                  />
+                  {/* The payment to confirm has a mark of its own. */}
+                  {group.toConfirm === 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="ml-1 inline-block size-2 bg-ink align-middle"
+                    />
+                  )}
                   <span className="sr-only"> ({t("unread")})</span>
                 </>
               )}
@@ -69,12 +72,12 @@ function GroupRow({ group }: { group: Group }) {
             </span>
             {group.toConfirm > 0 && (
               <span className="flex items-center gap-1.5 text-meta">
-                <span aria-hidden="true" className="size-1.5 bg-ink" />
+                <span aria-hidden="true" className="size-2 bg-ink" />
                 {t("toConfirm", { count: group.toConfirm })}
               </span>
             )}
           </span>
-          <span className="ml-auto text-right *:flex *:flex-col *:items-end">
+          <span className="ml-auto text-right *:flex *:flex-col-reverse *:items-end">
             <BalanceText
               amount={balanceOf(group, group.me)}
               currency={group.currency}
@@ -145,7 +148,7 @@ export function HomeScreen() {
   };
   const content = () => {
     if (groups.length === 0) {
-      if (status === "loading") return <SkeletonRows rows={5} />;
+      if (status === "loading") return <HomeBones />;
       return status === "failed" ? (
         <ErrorBlock title={c("loadFailed")} onRetry={retry} />
       ) : (
@@ -155,7 +158,7 @@ export function HomeScreen() {
     return (
       <>
         <HomeBalance groups={groups} />
-        <div className="mt-5 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+        <div className="mt-6 mb-1 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
           <h2 className="text-head">{t("groups")}</h2>
           <Button
             icon="plus"

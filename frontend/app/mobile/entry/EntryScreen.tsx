@@ -1,6 +1,6 @@
 "use client";
 
-import { IconButton } from "../../components/IconButton";
+import { Button } from "../../components/Button";
 import { Menu } from "../../components/Menu";
 import { EntryDetails } from "../../features/entry/EntryDetails";
 import { messages } from "../../features/entry/messages";
@@ -32,14 +32,15 @@ export function EntryScreen({ group }: { group: Group }) {
     <>
       <Bar onBack={close}>
         {isExpense && (
-          <IconButton
+          <Button
             icon="edit"
-            label={c("edit")}
             aria-disabled={blocked}
             onClick={() =>
               guard(() => moveOverlay(groupUrl({ ...base, e: id, edit: true })))
             }
-          />
+          >
+            {c("edit")}
+          </Button>
         )}
         {entry && (
           <Menu

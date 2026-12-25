@@ -4,6 +4,7 @@ import { useId } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Group, Member } from "../../lib/client";
 import { peopleOf, withPart } from "../../lib/forms/draft";
@@ -11,16 +12,20 @@ import { common } from "../../lib/i18n/messages";
 import { messages } from "./messages";
 import { PartField } from "./PartField";
 import { SplitStatus, statusId } from "./SplitStatus";
+import { usePeopleSearch } from "./usePeopleSearch";
 import { type DraftApi, focusField } from "./useEntryDraft";
 
 /** One tap for one person, or an amount for each of several. */
 export function PayerRows({
   group,
   api,
+  showsStatus = true,
   onDone,
 }: {
   group: Group;
   api: DraftApi;
+  /** False when it stands somewhere else, for example in the slab of a sheet. */
+  showsStatus?: boolean;
   onDone?: () => void;
 }) {
   const t = useT(messages);
@@ -29,7 +34,8 @@ export function PayerRows({
   const name = useId();
   const { draft, resolved } = api;
   const { payers } = draft;
-  const people = peopleOf(draft, group);
+  const all = peopleOf(draft, group);
+  const { search, people } = usePeopleSearch(all, group);
   const nameOf = (member: Member) =>
     member.id === group.me ? c("you") : member.name;
 
@@ -40,6 +46,7 @@ export function PayerRows({
     };
     return (
       <>
+        {search}
         <fieldset>
           <legend className="sr-only">
             {t(draft.kind === "refund" ? "whoGot" : "whoPaid")}
@@ -48,10 +55,10 @@ export function PayerRows({
             {people.map((member) => (
               <label
                 key={member.id}
-                className="flex min-h-14 cursor-pointer select-none items-center gap-3"
+                className="focus-box flex min-h-14 cursor-pointer select-none items-center gap-3"
               >
                 <Avatar {...member} />
-                <span className="min-w-0 flex-1 font-medium">
+                <span className="min-w-0 flex-1 font-medium wrap-anywhere">
                   {nameOf(member)}
                 </span>
                 <input
@@ -60,19 +67,21 @@ export function PayerRows({
                   data-field={
                     member.id === payers.member ? "payers" : undefined
                   }
+                  data-focus-first={member.id === payers.member || undefined}
                   checked={member.id === payers.member}
                   onChange={() =>
                     api.set({ payers: { by: "one", member: member.id } })
                   }
                   // Choosing the one that is chosen already is a choice too. Arrow keys only move.
                   onClick={(event) => event.detail > 0 && pick(member.id)}
-                  className="check"
+                  className="sr-only"
                 />
+                {member.id === payers.member && <Icon name="check" />}
               </label>
             ))}
           </div>
         </fieldset>
-        {people.length > 1 && (
+        {all.length > 1 && (
           <Button
             onClick={() => {
               api.set({
@@ -91,11 +100,15 @@ export function PayerRows({
 
   return (
     <div data-parts>
-      <ul className="divide-y">
+      {search}
+      <ul>
         {people.map((member, index) => (
-          <li key={member.id} className="flex min-h-14 items-center gap-3 py-1">
+          <li
+            key={member.id}
+            className="flex min-h-14 flex-wrap items-center justify-end gap-3 py-1"
+          >
             <Avatar {...member} />
-            <span className="min-w-0 flex-1 font-medium">
+            <span className="min-w-0 flex-[1_1_3.5rem] font-medium wrap-anywhere">
               {nameOf(member)}
               {member.id === payers.rest &&
                 !payers.amounts[member.id] &&
@@ -127,8 +140,10 @@ export function PayerRows({
           </li>
         ))}
       </ul>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 border-t-2 border-ink pt-1">
-        <SplitStatus group={group} api={api} of="payers" />
+      <div
+        className={`flex flex-wrap items-center justify-between gap-x-4 pt-1 ${showsStatus ? "border-t-2 border-ink" : ""}`}
+      >
+        {showsStatus && <SplitStatus group={group} api={api} of="payers" />}
         <Button
           onClick={() => {
             const [most] = Object.entries(resolved.payers).toSorted(

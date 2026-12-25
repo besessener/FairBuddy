@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { AppLink } from "../../components/AppLink";
-import { Avatar } from "../../components/Avatar";
+import { Avatar, FaceRow } from "../../components/Avatar";
 import { BigNumber } from "../../components/BigNumber";
 import { CategoryIcon } from "../../components/CategoryIcon";
 import { Dialog } from "../../components/Dialog";
@@ -12,14 +12,16 @@ import { Icon } from "../../components/Icon";
 import { Money } from "../../components/Money";
 import { Photo } from "../../components/Photo";
 import { SkeletonRows } from "../../components/SkeletonRows";
+import { FACES } from "../../components/tiles";
 import { useGroup } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOverlayFocus } from "../../hooks/screen";
 import type { Entry, EntryId, Group, Minor } from "../../lib/client";
+import { categories, kinds } from "../../lib/i18n/messages";
 import { groupUrl } from "../../lib/urls";
 import { localDay } from "../activity/feed";
 import { PendingPayments } from "../home/PendingPayments";
-import { effectOf, holdersOf, partsOf, restOf } from "./entry";
+import { effectOf, holdersOf, partsOf, restOf, stripOf } from "./entry";
 import { payersOf, receiverOf } from "./words/people";
 import { messages } from "./messages";
 import { useEntryWords } from "./words/useEntryWords";
@@ -68,32 +70,10 @@ function PaidOn({ group, entry }: Props) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-6">
-      <Subheading className="mb-1 text-meta text-muted">{title}</Subheading>
+    <section className="mt-8">
+      <Subheading className="mb-1 text-head">{title}</Subheading>
       {children}
     </section>
-  );
-}
-
-/** What it was for, or who, and the amount. */
-function Line({
-  children,
-  amount,
-  currency,
-  isStrong = false,
-}: {
-  children: ReactNode;
-  amount: Minor;
-  currency: string;
-  isStrong?: boolean;
-}) {
-  return (
-    <li
-      className={`flex min-h-11 items-center gap-3 ${isStrong ? "font-bold" : ""}`}
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-3">{children}</span>
-      <Money amount={amount} currency={currency} />
-    </li>
   );
 }
 
@@ -101,29 +81,61 @@ function People({
   group,
   parts,
   currency,
+  isStrip = false,
 }: {
   group: Group;
   parts: Record<string, Minor>;
   currency: string;
+  /** Tiles as wide as the share, as long as there is room for them. */
+  isStrip?: boolean;
 }) {
   const { nameOf } = useEntryWords(group);
   return (
-    <ul className="divide-y">
+    <ul className={isStrip ? "share-strip" : "divide-y"}>
       {partsOf(parts, group).map(({ id, amount }) => {
         const member = group.members.find((other) => other.id === id);
         return (
-          <Line
+          <li
             key={id}
-            amount={amount}
-            currency={currency}
-            isStrong={id === group.me}
+            style={isStrip ? { flexGrow: amount } : undefined}
+            className={`${id === group.me ? "font-bold" : ""} ${isStrip ? member && FACES[member.color] : "flex min-h-12 items-center gap-3"}`}
           >
             {member && <Avatar {...member} size={28} />}
-            <span className="min-w-0 wrap-anywhere">{nameOf(id)}</span>
-          </Line>
+            <span
+              className={isStrip ? undefined : "min-w-0 flex-1 wrap-anywhere"}
+            >
+              {nameOf(id)}
+            </span>
+            <Money amount={amount} currency={currency} />
+          </li>
         );
       })}
     </ul>
+  );
+}
+
+function Shares({ group, entry }: Props) {
+  const t = useT(messages);
+  const format = useFormat();
+  const { nameOf } = useEntryWords(group);
+  const strip = stripOf(entry.shares, (id, share) => ({
+    name: nameOf(id),
+    amount: format.money(share, group.currency),
+  }));
+  const people = (
+    <People
+      group={group}
+      parts={entry.shares}
+      currency={group.currency}
+      isStrip={strip !== null}
+    />
+  );
+  if (!strip) return <Section title={t("parts")}>{people}</Section>;
+  return (
+    <section className={`strip-${strip} @container bleed mt-5`}>
+      <Subheading className="sr-only">{t("parts")}</Subheading>
+      {people}
+    </section>
   );
 }
 
@@ -143,20 +155,38 @@ function Items({ group, entry }: Props) {
             )
             .join(", ");
           return (
-            <Line key={index} amount={item.price} currency={entry.currency}>
-              <span className="min-w-0 py-1 wrap-anywhere">
-                {item.name || t("items")}
+            <li
+              key={index}
+              className="flex min-h-14 flex-wrap items-center justify-end gap-x-3 py-2"
+            >
+              <span className="min-w-0 flex-[1_1_8rem] wrap-anywhere">
+                <span className="font-medium">{item.name || t("items")}</span>
                 <span className="block text-meta text-muted">
                   {who || t("everyone")}
                 </span>
               </span>
-            </Line>
+              {/* More of them, and their names need the room. */}
+              {holders.length <= 5 && (
+                <FaceRow
+                  size={18}
+                  members={group.members.filter(({ id }) =>
+                    holders.some((holder) => holder.id === id),
+                  )}
+                />
+              )}
+              <Money
+                amount={item.price}
+                currency={entry.currency}
+                className="min-w-18 text-right"
+              />
+            </li>
           );
         })}
         {rest !== 0 && (
-          <Line amount={rest} currency={entry.currency}>
+          <li className="flex min-h-12 items-center justify-between gap-3 text-muted">
             {t(rest > 0 ? "tip" : "discount")}
-          </Line>
+            <Money amount={rest} currency={entry.currency} />
+          </li>
         )}
       </ul>
     </Section>
@@ -204,7 +234,7 @@ function Original({ entry }: { entry: Entry }) {
   if (entry.currency === entry.baseCurrency) return null;
   const amount = format.money(entry.amount, entry.currency);
   return (
-    <p className="mt-2 text-meta text-muted tabular-nums">
+    <p className="mt-2 text-meta text-muted figures">
       {entry.rate
         ? t("atRate", {
             amount,
@@ -220,7 +250,7 @@ function Effect({ group, entry }: Props) {
   const format = useFormat();
   const { key, amount, isGood } = effectOf(entry, group.me);
   return (
-    <p className={`mt-3 font-medium ${isGood ? "text-plus" : ""}`}>
+    <p className={`mt-3 text-go ${isGood ? "text-plus" : ""}`}>
       {t(key, { amount: format.money(amount, group.currency) })}
     </p>
   );
@@ -277,31 +307,31 @@ function Trail({ group, entry }: Props) {
     return actor.id === group.me ? t(mine) : t(key, { name: actor.name });
   };
   const line = (text: string, at: string) => (
-    <li className="flex flex-wrap justify-between gap-x-4">
-      {text}
-      <span>{format.date(localDay(at))}</span>
-    </li>
+    <li>{`${text}, ${format.date(localDay(at), "day")}`}</li>
   );
   const isEdited = updatedAt !== createdAt && updatedBy;
   return (
-    <section className="mt-6 border-t pt-4">
-      <ul className="space-y-0.5 text-meta text-muted">
-        {line(by(createdBy, "addedBy", "addedByYou"), createdAt)}
-        {isEdited && line(by(updatedBy, "editedBy", "editedByYou"), updatedAt)}
-      </ul>
-      <Subheading>
-        <button
-          type="button"
-          aria-expanded={isOpen}
-          onClick={() => setIsOpen(!isOpen)}
-          className="word word-icon"
-        >
-          {t("history")}
-          <span className={isOpen ? "rotate-180" : ""}>
-            <Icon name="down" size={16} />
-          </span>
-        </button>
-      </Subheading>
+    <section className="mt-8 border-t">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 py-1.5">
+        <ul className="text-meta text-muted">
+          {line(by(createdBy, "addedBy", "addedByYou"), createdAt)}
+          {isEdited &&
+            line(by(updatedBy, "editedBy", "editedByYou"), updatedAt)}
+        </ul>
+        <Subheading>
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            onClick={() => setIsOpen(!isOpen)}
+            className="word word-icon"
+          >
+            {t("history")}
+            <span className={isOpen ? "rotate-180" : ""}>
+              <Icon name="down" size={16} />
+            </span>
+          </button>
+        </Subheading>
+      </div>
       {isOpen && <History group={group} entry={entry} />}
     </section>
   );
@@ -314,6 +344,8 @@ function Details({
 }: Props & { heading: "h1" | "h2" }) {
   const t = useT(messages);
   const words = useEntryWords(group);
+  const category = useT(categories);
+  const kindName = useT(kinds);
   const focus = useOverlayFocus();
   const { kind } = entry;
   const isPayment = kind === "payment";
@@ -323,22 +355,35 @@ function Details({
     <EntryHeading value={Heading}>
       <article>
         <header>
-          <div className="flex items-start gap-3">
-            <CategoryIcon category={entry.category} kind={kind} />
-            <div className="min-w-0 flex-1">
-              <Heading
-                ref={Heading === "h1" ? focus : undefined}
-                tabIndex={-1}
-                className="text-title wrap-anywhere"
-              >
-                {words.title(entry)}
-              </Heading>
-              <p className="mt-1 text-muted">
+          <Heading
+            ref={Heading === "h1" ? focus : undefined}
+            tabIndex={-1}
+            className="text-title wrap-anywhere"
+          >
+            {words.title(entry)}
+          </Heading>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p className="flex min-w-0 items-center gap-2">
+              <FaceRow
+                members={(isPayment
+                  ? [...payersOf(entry), receiverOf(entry)]
+                  : payersOf(entry)
+                ).flatMap((id) =>
+                  group.members.filter((member) => member.id === id),
+                )}
+              />
+              <span>
                 <PaidOn group={group} entry={entry} />
-              </p>
-            </div>
+              </span>
+            </p>
+            <p className="flex items-center gap-1 text-muted">
+              <CategoryIcon category={entry.category} kind={kind} />
+              {kind === "expense"
+                ? category(entry.category ?? "other")
+                : kindName(kind)}
+            </p>
           </div>
-          <div className="mt-5">
+          <div className="mt-7">
             <BigNumber amount={entry.baseAmount} currency={group.currency} />
           </div>
           <Original entry={entry} />
@@ -349,6 +394,7 @@ function Details({
           <PaymentState group={group} entry={entry} />
         ) : (
           <>
+            <Shares group={group} entry={entry} />
             {hasSeveral && (
               <Section title={t(isRefund ? "whoGot" : "whoPaid")}>
                 <People
@@ -358,13 +404,6 @@ function Details({
                 />
               </Section>
             )}
-            <Section title={t("parts")}>
-              <People
-                group={group}
-                parts={entry.shares}
-                currency={group.currency}
-              />
-            </Section>
             <Items group={group} entry={entry} />
           </>
         )}

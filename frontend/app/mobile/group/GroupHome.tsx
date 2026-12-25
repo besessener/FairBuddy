@@ -22,6 +22,7 @@ import { pendingPayments } from "../../features/home/payments";
 import { useSync } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useGo } from "../../hooks/screen";
+import { balanceOf } from "../../lib/balances";
 import type { Entry, Group } from "../../lib/client";
 import { common } from "../../lib/i18n/messages";
 import { closeOverlay, moveOverlay, openOverlay } from "../../lib/navigate";
@@ -41,6 +42,7 @@ import {
   loadMenu,
   loadPending,
   loadSearch,
+  loadShortSlab,
 } from "../preload";
 import { EntryList } from "./EntryList";
 import { filtersOf, isFiltered as isFilteredBy } from "../../lib/filters";
@@ -73,12 +75,18 @@ const EmptyGroup = dynamic(
 const Search = dynamic(() => loadSearch().then((module) => module.Search), {
   ssr: false,
 });
+const ShortSlab = dynamic(
+  () => loadShortSlab().then((module) => module.ShortSlab),
+  { ssr: false },
+);
 const AskDialog = dynamic(() => loadAsk().then((module) => module.AskDialog), {
   ssr: false,
 });
 
 /** As high as so many payments that wait for me. */
-const heightOf = (count: number) => `${count * 6}rem`;
+const heightOf = (count: number) => `${count * 5}rem`;
+/** Of the bar, and of the last line of the slab, which is still in view when the bar takes over. */
+const BAR = -90;
 
 function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
   const t = useT(messages);
@@ -86,7 +94,7 @@ function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <GroupMark group={group} />
+        <GroupMark group={group} size={36} />
         <h1
           tabIndex={-1}
           className="min-w-0 flex-[1_1_10rem] text-title wrap-anywhere"
@@ -94,7 +102,7 @@ function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
           {group.name}
         </h1>
       </div>
-      <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-x-3">
+      <div className="mt-1 mb-2 flex flex-wrap items-center justify-between gap-x-3">
         <AppLink
           href={groupUrl({ g: group.id, view: "settings" })}
           overlay="push"
@@ -151,14 +159,15 @@ function Main({
   const { online, queue } = useSync();
   const c = useT(common);
   const payments = usePayments(group);
+  const [isPast, setIsPast] = useState(false);
   const [asked, setAsked] = useState<Ask | null>(null);
   const view = url.view === "balances" ? "balances" : "expenses";
   const isEmpty = complete && entries.length === 0;
+  const pending = new Set(
+    pendingPayments(group, entries).map(({ entry }) => entry.id),
+  );
   // The group knows how many there are before its entries have come.
-  const waiting =
-    entries.length > 0
-      ? pendingPayments(group, entries).length
-      : group.toConfirm;
+  const waiting = entries.length > 0 ? pending.size : group.toConfirm;
   /** Its code comes first: what cannot be loaded must not take the page along. */
   const ask = async (next: Ask) => {
     const isLoaded = await loadAsk().then(
@@ -177,6 +186,17 @@ function Main({
     });
   };
 
+  const watch = (slab: HTMLElement | null) => {
+    if (!slab) return;
+    const observer = new IntersectionObserver(
+      ([seen]) =>
+        setIsPast(!seen!.isIntersecting && seen!.boundingClientRect.top < 0),
+      { rootMargin: `${BAR}px 0px 0px` },
+    );
+    observer.observe(slab);
+    return () => observer.disconnect();
+  };
+
   const list = (): ReactNode => {
     if (view === "balances")
       return (
@@ -185,7 +205,12 @@ function Main({
     return (
       <EntryList
         group={group}
-        entries={entries}
+        // What waits for me stands above already. If it is all there is, a blank list would look broken.
+        entries={
+          pending.size < entries.length
+            ? entries.filter(({ id }) => !pending.has(id))
+            : entries
+        }
         sort="-date"
         complete={complete}
         hrefOf={(e) => groupUrl({ g: group.id, e })}
@@ -200,14 +225,26 @@ function Main({
       {waiting > 0 && (
         // The place of the rows while their code still loads: a tap must not hit what moves in.
         <div style={{ minHeight: heightOf(waiting) }}>
-          <PendingPayments group={group} entries={entries} />
+          <PendingPayments
+            group={group}
+            entries={entries}
+            hrefOf={(e) => groupUrl({ g: group.id, e })}
+          />
         </div>
       )}
     </div>
   );
   return (
     <>
-      <Bar onBack={() => void go(groupsUrl())}>
+      <Bar
+        onBack={() => void go(groupsUrl())}
+        slab={
+          isPast &&
+          balanceOf(group, group.me) < 0 && (
+            <ShortSlab group={group} onSeveral={payments.open} />
+          )
+        }
+      >
         {!isEmpty && (
           <IconButton
             id="search"
@@ -226,14 +263,16 @@ function Main({
         </>
       ) : (
         <>
-          <GroupBalance
-            group={group}
-            max={4.125}
-            onSeveral={payments.open}
-            onOthers={payments.open}
-          />
+          <div ref={watch}>
+            <GroupBalance
+              group={group}
+              max={4.125}
+              onSeveral={payments.open}
+              onOthers={payments.open}
+            />
+          </div>
           {news}
-          <div className="mt-3 mb-1">
+          <div className="mt-2">
             <ChoiceGroup
               legend={t("view")}
               hideLegend

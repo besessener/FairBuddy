@@ -32,7 +32,7 @@ export function scriptsOf(page) {
 }
 
 /** The files behind each `import()` in a script. */
-function importsOf(script) {
+export function importsOf(script) {
   const lists = read(script).matchAll(
     /\[(?:"static\/chunks\/[^"]+\.js",?)+\]/g,
   );

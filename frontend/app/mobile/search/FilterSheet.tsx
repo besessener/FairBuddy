@@ -41,7 +41,9 @@ function Choices<V extends string>({
   return (
     <fieldset>
       <legend className="text-meta font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-x-5">
+      <div
+        className={`gap-x-4 ${options[0]!.mark ? "grid grid-cols-[auto_1fr] justify-items-start" : "flex flex-wrap"}`}
+      >
         {options.map(({ value, label, mark }) => (
           <label
             key={value}
@@ -53,7 +55,12 @@ function Choices<V extends string>({
               onChange={() => onChange(flip(chosen, value))}
               className="sr-only"
             />
-            {mark && <span aria-hidden="true">{mark}</span>}
+            {mark && (
+              // The line of the word does not reach into a box inside a box.
+              <span aria-hidden="true">
+                <span className="inline-block">{mark}</span>
+              </span>
+            )}
             {label}
           </label>
         ))}

@@ -9,6 +9,7 @@ import { Slab } from "../../components/Slab";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { ErrorBlock } from "../../components/ErrorBlock";
+import { StickyFoot } from "../../components/Foot";
 import { QrCode } from "../../components/QrCode";
 import { useActions, useResource, useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
@@ -101,32 +102,38 @@ function Link({
         data={url}
         label={t("code", { group: group.name })}
         caption={t("scan")}
+        width={14}
       />
-      <p className="border-t pt-4 text-meta wrap-anywhere select-all">{url}</p>
-      {canShare ? (
-        <>
-          <Button icon="copy" onClick={copy}>
-            {t("copy")}
-          </Button>
-          <div className="bleed">
-            <Slab data-focus-first icon="share" onClick={share}>
-              {t("share")}
-            </Slab>
-          </div>
-        </>
-      ) : (
-        <div className="bleed">
-          <Slab data-focus-first icon="copy" onClick={copy}>
-            {t("copy")}
-          </Slab>
-        </div>
-      )}
-      <p className="text-meta text-muted">
-        {t("until", {
-          date: format.date(invite.expiresAt.slice(0, 10), "long"),
-        })}
-      </p>
-      {isOwner && <Button onClick={onReset}>{t("reset")}</Button>}
+      <div>
+        <p className="border-t pt-3 wrap-anywhere select-all">{url}</p>
+        <p className="mt-1 text-meta text-muted">
+          {t("until", {
+            date: format.date(invite.expiresAt.slice(0, 10), "long"),
+          })}
+        </p>
+      </div>
+      <StickyFoot
+        words={
+          (canShare || isOwner) && (
+            <>
+              {canShare && (
+                <Button icon="copy" onClick={copy}>
+                  {t("copy")}
+                </Button>
+              )}
+              {isOwner && <Button onClick={onReset}>{t("reset")}</Button>}
+            </>
+          )
+        }
+      >
+        <Slab
+          data-focus-first
+          icon={canShare ? "share" : "copy"}
+          onClick={canShare ? share : copy}
+        >
+          {t(canShare ? "share" : "copy")}
+        </Slab>
+      </StickyFoot>
     </div>
   );
 }
@@ -210,9 +217,9 @@ export function InviteDialog({
         <ErrorBlock title={t(online ? "failed" : "offline")} onRetry={reload} />
       ) : (
         <div aria-busy="true" className="space-y-4">
-          <div className="bone mx-auto aspect-square w-full max-w-80 md:max-w-70" />
+          <div className="bone aspect-square w-56 max-w-full" />
+          <div className="bone h-11" />
           <div className="bone h-14" />
-          <div className="bone h-16" />
         </div>
       )}
     </Dialog>

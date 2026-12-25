@@ -12,7 +12,7 @@ export default function NotFound() {
   return (
     <PlainPage>
       <PageTitle {...title} />
-      <div className="py-8">
+      <div>
         <h1 className="text-title">
           <Words {...title} />
         </h1>

@@ -3,13 +3,11 @@
 import { AppLink } from "../../components/AppLink";
 import { Avatar } from "../../components/Avatar";
 import { Dialog } from "../../components/Dialog";
-import { Icon } from "../../components/Icon";
 import { Money } from "../../components/Money";
 import { useT } from "../../hooks/i18n";
-import type { Group } from "../../lib/client";
 import { groupUrl } from "../../lib/urls";
 import { messages } from "./messages";
-import { type NextPayment, nextPayments } from "./payments";
+import type { NextPayment } from "./payments";
 
 /** My payments of all groups, one tap away from settling. */
 function List({ next }: { next: NextPayment[] }) {
@@ -27,24 +25,23 @@ function List({ next }: { next: NextPayment[] }) {
                 payer: iPay ? group.me : person.id,
                 payee: iPay ? person.id : group.me,
               })}
-              className="flex min-h-15 items-center gap-3 py-2 focus-visible:-outline-offset-3"
+              className="flex min-h-15 items-center gap-3 py-2 focus-visible:-outline-offset-3 hover:bg-wash active:bg-wash"
             >
               <Avatar {...person} />
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium wrap-anywhere">
-                  {t(iPay ? "youPay" : "paysYou", { name })}
+              <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 wrap-anywhere">
+                <span className="min-w-0 flex-[1_1_7rem]">
+                  <span className="block font-medium">
+                    {t(iPay ? "youPay" : "paysYou", { name })}
+                  </span>
+                  <span className="block text-meta text-muted">
+                    {group.emoji} {group.name}
+                  </span>
                 </span>
-                <span className="block truncate text-meta text-muted">
-                  {group.emoji} {group.name}
-                </span>
-              </span>
-              <Money
-                amount={amount}
-                currency={group.currency}
-                className={`font-medium ${iPay ? "" : "text-plus"}`}
-              />
-              <span className="text-muted">
-                <Icon name="forward" size={16} />
+                <Money
+                  amount={amount}
+                  currency={group.currency}
+                  className={`ml-auto font-medium ${iPay ? "" : "text-plus"}`}
+                />
               </span>
             </AppLink>
           </li>
@@ -54,11 +51,8 @@ function List({ next }: { next: NextPayment[] }) {
   );
 }
 
-/** Renders nothing when nothing is open. */
-export function SettleNext({ groups }: { groups: Group[] }) {
+export function SettleNext({ next }: { next: NextPayment[] }) {
   const t = useT(messages);
-  const next = nextPayments(groups);
-  if (next.length === 0) return null;
   return (
     <section aria-labelledby="settle-next">
       <h2 id="settle-next" className="mb-2 text-head">
@@ -70,16 +64,16 @@ export function SettleNext({ groups }: { groups: Group[] }) {
 }
 
 export function SettleNextDialog({
-  groups,
+  next,
   onClose,
 }: {
-  groups: Group[];
+  next: NextPayment[];
   onClose: () => void;
 }) {
   const t = useT(messages);
   return (
     <Dialog title={t("settleNext")} onClose={onClose}>
-      <List next={nextPayments(groups)} />
+      <List next={next} />
     </Dialog>
   );
 }

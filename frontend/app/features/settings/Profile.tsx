@@ -3,13 +3,13 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { ActionRow } from "../../components/ActionRow";
 import { Avatar } from "../../components/Avatar";
-import { Button } from "../../components/Button";
 import { useAppState } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import { messages } from "./messages";
-import { Row, Section } from "./Section";
+import { Section } from "./Section";
 
 const ProfileDialog = dynamic(
   () => import("./ProfileDialog").then((module) => module.ProfileDialog),
@@ -22,8 +22,8 @@ export function Profile() {
   const { guard, blocked } = useOnlineOnly();
   const [isOpen, setIsOpen] = useState(false);
   return (
-    <Section id="profile">
-      <Row
+    <Section id="profile" hideTitle>
+      <ActionRow
         mark={
           profile && (
             <Avatar
@@ -36,21 +36,21 @@ export function Profile() {
         }
         title={
           profile ? (
-            <span className="text-head">{profile.name}</span>
+            <span className="text-title">{profile.name}</span>
           ) : (
             t("nameless")
           )
         }
         hint={profile ? undefined : t("namelessHint")}
-      >
-        <Button
-          aria-disabled={blocked}
-          aria-label={t(profile ? "changeOf" : "addOf", { what: t("profile") })}
-          onClick={() => guard(() => setIsOpen(true))}
-        >
-          {t(profile ? "change" : "add")}
-        </Button>
-      </Row>
+        aria-haspopup="dialog"
+        aria-disabled={blocked}
+        aria-label={
+          profile
+            ? `${t("changeOf", { what: t("profile") })}, ${profile.name}`
+            : undefined
+        }
+        onClick={() => guard(() => setIsOpen(true))}
+      />
       {isOpen && <ProfileDialog onClose={() => setIsOpen(false)} />}
     </Section>
   );

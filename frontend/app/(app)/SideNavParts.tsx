@@ -49,14 +49,14 @@ function GroupLink({ group, current }: { group: Group; current: boolean }) {
         <GroupMark group={group} size={28} />
         <span className="w-full min-w-0 nav-full:flex-1">
           <span className="line-clamp-2 wrap-anywhere">{group.name}</span>
-          {balance !== 0 && (
-            <span
-              aria-hidden="true"
-              className={`hidden text-meta tabular-nums nav-full:block ${balance > 0 ? "text-plus" : ""}`}
-            >
-              {format.money(balance, group.currency, true)}
-            </span>
-          )}
+          <span
+            aria-hidden="true"
+            className="hidden text-meta font-normal text-muted figures nav-full:block"
+          >
+            {balance === 0
+              ? c("settled")
+              : format.money(balance, group.currency, true)}
+          </span>
         </span>
         {group.unread > 0 && (
           <span className="absolute top-1.5 right-4 size-2 flex-none bg-ink nav-full:static">

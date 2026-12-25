@@ -7,7 +7,10 @@ import { useT } from "../hooks/i18n";
 import { enterPanel } from "./focus";
 import { messages } from "./messages";
 
-/** The main column and, beside it, the one thing somebody is looking at. */
+/**
+ * The main column and, beside it, the one thing somebody is looking at. The tick boxes and menus of the ledger hang in
+ * the gutter of the main column, so it is as wide as they need.
+ */
 export function Desk({
   children,
   side,
@@ -20,7 +23,7 @@ export function Desk({
 }) {
   return (
     <div className="flex print:block print:[[data-printing]~&]:hidden">
-      <div className="@container/main min-w-0 flex-1 px-8 pt-5 pb-16 print:p-0">
+      <div className="@container/main min-w-0 flex-1 px-(--gutter) pt-5 pb-16 [--gutter:2rem] pointer-coarse:[--gutter:2.75rem] print:p-0">
         {children}
       </div>
       {side && (
@@ -43,6 +46,7 @@ export function Desk({
  */
 export function Panel({
   title,
+  mark,
   focusKey,
   lead,
   hideTitle = false,
@@ -53,6 +57,8 @@ export function Panel({
   children,
 }: {
   title: string;
+  /** The face of the person it is about. */
+  mark?: ReactNode;
   /** The heading takes the focus when this appears or changes. */
   focusKey?: string | undefined;
   /** Above the title, flush with the edges: the slab. */
@@ -83,11 +89,12 @@ export function Panel({
         {lead && <div className="px-(--m)">{lead}</div>}
         <div className="sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-ground px-2">
           {onBack}
+          {mark && <span className="pl-3">{mark}</span>}
           {!hideTitle && (
             <h2
               id={heading}
               tabIndex={-1}
-              className="min-w-0 flex-1 truncate px-3 text-head"
+              className="line-clamp-2 min-w-0 flex-1 px-3 text-head wrap-break-word"
             >
               {title}
             </h2>

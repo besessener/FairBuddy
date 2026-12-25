@@ -56,7 +56,7 @@ export function Crash({ error, page }: { error: unknown; page?: boolean }) {
   if (isReloading) return null;
   return (
     <div role="alert" className="mx-auto w-full max-w-176 px-(--m) py-10">
-      <Title className="text-head">
+      <Title className={page ? "text-title" : "text-head"}>
         {isMissing ? text.offline : text.title}
       </Title>
       <p className="mt-1.5 text-muted">

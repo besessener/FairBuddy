@@ -30,7 +30,7 @@ export function CategoryRows({
         {CATEGORIES.map((category) => (
           <label
             key={category}
-            className="focus-box flex min-h-14 cursor-pointer select-none items-center gap-3 border-b has-checked:font-bold"
+            className="focus-box flex min-h-12 cursor-pointer select-none items-center gap-3 border-b has-checked:font-bold"
           >
             <input
               type="radio"

@@ -66,7 +66,12 @@ export function EmailDialog({
           : undefined
       }
       footer={
-        <Slab type="submit" form={form} busy={isBusy}>
+        <Slab
+          icon={isSent ? "check" : "arrow"}
+          type="submit"
+          form={form}
+          busy={isBusy}
+        >
           {t(isSent ? "confirm" : "sendCode")}
         </Slab>
       }

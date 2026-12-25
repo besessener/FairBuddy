@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  cached,
   defineMessages,
   resolveLanguage,
   resolveLocale,
@@ -46,6 +47,18 @@ describe("translator", () => {
     expect(
       translator(catalogue, "en")("owes", { name: "{amount}", amount: "$&" }),
     ).toBe("{amount} owes $&, says {amount}");
+  });
+});
+
+describe("cached", () => {
+  it("makes each value once, also when it is nothing", () => {
+    const make = vi.fn((key: string) => (key === "none" ? undefined : [key]));
+    const get = cached(make);
+    expect(make).not.toHaveBeenCalled();
+    expect(get("a")).toBe(get("a"));
+    expect(get("b")).toEqual(["b"]);
+    expect([get("none"), get("none")]).toEqual([undefined, undefined]);
+    expect(make.mock.calls).toEqual([["a"], ["b"], ["none"]]);
   });
 });
 

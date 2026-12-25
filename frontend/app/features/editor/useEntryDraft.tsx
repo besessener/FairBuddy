@@ -63,6 +63,8 @@ export interface DraftApi {
   /** What was wrong when somebody tried to save; gone with the next change. */
   problem: Problem | null;
   problemText: string | null;
+  /** What still keeps it from being saved, in the fewest words. */
+  missing: string | null;
   isSaving: boolean;
   photoStatus: PhotoStatus;
   pickPhoto(file: File): Promise<void>;
@@ -183,27 +185,29 @@ export function useEntryDraft(group: Group, source: DraftSource): DraftApi {
   const { draft, problem } = state;
   const resolved = resolve(draft, group);
 
-  const problemText = () => {
-    if (!problem) return null;
-    const key = problemKey(problem);
+  const textOf = (found: Problem, isShort = false) => {
+    const key = problemKey(found);
+    if (isShort && key === "noAmount") return t("enterAmount");
     if (key === "payersOpen" || key === "splitOpen") {
-      const status = statusOf(
+      const { word, amount, isPercent } = statusOf(
         key === "payersOpen" ? "exact" : draft.split.mode,
         key === "payersOpen" ? resolved.payersLeft : resolved.left,
       );
-      const amount = status.isPercent
-        ? t("percentOf", {
-            number: percentText(status.amount, format.separator),
-          })
-        : format.money(status.amount, draft.currency);
-      return t(key, {
-        status: status.word === "fits" ? t("fits") : t(status.word, { amount }),
+      const status = t(word, {
+        amount: isPercent
+          ? t("percentOf", { number: percentText(amount, format.separator) })
+          : format.money(amount, draft.currency),
       });
+      return isShort ? status : t(key, { status });
     }
-    if (key !== "partUnreadable" || problem.field !== "split") return t(key);
+    if (key !== "partUnreadable" || found.field !== "split") return t(key);
     if (draft.split.mode !== "items") return t(key);
     return t(hasReceipt(draft.split) ? "pasteOpen" : "itemUnpriced");
   };
+  const [first] = resolved.problems;
+  // Saving waits for a rate that is on its way.
+  const isMissing =
+    first && !(first.field === "rate" && state.rateStatus === "loading");
 
   async function save(options?: SaveOptions): Promise<boolean> {
     const outcome = await editor.save(options);
@@ -249,7 +253,8 @@ export function useEntryDraft(group: Group, source: DraftSource): DraftApi {
     resume: editor.resume,
     startNew: editor.startNew,
     problem,
-    problemText: problemText(),
+    problemText: problem && textOf(problem),
+    missing: isMissing ? textOf(first, true) : null,
     isSaving: state.isSaving,
     photoStatus: state.photoStatus,
     pickPhoto: editor.pickPhoto,

@@ -26,7 +26,7 @@ import {
 
 const NOBODY: string[] = [];
 
-/** Names as chips. `take` adds what is still in the field and returns everybody, or null when something is wrong. */
+/** The names of people. `take` adds what is still in the field and returns everybody, or null when something is wrong. */
 export function usePeople({
   group,
   present,
@@ -135,7 +135,6 @@ export function usePeople({
             <li key={choice.id}>
               <button
                 type="button"
-                aria-label={t("removeName", { name: choice.name })}
                 title={t("removeName", { name: choice.name })}
                 className="word word-icon gap-2"
                 onClick={() => {
@@ -150,7 +149,12 @@ export function usePeople({
                   color={choice.color ?? defaultColor(choice.id)}
                   size={28}
                 />
-                <span className="max-w-40 truncate">{choice.name}</span>
+                <span className="sr-only">
+                  {t("removeName", { name: choice.name })}
+                </span>
+                <span aria-hidden="true" className="max-w-40 truncate">
+                  {choice.name}
+                </span>
                 <Icon name="close" size={16} />
               </button>
             </li>
@@ -167,12 +171,12 @@ export function usePeople({
       {offered.length > 0 && (
         <div role="group" aria-label={t("known")}>
           <p className="text-meta font-medium">{t("known")}</p>
-          <div className="flex flex-wrap gap-x-5">
+          <div className="run-off gap-x-5">
             {offered.map((person) => (
               <button
                 key={person.key}
                 type="button"
-                className="word word-icon gap-2 font-normal"
+                className="word word-icon gap-2 font-normal focus-visible:-outline-offset-3"
                 onClick={() => {
                   if (choices.length >= roomFor(group, LIMITS.activeMembers))
                     return void refuse(t("full"));

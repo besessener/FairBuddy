@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorBlock } from "../../components/ErrorBlock";
 import { SkeletonRows } from "../../components/SkeletonRows";
@@ -56,7 +56,7 @@ export function GoneEntry({
     showToast({ text: t("restored", { title }), undo: undo ?? undefined });
   };
   return (
-    <div className="py-4">
+    <div className="pt-2">
       <Heading
         tabIndex={-1}
         className="text-title text-muted line-through wrap-anywhere"
@@ -64,19 +64,21 @@ export function GoneEntry({
         {title}
       </Heading>
       <p className="mt-3 font-medium">{t("gone")}</p>
-      <p className="mt-1 text-muted">
-        {by &&
-          `${by.id === group.me ? t("goneByYou") : t("goneBy", { name: by.name })}, ${format.date(localDay(entry.updatedAt), "day")}. `}
-        {t("goneBody")}
-      </p>
-      <Button
-        icon="undo"
-        aria-disabled={blocked}
-        onClick={() => guard(restore)}
-        className="mt-5"
-      >
-        {t("restore")}
-      </Button>
+      {by && (
+        <p className="mt-1 text-muted">
+          {`${by.id === group.me ? t("goneByYou") : t("goneBy", { name: by.name })}, ${format.date(localDay(entry.updatedAt), "day")}`}
+        </p>
+      )}
+      <p className="mt-1 text-muted">{t("goneBody")}</p>
+      <div className="bleed mt-6">
+        <Slab
+          icon="undo"
+          aria-disabled={blocked}
+          onClick={() => guard(restore)}
+        >
+          {blocked ? c("needsConnection") : t("restore")}
+        </Slab>
+      </div>
     </div>
   );
 }

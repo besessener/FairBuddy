@@ -1,12 +1,25 @@
 /* Class names are in .tsx files only. Elsewhere Tailwind would take ordinary words for them. */
 @import "tailwindcss" source(none);
 @source "./**/*.tsx";
-@source not inline("filter transform transition resize");
+@source not inline("filter transform transition resize ring");
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 /* A small phone: what matters has to fit above the fold. */
 @custom-variant short (@media (height < 44rem) and (width < 64rem));
 @custom-variant compact (&:where([data-density="compact"] *));
+/* Shares side by side, as soon as their place is wide enough for what stands in them; see `stripOf`. */
+@custom-variant tiles {
+  @container (width >= 20rem) {
+    .strip-narrow & {
+      @slot;
+    }
+  }
+  @container (width >= 22.5rem) {
+    .strip-wide & {
+      @slot;
+    }
+  }
+}
 /* The sidebar in full width: from 80rem on, or chosen from 64rem on. */
 @custom-variant nav-full {
   @media (width >= 80rem) {
@@ -226,7 +239,6 @@
   }
 }
 
-/* The number of a screen. Its size comes from `fitNumber`. */
 /* Spans, not boxes: a screen reader would make two words of boxes. */
 @utility wordmark {
   font-family: var(--font-wordmark);
@@ -239,6 +251,7 @@
   border-color: currentColor;
   padding-bottom: 1px;
 }
+/* The number of a screen. Its size comes from `fitNumber`. */
 @utility text-number {
   font-weight: 700;
   line-height: 0.92;
@@ -306,6 +319,8 @@
 }
 /* One line that runs off both edges and moves sideways. */
 @utility run-off {
+  /* Holds the hidden texts in it, which would widen the page. */
+  position: relative;
   margin-inline: calc(var(--m) * -1);
   padding-inline: var(--m);
   display: flex;
@@ -317,12 +332,59 @@
     flex: none;
   }
 }
+/* Fields that offer a choice, without their boxes: a quiet label over the value. */
+@utility values {
+  & label {
+    margin-bottom: 0;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  & .field {
+    width: auto;
+    max-width: 100%;
+    min-height: 2.25rem;
+    padding: 0;
+    border: 0;
+    font-weight: 500;
+    field-sizing: content;
+  }
+  & .field:focus-visible {
+    outline-offset: 2px;
+  }
+  & :has(> select) {
+    width: fit-content;
+    max-width: 100%;
+  }
+  & select.field {
+    padding-right: 1.5rem;
+  }
+  & select + span {
+    right: 0;
+  }
+  @media (pointer: coarse) {
+    & .field {
+      min-height: 2.75rem;
+    }
+  }
+}
 /* A label with a hidden radio button or tick inside shows its focus. */
 @utility focus-box {
   &:has(:focus-visible) {
     outline: 3px solid var(--ink);
     outline-offset: 2px;
   }
+}
+
+/* Digits of the same width, for amounts in a column. */
+@utility figures {
+  font-variant-numeric: tabular-nums;
+}
+/* The bar at what is chosen. */
+@utility mark-left {
+  box-shadow: inset 3px 0 var(--ink);
+}
+@utility mark-below {
+  box-shadow: inset 0 -3px var(--ink);
 }
 
 /* Placeholder shapes: no words, no shimmer. */
@@ -522,11 +584,12 @@
     border: 2px solid var(--edge);
     border-radius: 4px;
   }
-  .check:checked {
+  /* `data-on`: only the picture of a tick, in a button that says the rest. */
+  .check:is(:checked, [data-on]) {
     border-color: var(--ink);
     background: var(--ink);
   }
-  .check:checked::before {
+  .check:is(:checked, [data-on])::before {
     content: "";
     width: 0.8125rem;
     height: 0.6875rem;
@@ -630,8 +693,60 @@
     padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
   }
   @media (width >= 64rem) {
-    .foot > .slab {
+    .foot > .slab:last-child {
       min-height: 3rem;
+    }
+  }
+
+  /* The shares of an entry: rows, or tiles as wide as the share. */
+  .share-strip {
+    padding-inline: var(--m);
+    & > li {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 3rem;
+    }
+    & > li > :nth-child(2) {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    & > li + li {
+      border-top: 1px solid var(--line);
+    }
+    @variant tiles {
+      display: flex;
+      gap: 2px;
+      padding: 0;
+      & > li {
+        flex-basis: 0;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+        min-width: max-content;
+        padding: 0.625rem 0.5rem;
+        border: 0;
+        background: var(--face);
+        color: var(--on);
+        font-size: 0.875rem;
+      }
+      & > :first-child {
+        padding-left: var(--m);
+      }
+      /* The face, then the name, which must not make the tile wider. */
+      & > li > :first-child {
+        margin-left: -0.25rem;
+      }
+      & > li > :nth-child(2) {
+        flex: none;
+        width: 0;
+        min-width: 100%;
+        margin-top: 0.5rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
     }
   }
 

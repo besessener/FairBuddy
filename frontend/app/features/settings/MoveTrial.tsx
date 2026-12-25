@@ -6,6 +6,7 @@ import { Foot } from "../../components/Foot";
 import { Button } from "../../components/Button";
 import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
+import { FormAlert } from "../../components/FormAlert";
 import { GroupMark } from "../../components/GroupMark";
 import { useActions, useTrialGroups } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
@@ -73,7 +74,7 @@ export function MoveTrial({
       <p>{t("body")}</p>
       <ul className="my-2 divide-y">
         {groups.map((group) => (
-          <li key={group.id} className="flex min-h-14 items-center gap-3 py-2">
+          <li key={group.id} className="flex min-h-15 items-center gap-3 py-2">
             <GroupMark group={group} />
             <span className="min-w-0 font-medium wrap-anywhere">
               {group.name}
@@ -89,11 +90,9 @@ export function MoveTrial({
       ) : (
         <p className="text-meta text-muted">{t("entries")}</p>
       )}
-      {error && (
-        <p role="alert" className="mt-4 text-error">
-          {error}
-        </p>
-      )}
+      <div className="pt-4">
+        <FormAlert text={error ?? null} />
+      </div>
     </Dialog>
   );
 }

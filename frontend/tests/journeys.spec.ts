@@ -82,7 +82,7 @@ test("another payer costs two taps more, and one on a desktop", async ({
   await tap(app.newExpense);
   await app.typeAmount("40");
   if (app.isPhone) {
-    await tap(app.press("Paid by you"));
+    await tap(app.press("Paid by You"));
     await tap(app.dialog.getByText("Mia", { exact: true }));
     await expect(app.dialog).toBeHidden();
   } else {
@@ -186,7 +186,8 @@ test("an empty amount is asked for, and the field has the focus", async ({
   app,
 }) => {
   await app.open(demo({ new: true }));
-  await app.save.click();
+  // It says that it is disabled, but a tap still leads to what is missing.
+  await app.save.click({ force: true });
   await expect(app.amount).toHaveAccessibleDescription(
     "Enter an amount first.",
   );

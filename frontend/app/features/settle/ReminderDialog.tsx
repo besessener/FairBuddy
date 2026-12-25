@@ -51,7 +51,7 @@ export function useRemindedToday(
   return day === todayLocal();
 }
 
-/** The fields and the button, for a dialog and for the panel of the desktop. */
+/** The choices, the message and the button, for a dialog and for the panel of the desktop. */
 export function useReminder({ group, member, amount, onClose }: Props): {
   title: string;
   fields: ReactNode;
@@ -112,23 +112,43 @@ export function useReminder({ group, member, amount, onClose }: Props): {
   return {
     title: person ? t("reminder", { name: person.name }) : t("summary"),
     fields: (
-      <div className="space-y-5">
-        {person && (
+      <>
+        <div className="space-y-5">
+          {person && (
+            <ChoiceGroup
+              legend={t("tone")}
+              look="words"
+              value={tone}
+              onChange={change((value: string) => setTone(value as Tone))}
+              options={TONES.map((value) => ({ value, label: t(value) }))}
+            />
+          )}
           <ChoiceGroup
-            legend={t("tone")}
+            legend={t("language")}
             look="words"
-            value={tone}
-            onChange={change((value: string) => setTone(value as Tone))}
-            options={TONES.map((value) => ({ value, label: t(value) }))}
+            value={language}
+            onChange={change((value: string) => setLanguage(value as Language))}
+            options={LANGUAGES}
           />
-        )}
-        <ChoiceGroup
-          legend={t("language")}
-          look="words"
-          value={language}
-          onChange={change((value: string) => setLanguage(value as Language))}
-          options={LANGUAGES}
-        />
+          {(canPaypal || canBank) && (
+            <div>
+              {canPaypal && (
+                <CheckRow
+                  label={t("withPaypal")}
+                  checked={withPaypal}
+                  onChange={change(setWithPaypal)}
+                />
+              )}
+              {canBank && (
+                <CheckRow
+                  label={t("withBank")}
+                  checked={withBank}
+                  onChange={change(setWithBank)}
+                />
+              )}
+            </div>
+          )}
+        </div>
         <TextField
           label={t("text")}
           name={field}
@@ -136,25 +156,7 @@ export function useReminder({ group, member, amount, onClose }: Props): {
           value={text}
           onChange={setOwn}
         />
-        {(canPaypal || canBank) && (
-          <div>
-            {canPaypal && (
-              <CheckRow
-                label={t("withPaypal")}
-                checked={withPaypal}
-                onChange={change(setWithPaypal)}
-              />
-            )}
-            {canBank && (
-              <CheckRow
-                label={t("withBank")}
-                checked={withBank}
-                onChange={change(setWithBank)}
-              />
-            )}
-          </div>
-        )}
-      </div>
+      </>
     ),
     send: (
       <Slab icon={hasShareSheet() ? "share" : "copy"} onClick={send}>
@@ -168,7 +170,7 @@ export function ReminderDialog(props: Props) {
   const { title, fields, send } = useReminder(props);
   return (
     <Dialog title={title} onClose={props.onClose} footer={send}>
-      {fields}
+      <div className="space-y-5">{fields}</div>
     </Dialog>
   );
 }

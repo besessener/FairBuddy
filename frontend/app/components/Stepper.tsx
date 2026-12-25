@@ -48,7 +48,7 @@ export function Stepper({
   return (
     <div role="group" aria-label={label} className="inline-flex items-center">
       {button("less", value - 1)}
-      <output className="min-w-8 text-center font-medium tabular-nums">
+      <output className="min-w-8 text-center font-medium figures">
         {text}
       </output>
       {button("more", value + 1)}

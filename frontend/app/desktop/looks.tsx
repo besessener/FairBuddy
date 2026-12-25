@@ -3,6 +3,13 @@ export const SMALL = "min-h-9 pointer-coarse:min-h-11";
 export const SMALL_ICON = "size-9 pointer-coarse:size-11";
 
 /** Columns that need room: the list decides by its own width. */
-export const PAYER = "hidden @min-[44rem]/ledger:table-cell";
 export const SPLIT = "hidden @min-[64rem]/ledger:table-cell";
-export const EFFECT = "hidden @min-[40rem]/ledger:table-cell";
+export const EFFECT = "hidden @min-[30rem]/ledger:table-cell";
+/** The name of who paid. In a narrow list only the face shows. */
+export const PAYER = "@max-[44rem]/ledger:sr-only";
+/** Tick boxes and menus wait in the margin until the mouse or the focus is near, or somebody has begun to pick. */
+export const QUIET =
+  "opacity-0 focus-visible:opacity-100 pointer-coarse:opacity-100 group-data-picking/table:opacity-100";
+/** A field that is a whole line of the page: the line below it shows the focus. */
+export const LINE_FIELD =
+  "w-full bg-transparent focus-visible:mark-below focus-visible:outline-hidden";

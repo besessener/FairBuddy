@@ -51,7 +51,7 @@ function Bar({ add }: { add: AddLink }) {
       {/* Covers the line of the bar, and reaches down to the edge of the screen. */}
       <AppLink
         {...add}
-        className="plus -mt-px w-18 pb-[env(safe-area-inset-bottom)] max-[22.4375rem]:w-16"
+        className="plus -mt-px w-[min(4.5rem,20vw)] pb-[env(safe-area-inset-bottom)]"
       >
         <Icon name="plus" size={24} />
         <span className="sr-only">

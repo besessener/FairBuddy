@@ -34,7 +34,7 @@ export function Slab({
       aria-busy={busy || undefined}
       className={`slab ${className}`}
     >
-      <span className="min-w-0">{children}</span>
+      <span className="min-w-0 flex-1">{children}</span>
       {busy ? <Spinner /> : !rest["aria-disabled"] && <Icon name={icon} />}
     </button>
   );

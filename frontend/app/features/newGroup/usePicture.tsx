@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { useActions } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { messages } from "./messages";
 
@@ -12,6 +13,7 @@ export function usePicture(onReady: (jpeg: Blob) => void): {
   error: string | undefined;
 } {
   const t = useT(messages);
+  const { keepPhoto } = useActions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   return {
@@ -22,7 +24,9 @@ export function usePicture(onReady: (jpeg: Blob) => void): {
       setError(undefined);
       try {
         const { prepareImage } = await import("../../lib/image");
-        onReady(await prepareImage(file, "group"));
+        const jpeg = await prepareImage(file, "group");
+        await keepPhoto(jpeg); // so that saving does not have to wait for it
+        onReady(jpeg);
       } catch (reason) {
         const isLarge = (reason as Error).message === "size";
         setError(t(isLarge ? "photoSize" : "photoType"));

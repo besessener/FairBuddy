@@ -60,7 +60,7 @@ export function Suggestions({ group, api }: { group: Group; api: DraftApi }) {
           // Keeps the focus in the title, or the row could go away under the finger.
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => pick(suggestion)}
-          className="word word-icon focus-visible:-outline-offset-3"
+          className="word word-icon font-normal focus-visible:-outline-offset-3"
         >
           <span aria-hidden="true">{CATEGORY_EMOJI[suggestion.category]}</span>
           {suggestion.title}

@@ -14,9 +14,12 @@ export function focusHeading(id: SectionId): void {
 /** A section with its h2. The desktop links to its id. */
 export function Section({
   id,
+  hideTitle = false,
   children,
 }: {
   id: SectionId;
+  /** What stands there says it already. */
+  hideTitle?: boolean;
   children: ReactNode;
 }) {
   const t = useT(messages);
@@ -25,11 +28,11 @@ export function Section({
       <h2
         id={`${id}-title`}
         tabIndex={-1}
-        className="mb-2 text-head outline-none"
+        className={hideTitle ? "sr-only" : "mb-1 text-head"}
       >
         {t(id)}
       </h2>
-      <div className="divide-y border-t">{children}</div>
+      <div className="divide-y">{children}</div>
     </section>
   );
 }
@@ -47,7 +50,7 @@ export function Row({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-15 flex-wrap items-center gap-x-3 gap-y-1 py-3 [&>.word]:justify-end">
+    <div className="flex min-h-15 flex-wrap items-center gap-x-3 py-2.5 [&>.word]:justify-end">
       {mark}
       <div className="min-w-0 flex-[1_1_7rem]">
         <p className="font-medium wrap-anywhere">{title}</p>

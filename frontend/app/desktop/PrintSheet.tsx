@@ -16,14 +16,15 @@ import { messages } from "./messages";
 import { useEntryWords } from "../features/entry/words/useEntryWords";
 import { sectionsOf } from "../lib/ledger";
 
-const HEAD = "py-1.5 pr-3 text-left text-meta font-medium";
-const CELL = "border-t border-black/20 py-1.5 pr-3 align-baseline";
-const AMOUNT = "pr-0! text-right whitespace-nowrap tabular-nums";
+const HEAD =
+  "border-b-2 border-black pt-3 pb-1 pr-3 text-left text-[9pt] font-normal";
+const CELL = "border-b border-black/20 py-1.5 pr-3 align-baseline";
+const AMOUNT = "pr-0! text-right whitespace-nowrap figures";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="break-inside-avoid">
-      <h2 className="mb-1 font-medium">{title}</h2>
+      <h2 className="mb-1 text-go">{title}</h2>
       {children}
     </section>
   );
@@ -62,7 +63,7 @@ export function PrintSheet({
       data-printing
       className="hidden bg-white text-[10.5pt] leading-snug text-black print:block"
     >
-      <header className="mb-6 flex items-baseline justify-between gap-6 border-b-4 border-double border-black pb-3">
+      <header className="mb-6 flex items-baseline justify-between gap-6">
         <h1 className="text-title">{group.name}</h1>
         <p className="whitespace-nowrap">
           {t("printed", { date: format.date(todayLocal(), "long") })}
@@ -78,7 +79,12 @@ export function PrintSheet({
                     {nameOf(member.id)}
                   </th>
                   <td className={`${CELL} ${AMOUNT}`}>
-                    <Money amount={member.balance} currency={currency} signed />
+                    <Money
+                      amount={member.balance}
+                      currency={currency}
+                      signed
+                      className="font-medium"
+                    />
                   </td>
                 </tr>
               ))}
@@ -95,7 +101,11 @@ export function PrintSheet({
                       {transfer(payment)}
                     </th>
                     <td className={`${CELL} ${AMOUNT}`}>
-                      <Money amount={payment.amount} currency={currency} />
+                      <Money
+                        amount={payment.amount}
+                        currency={currency}
+                        className="font-medium"
+                      />
                     </td>
                   </tr>
                 ))}
@@ -104,7 +114,7 @@ export function PrintSheet({
           </Section>
         )}
       </div>
-      <h2 className="font-medium">
+      <h2 className="text-go">
         {parts.length > 0
           ? parts.map(({ name }) => name).join(", ")
           : t("printedAll")}
@@ -134,14 +144,16 @@ export function PrintSheet({
                 <th
                   colSpan={3}
                   scope="rowgroup"
-                  className="pt-4 pb-1.5 text-left font-medium"
+                  className="border-b border-black/20 pt-4 pb-1.5 text-left font-bold"
                 >
                   {format.date(`${block.month}-01`, "month")}
                 </th>
-                <td className={`pt-4 pb-1.5 font-medium ${AMOUNT}`}>
+                <td
+                  className={`border-b border-black/20 pt-4 pb-1.5 font-bold ${AMOUNT}`}
+                >
                   <Money amount={block.total} currency={currency} />
                 </td>
-                <td />
+                <td className="border-b border-black/20" />
               </tr>
             )}
             {block.entries.map((entry) => {
@@ -153,7 +165,7 @@ export function PrintSheet({
                     {format.date(entry.date, "long")}
                   </td>
                   <td className={CELL}>
-                    {words.title(entry)}
+                    <span className="font-medium">{words.title(entry)}</span>
                     {entry.note && (
                       <span className="block text-[9pt]">{entry.note}</span>
                     )}
@@ -177,7 +189,12 @@ export function PrintSheet({
                   </td>
                   <td className={`${CELL} ${AMOUNT} pl-4`}>
                     {effect !== null && entry.kind !== "payment" && (
-                      <Money amount={effect} currency={currency} signed />
+                      <Money
+                        amount={effect}
+                        currency={currency}
+                        signed
+                        className="font-bold"
+                      />
                     )}
                   </td>
                 </tr>

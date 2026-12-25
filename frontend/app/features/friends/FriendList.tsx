@@ -48,17 +48,19 @@ function Row({ person, isSelected }: { person: Person; isSelected: boolean }) {
       <AppLink
         href={friendUrl(person.key)}
         aria-current={isSelected || undefined}
-        className={`bleed flex min-h-15 flex-wrap items-center gap-x-3 gap-y-0.5 px-(--m) py-2.5 hover:bg-wash focus-visible:-outline-offset-3 compact:min-h-13 compact:py-1.5 ${isSelected ? "bg-wash shadow-[inset_3px_0_0_var(--ink)]" : ""}`}
+        className={`bleed flex min-h-15 flex-wrap items-center gap-x-3 gap-y-0.5 px-(--m) py-2.5 hover:bg-wash focus-visible:-outline-offset-3 compact:min-h-13 compact:py-1.5 ${isSelected ? "bg-wash mark-left" : ""}`}
       >
         <Avatar name={person.name} emoji={person.emoji} color={person.color} />
         <span className="min-w-0 flex-[1_1_6rem]">
-          <span className="block truncate font-medium">{person.name}</span>
-          <span className="block text-meta text-muted wrap-anywhere">
+          <span className="block font-medium wrap-anywhere">{person.name}</span>
+          <span className="block truncate text-meta text-muted">
             {format.list(names)}
-            {!person.account && ` · ${c("noAccount")}`}
           </span>
+          {!person.account && (
+            <span className="block text-meta text-muted">{c("noAccount")}</span>
+          )}
         </span>
-        <span className="ml-auto flex flex-col items-end text-right">
+        <span className="ml-auto grid gap-0.5 text-right *:flex *:flex-col-reverse *:items-end">
           {balances.length === 0 && (
             <BalanceText amount={0} currency="EUR" name={person.name} />
           )}
@@ -143,7 +145,7 @@ export function FriendList({ selected }: { selected?: string }) {
           ))}
         </ul>
       ) : (
-        <p role="status" className="py-8 text-center text-body">
+        <p role="status" className="py-4 text-muted wrap-anywhere">
           {t("nobody", { query })}
         </p>
       )}

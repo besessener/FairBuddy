@@ -2,13 +2,13 @@
 
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 
-import { Avatar } from "../../components/Avatar";
+import { Avatar, FaceRow } from "../../components/Avatar";
 import { Button } from "../../components/Button";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
-import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
 import { Money } from "../../components/Money";
 import { Stepper } from "../../components/Stepper";
+import { FACES } from "../../components/tiles";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Group, Member, MemberId } from "../../lib/client";
 import { LIMITS } from "../../lib/domain/limits";
@@ -80,11 +80,14 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
 
   return (
     <div>
-      <ul ref={list} className="space-y-2">
+      <ul ref={list}>
         {items.map((item, index) => {
           const number = String(index + 1);
           return (
-            <li key={item.id} className="flex items-center gap-2">
+            <li
+              key={item.id}
+              className="flex items-center gap-2 border-b border-edge"
+            >
               <input
                 data-field={index === 0 ? "split" : undefined}
                 aria-label={t("itemName", { number })}
@@ -97,7 +100,7 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
                   change({ ...item, name: event.target.value })
                 }
                 onKeyDown={onEnter}
-                className="field min-h-12 min-w-0 flex-1 py-2"
+                className="field min-w-0 flex-1 border-0 px-0 font-medium"
               />
               <input
                 aria-label={t("itemPrice", { number })}
@@ -110,7 +113,7 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
                   change({ ...item, price: event.target.value })
                 }
                 onKeyDown={onEnter}
-                className="field min-h-12 w-24 flex-none py-2 text-right tabular-nums"
+                className="field w-24 flex-none border-0 px-0 text-right figures"
               />
               <IconButton
                 icon="close"
@@ -118,13 +121,13 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
                   name: item.name || t("unnamed", { number }),
                 })}
                 onClick={() => save(items.filter((other) => other !== item))}
-                className="-mx-1.5"
+                className="-mr-3"
               />
             </li>
           );
         })}
       </ul>
-      <div className="mt-2 flex flex-wrap justify-between gap-x-2">
+      <div className="mt-1 flex flex-wrap justify-between gap-x-4">
         <Button icon="plus" onClick={add}>
           {t("addItem")}
         </Button>
@@ -137,41 +140,56 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
 }
 
 /** Pick a person, tap everything they had; the next person. */
-function WhoHadWhat({ group, api }: Props) {
+function WhoHadWhat({ group, api, isInSheet }: Props & { isInSheet: boolean }) {
   const t = useT(messages);
   const format = useFormat();
   const nameOf = useNames(group);
   const radio = useId();
   const { items, change } = useItems(api);
-  const { draft } = api;
+  const { draft, resolved } = api;
   const people = peopleOf(draft, group).filter(({ id }) =>
     draft.split.members.includes(id),
   );
   const [chosen, choose] = useState<MemberId>(group.me);
   const [open, setOpen] = useState<string | null>(null);
   const person = people.find(({ id }) => id === chosen) ?? people[0];
+  const tint = person && `bg-tint ${FACES[person.color]}`;
 
   return (
     <div>
       <p className="text-meta text-muted">{t("itemsHint")}</p>
-      <fieldset className="bleed sticky -top-2 z-1 border-b bg-(--panel,var(--ground))">
+      <fieldset
+        className={`bleed sticky z-1 border-b pt-1 ${isInSheet ? "-top-2 bg-raised" : "top-14 bg-ground"}`}
+      >
         <legend className="sr-only">{t("pickPerson")}</legend>
         <div className="flex overflow-x-auto px-(--m) [scrollbar-width:none]">
           {people.map((member) => (
             <label
               key={member.id}
-              className="focus-box flex min-w-16 flex-1 cursor-pointer select-none flex-col items-center gap-1 border-b-3 border-transparent py-2 has-checked:border-ink has-focus-visible:-outline-offset-3"
+              className="focus-box flex min-w-17 flex-1 cursor-pointer select-none flex-col items-center border-b-3 border-transparent px-1 pt-2 pb-1.5 has-checked:border-ink has-focus-visible:-outline-offset-3"
             >
               <input
                 type="radio"
                 name={radio}
+                aria-label={nameOf(member)}
+                aria-describedby={`${radio}-${member.id}`}
                 checked={member === person}
                 onChange={() => choose(member.id)}
                 className="peer sr-only"
               />
-              <Avatar {...member} />
-              <span className="max-w-20 truncate text-meta peer-checked:font-bold">
+              <span className="rounded outline-offset-2 peer-checked:outline-2">
+                <Avatar {...member} size={44} />
+              </span>
+              <span className="mt-1.5 max-w-20 truncate text-meta text-muted peer-checked:font-bold peer-checked:text-ink">
                 {nameOf(member)}
+              </span>
+              <span id={`${radio}-${member.id}`} className="text-meta">
+                {resolved.baseAmount !== null && (
+                  <Money
+                    amount={resolved.shares[member.id] ?? 0}
+                    currency={group.currency}
+                  />
+                )}
               </span>
             </label>
           ))}
@@ -200,7 +218,7 @@ function WhoHadWhat({ group, api }: Props) {
             setOpen(next || open === item.id ? null : item.id);
           };
           return (
-            <li key={item.id}>
+            <li key={item.id} className={`bleed px-(--m) ${has ? tint : ""}`}>
               <button
                 type="button"
                 aria-pressed={has}
@@ -212,17 +230,21 @@ function WhoHadWhat({ group, api }: Props) {
               >
                 <span
                   aria-hidden="true"
-                  className={`grid size-6 flex-none place-items-center rounded border-2 ${
-                    has ? "border-ink bg-ink text-ground" : "border-edge"
-                  }`}
-                >
-                  {has && <Icon name="check" size={16} />}
-                </span>
-                <span className="min-w-0 flex-1">
+                  data-on={has || undefined}
+                  className="check"
+                />
+                <span className="min-w-0 flex-1 wrap-anywhere">
                   <span className="block font-medium">{title}</span>
-                  <span className="block text-meta text-muted">{who}</span>
+                  <span
+                    className={`mt-0.5 flex items-center gap-2 text-meta ${has ? "" : "text-muted"}`}
+                  >
+                    {holders.length > 0 && holders.length <= 5 && (
+                      <FaceRow members={holders} size={18} />
+                    )}
+                    <span className="min-w-0">{who}</span>
+                  </span>
                 </span>
-                <span className="font-medium tabular-nums">
+                <span className="font-medium figures">
                   {format.money(
                     parsePart(item.price, draft.currency) ?? 0,
                     draft.currency,
@@ -233,15 +255,17 @@ function WhoHadWhat({ group, api }: Props) {
                 <div
                   role="group"
                   aria-label={t("unitsOf", { name: title })}
-                  className="mb-3 border-l-3 border-ink pl-3"
+                  className="pb-2 pl-9"
                 >
                   {people.map((member) => (
                     <div
                       key={member.id}
-                      className="flex min-h-13 items-center gap-3"
+                      className="flex min-h-12 items-center gap-3"
                     >
                       <Avatar {...member} size={28} />
-                      <span className="min-w-0 flex-1">{nameOf(member)}</span>
+                      <span className="min-w-0 flex-1 wrap-anywhere">
+                        {nameOf(member)}
+                      </span>
                       <Stepper
                         label={t("unitsFor", { name: nameOf(member) })}
                         value={item.units[member.id] ?? 0}
@@ -261,7 +285,8 @@ function WhoHadWhat({ group, api }: Props) {
   );
 }
 
-function Summary({ group, api }: Props) {
+/** The sum, and who shares it. While people pick what they had, their amounts stand above. */
+function Summary({ group, api, hasAmounts }: Props & { hasAmounts: boolean }) {
   const t = useT(messages);
   const nameOf = useNames(group);
   const { draft, resolved } = api;
@@ -269,7 +294,7 @@ function Summary({ group, api }: Props) {
   const rest = itemsRest(draft, resolved.amount);
   return (
     <>
-      <dl className="mt-3 border-t-2 border-ink pt-3">
+      <dl className="border-t-2 border-ink pt-3">
         <div className="flex justify-between gap-4">
           <dt className="text-muted">{t("itemsTotal")}</dt>
           <dd>
@@ -287,7 +312,9 @@ function Summary({ group, api }: Props) {
           </div>
         )}
       </dl>
-      <h3 className="mt-5 text-meta text-muted">{t("perPerson")}</h3>
+      <h3 className="mt-6 text-go">
+        {t(hasAmounts ? "perPerson" : "takesPart")}
+      </h3>
       <div className="divide-y">
         {peopleOf(draft, group).map((member) => {
           const isIn = members.includes(member.id);
@@ -303,10 +330,12 @@ function Summary({ group, api }: Props) {
                 className="check"
               />
               <Avatar {...member} size={28} />
-              <span className="min-w-0 flex-1 font-medium">
+              <span
+                className={`min-w-0 flex-1 font-medium wrap-anywhere ${isIn ? "" : "text-muted"}`}
+              >
                 {nameOf(member)}
               </span>
-              {isIn && resolved.baseAmount !== null && (
+              {hasAmounts && isIn && resolved.baseAmount !== null && (
                 <Money
                   amount={resolved.shares[member.id] ?? 0}
                   currency={group.currency}
@@ -335,17 +364,22 @@ export function SplitItems({
   );
 
   if (split.receipt !== undefined)
-    return <PasteReceipt api={api} hasActions={!isInSheet} />;
+    return (
+      <div className="pt-4">
+        <PasteReceipt api={api} hasActions={!isInSheet} />
+      </div>
+    );
   return (
     <div>
-      <div className="mb-4">
+      <div className="my-1">
         <ChoiceGroup
           legend={t("items")}
           hideLegend
+          look="words"
           value={view}
           onChange={(next) => setView(next as "edit" | "assign")}
           options={[
-            { value: "edit", label: t("items") },
+            { value: "edit", label: t("itemByItem") },
             { value: "assign", label: t("assignItems") },
           ]}
         />
@@ -356,9 +390,11 @@ export function SplitItems({
           onPaste={() => api.set({ split: { ...split, receipt: "" } })}
         />
       ) : (
-        <WhoHadWhat group={group} api={api} />
+        <WhoHadWhat group={group} api={api} isInSheet={isInSheet} />
       )}
-      {isFilled && <Summary group={group} api={api} />}
+      {isFilled && (
+        <Summary group={group} api={api} hasAmounts={view === "edit"} />
+      )}
     </div>
   );
 }

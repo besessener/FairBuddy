@@ -34,9 +34,11 @@ function useSections(): { shown: Section[]; current: Section | undefined } {
         innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
       const current = atEnd
         ? shown.at(-1)
-        : (shown.findLast(
-            (id) => find(id)!.getBoundingClientRect().top < innerHeight / 4,
-          ) ?? shown[0]);
+        : (scrollY > 0 &&
+            shown.findLast(
+              (id) => find(id)!.getBoundingClientRect().top < innerHeight / 4,
+            )) ||
+          shown[0];
       setState((before) =>
         before.current === current && before.shown.join() === shown.join()
           ? before
@@ -63,7 +65,7 @@ export function SettingsDesk() {
       <PageBar title={t("settings")} />
       <div className="flex gap-12">
         <nav aria-label={t("sections")} className="w-52 flex-none">
-          <ul className="sticky top-4 -ml-3">
+          <ul className="sticky top-4 -ml-3.75">
             {shown.map((id) => (
               <li key={id}>
                 <a

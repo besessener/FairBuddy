@@ -32,7 +32,7 @@ const rowOf = (target: EventTarget | null) =>
 export function PictureDrop({ url }: { url: GroupUrl | null }) {
   const t = useT(messages);
   const go = useGo();
-  const { setEntryImage } = useActions();
+  const { keepPhoto, setEntryImage } = useActions();
   const [over, setOver] = useState<Target | null>(null);
   const isEditing = Boolean(url?.new || url?.edit);
 
@@ -40,6 +40,7 @@ export function PictureDrop({ url }: { url: GroupUrl | null }) {
     try {
       const { prepareImage } = await import("../lib/image");
       const jpeg = await prepareImage(picture, "receipt");
+      await keepPhoto(jpeg); // so that it is safe before it is shown
       const { undo } = setEntryImage(url!.g, id, jpeg);
       const text = others
         ? t("onePicture", { count: others })
@@ -122,9 +123,9 @@ export function PictureDrop({ url }: { url: GroupUrl | null }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center border-4 border-dashed border-ink pb-10"
+      className="pointer-events-none fixed inset-0 z-50 flex items-end border-4 border-ink"
     >
-      <p className="flex items-center gap-3 bg-ink px-5 py-3.5 font-medium text-ground">
+      <p className="flex min-h-14 w-full items-center justify-center gap-3 bg-ink text-go text-ground">
         <Icon name="camera" />
         {t(words[over.kind] as "dropRow")}
       </p>

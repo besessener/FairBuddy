@@ -14,18 +14,23 @@ export function Bar({
   title,
   group,
   onBack,
+  slab,
   children,
 }: {
   title?: string;
   /** Named below the title: other pages of the app have the same titles. */
   group?: Group;
   onBack: () => void;
+  /** Without a title: the slab of the page in short, once it has scrolled away. The whole bar takes its colour. */
+  slab?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useT(common);
   const focus = useOverlayFocus();
   return (
-    <div className="bleed sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-ground px-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)] print:hidden">
+    <div
+      className={`bleed sticky top-0 z-10 flex min-h-14 items-center gap-1 ${slab ? "bg-accent *:[button]:text-on *:[button]:outline-on *:[button]:[--wash:transparent]" : "bg-ground"} px-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)] print:hidden`}
+    >
       <IconButton
         icon="back"
         label={t("back")}
@@ -46,7 +51,7 @@ export function Bar({
           )}
         </div>
       ) : (
-        <span className="flex-1" />
+        <span className="min-w-0 flex-1">{slab}</span>
       )}
       {children}
     </div>

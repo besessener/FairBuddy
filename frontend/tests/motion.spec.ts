@@ -36,7 +36,7 @@ for (const [reducedMotion, moves] of [
       };
       look();
     });
-    await app.press("Paid by you").click();
+    await app.press("Paid by You").click();
     await expect(app.dialog).toBeVisible();
     await app.press("Close", app.dialog).click();
     await expect(app.dialog).toBeHidden();

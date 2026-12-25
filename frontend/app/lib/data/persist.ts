@@ -6,6 +6,7 @@ import type {
   GroupId,
   IsoTime,
   Profile,
+  Ulid,
 } from "../client";
 import {
   copyDatabase,
@@ -26,6 +27,8 @@ interface HomeRecord {
   deletedGroups: DeletedGroup[];
   hasHome: boolean;
   syncedAt: IsoTime | null;
+  /** Missing in what an earlier version has saved. */
+  edits?: Ulid[];
 }
 interface GroupRecord {
   group: Group;
@@ -77,6 +80,7 @@ export async function readAll(
     queue: queue.sort((a, b) => a.position - b.position),
     hasHome: home?.hasHome ?? false,
     syncedAt: home?.syncedAt ?? null,
+    edits: home?.edits ?? [],
   };
 }
 
@@ -116,13 +120,14 @@ export function saveChanges(
   generation: number,
 ): void {
   const { profile, deletedGroups, groups, entries } = after.base;
-  const { hasHome, syncedAt } = after;
+  const { hasHome, syncedAt, edits } = after;
   const home: HomeRecord = {
     generation,
     profile,
     deletedGroups,
     hasHome,
     syncedAt,
+    edits,
   };
   to.put("kv", "home", home);
 

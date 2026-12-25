@@ -51,7 +51,7 @@ export function PartField({
         onFocus={(event) => event.target.select()}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={nextField}
-        className={`field min-h-11 py-1.5 text-right tabular-nums ${unit ? "pr-8" : ""}`}
+        className={`field min-h-11 py-1.5 text-right figures ${unit ? "pr-8" : ""}`}
       />
       {unit && (
         <span

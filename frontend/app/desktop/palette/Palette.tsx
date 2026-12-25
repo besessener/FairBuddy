@@ -16,7 +16,7 @@ import { pushHost } from "../../lib/host";
 import { pushLayer } from "../../lib/navigate";
 import { keysSoFar, takeKeys } from "../early";
 import { messages } from "./messages";
-import { Key, Option, useOptionClicks } from "./Option";
+import { Enter, Key, Option, useOptionClicks } from "./Option";
 import { move } from "./search";
 import type { Item } from "./useAdd";
 import { useItems } from "./useItems";
@@ -178,17 +178,22 @@ export function Palette({ onClose }: { onClose: () => void }) {
       </div>
       <p
         aria-hidden="true"
-        className="flex flex-none items-center gap-4 border-t px-4 py-2.5 text-meta text-muted"
+        className="flex flex-none items-center justify-end gap-6 border-t px-4 py-2.5 text-meta text-muted"
       >
-        <span>
-          <Key>↵</Key>{" "}
+        <span className="flex items-center gap-1.5">
+          <Key>
+            <Enter />
+          </Key>
           {t(
             current?.key !== "add" ? "choose" : current.edit ? "save" : "edit",
           )}
         </span>
         {current?.edit && (
-          <span>
-            <Key>⇧ ↵</Key> {t("edit")}
+          <span className="flex items-center gap-1.5">
+            <Key>
+              Shift <Enter />
+            </Key>
+            {t("edit")}
           </span>
         )}
       </p>

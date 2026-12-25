@@ -1,33 +1,27 @@
 import {
-  BalanceBone,
-  DeskBone,
-  RowsBone,
-  Skeleton,
-  TitleBone,
-} from "../skeletons";
+  GroupBones,
+  SkeletonRows,
+  SlabBone,
+} from "../../components/SkeletonRows";
+import { DeskBone, RowsBone, Skeleton, TitleBone } from "../skeletons";
 
 export function GroupSkeleton() {
   return (
     <Skeleton
-      phone={
-        <>
-          <TitleBone />
-          <BalanceBone />
-          <RowsBone rows={6} />
-        </>
-      }
+      phone={<GroupBones />}
       desk={
         <DeskBone
           main={
             <>
               <TitleBone />
-              <span className="bone mt-2 mb-4 block h-11 w-full" />
-              <RowsBone rows={9} />
+              <span className="bone mt-6 mb-16 block h-11 w-full" />
+              <SkeletonRows rows={12} dense />
             </>
           }
           side={
             <>
-              <BalanceBone />
+              <SlabBone height="h-37" />
+              <TitleBone />
               <RowsBone rows={4} />
             </>
           }

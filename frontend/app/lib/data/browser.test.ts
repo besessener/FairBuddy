@@ -14,13 +14,14 @@ function stubBrowser(search = "") {
   const document = Object.assign(new EventTarget(), {
     visibilityState: "visible",
   });
+  // Like the real one: what it holds are its own properties, the methods are not.
   const storage = () => {
-    const items = new Map<string, string>();
-    return {
-      getItem: (key: string) => items.get(key) ?? null,
-      setItem: (key: string, value: string) => void items.set(key, value),
-      removeItem: (key: string) => void items.delete(key),
-    };
+    const items: Record<string, string> = Object.create({
+      getItem: (key: string) => (Object.hasOwn(items, key) ? items[key] : null),
+      setItem: (key: string, value: string) => void (items[key] = value),
+      removeItem: (key: string) => void delete items[key],
+    }) as Record<string, string>;
+    return items;
   };
   const persist = vi.fn(async () => true);
   vi.stubGlobal("window", window);
@@ -69,7 +70,7 @@ it("opens the example from the address", async () => {
   expect(sessionStorage.getItem("fairbuddy.demo")).toBe("1");
 });
 
-it("asks to keep a trial, and warns while something is not saved", async () => {
+it("asks to keep a trial, and warns only about what the next page would not find", async () => {
   const { window, persist } = stubBrowser();
   localStorage.setItem("fairbuddy.mode", "trial");
   const { app } = await import("./browser");
@@ -82,6 +83,17 @@ it("asks to keep a trial, and warns while something is not saved", async () => {
     window.dispatchEvent(event);
     return event.defaultPrevented;
   };
+  const kept = () =>
+    Object.keys(localStorage).filter((key) => /^fairbuddy\.trial:/.test(key));
+  expect(kept()).toHaveLength(2);
+  expect(leave()).toBe(false);
+  await vi.waitFor(() => expect(app!.getSync().queue).toEqual([]));
+  expect(kept()).toEqual([]);
+
+  Object.getPrototypeOf(localStorage).setItem = () => {
+    throw new DOMException("full", "QuotaExceededError");
+  };
+  app!.createEntry(G, entry());
   expect(leave()).toBe(true);
   await vi.waitFor(() => expect(app!.getSync().queue).toEqual([]));
   expect(leave()).toBe(false);

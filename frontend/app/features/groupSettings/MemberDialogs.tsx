@@ -53,7 +53,11 @@ export function RenameDialog({ group, member, onClose }: Props) {
     <Dialog
       title={t("renameTitle", { name: member.name })}
       onClose={onClose}
-      footer={<Slab onClick={save}>{c("save")}</Slab>}
+      footer={
+        <Slab icon="check" onClick={save}>
+          {c("save")}
+        </Slab>
+      }
     >
       <form
         noValidate

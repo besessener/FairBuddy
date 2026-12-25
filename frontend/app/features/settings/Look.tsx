@@ -1,13 +1,11 @@
 "use client";
 
-import { Icon } from "../../components/Icon";
 import { CategoryIcon } from "../../components/CategoryIcon";
 import { CheckRow } from "../../components/CheckRow";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { ColorChoice } from "../../components/ColorChoice";
 import { useFormat, useT } from "../../hooks/i18n";
 import { usePrefs } from "../../hooks/prefs";
-import { common } from "../../lib/i18n/messages";
 import { hasHaptics } from "../../lib/haptics";
 import { ACCENTS, type Prefs, setPrefs } from "../../lib/prefs";
 import { messages } from "./messages";
@@ -18,20 +16,16 @@ const SAMPLES = [
   { category: "groceries", amount: 2315 },
 ] as const;
 
-/** What the choices do to a list. Only to look at. */
+/** How close the rows of a list stand. Only to look at. */
 function Sample() {
   const t = useT(messages);
-  const c = useT(common);
   const format = useFormat();
   return (
-    <div
-      aria-hidden="true"
-      className="overflow-hidden rounded border border-line bg-ground *:px-4"
-    >
+    <div aria-hidden="true" className="bleed divide-y bg-wash px-(--m)">
       {SAMPLES.map(({ category, amount }) => (
         <div
           key={category}
-          className="flex min-h-15 flex-wrap items-center gap-x-3 border-b py-2.5 compact:min-h-13 compact:py-1.5"
+          className="flex min-h-15 flex-wrap items-center gap-x-3 py-2.5 compact:min-h-13 compact:py-1.5"
         >
           <CategoryIcon category={category} kind="expense" />
           <span className="min-w-0 flex-[1_1_6rem]">
@@ -40,13 +34,9 @@ function Sample() {
               {t("sampleNote")}
             </span>
           </span>
-          <span className="font-medium">{format.money(amount, "EUR")}</span>
+          <span>{format.money(amount, "EUR")}</span>
         </div>
       ))}
-      <div className="slab">
-        {c("addExpense")}
-        <Icon name="plus" />
-      </div>
     </div>
   );
 }
@@ -57,7 +47,7 @@ export function Look() {
   const canVibrate = hasHaptics() && matchMedia("(pointer: coarse)").matches;
   return (
     <Section id="look">
-      <div className="space-y-5 py-4">
+      <div className="space-y-5 pt-2 pb-5">
         <ChoiceGroup
           legend={t("theme")}
           look="words"

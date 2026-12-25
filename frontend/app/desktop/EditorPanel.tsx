@@ -6,6 +6,7 @@ import { Button } from "../components/Button";
 import { Slab } from "../components/Slab";
 import { Value } from "../components/Value";
 import { Dialog } from "../components/Dialog";
+import { fitNumber } from "../components/fit";
 import { FieldError, FieldFrame } from "../components/FieldFrame";
 import { SelectField } from "../components/SelectField";
 import { SkeletonRows } from "../components/SkeletonRows";
@@ -54,35 +55,44 @@ function AmountRow({ group, api }: { group: Group; api: DraftApi }) {
   const { draft, problem, problemText } = api;
   const error = problem?.field === "amount" ? problemText : null;
   const close = () => setChoosing(false);
+  const placeholder = format.plain(0, draft.currency);
   return (
     <div>
-      <FieldFrame id="amount" label={t("amount")} error={error ?? undefined}>
-        <div className="flex gap-4">
-          <input
-            id="amount"
-            name="amount"
-            data-field="amount"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder={format.plain(0, draft.currency)}
-            value={draft.amount}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "amount-error" : undefined}
-            onChange={(event) =>
-              api.set({ amount: typedAmount(event.target.value) })
-            }
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.ctrlKey || event.metaKey) {
-                return;
+      <FieldFrame
+        id="amount"
+        label={t("amount")}
+        hideLabel
+        error={error ?? undefined}
+      >
+        <div className="flex items-end gap-4">
+          <div className="@container min-w-0 flex-1">
+            <input
+              id="amount"
+              name="amount"
+              data-field="amount"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder={placeholder}
+              value={draft.amount}
+              style={fitNumber(draft.amount || placeholder, 3.75, 0.15)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "amount-error" : undefined}
+              onChange={(event) =>
+                api.set({ amount: typedAmount(event.target.value) })
               }
-              event.preventDefault();
-              // At once: the next key may already be the first letter.
-              event.currentTarget.form
-                ?.querySelector<HTMLElement>("[name=title]")
-                ?.focus();
-            }}
-            className="field-line field h-14 min-w-0 flex-1 text-title"
-          />
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.ctrlKey || event.metaKey) {
+                  return;
+                }
+                event.preventDefault();
+                // At once: the next key may already be the first letter.
+                event.currentTarget.form
+                  ?.querySelector<HTMLElement>("[name=title]")
+                  ?.focus();
+              }}
+              className="block h-15 w-full bg-transparent text-number outline-none placeholder:font-bold"
+            />
+          </div>
           <Value
             aria-haspopup="dialog"
             onClick={() => setChoosing(true)}
@@ -123,11 +133,15 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
     problem?.field === field ? (problemText ?? undefined) : undefined;
   const { payers } = draft;
   const people = peopleOf(draft, group);
+  const title = t(draft.kind === "refund" ? "titleBack" : "title");
   return (
     <>
-      <div className="space-y-2">
+      <div className="pointer-fine:[&_.word]:min-h-8">
         <TextField
-          label={t(draft.kind === "refund" ? "titleBack" : "title")}
+          label={title}
+          hideLabel
+          placeholder={title}
+          look="line"
           name="title"
           data-field="title"
           autoComplete="off"
@@ -138,7 +152,7 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
         />
         <Suggestions group={group} api={api} />
       </div>
-      <div className="grid grid-cols-2 items-start gap-3">
+      <div className="values grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 gap-y-3">
         <DatePart api={api} />
         <SelectField
           label={d(draft.kind === "refund" ? "receiver" : "payer")}
@@ -164,17 +178,20 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
             { value: SEVERAL, label: t("several") },
           ]}
         />
+        <div className="col-span-2">
+          {" "}
+          <SelectField
+            label={d("category")}
+            name="category"
+            value={draft.category}
+            onChange={(value) => api.set({ category: value as Category })}
+            options={CATEGORIES.map((id) => ({
+              value: id,
+              label: `${CATEGORY_EMOJI[id]} ${category(id)}`,
+            }))}
+          />
+        </div>{" "}
       </div>
-      <SelectField
-        label={d("category")}
-        name="category"
-        value={draft.category}
-        onChange={(value) => api.set({ category: value as Category })}
-        options={CATEGORIES.map((id) => ({
-          value: id,
-          label: `${CATEGORY_EMOJI[id]} ${category(id)}`,
-        }))}
-      />
 
       {payers.by === "many" && (
         <div>
@@ -202,6 +219,7 @@ function Editor({
   const t = useT(editorMessages);
   const d = useT(messages);
   const c = useT(common);
+  const format = useFormat();
   const { mode, storage } = useSync();
   const key = url.edit ? url.e! : group.id;
   const [source] = useState<DraftSource>(() => ({
@@ -309,9 +327,19 @@ function Editor({
             icon="check"
             title={`(${mod}+Enter)`}
             busy={api.isSaving}
+            // It can still be pressed: that shows where it is missing.
+            aria-disabled={!api.isSaving && api.missing ? true : undefined}
             onClick={() => save(false)}
           >
-            {c("save")}
+            {api.missing ??
+              (isNew
+                ? t("add", {
+                    amount: format.money(
+                      api.resolved.amount ?? 0,
+                      api.draft.currency,
+                    ),
+                  })
+                : t("saveChanges"))}
           </Slab>
         </>
       }
@@ -322,14 +350,17 @@ function Editor({
           event.preventDefault();
           save(false);
         }}
-        className="space-y-4 pointer-fine:[&_.field]:min-h-11 pointer-fine:[&_.field]:py-2"
+        className="space-y-4 [&_.tabs-small]:gap-3 [&_.tabs-small_.tab]:text-[0.9375rem]"
       >
         <DraftOffer group={group} api={api} />
         {showsPicture && <DraftPicture group={group} api={api} />}
         <AmountRow group={group} api={api} />
         <WhatAndWho group={group} api={api} />
-        <section aria-label={t("split")}>
-          <h3 className="mb-2 text-meta font-medium">{t("split")}</h3>
+        <section
+          aria-label={t("split")}
+          className="pointer-fine:[&_.min-h-14]:min-h-11"
+        >
+          <h3 className="text-meta text-muted">{t("split")}</h3>
           <SplitRows group={group} api={api} />
           {api.problem?.field === "split" && api.problemText && (
             <Problem text={api.problemText} />

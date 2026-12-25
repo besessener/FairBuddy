@@ -22,7 +22,7 @@ import type { DraftApi } from "./useEntryDraft";
 const SAY_AFTER_MS = 600;
 
 /** Said once somebody has stopped typing. */
-function useSpoken(text: string): void {
+export function useSpoken(text: string): void {
   useEffect(() => {
     const timer = setTimeout(() => announce(text), SAY_AFTER_MS);
     return () => clearTimeout(timer);

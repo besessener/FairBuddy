@@ -159,7 +159,7 @@ export function useItems(text: string): {
       items: places.map((group) => ({
         key: group.id,
         label: group.name,
-        mark: <GroupMark group={group} size={36} />,
+        mark: <GroupMark group={group} size={28} />,
         run: () => void go(groupUrl({ g: group.id })),
       })),
     },

@@ -34,6 +34,7 @@ import {
   StorageError,
 } from "./database";
 import type { HttpPorts } from "./http";
+import { forget, Journal, type JournalStorage } from "./journal";
 import { blobOf, type QueueItem, type Step, stepOf } from "./queue";
 import { handOver } from "./persist";
 import { Reader } from "./reader";
@@ -83,7 +84,7 @@ export interface Done {
 export interface AppPorts {
   session: Session | null;
   createCloud(ports: Omit<HttpPorts, "baseUrl">): Promise<ApiClient>;
-  local: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  local: JournalStorage;
   tab: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   /** The query of the first address. */
   search: string;
@@ -160,6 +161,7 @@ export class App {
   private readonly resources = new Set<() => void>();
   private readonly groups = new Map<GroupId, GroupStatus>();
   private sync: SyncStatus | null = null;
+  private isSyncOld = true;
   private home: HomeStatus = { status: "loading" };
   private shown: { state: AppState; decorated: AppState } | null = null;
   private trialGroups: Group[] = [];
@@ -264,6 +266,7 @@ export class App {
         ),
     });
     await engine.store.sync();
+    await engine.store.recover();
     await this.loadImages(engine);
     this.notify();
     void engine.store.flush();
@@ -291,11 +294,13 @@ export class App {
       database: Database;
       /** Where drafts and pictures are, when that is not `database`. */
       data?: Database;
+      /** What the keys of the journal start with; none when nothing may stay on this device. */
+      journal?: () => string | null;
       onStop?: () => void;
     },
   ): Engine {
     const { mode, client, database, data, owner, loadImage, onStop } = parts;
-    const { now, exclusive, channel } = this.ports;
+    const { now, exclusive, channel, local } = this.ports;
     const images = new LocalImages(data ?? database);
     // Tabs that share a database read what is new from it. The others have to ask.
     const isShared = database.kind === "disk";
@@ -304,6 +309,7 @@ export class App {
       client,
       database,
       blobs: images,
+      journal: parts.journal ? new Journal(local, parts.journal) : null,
       now,
       exclusive: mode === "cloud" ? exclusive : (run) => run(),
       announce: () => void (isShared && post()),
@@ -362,6 +368,9 @@ export class App {
       mode: "cloud",
       database,
       owner,
+      ...(this.isStaying() && {
+        journal: () => engine.owner && `${CLOUD}:${engine.owner}:`,
+      }),
       client: untilDeleted(
         await createCloud({
           now,
@@ -425,7 +434,7 @@ export class App {
     const owner = await this.ownerOf(database);
     if (owner && user && owner !== user) {
       database.close();
-      await deleteDatabase(CLOUD);
+      await this.erase(CLOUD);
       database = await open();
     }
     return this.takeOver(old, user, database);
@@ -448,7 +457,7 @@ export class App {
     } catch (error) {
       if (!(error instanceof StorageError)) throw error;
     }
-    await deleteDatabase(CLOUD);
+    await this.erase(CLOUD);
     return memory;
   }
 
@@ -508,6 +517,7 @@ export class App {
       database: memoryDatabase(),
       data,
       owner: null,
+      ...(mode === "trial" && { journal: () => `${TRIAL}:` }),
       loadImage: async (_group, image) => {
         const jpeg = await client.getImage(image);
         if (!jpeg) throw new ApiError(404, "not_found");
@@ -570,6 +580,7 @@ export class App {
     this.notify();
     const { engine } = this;
     if (!engine) return;
+    await engine.store.recover();
     // Only an answer tells that the server is there again, so what is fresh is read as well.
     const isBack = this.ports.isOnline() && !this.isReached;
     await Promise.all([engine.store.flush(true), engine.reader.all(isBack)]);
@@ -579,10 +590,11 @@ export class App {
   hasUnsaved(): boolean {
     const { engine } = this;
     if (!engine || engine.mode === "demo") return false;
-    const isSaved = engine.mode === "cloud" && engine.data().kind === "disk";
+    const { store, images } = engine;
+    const isSaved =
+      engine.data().kind === "disk" && store.isSafe && images.isSafe;
     return (
-      !isSaved &&
-      engine.store.getItems().some(({ kind }) => kind !== "group.link")
+      !isSaved && store.getItems().some(({ kind }) => kind !== "group.link")
     );
   }
 
@@ -594,7 +606,7 @@ export class App {
   };
 
   private notify(): void {
-    this.sync = null;
+    this.isSyncOld = true;
     this.listeners.forEach((listener) => listener());
   }
 
@@ -622,11 +634,14 @@ export class App {
     return { ...state, groups: { ...state.groups, ...groups } };
   }
 
+  /** The same object until something of it changes: much on a page follows it, and most news is not about it. */
   getSync = (): SyncStatus => {
+    if (this.sync && !this.isSyncOld) return this.sync;
+    this.isSyncOld = false;
     const { engine } = this;
     const now = this.modeNow();
     const mode = now === "none" ? "cloud" : now;
-    this.sync ??= {
+    const next: SyncStatus = {
       mode,
       online: mode !== "cloud" || (this.ports.isOnline() && this.isReached),
       syncedAt: engine?.store.getStored().syncedAt ?? null,
@@ -634,7 +649,10 @@ export class App {
       storage:
         this.isBlocked || isLost(engine, this.isStaying()) ? "memory" : "ok",
     };
-    return this.sync;
+    const last = this.sync;
+    const keys = Object.keys(next) as (keyof SyncStatus)[];
+    if (last && keys.every((key) => last[key] === next[key])) return last;
+    return (this.sync = next);
   };
 
   getHome = (): HomeStatus => {
@@ -774,9 +792,7 @@ export class App {
 
   /** Keeps a picture on the device until an entry with it is saved. */
   async keepImage(jpeg: Blob): Promise<Ulid> {
-    const id = ulid();
-    await this.engine?.images.put(id, jpeg);
-    return id;
+    return this.engine?.images.prepare(jpeg) ?? ulid();
   }
 
   readImage(id: Ulid): Promise<Blob | null> {
@@ -873,7 +889,7 @@ export class App {
       },
     });
     if (!photo) return this.act([create]);
-    const blobId = this.putImage(photo);
+    const blobId = this.running().images.use(photo);
     const attach = mutationOf(id, {
       kind: "entry.image",
       groupId: id,
@@ -954,7 +970,7 @@ export class App {
     change: (blobId: Ulid | null) => Plain<Mutation>,
   ): Done {
     const { store, images, loadImage } = this.running();
-    const blobId = jpeg && this.putImage(jpeg);
+    const blobId = jpeg && images.use(jpeg);
     const mutation = mutationOf(group, change(blobId));
     if (!old) return this.act([mutation]);
     const notBefore = this.ports.now() + PHOTO_HOLD_MS;
@@ -966,12 +982,6 @@ export class App {
       .then(() => store.sendNow(mutation.id))
       .catch(() => undefined); // Undo still works until it is sent
     return done;
-  }
-
-  private putImage(jpeg: Blob): Ulid {
-    const id = ulid();
-    void this.running().images.put(id, jpeg);
-    return id;
   }
 
   private keepStorage(): void {
@@ -1057,7 +1067,7 @@ export class App {
     this.isTrial = false;
     this.trialGroups = [];
     this.write(this.ports.local, MODE_KEY, null);
-    await deleteDatabase(TRIAL);
+    await this.erase(TRIAL);
     this.notify();
   }
 
@@ -1089,13 +1099,18 @@ export class App {
       void this.replace(null);
     }
     await this.starting;
-    await deleteDatabase(CLOUD);
+    await this.erase(CLOUD);
     await this.update();
   }
 
   // ---------------------------------------------------------------- storage
 
-  private read(storage: AppPorts["local"], key: string): string | null {
+  private async erase(name: string): Promise<void> {
+    await deleteDatabase(name);
+    forget(this.ports.local, `${name}:`);
+  }
+
+  private read(storage: AppPorts["tab"], key: string): string | null {
     try {
       return storage.getItem(key);
     } catch {
@@ -1104,7 +1119,7 @@ export class App {
   }
 
   private write(
-    storage: AppPorts["local"],
+    storage: AppPorts["tab"],
     key: string,
     value: string | null,
   ): void {

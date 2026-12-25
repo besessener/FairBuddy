@@ -32,6 +32,8 @@ FairBuddy knows who spent what with whom, and the bank details of those who ente
 
 At first the option is off on GitHub Pages, for the reason [below](#the-shared-origin), and on when the [stack hosts the site](deployment.md#an-address-of-its-own), because that address belongs to FairBuddy alone. After that, the last choice of the person counts. When it is off and a reload has signed somebody out, the sign-in page says why.
 
+A change is also in `localStorage` for the moment until IndexedDB has it, and only with the option on; signing out or another person's sign-in deletes it as well.
+
 Each refresh token works once; 30 seconds later the old one is worthless. Signing out ends it at Cognito. "Everywhere" does the same for all devices; an access token that is already out still works for up to 30 minutes.
 
 When a session ends from outside, for example because the password was changed on another device, the offline copy stays until somebody signs in here, so that expenses which were not sent yet are not lost. Another person's sign-in deletes it.

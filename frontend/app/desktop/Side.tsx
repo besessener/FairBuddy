@@ -78,8 +78,7 @@ function Balances({
   const s = useT(shared);
   const payments = transfers(balancesOf(group));
   return (
-    <div className="space-y-5">
-      <Turn {...props} />
+    <div className="space-y-6">
       <BalanceLine group={group} onSelect={onSelect} />
       {payments.length > 0 && (
         <div>
@@ -88,17 +87,20 @@ function Balances({
         </div>
       )}
       {group.members.length > 1 && (
-        <AppLink
-          href={groupUrl({
-            ...withoutOverlay(props.url),
-            settle: true,
-            payer: group.me,
-          })}
-          overlay="push"
-          className="word"
-        >
-          {t("otherPayment")}
-        </AppLink>
+        <div className="grid justify-items-start">
+          <Turn {...props} />
+          <AppLink
+            href={groupUrl({
+              ...withoutOverlay(props.url),
+              settle: true,
+              payer: group.me,
+            })}
+            overlay="push"
+            className="word"
+          >
+            {t("otherPayment")}
+          </AppLink>
+        </div>
       )}
     </div>
   );
@@ -132,7 +134,9 @@ export function BalancesPanel(props: Props) {
     <Panel
       title={t("balances")}
       focusKey={audit ?? undefined}
-      lead={<GroupBalance group={group} url={withoutOverlay(props.url)} />}
+      lead={
+        <GroupBalance group={group} url={withoutOverlay(props.url)} max={4.6} />
+      }
     >
       <Balances {...props} onSelect={setAudit} />
     </Panel>

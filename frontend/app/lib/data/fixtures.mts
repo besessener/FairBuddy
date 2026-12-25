@@ -9,7 +9,13 @@ import type {
 } from "../client";
 import { ulid } from "../ulid";
 import { LocalImages } from "./blobs";
-import { type Database, memoryDatabase, openDatabase } from "./database";
+import {
+  type Database,
+  memoryDatabase,
+  openDatabase,
+  StorageError,
+} from "./database";
+import { Journal } from "./journal";
 import { Reader } from "./reader";
 import { ApiError } from "./retry";
 import { Store } from "./store";
@@ -161,15 +167,54 @@ export class FakeServer {
   }
 }
 
+/** Storage that answers at once. */
+export class FakeStorage {
+  items = new Map<string, string>();
+  isBlocked = false;
+  private check() {
+    if (this.isBlocked) throw new DOMException("no", "SecurityError");
+  }
+  getItem(key: string) {
+    this.check();
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string) {
+    this.check();
+    this.items.set(key, value);
+  }
+  removeItem(key: string) {
+    this.check();
+    this.items.delete(key);
+  }
+  keys() {
+    this.check();
+    return [...this.items.keys()];
+  }
+}
+
+/** How far the last change of a page came when the page was gone. */
+export type End =
+  /** The transaction never came to its end. */
+  | "unsaved"
+  /** The database has saved it, but the page did not hear that any more. */
+  | "unnoticed";
+
+const never = new Promise<never>(() => undefined);
+
 export interface Tab {
   store: Store;
   reader: Reader;
   images: LocalImages;
   titles(group?: string): string[];
+  /** Lets the page finish what it is saving. */
   close(): Promise<void>;
+  /** Reloaded or crashed: from now on nothing of the page runs any more. */
+  vanish(how?: End): Promise<void>;
+  /** From now on the browser saves nothing of this page any more. */
+  breakDisk(): void;
 }
 
-/** Tabs of one browser: they share the disk, the lock and the channel. */
+/** Tabs of one browser: they share the storage, the lock and the channel. */
 export class Browser {
   private lock: Promise<unknown> = Promise.resolve();
   readonly tabs: Tab[] = [];
@@ -179,20 +224,39 @@ export class Browser {
     readonly disk: string | null,
     private readonly now: () => number = () => Date.now(),
   ) {}
+  readonly storage = new FakeStorage();
 
   async open(database?: Database): Promise<Tab> {
-    const db =
+    const real =
       database ??
       (this.disk ? await openDatabase(this.disk) : memoryDatabase());
+    let end: End | null = null;
+    let isBroken = false;
+    let gone = () => {};
+    const isGone = new Promise<void>((resolve) => (gone = resolve));
+    const db: Database = {
+      kind: real.kind,
+      close: () => real.close(),
+      transact: async (stores, run) => {
+        if (end === "unsaved") return never;
+        if (isBroken) throw new StorageError(null);
+        const result = await real.transact(stores, run);
+        return end ? never : result;
+      },
+    };
+    // The same items for all, until a page is gone: then it writes no more.
+    const own = new FakeStorage();
+    own.items = this.storage.items;
     const client = this.server.client();
     const images = new LocalImages(db);
     const store = new Store({
       client,
       database: db,
       blobs: images,
+      journal: new Journal(own, () => "journal:"),
       now: this.now,
       exclusive: (run) => {
-        const next = this.lock.then(run);
+        const next = this.lock.then(() => Promise.race([run(), isGone]));
         this.lock = next.catch(() => undefined);
         return next;
       },
@@ -231,9 +295,21 @@ export class Browser {
         reader.close();
         (await store.release()).close();
       },
+      vanish: async (how = "unsaved") => {
+        this.tabs.splice(this.tabs.indexOf(tab), 1);
+        end = how;
+        own.items = new Map(own.items);
+        gone();
+        reader.close();
+        await settle();
+        store.close();
+        real.close();
+      },
+      breakDisk: () => void (isBroken = true),
     };
     this.tabs.push(tab);
     await store.sync([G]);
+    await store.recover();
     return tab;
   }
 }

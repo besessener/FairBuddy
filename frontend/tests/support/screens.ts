@@ -112,7 +112,7 @@ const HOME_SCREENS: Screen[] = [
   {
     name: "profile",
     shows: "Your profile",
-    open: at(SETTINGS, "Change: Profile"),
+    open: at(SETTINGS, /^Change: Profile/),
   },
   {
     name: "PayPal details",
@@ -346,7 +346,7 @@ const ENTRY_SCREENS: Screen[] = [
     shows: "Enter an amount first.",
     open: async (app) => {
       await app.open(newEntry);
-      await app.save.click();
+      await app.save.click({ force: true });
     },
   },
   {
@@ -358,13 +358,13 @@ const ENTRY_SCREENS: Screen[] = [
     name: "who paid",
     shows: "Who paid?",
     only: "phone",
-    open: at(newEntry, "Paid by you"),
+    open: at(newEntry, "Paid by You"),
   },
   {
     name: "several payers",
     shows: "One person paid",
     only: "phone",
-    open: inDialog(newEntry, "Paid by you", "Several people paid"),
+    open: inDialog(newEntry, "Paid by You", "Several people paid"),
   },
   {
     name: "split equally",

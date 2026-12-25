@@ -1,6 +1,7 @@
 import type { CurrencyCode, IsoDate, IsoTime, Minor } from "../client";
 import { todayLocal } from "../clock";
 import { exponentOf, toDecimal } from "../domain/currencies";
+import { cached } from "./core";
 
 export interface Format {
   money(amount: Minor, currency: CurrencyCode, signed?: boolean): string;
@@ -9,9 +10,12 @@ export interface Format {
   plain(amount: Minor, currency: CurrencyCode): string;
   /**
    * `short` says Today and Yesterday, `long` is always the full date for use inside a sentence,
-   * `day` leaves the year out, `month` is month and year.
+   * `day` leaves the year out, `month` is month and year, `weekday` two or three letters.
    */
-  date(date: IsoDate, style?: "short" | "day" | "long" | "month"): string;
+  date(
+    date: IsoDate,
+    style?: "short" | "day" | "long" | "month" | "weekday",
+  ): string;
   time(at: IsoTime): string;
   list(items: string[]): string;
   currencyName(currency: CurrencyCode): string;
@@ -26,6 +30,7 @@ const DATE_STYLES = {
   dated: { day: "numeric", month: "short", year: "numeric" },
   long: { day: "numeric", month: "long", year: "numeric" },
   month: { month: "long", year: "numeric" },
+  weekday: { weekday: "short" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 /** Those that browsers do not know yet; they give the code back. */
@@ -37,16 +42,13 @@ const NEW_CURRENCIES: Record<CurrencyCode, Record<"en" | "de", string>> = {
 
 const DAY = 86_400_000;
 
-function cached<V>(make: (key: string) => V): (key: string) => V {
-  const values = new Map<string, V>();
-  return (key) => {
-    if (!values.has(key)) values.set(key, make(key));
-    return values.get(key)!;
-  };
-}
+const once = <V>(make: () => V): (() => V) => {
+  const get = cached(make);
+  return () => get(undefined);
+};
 
 export function createFormat(locale: string): Format {
-  const symbols = cached((key) => {
+  const symbols = cached((key: string) => {
     const [currency, sign] = key.split(" ");
     const digits = exponentOf(currency!);
     return new Intl.NumberFormat(locale, {
@@ -57,7 +59,7 @@ export function createFormat(locale: string): Format {
       signDisplay: sign ? "exceptZero" : "auto",
     });
   });
-  const names = cached((currency) => {
+  const names = cached((currency: string) => {
     const digits = exponentOf(currency);
     return new Intl.NumberFormat(locale, {
       style: "currency",
@@ -68,19 +70,23 @@ export function createFormat(locale: string): Format {
     });
   });
   const dates = cached(
-    (style) =>
+    (style: keyof typeof DATE_STYLES) =>
       new Intl.DateTimeFormat(locale, {
-        ...DATE_STYLES[style as keyof typeof DATE_STYLES],
+        ...DATE_STYLES[style],
         timeZone: "UTC",
       }),
   );
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  const times = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
-  const lists = new Intl.ListFormat(locale);
-  const currencies = new Intl.DisplayNames(locale, { type: "currency" });
-  const separator = new Intl.NumberFormat(locale).format(1.5).includes(",")
-    ? ","
-    : ".";
+  const others = {
+    relative: once(
+      () => new Intl.RelativeTimeFormat(locale, { numeric: "auto" }),
+    ),
+    times: once(() => new Intl.DateTimeFormat(locale, { timeStyle: "short" })),
+    lists: once(() => new Intl.ListFormat(locale)),
+    currencies: once(() => new Intl.DisplayNames(locale, { type: "currency" })),
+    separator: once(() =>
+      new Intl.NumberFormat(locale).format(1.5).includes(",") ? "," : ".",
+    ),
+  };
 
   // The app writes a real minus sign; most locales give a hyphen.
   const minus = (text: string) => text.replace("-", "\u2212");
@@ -97,7 +103,7 @@ export function createFormat(locale: string): Format {
     spokenMoney: (amount, currency) =>
       minus(names(currency).format(exact(amount, currency))),
     plain: (amount, currency) =>
-      exact(amount, currency).replace(".", separator),
+      exact(amount, currency).replace(".", others.separator()),
     date(date, style = "short") {
       const day = new Date(date);
       if (style !== "short") return dates(style).format(day);
@@ -105,22 +111,24 @@ export function createFormat(locale: string): Format {
       const today = todayLocal();
       const distance = (Date.parse(date) - Date.parse(today)) / DAY;
       if (distance === 0 || distance === -1) {
-        const text = relative.format(distance, "day");
+        const text = others.relative().format(distance, "day");
         return text.charAt(0).toUpperCase() + text.slice(1);
       }
       const sameYear = date.slice(0, 4) === today.slice(0, 4);
       return dates(sameYear ? "short" : "dated").format(day);
     },
-    time: (at) => times.format(new Date(at)),
-    list: (items) => lists.format(items),
+    time: (at) => others.times().format(new Date(at)),
+    list: (items) => others.lists().format(items),
     currencyName: (currency) => {
-      const name = currencies.of(currency)!;
+      const name = others.currencies().of(currency)!;
       if (name !== currency) return name;
       return (
         NEW_CURRENCIES[currency]?.[locale.startsWith("de") ? "de" : "en"] ??
         name
       );
     },
-    separator,
+    get separator() {
+      return others.separator();
+    },
   };
 }

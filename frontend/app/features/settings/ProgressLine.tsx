@@ -15,7 +15,7 @@ export function ProgressLine({
       aria-valuemin={0}
       aria-valuemax={all}
       aria-valuenow={done}
-      className="h-2 overflow-hidden bg-wash"
+      className="h-2 overflow-hidden bg-line"
     >
       <div
         // Scaled and not widened, so that it moves without a new layout.

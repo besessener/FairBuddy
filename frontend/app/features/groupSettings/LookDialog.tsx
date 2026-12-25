@@ -55,7 +55,7 @@ export function LookDialog({
       title={t("look")}
       onClose={onClose}
       footer={
-        <Slab aria-disabled={blocked} onClick={() => guard(save)}>
+        <Slab icon="check" aria-disabled={blocked} onClick={() => guard(save)}>
           {c("save")}
         </Slab>
       }

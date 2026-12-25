@@ -25,7 +25,7 @@ import {
 } from "../lib/i18n/messages";
 import { type Filters, type Sort, totals } from "../lib/ledger";
 import { setPrefs } from "../lib/prefs";
-import { SMALL } from "./looks";
+import { LINE_FIELD, SMALL } from "./looks";
 import { useFilterParts } from "./filterParts";
 import { messages } from "./messages";
 import { Choice, Popover } from "./Popover";
@@ -87,7 +87,7 @@ function Search({
   useEffect(() => goOn(), [value]);
 
   return (
-    <div className="relative min-w-36 flex-1">
+    <div className="relative min-w-32 flex-1">
       <span className="pointer-events-none absolute inset-y-0 left-0 grid place-items-center text-muted">
         <Icon name="search" size={16} />
       </span>
@@ -121,7 +121,7 @@ function Search({
           event.preventDefault();
           event.stopPropagation();
         }}
-        className="h-9 w-full bg-transparent pr-2 pl-6 pointer-coarse:h-11"
+        className={`${LINE_FIELD} h-9 pr-2 pl-6 pointer-coarse:h-11`}
       />
     </div>
   );
@@ -274,17 +274,19 @@ function ViewOptions({
         ))}
       </fieldset>
       <div className="mt-2 space-y-3 border-t px-4 pt-3">
-        <SelectField
-          label={t("sort")}
-          name="sort"
-          value={sort}
-          onChange={(value) => onSort(sortOf(value))}
-          options={[
-            ...SORTS.map(({ value, key }) => ({ value, label: t(key) })),
-            // The headers can also turn these two around.
-            ...(known ? [] : [{ value: sort, label: "–" }]),
-          ]}
-        />
+        <div className="values">
+          <SelectField
+            label={t("sort")}
+            name="sort"
+            value={sort}
+            onChange={(value) => onSort(sortOf(value))}
+            options={[
+              ...SORTS.map(({ value, key }) => ({ value, label: t(key) })),
+              // The headers can also turn these two around.
+              ...(known ? [] : [{ value: sort, label: "–" }]),
+            ]}
+          />
+        </div>
         <ChoiceGroup
           legend={t("density")}
           look="words"
@@ -359,7 +361,7 @@ export function Active({
           {t("clearAll")}
         </button>
       )}
-      <p className="ml-auto text-meta text-muted tabular-nums">{result}</p>
+      <p className="ml-auto text-meta text-muted figures">{result}</p>
     </div>
   );
 }
@@ -390,7 +392,7 @@ export function Toolbar({
     <div
       role="search"
       aria-label={t("filters")}
-      className="flex min-h-12 flex-wrap items-center gap-x-6"
+      className="flex min-h-12 flex-wrap items-center gap-x-4 @min-[44rem]/main:gap-x-6"
     >
       <Search
         ref={search}

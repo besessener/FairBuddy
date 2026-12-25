@@ -85,7 +85,8 @@ test("amounts that do not add up are not saved, and one tap helps", async ({
   await expect(split).toContainText(`${money(600)} left`);
 
   if (app.isPhone) await split.getByRole("button", { name: "Done" }).click();
-  else await app.save.click();
+  // It says that it is disabled, but a click still leads to what is missing.
+  else await app.press(`${money(600)} left`).click({ force: true });
   await expect(split).toBeVisible();
   await expect(
     split.getByRole("textbox", { name: "Amount for You" }),
@@ -207,7 +208,7 @@ test("several people can have paid", async ({ app, page }) => {
   await app.open(demo({ new: true }));
   await app.typeAmount("60");
   if (app.isPhone) {
-    await app.press("Paid by you").click();
+    await app.press("Paid by You").click();
     await app.press("Several people paid").click();
   } else {
     await page

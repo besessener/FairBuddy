@@ -25,6 +25,7 @@ import {
 import { useFormat, useT } from "../../hooks/i18n";
 import { announce } from "../../lib/announce";
 import type { Activity, ApiClient, Group, GroupId } from "../../lib/client";
+import { todayLocal } from "../../lib/clock";
 import { defaultColor } from "../../lib/domain/limits";
 import { categories, colors, common, kinds } from "../../lib/i18n/messages";
 import { activityUrl, groupUrl } from "../../lib/urls";
@@ -139,19 +140,14 @@ function Changes({ activity }: { activity: Activity }) {
 
 function Subject({ activity, group }: { activity: Activity; group: Group }) {
   const subject = subjectOf(activity, group);
-  if (!subject) {
-    return (
-      <span className="grid size-9 flex-none place-items-center rounded bg-wash">
-        <Icon name="repeat" />
-      </span>
-    );
-  }
+  if (!subject) return <Icon name="repeat" size={16} />;
   const member = group.members.find(({ id }) => id === subject.id);
   return (
     <Avatar
       name={subject.name}
       emoji={member?.emoji ?? null}
       color={member?.color ?? defaultColor(subject.id)}
+      size={18}
     />
   );
 }
@@ -182,51 +178,50 @@ function Row({
   const sentence = <Sentence activity={activity} group={group} />;
 
   return (
-    <li tabIndex={-1} className="relative flex gap-3 py-3 outline-none">
-      <span className="relative flex-none self-start @max-[12rem]:hidden">
-        <Subject activity={activity} group={group} />
-        {isNew && (
-          <span
-            aria-hidden="true"
-            className="absolute top-0 -right-0.5 size-2.5 border-2 border-ground bg-ink"
+    <li tabIndex={-1} className="relative py-2.5 outline-none">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <p className="min-w-0 flex-[1_1_9rem] wrap-anywhere">
+          {isNew && (
+            <>
+              <span
+                aria-hidden="true"
+                className="mr-2 inline-block size-2 bg-ink align-middle"
+              />
+              <span className="sr-only">{t("unread")}: </span>
+            </>
+          )}
+          {isThere && entry ? (
+            <AppLink
+              href={groupUrl({ g: group.id, e: entry.id })}
+              className="after:absolute after:inset-x-0 after:inset-y-0 hover:underline"
+            >
+              {sentence}
+            </AppLink>
+          ) : (
+            sentence
+          )}
+        </p>
+        {amount && (
+          <Money
+            amount={amount.amount}
+            currency={amount.currency}
+            className={`font-medium ${canRestore ? "text-muted line-through" : ""}`}
           />
         )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <p className="min-w-0 flex-[1_1_9rem] wrap-anywhere">
-            {isNew && <span className="sr-only">{t("unread")}: </span>}
-            {isThere && entry ? (
-              <AppLink
-                href={groupUrl({ g: group.id, e: entry.id })}
-                className="after:absolute after:inset-x-0 after:inset-y-0 hover:underline"
-              >
-                {sentence}
-              </AppLink>
-            ) : (
-              sentence
-            )}
-          </p>
-          {amount && (
-            <Money
-              amount={amount.amount}
-              currency={amount.currency}
-              className={`font-medium ${canRestore ? "text-muted line-through" : ""}`}
-            />
-          )}
-        </div>
-        <Changes activity={activity} />
-        <p className="mt-0.5 text-meta text-muted">
-          {showsGroup && <span aria-hidden="true">{group.emoji} </span>}
+      </div>
+      <Changes activity={activity} />
+      <div className="mt-1 flex items-center gap-1.5 text-meta text-muted">
+        <Subject activity={activity} group={group} />
+        <p className="min-w-0 wrap-anywhere">
           {showsGroup && `${group.name} · `}
           {format.time(activity.at)}
         </p>
-        {canRestore && (
-          <div className="mt-2 min-h-11">
-            <Restore activity={activity} title={titleOf(activity)} />
-          </div>
-        )}
       </div>
+      {canRestore && (
+        <div className="min-h-11">
+          <Restore activity={activity} title={titleOf(activity)} />
+        </div>
+      )}
     </li>
   );
 }
@@ -321,7 +316,7 @@ export const ActivityFeed: (props: {
       return <ErrorBlock title={c("loadFailed")} onRetry={reload} />;
     }
     return (
-      <div className="mt-9">
+      <div className="mt-7 border-t">
         <SkeletonRows rows={Math.min(limit ?? 6, 6)} />
       </div>
     );
@@ -330,27 +325,54 @@ export const ActivityFeed: (props: {
     return <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />;
   }
   const deleted = restorable(items);
+  const today = todayLocal();
   return (
     <>
-      {byDay(folded(items).slice(0, limit)).map(({ day, items }) => (
-        <section key={day}>
-          <h2 className="border-b py-2 text-meta text-muted">
-            {format.date(day)}
-          </h2>
-          <ul className="@container mb-3 divide-y">
-            {items.map((activity) => (
-              <Row
-                key={activity.id}
-                activity={activity}
-                group={groups[activity.groupId]!}
-                isNew={unread.has(activity.id)}
-                canRestore={deleted.has(activity.id)}
-                showsGroup={!groupId}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {byDay(folded(items).slice(0, limit)).map(
+        ({ day, items }, index, days) => {
+          const month = day.slice(0, 7);
+          return (
+            <section key={day}>
+              {!days[index - 1]?.day.startsWith(month) && (
+                <p
+                  aria-hidden="true"
+                  className={`${index > 0 ? "mt-3" : ""} pb-2 text-meta text-muted`}
+                >
+                  {format.date(day, "month")}
+                </p>
+              )}
+              <div className="flex border-t">
+                <h2 className="w-12 flex-none pt-2.5">
+                  <span className="sr-only">{format.date(day)}</span>
+                  <span aria-hidden="true" className="block text-go">
+                    {Number(day.slice(8))}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="block text-meta text-muted"
+                  >
+                    {day === today
+                      ? format.date(day)
+                      : format.date(day, "weekday")}
+                  </span>
+                </h2>
+                <ul className="@container min-w-0 flex-1">
+                  {items.map((activity) => (
+                    <Row
+                      key={activity.id}
+                      activity={activity}
+                      group={groups[activity.groupId]!}
+                      isNew={unread.has(activity.id)}
+                      canRestore={deleted.has(activity.id)}
+                      showsGroup={!groupId}
+                    />
+                  ))}
+                </ul>
+              </div>
+            </section>
+          );
+        },
+      )}
       {more === "failed" && (
         <p role="alert" className="pt-2 text-meta">
           {t("moreFailed")}

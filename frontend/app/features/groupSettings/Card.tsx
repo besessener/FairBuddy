@@ -1,25 +1,33 @@
 import type { ReactNode } from "react";
 
-/** A part of the page with its heading. */
+/** A part of the page with its heading, and what can be added to it. */
 export function Card({
   id,
   title,
+  hideTitle = false,
+  actions,
   children,
 }: {
   id: string;
   title: string;
+  /** What stands there says it already. */
+  hideTitle?: boolean;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="mb-2 text-head">
-        {title}
-      </h2>
-      {children}
+      <div
+        className={
+          hideTitle ? "sr-only" : "flex min-h-11 flex-wrap items-center gap-x-5"
+        }
+      >
+        <h2 id={id} className="mr-auto text-head">
+          {title}
+        </h2>
+        {actions}
+      </div>
+      <div className="divide-y">{children}</div>
     </section>
   );
 }
-
-/** A row that opens a dialog or starts something. */
-export const ROW =
-  "flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-wash focus-visible:-outline-offset-3";

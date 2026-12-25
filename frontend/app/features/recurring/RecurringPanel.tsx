@@ -110,7 +110,7 @@ function Row({
             className={`font-medium ${status === "active" ? "" : "text-muted"}`}
           />
         </div>
-        <div className="-mt-1 -mr-3">
+        <div className="-mt-1 -mr-[min(0.75rem,var(--m))]">
           <Menu
             label={t("more", { title })}
             items={[

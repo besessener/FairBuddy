@@ -6,6 +6,7 @@ import { type Step, stepOf } from "./queue";
 import {
   Browser,
   change,
+  type End,
   entry,
   FakeServer,
   G,
@@ -20,6 +21,7 @@ import { ApiError } from "./retry";
 
 type Action =
   | { do: "create" | "update" | "delete" | "undo" | "reload"; tab: 0 | 1 }
+  | { do: "vanish"; tab: 0 | 1; how: End }
   | { do: "fail"; how: "down" | "lost" | "busy" | "broken" }
   | { do: "flush"; tab: 0 | 1 }
   | { do: "wait"; rounds: number };
@@ -31,6 +33,14 @@ const action: fc.Arbitrary<Action> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: fc.constant("delete"), tab }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("undo"), tab }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("reload"), tab }) },
+  {
+    weight: 2,
+    arbitrary: fc.record({
+      do: fc.constant("vanish"),
+      tab,
+      how: fc.constantFrom("unsaved", "unnoticed"),
+    }),
+  },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("flush"), tab }) },
   {
     weight: 5,
@@ -144,6 +154,11 @@ async function play(actions: Action[]): Promise<void> {
         tabs[next.tab] = await open();
         last[next.tab] = null;
         break;
+      case "vanish":
+        await tabs[next.tab].vanish(next.how);
+        tabs[next.tab] = await open();
+        last[next.tab] = null;
+        break;
       case "fail":
         server.faults.push(
           next.how === "busy"
@@ -181,6 +196,7 @@ async function play(actions: Action[]): Promise<void> {
     expect(revision).toBe(group?.revision);
     expect(members).toEqual(group?.members);
   }
+  expect(browser.storage.items.size).toBe(0);
   for (const { close } of [...tabs]) await close();
 }
 

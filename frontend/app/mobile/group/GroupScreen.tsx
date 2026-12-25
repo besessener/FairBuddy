@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { Activity, type ReactNode, useLayoutEffect, useRef } from "react";
 
-import { SkeletonRows } from "../../components/SkeletonRows";
+import { GroupBones, SkeletonRows } from "../../components/SkeletonRows";
 import { useGroup } from "../../hooks/data";
 import { useGroupUrl } from "../../hooks/screen";
 import type { Entry, EntryId, Group } from "../../lib/client";
@@ -157,7 +157,7 @@ function Found({ url }: { url: GroupUrl }) {
       <Open url={url} group={group} entries={entries} complete={complete} />
     );
   if (status === "failed") return <NoGroup onRetry={retry} />;
-  return <SkeletonRows rows={8} />;
+  return <GroupBones />;
 }
 
 /** Everything that lives at `/group/`: the group, and on top of it an entry, the editor or another view. */

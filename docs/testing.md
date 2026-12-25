@@ -72,7 +72,7 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 | `accessibility`, `keyboard` | See below                                                                                   |
 | `reflow`, `motion`          | See below                                                                                   |
 | `desktop`                   | Widths from 768 to 1920 pixels, inspector, selection, one-line entry, print                 |
-| `look`                      | Fonts and wordmark, and that the wrong theme or language is never seen                      |
+| `look`                      | Font and wordmark, and that the wrong theme or language is never seen                       |
 | `performance`               | Response with 1,000 entries, layout shift while loading, no request when an entry is opened |
 
 `chromium` runs all of them; `mobile` runs `journeys`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad. Firefox and WebKit leave out `fullstack`, `offline`, `update` and `performance`.
