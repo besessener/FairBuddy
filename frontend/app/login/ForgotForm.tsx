@@ -4,12 +4,12 @@ import { type FormEvent, useState } from "react";
 
 import { Slab } from "../components/Slab";
 import { FormAlert } from "../components/FormAlert";
-import { TextField } from "../components/TextField";
 import { useAuthCall } from "../hooks/authCall";
 import { useT } from "../hooks/translate";
 import { focusInvalid } from "../hooks/invalid";
 import { isEmail } from "../lib/auth/check";
 import type { Session } from "../lib/auth/session";
+import { EmailField } from "./EmailField";
 import { messages } from "./messages";
 
 export function ForgotForm({
@@ -36,14 +36,9 @@ export function ForgotForm({
   return (
     <form noValidate onSubmit={submit} className="stack-5">
       <p>{t("forgotBody")}</p>
-      <TextField
-        label={t("email")}
-        name="email"
-        type="email"
-        inputMode="email"
-        autoComplete="username"
+      <EmailField
         value={email}
-        error={wasSent && !isEmail(email) ? t("emailBad") : undefined}
+        isBad={wasSent && !isEmail(email)}
         onChange={(value) => {
           onEmail(value);
           clear();

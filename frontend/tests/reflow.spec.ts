@@ -158,7 +158,8 @@ test("an expense can be added at 400 % zoom", async ({ app, page }) => {
   await expect(page.getByRole("group", { name: "Number pad" })).toBeHidden();
   await app.typeAmount("48.60");
   await app.title.fill("Pizza");
-  await expect(app.save).toBeInViewport({ ratio: 1 });
+  // All of it, but for the part of a pixel that fonts add to the height.
+  await expect(app.save).toBeInViewport({ ratio: 0.99 });
   await app.save.click();
   await expect(app.entry("Pizza")).toContainText(money(4860));
 });

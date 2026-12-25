@@ -21,6 +21,7 @@ import { authCodeOf, isEmail, isLongEnough } from "../lib/auth/check";
 import { canUsePasskeys } from "../lib/auth/passkeyMemory";
 import type { Session } from "../lib/auth/session";
 import { setPrefs } from "../lib/prefs";
+import { EmailField } from "./EmailField";
 import { messages } from "./messages";
 import { Outcome } from "./Outcome";
 import { loadPasskeys, signInWithPasskey } from "./passkey";
@@ -100,14 +101,9 @@ export function CredentialsForm({
 
   return (
     <form ref={form} noValidate onSubmit={submit} className="stack-5">
-      <TextField
-        label={t("email")}
-        name="email"
-        type="email"
-        inputMode="email"
-        autoComplete="username"
+      <EmailField
         value={email}
-        error={isBadEmail ? t("emailBad") : undefined}
+        isBad={isBadEmail}
         onChange={(value) => {
           onEmail(value);
           clear();
