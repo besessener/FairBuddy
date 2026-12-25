@@ -48,12 +48,12 @@ function Row({ person, isSelected }: { person: Person; isSelected: boolean }) {
       <AppLink
         href={friendUrl(person.key)}
         aria-current={isSelected || undefined}
-        className={`-mx-4 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5 -outline-offset-2 hover:bg-muted focus-visible:-outline-offset-2 compact:min-h-13 compact:py-1.5 ${isSelected ? "bg-muted shadow-[inset_3px_0_0_var(--foreground)]" : ""}`}
+        className={`bleed flex min-h-15 flex-wrap items-center gap-x-3 gap-y-0.5 px-(--m) py-2.5 hover:bg-wash focus-visible:-outline-offset-3 compact:min-h-13 compact:py-1.5 ${isSelected ? "bg-wash shadow-[inset_3px_0_0_var(--ink)]" : ""}`}
       >
         <Avatar name={person.name} emoji={person.emoji} color={person.color} />
         <span className="min-w-0 flex-[1_1_6rem]">
-          <span className="block truncate text-row">{person.name}</span>
-          <span className="block text-small text-muted-foreground wrap-anywhere">
+          <span className="block truncate font-medium">{person.name}</span>
+          <span className="block text-meta text-muted wrap-anywhere">
             {format.list(names)}
             {!person.account && ` · ${c("noAccount")}`}
           </span>
@@ -86,7 +86,7 @@ export function FriendList({ selected }: { selected?: string }) {
   }
   if (status === "loading") {
     return (
-      <div className="mt-11 rounded-card bg-card px-4 card-lift">
+      <div className="mt-11">
         <SkeletonRows rows={4} />
       </div>
     );
@@ -100,12 +100,8 @@ export function FriendList({ selected }: { selected?: string }) {
   if (all.length === 0) {
     return (
       <>
-        <EmptyState mark="👋" title={t("emptyTitle")} body={t("emptyBody")}>
-          <Button
-            variant="primary"
-            icon="plus"
-            onClick={() => setIsAdding(true)}
-          >
+        <EmptyState title={t("emptyTitle")} body={t("emptyBody")}>
+          <Button variant="main" onClick={() => setIsAdding(true)}>
             {t("add")}
           </Button>
         </EmptyState>
@@ -116,15 +112,10 @@ export function FriendList({ selected }: { selected?: string }) {
   return (
     <>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-        <p className="text-label text-muted-foreground">
+        <p className="text-meta text-muted">
           {t("people", { count: all.length })}
         </p>
-        <Button
-          variant="quiet"
-          icon="plus"
-          className="-mr-3"
-          onClick={() => setIsAdding(true)}
-        >
+        <Button icon="plus" onClick={() => setIsAdding(true)}>
           {t("add")}
         </Button>
       </div>
@@ -142,7 +133,7 @@ export function FriendList({ selected }: { selected?: string }) {
         </div>
       )}
       {found.length > 0 ? (
-        <ul className="divide-y overflow-hidden rounded-card bg-card px-4 card-lift">
+        <ul className="divide-y">
           {found.map((person) => (
             <Row
               key={person.key}

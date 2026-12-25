@@ -35,13 +35,13 @@ function MoreButton({ onMore }: { onMore: () => void }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <Button ref={button} full onClick={onMore}>
+    <Button ref={button} onClick={onMore}>
       {t("showMore")}
     </Button>
   );
 }
 
-/** Entries as cards, one for each month. */
+/** Entries, a heading for each month. */
 export function EntryList({
   group,
   entries,
@@ -67,11 +67,11 @@ export function EntryList({
 
   return (
     // The room at the end lets the last row, just saved, stay clear of the toast.
-    <div className="space-y-5 pb-20 md:pb-0">
+    <div className="pb-20 md:pb-0">
       {sectionsOf(entries, sort, rows).map(({ month, total, entries }) => (
         <section key={month} aria-labelledby={month ? `m${month}` : undefined}>
           {month && (
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-label text-muted-foreground">
+            <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 border-b text-meta text-muted">
               <h2 id={`m${month}`}>{format.date(`${month}-01`, "month")}</h2>
               <span>
                 <span className="sr-only">{t("total")} </span>
@@ -79,7 +79,7 @@ export function EntryList({
               </span>
             </div>
           )}
-          <ul className="divide-y overflow-hidden rounded-card bg-card card-lift">
+          <ul className="divide-y border-b">
             {entries.map((entry) => (
               <EntryRow
                 key={entry.id}
@@ -97,7 +97,7 @@ export function EntryList({
         <MoreButton key={rows} onMore={() => setLimit(rows + MORE_ROWS)} />
       )}
       {!complete && entries.length <= rows && (
-        <p className="flex min-h-11 items-center justify-center gap-2 text-small text-muted-foreground">
+        <p className="flex min-h-11 items-center gap-2 text-meta text-muted">
           <Spinner />
           {t("loadingOlder")}
         </p>

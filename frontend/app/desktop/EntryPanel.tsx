@@ -96,7 +96,7 @@ export function EntryPanel({
                   event.preventDefault();
                   guard(() => undefined);
                 }}
-                className="button button-quiet min-h-10 text-[0.9375rem]"
+                className="word word-icon px-2"
               >
                 <Icon name="edit" size={16} />
                 {c("edit")}

@@ -57,8 +57,7 @@ export function MemberAudit({
       : balance > 0
         ? t(mine ? "meBack" : "back")
         : t(mine ? "meOwe" : "owes");
-  const tone =
-    balance === 0 ? "" : balance > 0 ? "text-positive" : "text-negative";
+  const tone = balance === 0 ? "" : balance > 0 ? "text-plus" : "text-ink";
 
   const describe = ({ entry, paid, share }: (typeof lines)[number]) =>
     entry.kind === "payment"
@@ -78,7 +77,7 @@ export function MemberAudit({
 
   return (
     <div className="space-y-6">
-      <dl className="text-body">
+      <dl>
         {rows.map(({ label, amount }) => (
           <div
             key={label}
@@ -91,33 +90,30 @@ export function MemberAudit({
           </div>
         ))}
         <div
-          className={`mt-2 flex flex-wrap items-baseline justify-between gap-x-4 border-t pt-2 ${tone}`}
+          className={`mt-2 flex flex-wrap items-baseline justify-between gap-x-4 border-t-2 border-ink pt-2 ${tone}`}
         >
-          <dt className="text-row">{verdict}</dt>
+          <dt className="font-medium">{verdict}</dt>
           <dd>
             <Money
               amount={Math.abs(balance)}
               currency={currency}
-              className="double-rule inline-block text-title-lg"
+              className="text-title"
             />
           </dd>
         </div>
       </dl>
 
       {sums.balance !== balance && (
-        <p
-          role="status"
-          className="flex gap-2 text-small text-muted-foreground"
-        >
+        <p role="status" className="flex gap-2 text-meta text-muted">
           <Icon name="clock" />
           {t("loading")}
         </p>
       )}
 
       <section>
-        <h3 className="text-row">{t("entries")}</h3>
+        <h3 className="font-medium">{t("entries")}</h3>
         {lines.length === 0 ? (
-          <p className="py-3 text-body text-muted-foreground">{t("none")}</p>
+          <p className="py-3 text-muted">{t("none")}</p>
         ) : (
           <ul className="divide-y">
             {lines.slice(0, shown).map((line) => (
@@ -125,17 +121,17 @@ export function MemberAudit({
                 <AppLink
                   href={groupUrl({ g: group.id, e: line.entry.id })}
                   overlay="push"
-                  className="-mx-2 flex min-h-16 items-center gap-3 rounded-control px-2 py-2 focus-visible:-outline-offset-2"
+                  className="-mx-2 flex min-h-15 items-center gap-3 px-2 py-2 focus-visible:-outline-offset-3"
                 >
                   <CategoryIcon
                     category={line.entry.category}
                     kind={line.entry.kind}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold wrap-anywhere">
+                    <span className="block font-medium wrap-anywhere">
                       {titleOf(line.entry)}
                     </span>
-                    <span className="block text-small text-muted-foreground">
+                    <span className="block text-meta text-muted">
                       {describe(line)}
                     </span>
                   </span>
@@ -143,7 +139,7 @@ export function MemberAudit({
                     amount={line.effect}
                     currency={currency}
                     signed
-                    className={`text-row ${line.effect > 0 ? "text-positive" : line.effect < 0 ? "text-negative" : ""}`}
+                    className={`font-medium ${line.effect > 0 ? "text-plus" : ""}`}
                   />
                 </AppLink>
               </li>
@@ -151,7 +147,7 @@ export function MemberAudit({
           </ul>
         )}
         {lines.length > shown && (
-          <Button full onClick={() => setShown(shown + STEP)}>
+          <Button onClick={() => setShown(shown + STEP)}>
             {t("more", { count: Math.min(STEP, lines.length - shown) })}
           </Button>
         )}
@@ -159,9 +155,8 @@ export function MemberAudit({
           <AppLink
             href={groupUrl({ g: group.id, by: member })}
             overlay="push"
-            className="button button-quiet mt-2 -ml-3"
+            className="word mt-2"
           >
-            <Icon name="filter" />
             {mine ? t("showMine") : t("showAll", { name: person.name })}
           </AppLink>
         )}

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Avatar } from "../components/Avatar";
+import { FaceRow } from "../components/Avatar";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { Icon } from "../components/Icon";
 import type { Category, Color } from "../lib/client";
@@ -12,10 +12,8 @@ const say = bilingual(pieces);
 function Piece({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <section className="md:row-span-2 md:grid md:grid-rows-subgrid">
-      <h2 className="mb-3 self-end text-row md:mb-0">{title}</h2>
-      <div className="self-start divide-y rounded-card bg-card px-4 card-lift">
-        {children}
-      </div>
+      <h2 className="mb-2 self-end text-head md:mb-0">{title}</h2>
+      <div className="self-start divide-y">{children}</div>
     </section>
   );
 }
@@ -32,11 +30,11 @@ function Row({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-16 flex-wrap items-center gap-x-3 py-2">
+    <div className="flex min-h-15 flex-wrap items-center gap-x-3 py-2">
       {mark}
       <div className="min-w-0 flex-[1_1_6rem]">
-        <p className="text-body font-semibold">{title}</p>
-        {detail && <p className="text-small text-muted-foreground">{detail}</p>}
+        <p className="font-medium">{title}</p>
+        {detail && <p className="text-meta text-muted">{detail}</p>}
       </div>
       {children}
     </div>
@@ -64,12 +62,10 @@ function Expense({
       detail={say((t) => t(payer))}
     >
       <div className="ml-auto text-right">
-        <p className="text-row tabular-nums">
+        <p className="font-medium tabular-nums">
           {say((_, money) => money(amount))}
         </p>
-        <p
-          className={`text-small ${isMine ? "text-positive" : "text-muted-foreground"}`}
-        >
+        <p className={`text-meta ${isMine ? "text-plus" : "text-muted"}`}>
           {say((t, money) =>
             t(isMine ? "lent" : "share", {
               amount: money(Math.abs(effect)),
@@ -97,15 +93,16 @@ function Payment({
   return (
     <Row
       mark={
-        <span aria-hidden="true" className="flex items-center gap-1">
-          <Avatar name={name} emoji={emoji} color={color} size={28} />
-          <Icon name="arrow" size={16} />
-          <Avatar name="Ada" emoji="🦊" color="marigold" size={28} />
-        </span>
+        <FaceRow
+          members={[
+            { id: "1", name, emoji, color },
+            { id: "2", name: "Ada", emoji: "🦊", color: "sky" },
+          ]}
+        />
       }
       title={say((t) => t(text))}
     >
-      <span className="ml-auto text-row tabular-nums">
+      <span className="ml-auto font-medium tabular-nums">
         {say((_, money) => money(amount))}
       </span>
     </Row>
@@ -114,7 +111,7 @@ function Payment({
 
 function Mark({ icon }: { icon: "transfer" | "qr" }) {
   return (
-    <span className="grid size-10 flex-none place-items-center rounded-control bg-muted">
+    <span className="grid size-7 flex-none place-items-center">
       <Icon name={icon} />
     </span>
   );

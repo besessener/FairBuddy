@@ -9,7 +9,6 @@ import {
 } from "react";
 
 import { ChoiceGroup } from "../components/ChoiceGroup";
-import { Chip } from "../components/Chip";
 import { Icon } from "../components/Icon";
 import { SelectField } from "../components/SelectField";
 import { useFormat, useT } from "../hooks/i18n";
@@ -26,7 +25,7 @@ import {
 } from "../lib/i18n/messages";
 import { type Filters, type Sort, totals } from "../lib/ledger";
 import { setPrefs } from "../lib/prefs";
-import { SMALL_BUTTON } from "./looks";
+import { SMALL } from "./looks";
 import { useFilterParts } from "./filterParts";
 import { messages } from "./messages";
 import { Choice, Popover } from "./Popover";
@@ -89,7 +88,7 @@ function Search({
 
   return (
     <div className="relative min-w-36 flex-1">
-      <span className="pointer-events-none absolute inset-y-0 left-2.5 grid place-items-center text-muted-foreground">
+      <span className="pointer-events-none absolute inset-y-0 left-0 grid place-items-center text-muted">
         <Icon name="search" size={16} />
       </span>
       <input
@@ -122,7 +121,7 @@ function Search({
           event.preventDefault();
           event.stopPropagation();
         }}
-        className="h-9 w-full rounded-control border border-control-border bg-card pr-2 pl-8.5 text-small pointer-coarse:h-11"
+        className="h-9 w-full bg-transparent pr-2 pl-6 pointer-coarse:h-11"
       />
     </div>
   );
@@ -222,9 +221,9 @@ function DateFilter({
           {t(period)}
         </Choice>
       ))}
-      <div className="mt-2 grid gap-2 border-t p-2 pt-3">
+      <div className="mt-2 grid gap-2 border-t px-4 pt-3 pb-1">
         {(["from", "to"] as const).map((edge) => (
-          <label key={edge} className="flex items-center gap-2 text-small">
+          <label key={edge} className="flex items-center gap-2 text-meta">
             <span className="w-10 flex-none">{t(edge)}</span>
             <input
               type="date"
@@ -232,7 +231,7 @@ function DateFilter({
               onChange={(event) =>
                 onFilter({ [edge]: event.target.value || undefined })
               }
-              className="h-9 min-w-0 flex-1 rounded-control border border-control-border bg-card px-2 text-small pointer-coarse:h-11"
+              className="field min-h-9 min-w-0 flex-1 px-2 py-1 pointer-coarse:min-h-11"
             />
           </label>
         ))}
@@ -261,9 +260,7 @@ function ViewOptions({
   return (
     <Popover label={t("view")} set={Boolean(filters.kind)}>
       <fieldset>
-        <legend className="px-2 pt-1 pb-1 text-label text-muted-foreground">
-          {t("kind")}
-        </legend>
+        <legend className="px-4 py-1 text-meta text-muted">{t("kind")}</legend>
         {KINDS.map((id) => (
           <Choice
             key={id}
@@ -276,7 +273,7 @@ function ViewOptions({
           </Choice>
         ))}
       </fieldset>
-      <div className="mt-2 space-y-4 border-t p-2 pt-3">
+      <div className="mt-2 space-y-3 border-t px-4 pt-3">
         <SelectField
           label={t("sort")}
           name="sort"
@@ -290,7 +287,7 @@ function ViewOptions({
         />
         <ChoiceGroup
           legend={t("density")}
-          look="segments"
+          look="words"
           value={density}
           onChange={(value) =>
             setPrefs({ density: value === "compact" ? value : "comfortable" })
@@ -312,7 +309,7 @@ function ViewOptions({
             key={key}
             type="button"
             onClick={onClick}
-            className="flex min-h-9 items-center gap-2.5 rounded-control px-2 text-left text-small hover:bg-muted pointer-coarse:min-h-11"
+            className="flex min-h-9 items-center gap-3 px-4 text-left hover:bg-wash pointer-coarse:min-h-11"
           >
             <Icon name={icon} size={16} />
             {t(key)}
@@ -339,29 +336,30 @@ export function Active({
   const parts = useFilterParts(group, filters);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 pb-3">
+    <div className="flex flex-wrap items-center gap-x-5 pb-1">
       {parts.map(({ name, without }) => (
-        <Chip
+        <button
           key={name}
-          set
-          onRemove={() => onFilter(without)}
-          removeLabel={t("removeFilter", { name })}
+          type="button"
+          aria-label={t("removeFilter", { name })}
+          title={t("removeFilter", { name })}
+          onClick={() => onFilter(without)}
+          className={`word word-icon ${SMALL}`}
         >
           {name}
-        </Chip>
+          <Icon name="close" size={16} />
+        </button>
       ))}
       {parts.length > 1 && (
         <button
           type="button"
           onClick={() => onFilter(NO_FILTERS)}
-          className="min-h-9 px-2 text-small font-semibold underline underline-offset-4"
+          className={`word ${SMALL}`}
         >
           {t("clearAll")}
         </button>
       )}
-      <p className="ml-auto text-small text-muted-foreground tabular-nums">
-        {result}
-      </p>
+      <p className="ml-auto text-meta text-muted tabular-nums">{result}</p>
     </div>
   );
 }
@@ -392,7 +390,7 @@ export function Toolbar({
     <div
       role="search"
       aria-label={t("filters")}
-      className="flex min-h-14 flex-wrap items-center gap-2 py-2"
+      className="flex min-h-12 flex-wrap items-center gap-x-6"
     >
       <Search
         ref={search}
@@ -457,15 +455,15 @@ export function BulkBar({
     },
   ] as const;
   return (
-    <div className="flex min-h-14 flex-wrap items-center gap-2 py-2">
-      <p className="min-w-0 flex-1 truncate text-row">{text}</p>
+    <div className="flex min-h-12 flex-wrap items-center gap-x-6">
+      <p className="min-w-0 flex-1 truncate font-medium">{text}</p>
       {actions.map(({ label, icon, isShort, onClick }) => (
         <button
           key={label}
           type="button"
           title={label}
           onClick={onClick}
-          className={`button ${SMALL_BUTTON} min-h-9`}
+          className={`word word-icon ${SMALL}`}
         >
           <Icon name={icon} size={16} />
           <span

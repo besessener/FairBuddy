@@ -4,7 +4,6 @@ import { type ReactNode, useRef, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
-import { Chip } from "../../components/Chip";
 import { Icon } from "../../components/Icon";
 import { TextField } from "../../components/TextField";
 import { useAppState } from "../../hooks/data";
@@ -51,7 +50,7 @@ export function usePeople({
   const [text, setText] = useState("");
   const [error, setError] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
-  // Takes the focus when a chip is gone. The input would open the keyboard of a phone.
+  // Takes the focus when a name is gone. The input would open the keyboard of a phone.
   const frame = useRef<HTMLDivElement>(null);
 
   const refuse = (reason: string) => {
@@ -124,41 +123,42 @@ export function usePeople({
               }}
             />
           </div>{" "}
-          <Button type="submit" className="mt-6.5 min-h-13">
+          <Button type="submit" className="mt-6.5">
             {t("add")}
           </Button>
         </div>
       </form>
 
       {choices.length > 0 && (
-        <ul aria-label={t("chosen")} className="flex flex-wrap gap-2">
+        <ul aria-label={t("chosen")} className="flex flex-wrap gap-x-5">
           {choices.map((choice) => (
             <li key={choice.id}>
-              <Chip
-                set
-                removeLabel={t("removeName", { name: choice.name })}
-                onRemove={() => {
+              <button
+                type="button"
+                aria-label={t("removeName", { name: choice.name })}
+                title={t("removeName", { name: choice.name })}
+                className="word word-icon gap-2"
+                onClick={() => {
                   setChoices(choices.filter((other) => other !== choice));
                   announce(t("removed", { name: choice.name }));
                   frame.current?.focus({ preventScroll: true });
                 }}
               >
-                <span className="-ml-2 flex items-center gap-2">
-                  <Avatar
-                    name={choice.name}
-                    emoji={choice.emoji}
-                    color={choice.color ?? defaultColor(choice.id)}
-                    size={28}
-                  />
-                  <span className="max-w-40 truncate">{choice.name}</span>
-                </span>
-              </Chip>
+                <Avatar
+                  name={choice.name}
+                  emoji={choice.emoji}
+                  color={choice.color ?? defaultColor(choice.id)}
+                  size={28}
+                />
+                <span className="max-w-40 truncate">{choice.name}</span>
+                <Icon name="close" size={16} />
+              </button>
             </li>
           ))}
         </ul>
       )}
       {twice && (
-        <p className="flex gap-2 text-small text-muted-foreground">
+        <p className="flex gap-2 text-meta text-muted">
           <Icon name="friends" />
           <span className="min-w-0">{t("twice", { name: twice })}</span>
         </p>
@@ -166,13 +166,13 @@ export function usePeople({
 
       {offered.length > 0 && (
         <div role="group" aria-label={t("known")}>
-          <p className="mb-2 text-small font-semibold">{t("known")}</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="text-meta font-medium">{t("known")}</p>
+          <div className="flex flex-wrap gap-x-5">
             {offered.map((person) => (
               <button
                 key={person.key}
                 type="button"
-                className="chip pl-1.5"
+                className="word word-icon gap-2 font-normal"
                 onClick={() => {
                   if (choices.length >= roomFor(group, LIMITS.activeMembers))
                     return void refuse(t("full"));

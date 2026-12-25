@@ -3,7 +3,6 @@ import { expect, it } from "vitest";
 import { entry } from "../../lib/forms/fixtures.mjs";
 import { createFormat } from "../../lib/i18n/format";
 import {
-  amountStep,
   findCurrencies,
   padKeys,
   recentCurrencies,
@@ -16,20 +15,6 @@ import { statusOf } from "./status";
 
 it("shows the signs of the number pad for those of a keyboard", () => {
   expect(typedAmount("1*2/3-4+5")).toBe("1×2÷3−4+5");
-});
-
-it("sets long amounts smaller", () => {
-  const steps = ["1234.56", "12345.67", "1234567.89", "12345678.90"];
-  expect(steps.map((text) => amountStep("€", text))).toEqual([
-    "xl",
-    "lg",
-    "lg",
-    "md",
-  ]);
-  expect(amountStep("€", "1".repeat(14))).toBe("md");
-  expect(amountStep("€", "1".repeat(15))).toBe("sm");
-  expect(amountStep("CHF", "1234")).toBe("xl");
-  expect(amountStep("CHF", "12345")).toBe("lg");
 });
 
 it("puts the symbol where the language has it", () => {

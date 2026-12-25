@@ -125,10 +125,10 @@ function ItemFields({ api, onPaste }: { api: DraftApi; onPaste: () => void }) {
         })}
       </ul>
       <div className="mt-2 flex flex-wrap justify-between gap-x-2">
-        <Button variant="quiet" icon="plus" onClick={add} className="-ml-3">
+        <Button icon="plus" onClick={add}>
           {t("addItem")}
         </Button>
-        <Button variant="quiet" icon="note" onClick={onPaste} className="-mr-3">
+        <Button icon="note" onClick={onPaste}>
           {t("paste")}
         </Button>
       </div>
@@ -153,14 +153,14 @@ function WhoHadWhat({ group, api }: Props) {
 
   return (
     <div>
-      <p className="text-small text-muted-foreground">{t("itemsHint")}</p>
-      <fieldset className="sticky -top-4 z-1 -mx-4 border-b bg-card py-2 md:-top-6 md:-mx-6 lg:bg-background">
+      <p className="text-meta text-muted">{t("itemsHint")}</p>
+      <fieldset className="bleed sticky -top-2 z-1 border-b bg-(--panel,var(--ground))">
         <legend className="sr-only">{t("pickPerson")}</legend>
-        <div className="flex overflow-x-auto px-3 [scrollbar-width:none] md:px-5">
+        <div className="flex overflow-x-auto px-(--m) [scrollbar-width:none]">
           {people.map((member) => (
             <label
               key={member.id}
-              className="flex min-w-16 flex-1 cursor-pointer select-none flex-col items-center gap-1 rounded-control py-1.5 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-foreground"
+              className="focus-box flex min-w-16 flex-1 cursor-pointer select-none flex-col items-center gap-1 border-b-3 border-transparent py-2 has-checked:border-ink has-focus-visible:-outline-offset-3"
             >
               <input
                 type="radio"
@@ -169,10 +169,8 @@ function WhoHadWhat({ group, api }: Props) {
                 onChange={() => choose(member.id)}
                 className="peer sr-only"
               />
-              <span className="rounded-full outline-2 outline-offset-2 outline-transparent peer-checked:outline-foreground">
-                <Avatar {...member} />
-              </span>
-              <span className="max-w-20 truncate text-[0.75rem] leading-4 peer-checked:font-semibold">
+              <Avatar {...member} />
+              <span className="max-w-20 truncate text-meta peer-checked:font-bold">
                 {nameOf(member)}
               </span>
             </label>
@@ -210,25 +208,21 @@ function WhoHadWhat({ group, api }: Props) {
                   has && holders.length > 1 ? open === item.id : undefined
                 }
                 onClick={tap}
-                className="flex min-h-14 w-full items-center gap-3 py-2 text-left focus-visible:-outline-offset-2"
+                className="flex min-h-14 w-full items-center gap-3 py-2 text-left focus-visible:-outline-offset-3"
               >
                 <span
                   aria-hidden="true"
-                  className={`grid size-6 flex-none place-items-center rounded-[6px] border-2 ${
-                    has
-                      ? "border-foreground bg-accent text-on-accent"
-                      : "border-control-border"
+                  className={`grid size-6 flex-none place-items-center rounded border-2 ${
+                    has ? "border-ink bg-ink text-ground" : "border-edge"
                   }`}
                 >
                   {has && <Icon name="check" size={16} />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{title}</span>
-                  <span className="block text-small text-muted-foreground">
-                    {who}
-                  </span>
+                  <span className="block text-meta text-muted">{who}</span>
                 </span>
-                <span className="text-row tabular-nums">
+                <span className="font-medium tabular-nums">
                   {format.money(
                     parsePart(item.price, draft.currency) ?? 0,
                     draft.currency,
@@ -239,7 +233,7 @@ function WhoHadWhat({ group, api }: Props) {
                 <div
                   role="group"
                   aria-label={t("unitsOf", { name: title })}
-                  className="mb-3 rounded-control bg-muted px-3"
+                  className="mb-3 border-l-3 border-ink pl-3"
                 >
                   {people.map((member) => (
                     <div
@@ -275,16 +269,16 @@ function Summary({ group, api }: Props) {
   const rest = itemsRest(draft, resolved.amount);
   return (
     <>
-      <dl className="mt-3 border-t pt-3 text-body">
+      <dl className="mt-3 border-t-2 border-ink pt-3">
         <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">{t("itemsTotal")}</dt>
+          <dt className="text-muted">{t("itemsTotal")}</dt>
           <dd>
             <Money amount={itemsSum(draft)} currency={draft.currency} />
           </dd>
         </div>
         {rest !== 0 && (
           <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">
+            <dt className="text-muted">
               {t(rest > 0 ? "restMore" : "restLess")}
             </dt>
             <dd>
@@ -293,9 +287,7 @@ function Summary({ group, api }: Props) {
           </div>
         )}
       </dl>
-      <h3 className="mt-5 text-label text-muted-foreground">
-        {t("perPerson")}
-      </h3>
+      <h3 className="mt-5 text-meta text-muted">{t("perPerson")}</h3>
       <div className="divide-y">
         {peopleOf(draft, group).map((member) => {
           const isIn = members.includes(member.id);
@@ -318,7 +310,7 @@ function Summary({ group, api }: Props) {
                 <Money
                   amount={resolved.shares[member.id] ?? 0}
                   currency={group.currency}
-                  className="text-row"
+                  className="font-medium"
                 />
               )}
             </label>
@@ -350,7 +342,6 @@ export function SplitItems({
         <ChoiceGroup
           legend={t("items")}
           hideLegend
-          look="segments"
           value={view}
           onChange={(next) => setView(next as "edit" | "assign")}
           options={[

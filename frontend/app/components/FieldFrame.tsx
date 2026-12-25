@@ -13,6 +13,29 @@ export function describedBy(
   );
 }
 
+/** What is wrong with a field, below it. */
+export function FieldError({
+  id,
+  text,
+  isAlert = false,
+}: {
+  id?: string;
+  text: string;
+  /** Read out at once. */
+  isAlert?: boolean;
+}) {
+  return (
+    <p
+      id={id}
+      role={isAlert ? "alert" : undefined}
+      className="mt-1.5 flex gap-1.5 text-meta text-error"
+    >
+      <Icon name="warning" size={16} />
+      {text}
+    </p>
+  );
+}
+
 export function FieldFrame({
   id,
   label,
@@ -32,29 +55,14 @@ export function FieldFrame({
     <div className="min-w-0">
       <label
         htmlFor={id}
-        className={
-          hideLabel ? "sr-only" : "mb-1.5 block text-small font-semibold"
-        }
+        className={hideLabel ? "sr-only" : "mb-1.5 block text-meta font-medium"}
       >
         {label}
       </label>
       {children}
-      {error && (
-        <p
-          id={`${id}-error`}
-          className="mt-1.5 flex gap-1.5 text-small font-medium text-destructive"
-        >
-          <span className="pt-0.5">
-            <Icon name="warning" size={16} />
-          </span>
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`} text={error} />}
       {hint && (
-        <p
-          id={`${id}-hint`}
-          className="mt-1.5 text-small text-muted-foreground"
-        >
+        <p id={`${id}-hint`} className="mt-1.5 text-meta text-muted">
           {hint}
         </p>
       )}

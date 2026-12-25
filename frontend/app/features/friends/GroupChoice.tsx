@@ -19,10 +19,10 @@ export function GroupChoice({
           <button
             type="button"
             onClick={() => onPick(group)}
-            className="-mx-2 flex min-h-16 w-[calc(100%+1rem)] items-center gap-3 rounded-control px-2 py-2 text-left hover:bg-muted"
+            className="flex min-h-15 w-full items-center gap-3 py-2 text-left hover:bg-wash"
           >
             <GroupMark group={group} />
-            <span className="min-w-0 flex-1 text-row">{group.name}</span>
+            <span className="min-w-0 flex-1 font-medium">{group.name}</span>
             <Icon name="forward" />
           </button>
         </li>

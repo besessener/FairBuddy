@@ -71,27 +71,25 @@ function Row({
     Boolean,
   );
   return (
-    <li className="flex min-h-16 items-center gap-3 py-2">
+    <li className="flex min-h-15 items-center gap-3 py-2">
       <Avatar {...member} />
       {/* Below each other on narrow phones. */}
       <div className="min-w-0 flex-1 items-center justify-between gap-3 min-[22.5rem]:flex">
-        <p className="min-w-0 text-body font-medium wrap-anywhere">
+        <p className="min-w-0 font-medium wrap-anywhere">
           {isMe ? t("you", { name }) : name}
           {notes.length > 0 && (
-            <span className="block text-small font-normal text-muted-foreground">
+            <span className="block text-meta font-normal text-muted">
               {notes.join(", ")}
             </span>
           )}
         </p>
         {balance === 0 ? (
-          <span className="text-small text-muted-foreground">
-            {c("settled")}
-          </span>
+          <span className="text-meta text-muted">{c("settled")}</span>
         ) : (
           <span
-            className={`flex-none min-[22.5rem]:text-right ${balance > 0 ? "text-positive" : "text-negative"}`}
+            className={`flex-none min-[22.5rem]:text-right ${balance > 0 ? "text-plus" : ""}`}
           >
-            <span className="text-small min-[22.5rem]:block">
+            <span className="text-meta min-[22.5rem]:block">
               {t(
                 balance > 0
                   ? isMe
@@ -105,7 +103,7 @@ function Row({
             <Money
               amount={Math.abs(balance)}
               currency={group.currency}
-              className="text-row"
+              className="font-medium"
             />
           </span>
         )}
@@ -169,7 +167,7 @@ export function People({ group }: { group: Group }) {
       </ul>
       {left.length > 0 && (
         <details className="group border-t">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-control text-small text-muted-foreground">
+          <summary className="word word-icon list-none font-normal text-muted">
             <span className="group-open:rotate-90">
               <Icon name="forward" size={16} />
             </span>
@@ -179,7 +177,7 @@ export function People({ group }: { group: Group }) {
             {left.map((member) => (
               <li
                 key={member.id}
-                className="flex min-h-14 items-center gap-3 text-body text-muted-foreground"
+                className="flex min-h-14 items-center gap-3 text-muted"
               >
                 <Avatar {...member} />
                 {member.name}
@@ -188,20 +186,15 @@ export function People({ group }: { group: Group }) {
           </ul>
         </details>
       )}
-      <div className="mt-3 grid grid-cols-1 gap-3 min-[24rem]:grid-cols-2">
+      <div className="flex flex-wrap gap-x-6 border-t">
         <Button
-          icon="plus"
-          className="flex-wrap px-3"
+          variant="main"
           aria-disabled={blocked}
           onClick={() => guard(() => setOpen({ what: "add" }))}
         >
           {t("add")}
         </Button>
-        <Button
-          icon="qr"
-          className="flex-wrap px-3"
-          onClick={() => setOpen({ what: "invite" })}
-        >
+        <Button onClick={() => setOpen({ what: "invite" })}>
           {t("invite")}
         </Button>
       </div>

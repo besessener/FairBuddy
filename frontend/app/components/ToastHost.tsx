@@ -122,7 +122,7 @@ function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
           before.current = relatedTarget;
       }}
       onBlur={startToastClock}
-      className={`toast fixed inset-x-4 mx-auto w-fit max-w-[min(30rem,calc(100vw-2rem))] rounded-card bg-foreground p-0 text-background card-lift ${
+      className={`toast raised fixed inset-x-4 mx-auto w-fit max-w-[min(30rem,calc(100vw-2rem))] p-0 ${
         inDialog
           ? "top-4 bottom-auto"
           : "top-auto bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6"
@@ -130,15 +130,13 @@ function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
     >
       <div className="flex min-h-14 items-center gap-1 py-1 pr-1.5 pl-4">
         {isError && <Icon name="warning" />}
-        <p className="min-w-0 flex-1 px-1 py-2 text-body font-medium">
-          {toast.text}
-        </p>
+        <p className="min-w-0 flex-1 px-1 py-2 font-medium">{toast.text}</p>
         {toast.undo && (
           <button
             type="button"
             aria-keyshortcuts="Control+z Meta+z"
             onClick={undo}
-            className="min-h-11 rounded-control px-3 text-row underline decoration-2 underline-offset-4"
+            className="word word-main px-2"
           >
             {t("undo")}
           </button>
@@ -147,7 +145,6 @@ function ToastCard({ toast, inDialog }: { toast: Toast; inDialog: boolean }) {
           icon="close"
           label={t("dismiss")}
           onClick={() => keepFocus(before.current, closeToast)}
-          className="hover:bg-background/15"
         />
       </div>
     </section>

@@ -430,7 +430,7 @@ const ENTRY_SCREENS: Screen[] = [
     name: "pay by bank",
     shows: "DE89 3704 0044 0532 0130 00",
     open: async (app) => {
-      await at(demo(), "Settle up")(app);
+      await at(demo(), /Settle up/)(app);
       if (app.isPhone) await app.press("Show QR code").click();
     },
   },
@@ -438,7 +438,7 @@ const ENTRY_SCREENS: Screen[] = [
     name: "pay without details",
     shows: "Mia hasn't added PayPal",
     open: async (app) => {
-      await at(demo(), "Settle up")(app);
+      await at(demo(), /Settle up/)(app);
       await app.choose("PayPal");
     },
   },
@@ -446,7 +446,7 @@ const ENTRY_SCREENS: Screen[] = [
     name: "larger code",
     shows: "Turn up the brightness",
     open: async (app) => {
-      await at(demo(), "Settle up")(app);
+      await at(demo(), /Settle up/)(app);
       if (app.isPhone) await app.press("Show QR code").click();
       await app.press("Larger").click();
     },

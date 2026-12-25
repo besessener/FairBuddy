@@ -77,7 +77,7 @@ export function GroupPage() {
         <GroupScreen />
       </Column>
       {beside && (
-        <aside className="hidden pt-4 pr-6 md:block">
+        <aside className="hidden pt-4 pr-(--m) md:block">
           <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <BalancePanel group={group} />
           </div>

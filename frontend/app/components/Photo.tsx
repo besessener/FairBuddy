@@ -34,17 +34,15 @@ export function Photo({
   return (
     <span
       style={{ aspectRatio: `${width} / ${height}` }}
-      className="relative block w-full overflow-hidden rounded-card bg-muted"
+      className="relative block w-full overflow-hidden rounded bg-wash"
     >
       {failed ? (
         <span
           role="alert"
-          className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-small"
+          className="absolute inset-0 flex flex-col items-center justify-center p-3 text-center text-meta"
         >
           {t("photoFailed")}
-          <Button variant="quiet" onClick={reload}>
-            {c("retry")}
-          </Button>
+          <Button onClick={reload}>{c("retry")}</Button>
         </span>
       ) : (
         data && (

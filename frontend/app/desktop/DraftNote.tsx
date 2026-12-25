@@ -66,7 +66,7 @@ export function DraftNote({ group, url }: { group: Group; url: GroupUrl }) {
         overlay={url.e ? "replace" : "push"}
         // Goes on at once, without asking whether to.
         onClick={() => handOver(entryId ?? group.id, draft)}
-        className="flex min-h-9 min-w-0 items-center gap-2 rounded-control bg-accent-soft px-3 text-small font-semibold pointer-coarse:min-h-11"
+        className="flex min-h-9 min-w-0 items-center gap-2 rounded bg-wash px-3 text-meta font-medium pointer-coarse:min-h-11"
       >
         <Icon name="edit" size={16} />
         <span className="truncate">

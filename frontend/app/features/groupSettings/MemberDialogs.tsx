@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 
-import { AppLink } from "../../components/AppLink";
-import { Button } from "../../components/Button";
+import { Slab, SlabLink } from "../../components/Slab";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
@@ -54,11 +53,7 @@ export function RenameDialog({ group, member, onClose }: Props) {
     <Dialog
       title={t("renameTitle", { name: member.name })}
       onClose={onClose}
-      footer={
-        <Button variant="primary" full onClick={save}>
-          {c("save")}
-        </Button>
-      }
+      footer={<Slab onClick={save}>{c("save")}</Slab>}
     >
       <form
         noValidate
@@ -94,7 +89,7 @@ export function SettleFirstDialog({ group, member, onClose }: Props) {
       title={t("settleFirst", { name })}
       onClose={onClose}
       footer={
-        <AppLink
+        <SlabLink
           href={groupUrl({
             g: group.id,
             view: "settings",
@@ -103,13 +98,12 @@ export function SettleFirstDialog({ group, member, onClose }: Props) {
             payee: payment?.to,
           })}
           overlay="push"
-          className="button button-primary w-full"
         >
           {t("settleUp")}
-        </AppLink>
+        </SlabLink>
       }
     >
-      <p className="text-body">{t("settleBody", { name })}</p>
+      <p>{t("settleBody", { name })}</p>
     </Dialog>
   );
 }

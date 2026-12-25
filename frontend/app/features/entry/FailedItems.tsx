@@ -56,7 +56,7 @@ export function FailedItems({ group }: { group: Group }) {
   return (
     <section
       aria-label={t("failedTitle", { count: failed.length })}
-      className="rounded-card border-2 border-destructive bg-card px-4"
+      className="border-y"
     >
       <ul className="divide-y">
         {failed.map((item) => {
@@ -65,17 +65,17 @@ export function FailedItems({ group }: { group: Group }) {
           return (
             <li key={item.id} className="py-3">
               <div className="flex gap-2">
-                <span className="pt-0.5 text-destructive">
+                <span className="pt-0.5 text-error">
                   <Icon name="warning" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-semibold wrap-anywhere">{titleOf(item)}</p>
-                  <p className="text-small text-muted-foreground">
+                  <p className="font-medium wrap-anywhere">{titleOf(item)}</p>
+                  <p className="text-meta text-muted">
                     {isConflict ? t("conflictTitle") : t("failed", { reason })}
                   </p>
                 </div>
               </div>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-x-6 pl-7">
                 {isConflict ? (
                   <Button onClick={() => setReviewed(item.id)}>
                     {t("review")}
@@ -83,9 +83,7 @@ export function FailedItems({ group }: { group: Group }) {
                 ) : (
                   <Button onClick={() => retry(item.id)}>{c("retry")}</Button>
                 )}
-                <Button variant="quiet" onClick={() => discard(item.id)}>
-                  {t("discard")}
-                </Button>
+                <Button onClick={() => discard(item.id)}>{t("discard")}</Button>
               </div>
             </li>
           );

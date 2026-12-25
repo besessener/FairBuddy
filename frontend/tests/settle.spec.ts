@@ -19,7 +19,7 @@ function bankCode(cents: number): string {
 
 async function openMyPayment(app: App): Promise<void> {
   await app.open(demo());
-  await app.press("Settle up").click();
+  await app.press(/Settle up/).click();
   await expect(
     app.page.getByRole("heading", { name: "You pay Mia" }),
   ).toBeVisible();
@@ -182,7 +182,7 @@ test.describe("when friends owe me", () => {
 
     await page.goto(group);
     await app.addExpense("25", "Firewood");
-    await app.press("Settle up").click();
+    await app.press(/Settle up/).click();
     const code = page.getByRole("img", {
       name: `PayPal QR code for ${money(1250, "USD")}`,
     });

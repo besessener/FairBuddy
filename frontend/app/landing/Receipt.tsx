@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
+import { fitNumber } from "../components/fit";
 import { Avatar } from "../components/Avatar";
 import { Stepper } from "../components/Stepper";
-import { TILES } from "../components/tiles";
 import { useT } from "../hooks/translate";
 import type { Color } from "../lib/client";
 import { PIZZA, pizzaShare } from "./share";
@@ -35,37 +35,26 @@ export function Receipt() {
   const { each, extra } = pizzaShare(friends);
 
   return (
-    <div className="rounded-card bg-card p-5 card-lift short:p-4 lg:p-8">
+    <div className="@container border-t-2 border-ink pt-4">
       <div className="flex flex-wrap items-center gap-x-3">
-        <span
-          aria-hidden="true"
-          className={`grid size-11 flex-none place-items-center rounded-control text-[1.5rem] leading-none ${TILES.coral}`}
-        >
+        <span aria-hidden="true" className="text-[1.75rem] leading-none">
           🍕
         </span>
         <div className="min-w-0 flex-[1_1_7rem]">
-          <p className="text-row">{say((t) => t("pizza"))}</p>
-          <p className="text-small text-muted-foreground">
-            {say((t) => t("paid"))}
-          </p>
+          <p className="font-medium">{say((t) => t("pizza"))}</p>
+          <p className="text-meta text-muted">{say((t) => t("paid"))}</p>
         </div>
-        <p className="ml-auto text-title tabular-nums">
+        <p className="ml-auto text-head tabular-nums">
           {say((_, money) => money(PIZZA))}
         </p>
       </div>
 
-      <div className="my-4 border-t short:my-3 border-dashed border-control-border" />
-
-      <div className="flex justify-center" aria-hidden="true">
-        <span className="flex flex-wrap justify-center -space-x-2">
-          {FRIENDS.slice(0, friends).map(([emoji, color]) => (
-            <span key={emoji} className="rounded-full border-2 border-card">
-              <Avatar name="" emoji={emoji} color={color} size={28} />
-            </span>
-          ))}
-        </span>
+      <div aria-hidden="true" className="mt-5 flex gap-0.5">
+        {FRIENDS.slice(0, friends).map(([emoji, color]) => (
+          <Avatar key={emoji} name="" emoji={emoji} color={color} size={28} />
+        ))}
       </div>
-      <div className="mt-2 flex justify-center">
+      <div className="mt-1 -ml-3">
         <Stepper
           label={t("howMany")}
           value={friends}
@@ -80,19 +69,18 @@ export function Receipt() {
         />
       </div>
 
-      <div className="my-4 border-t short:my-3 border-dashed border-control-border" />
-
-      <div aria-live="polite" className="text-center">
-        <p className="inline-flex flex-wrap items-baseline justify-center gap-x-2 double-rule pb-1">
+      <div aria-live="polite" className="mt-3">
+        <p>
           <span
-            className="text-amount-lg"
-            style={{ fontSize: "min(2.75rem, 14vw)" }}
+            className="block text-number wrap-anywhere whitespace-normal"
+            // As wide as the longest one, so that the size stays.
+            style={fitNumber("20,00 €")}
           >
             {say((_, money) => money(each))}
           </span>
-          <span className="text-row">{say((t) => t("each"))}</span>
+          <span className="mt-2 block text-head">{say((t) => t("each"))}</span>
         </p>
-        <p className="mx-auto mt-2 grid min-h-10 max-w-72 place-items-center text-small text-muted-foreground">
+        <p className="mt-1 min-h-10 max-w-72 text-meta text-muted">
           {say((t) =>
             extra > 0 ? t("leftOver", { count: extra }) : t("even"),
           )}

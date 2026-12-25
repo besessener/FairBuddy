@@ -15,12 +15,12 @@ export function BalancePanel({ group }: { group: Group }) {
   return (
     <div className="space-y-6">
       <section>
-        <h2 className="text-title">{t("balances")}</h2>
+        <h2 className="text-head">{t("balances")}</h2>
         <BalanceLine group={group} />
       </section>
       {payments.length > 0 && (
         <section>
-          <h2 className="text-title">{t("whoPays")}</h2>
+          <h2 className="text-head">{t("whoPays")}</h2>
           <TransferList group={group} transfers={payments} limit={5} />
         </section>
       )}

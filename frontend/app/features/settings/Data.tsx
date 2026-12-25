@@ -78,7 +78,7 @@ function RestoreRow() {
           }}
         />
         {error && (
-          <p role="alert" className="basis-full text-small text-destructive">
+          <p role="alert" className="basis-full text-meta text-error">
             {t("notBackup")}
           </p>
         )}
@@ -98,7 +98,7 @@ function DeletedGroups() {
   if (deleted.length === 0) return null;
   return (
     <div className="py-3">
-      <h3 className="text-body font-medium">{t("deleted")}</h3>
+      <h3 className="font-medium">{t("deleted")}</h3>
       <ul>
         {deleted.map((group) => (
           <li key={group.id}>
@@ -146,8 +146,8 @@ function HiddenPeople() {
   if (hidden.length === 0) return null;
   return (
     <div className="py-3">
-      <h3 className="text-body font-medium">{t("hidden")}</h3>
-      <p className="text-small text-muted-foreground">{t("hiddenHint")}</p>
+      <h3 className="font-medium">{t("hidden")}</h3>
+      <p className="text-meta text-muted">{t("hiddenHint")}</p>
       <ul>
         {hidden.map(({ key, name, emoji, color }) => (
           <li key={key}>

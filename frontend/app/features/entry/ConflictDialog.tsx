@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { Foot } from "../../components/Foot";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { useActions, useAppState, useSync } from "../../hooks/data";
@@ -138,16 +139,22 @@ function Conflict({
       title={current ? words.title(current) : t("conflictTitle")}
       onClose={onClose}
       footer={
-        <div className="grid gap-2 min-[25rem]:grid-cols-2">
-          <Button onClick={drop.onClick}>{drop.label}</Button>
-          <Button onClick={keep.onClick}>{keep.label}</Button>
-        </div>
+        <Foot
+          words={
+            <>
+              <Button onClick={drop.onClick}>{drop.label}</Button>
+              <Button variant="main" onClick={keep.onClick}>
+                {keep.label}
+              </Button>
+            </>
+          }
+        />
       }
     >
-      <p className="text-body">{text()}</p>
+      <p>{text()}</p>
       {rows.length > 0 && (
         <table className="mt-4 w-full table-fixed text-left">
-          <thead className="text-label text-muted-foreground">
+          <thead className="text-meta text-muted">
             <tr>
               <td className="w-[28%]" />
               <th scope="col" className="py-2 pr-3 font-medium">
@@ -163,14 +170,14 @@ function Conflict({
               <tr key={field} className="border-t align-top">
                 <th
                   scope="row"
-                  className="py-2.5 pr-3 text-small font-normal text-muted-foreground"
+                  className="py-2.5 pr-3 text-meta font-normal text-muted"
                 >
                   {t(field, { currency: group.currency })}
                 </th>
                 <td className="py-2.5 pr-3 wrap-anywhere">
                   {theirs || t("empty")}
                 </td>
-                <td className="py-2.5 font-semibold wrap-anywhere">
+                <td className="py-2.5 font-medium wrap-anywhere">
                   {own || t("empty")}
                 </td>
               </tr>

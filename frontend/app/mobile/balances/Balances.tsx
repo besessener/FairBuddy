@@ -49,16 +49,16 @@ function Turn({ group, entries }: { group: Group; entries: Entry[] }) {
         payer: member.id,
       })}
       overlay="push"
-      className="flex min-h-14 items-center gap-3 rounded-card bg-card px-4 py-2 card-lift"
+      className="flex min-h-15 items-center gap-3 border-y py-2"
     >
-      <Avatar {...member} size={28} />
+      <Avatar {...member} size={36} />
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold wrap-anywhere">
+        <span className="block font-medium wrap-anywhere">
           {member.id === group.me
             ? t("turnYou")
             : t("turn", { name: member.name })}
         </span>
-        <span className="block text-small text-muted-foreground">
+        <span className="block text-meta text-muted">
           {t(member.id === group.me ? "turnHintYou" : "turnHint")}
         </span>
       </span>
@@ -87,47 +87,33 @@ export function Balances({
   const person = group.members.find(({ id }) => id === audited);
 
   return (
-    <div className="space-y-6">
-      <section
-        aria-label={t("balances")}
-        className="rounded-card bg-card px-4 card-lift"
-      >
+    <div className="space-y-8 pt-2">
+      <section aria-label={t("balances")}>
         <BalanceLine group={group} onSelect={setAudited} />
       </section>
       {payments.length === 0 && (
-        <p className="text-center text-muted-foreground">{t("settledBody")}</p>
+        <p className="text-muted">{t("settledBody")}</p>
       )}
       {payments.length > 0 && (
         <section aria-labelledby="fewest">
-          <h2 id="fewest" tabIndex={-1} className="scroll-mt-2 text-title">
+          <h2 id="fewest" tabIndex={-1} className="scroll-mt-16 text-head">
             {t("whoPays")}
           </h2>
-          <p className="mb-2 text-small text-muted-foreground">
-            {t("whoPaysHint")}
-          </p>
-          <div className="rounded-card bg-card px-4 card-lift">
-            <TransferList group={group} transfers={payments} limit={5} />
-          </div>
+          <p className="mb-1 text-meta text-muted">{t("whoPaysHint")}</p>
+          <TransferList group={group} transfers={payments} limit={5} />
         </section>
       )}
       <Turn group={group} entries={entries} />
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-x-6">
         <AppLink
           href={groupUrl({ g: group.id, view: "balances", settle: true })}
           overlay="push"
-          className="button grow"
+          className="word"
         >
-          <Icon name="transfer" />
           {t("otherPayment")}
         </AppLink>
         {payments.length > 0 && (
-          <Button
-            icon="share"
-            className="grow"
-            onClick={() => setIsSharing(true)}
-          >
-            {t("summary")}
-          </Button>
+          <Button onClick={() => setIsSharing(true)}>{t("summary")}</Button>
         )}
       </div>
       {person && (

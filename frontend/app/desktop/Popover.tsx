@@ -4,7 +4,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 
 import { Icon, type IconName } from "../components/Icon";
 import { menuPosition } from "../lib/position";
-import { TOOL, TOOL_SET } from "./looks";
+import { SMALL } from "./looks";
 
 /** A button that opens a small panel with controls. Escape and a click elsewhere close it. */
 export function Popover({
@@ -49,13 +49,11 @@ export function Popover({
         popoverTarget={id}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`${TOOL} ${set ? TOOL_SET : ""}`}
+        className={`word word-icon ${SMALL} ${set ? "underline decoration-2" : "font-normal"}`}
       >
         {icon && <Icon name={icon} size={16} />}
         {label}
-        <span className="hidden text-muted-foreground @min-[39rem]/main:block">
-          <Icon name="down" size={16} />
-        </span>
+        <Icon name="down" size={16} />
       </button>
       <div
         ref={(node) => {
@@ -71,7 +69,7 @@ export function Popover({
           if (next) requestAnimationFrame(place);
           else panel.current!.style.visibility = "hidden";
         }}
-        className="invisible fixed m-0 max-h-[calc(100dvh-1rem)] w-64 overflow-y-auto rounded-card border bg-card p-2 text-foreground card-lift"
+        className="raised invisible fixed m-0 max-h-[calc(100dvh-1rem)] w-68 overflow-y-auto py-2"
       >
         {open && children}
       </div>
@@ -94,7 +92,7 @@ export function Choice({
   children: ReactNode;
 }) {
   return (
-    <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-control px-2 text-small hover:bg-muted pointer-coarse:min-h-11">
+    <label className="flex min-h-9 cursor-pointer items-center gap-3 px-4 hover:bg-wash pointer-coarse:min-h-11">
       <input
         type={type}
         name={name}

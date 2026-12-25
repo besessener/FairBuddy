@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
+import { Foot } from "../../components/Foot";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { useActions } from "../../hooks/data";
@@ -69,17 +70,21 @@ export function useDeleteEntry(
         title={t("repeatTitle")}
         onClose={() => setAsked(null)}
         footer={
-          <div className="grid gap-2">
-            <Button full onClick={() => removeOne(asked, null)}>
-              {t("onlyThis")}
-            </Button>
-            <Button full busy={isBusy} onClick={() => removeAll(asked)}>
-              {t("allFuture")}
-            </Button>
-          </div>
+          <Foot
+            words={
+              <>
+                <Button variant="main" onClick={() => removeOne(asked, null)}>
+                  {t("onlyThis")}
+                </Button>
+                <Button busy={isBusy} onClick={() => removeAll(asked)}>
+                  {t("allFuture")}
+                </Button>
+              </>
+            }
+          />
         }
       >
-        <p className="text-body">{t("repeatBody")}</p>
+        <p>{t("repeatBody")}</p>
       </Dialog>
     ),
   };

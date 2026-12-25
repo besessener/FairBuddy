@@ -37,7 +37,7 @@ interface Way {
 
 function Hint({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
-    <p className="flex gap-2 text-small text-muted-foreground">
+    <p className="flex gap-2 text-meta text-muted">
       <Icon name={icon} />
       <span className="min-w-0">{children}</span>
     </p>
@@ -46,8 +46,7 @@ function Hint({ icon, children }: { icon: IconName; children: ReactNode }) {
 
 function Notice({ children }: { children: ReactNode }) {
   return (
-    <p className="flex gap-2 rounded-control bg-accent-soft p-3 text-small font-medium">
-      <Icon name="warning" />
+    <p className="flex gap-2 border-l-3 border-ink pl-3 text-meta">
       <span className="min-w-0">{children}</span>
     </p>
   );
@@ -59,7 +58,7 @@ function Folded({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   if (open) return children;
   return (
-    <Button full icon="qr" onClick={() => setOpen(true)}>
+    <Button icon="qr" onClick={() => setOpen(true)}>
       {t("showCode")}
     </Button>
   );
@@ -163,7 +162,7 @@ export function PayWay({
     return (
       <div className="space-y-3">
         {method === "cash" && <Hint icon="check">{t("cashPay")}</Hint>}
-        <p className="text-body">{t("notOpened", { name })}</p>
+        <p>{t("notOpened", { name })}</p>
         <Button icon="share" onClick={ask}>
           {t("openGroup", { name })}
         </Button>
@@ -180,9 +179,7 @@ export function PayWay({
     }[method];
     return (
       <div className="space-y-3">
-        <p className="text-body">
-          {hasDetails(details) ? missing : t("noDetails", { name })}
-        </p>
+        <p>{hasDetails(details) ? missing : t("noDetails", { name })}</p>
         <Button icon="share" onClick={ask}>
           {t("askDetails", { name })}
         </Button>
@@ -231,23 +228,22 @@ export function PayWay({
             caption={t("scanCameraSelf")}
           />
         )}
-        <p className="text-center text-body font-medium wrap-anywhere">
-          paypal.me/{handle}
-        </p>
+        <p className="font-medium wrap-anywhere">paypal.me/{handle}</p>
         {url && (
           <>
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => onLeave("paypal")}
-              className={`button w-full ${calm ? "" : "button-primary"}`}
-            >
-              {t("openPaypal", { amount: money })}
-            </a>
-            <p className="text-center text-small text-muted-foreground">
-              {t("checkPerson")}
-            </p>
+            <p className="text-meta text-muted">{t("checkPerson")}</p>
+            <div className={calm ? "" : "bleed"}>
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onLeave("paypal")}
+                className={calm ? "word word-main" : "slab"}
+              >
+                {t("openPaypal", { amount: money })}
+                {!calm && <Icon name="arrow" />}
+              </a>
+            </div>
             {!wide && (
               <Folded>
                 <QrCode data={url} label={t("paypalCode", { amount: money })} />
@@ -291,8 +287,8 @@ export function PayWay({
       {code ? (
         !wide && (
           <>
-            <p className="text-small text-muted-foreground">{t("bankHow")}</p>
-            <Button full icon="share" onClick={share}>
+            <p className="text-meta text-muted">{t("bankHow")}</p>
+            <Button icon="share" onClick={share} className="mr-6">
               {t("sharePicture")}
             </Button>
             <Folded>{picture}</Folded>
@@ -343,9 +339,8 @@ export function GetWay({
     }[method];
     return (
       <div className="space-y-3">
-        <p className="text-body">{hint}</p>
-        <AppLink href={`${settingsUrl()}#payment`} className="button">
-          <Icon name="plus" />
+        <p>{hint}</p>
+        <AppLink href={`${settingsUrl()}#payment`} className="word word-main">
           {t("add")}
         </AppLink>
       </div>
@@ -355,10 +350,8 @@ export function GetWay({
   if (method === "other") {
     return (
       <div>
-        <p className="text-small text-muted-foreground">{t("myOtherWay")}</p>
-        <p className="text-body font-medium wrap-anywhere">
-          {details.other!.text}
-        </p>
+        <p className="text-meta text-muted">{t("myOtherWay")}</p>
+        <p className="font-medium wrap-anywhere">{details.other!.text}</p>
       </div>
     );
   }

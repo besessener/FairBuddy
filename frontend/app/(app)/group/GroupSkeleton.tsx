@@ -13,7 +13,6 @@ export function GroupSkeleton() {
         <>
           <TitleBone />
           <BalanceBone />
-          <span className="bone mb-4 block h-13 w-full rounded-control" />
           <RowsBone rows={6} />
         </>
       }
@@ -22,7 +21,7 @@ export function GroupSkeleton() {
           main={
             <>
               <TitleBone />
-              <span className="bone mt-2 mb-4 block h-11 w-full rounded-control" />
+              <span className="bone mt-2 mb-4 block h-11 w-full" />
               <RowsBone rows={9} />
             </>
           }

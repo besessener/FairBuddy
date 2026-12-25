@@ -51,7 +51,7 @@ export function PayerRows({
                 className="flex min-h-14 cursor-pointer select-none items-center gap-3"
               >
                 <Avatar {...member} />
-                <span className="min-w-0 flex-1 text-body font-medium">
+                <span className="min-w-0 flex-1 font-medium">
                   {nameOf(member)}
                 </span>
                 <input
@@ -74,15 +74,13 @@ export function PayerRows({
         </fieldset>
         {people.length > 1 && (
           <Button
-            variant="quiet"
-            icon="friends"
             onClick={() => {
               api.set({
                 payers: { by: "many", amounts: {}, rest: payers.member },
               });
               focusField("payers");
             }}
-            className="-ml-3 mt-1"
+            className="mt-1"
           >
             {t("several")}
           </Button>
@@ -97,12 +95,12 @@ export function PayerRows({
         {people.map((member, index) => (
           <li key={member.id} className="flex min-h-14 items-center gap-3 py-1">
             <Avatar {...member} />
-            <span className="min-w-0 flex-1 text-body font-medium">
+            <span className="min-w-0 flex-1 font-medium">
               {nameOf(member)}
               {member.id === payers.rest &&
                 !payers.amounts[member.id] &&
                 resolved.amount !== null && (
-                  <span className="block text-small text-muted-foreground">
+                  <span className="block text-meta text-muted">
                     {t("paidRest")}
                   </span>
                 )}
@@ -129,10 +127,9 @@ export function PayerRows({
           </li>
         ))}
       </ul>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 border-t pt-1">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 border-t-2 border-ink pt-1">
         <SplitStatus group={group} api={api} of="payers" />
         <Button
-          variant="quiet"
           onClick={() => {
             const [most] = Object.entries(resolved.payers).toSorted(
               ([, a], [, b]) => b - a,
@@ -141,7 +138,6 @@ export function PayerRows({
             // On wide screens, one person is chosen in a list outside of this.
             focusField("payers", "payer");
           }}
-          className="-mr-3"
         >
           {t("single")}
         </Button>

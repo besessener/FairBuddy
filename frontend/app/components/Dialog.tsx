@@ -15,9 +15,9 @@ import { pushLayer } from "../lib/navigate";
 import { IconButton } from "./IconButton";
 
 const SIZES = {
-  sheet: "sheet w-full max-w-none md:max-w-140",
-  wide: "sheet w-full max-w-none md:max-w-3xl",
-  full: "h-dvh max-h-none w-full max-w-none",
+  sheet: "raised sheet w-full max-w-none md:max-w-120",
+  wide: "raised sheet w-full max-w-none md:max-w-3xl",
+  full: "h-dvh max-h-none w-full max-w-none bg-ground text-ink",
 };
 
 const CONTROLS =
@@ -46,6 +46,7 @@ export function Dialog({
   onClose: () => void;
   /** Arrow left of the title: the content is swapped, there is never a second dialog. */
   onBack?: () => void;
+  /** Touches the edges: a `Slab`, and above it what else there is, with the margin `px-(--m)`. */
   footer?: ReactNode;
   size?: keyof typeof SIZES;
   /** Overrides the theme of the page, for a QR code on white. */
@@ -115,15 +116,15 @@ export function Dialog({
       ref={ref}
       aria-labelledby={heading}
       data-theme={theme}
-      className={`flex-col overflow-hidden bg-card p-0 text-foreground open:flex ${SIZES[size]}`}
+      className={`flex-col overflow-hidden p-0 open:flex ${SIZES[size]}`}
     >
-      <header className="flex min-h-14 flex-none items-center gap-1 border-b px-2 md:px-4">
+      <header className="flex min-h-14 flex-none items-center gap-1 px-[calc(var(--m)-0.75rem)] pt-1">
         {onBack && (
           <IconButton icon="back" label={t("back")} onClick={onBack} />
         )}
         <h2
           id={heading}
-          className={`min-w-0 flex-1 py-2 text-title ${onBack ? "" : "pl-2"}`}
+          className={`min-w-0 flex-1 py-2 text-head ${onBack ? "" : "pl-3"}`}
         >
           {title}
         </h2>
@@ -131,15 +132,11 @@ export function Dialog({
       </header>
       <div
         data-dialog-body
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-6"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-(--m) pt-2 pb-6"
       >
         {children}
       </div>
-      {footer && (
-        <footer className="flex-none border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
-          {footer}
-        </footer>
-      )}
+      {footer && <footer className="foot flex-none">{footer}</footer>}
     </dialog>
   );
 }

@@ -40,7 +40,7 @@ function Picture({
   }
   return (
     <span
-      className={`grid place-items-center rounded-card bg-muted ${isLarge ? "" : "aspect-4/3"}`}
+      className={`grid place-items-center rounded bg-wash ${isLarge ? "" : "aspect-4/3"}`}
     >
       {url && (
         // eslint-disable-next-line @next/next/no-img-element
@@ -69,7 +69,7 @@ export function DraftPicture({ group, api }: { group: Group; api: DraftApi }) {
 
   if (!photo) {
     return (
-      <div className="grid aspect-4/3 place-items-center rounded-card bg-muted">
+      <div className="grid aspect-4/3 place-items-center rounded bg-wash">
         <Spinner />
       </div>
     );
@@ -82,14 +82,14 @@ export function DraftPicture({ group, api }: { group: Group; api: DraftApi }) {
         aria-label={t("enlargePhoto")}
         title={t("enlargePhoto")}
         onClick={() => setIsLarge(true)}
-        className="block w-full cursor-zoom-in rounded-card"
+        className="block w-full cursor-zoom-in"
       >
         <Picture group={group} photo={photo} />
       </button>
       <IconButton
         icon="close"
         label={s("removePhoto")}
-        className="absolute top-2 right-2 size-9 border border-control-border bg-card"
+        className="absolute top-2 right-2 size-9 bg-ground"
         onClick={() => {
           api.set({ photo: null });
           focusField("amount");

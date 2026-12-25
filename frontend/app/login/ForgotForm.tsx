@@ -2,7 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 
-import { Button } from "../components/Button";
+import { Slab } from "../components/Slab";
 import { FormAlert } from "../components/FormAlert";
 import { TextField } from "../components/TextField";
 import { useAuthCall } from "../hooks/authCall";
@@ -35,7 +35,7 @@ export function ForgotForm({
   };
   return (
     <form noValidate onSubmit={submit} className="space-y-5">
-      <p className="text-body">{t("forgotBody")}</p>
+      <p>{t("forgotBody")}</p>
       <TextField
         label={t("email")}
         name="email"
@@ -50,9 +50,9 @@ export function ForgotForm({
         }}
       />
       <FormAlert text={error} />
-      <Button type="submit" variant="primary" full busy={isBusy}>
+      <Slab type="submit" busy={isBusy}>
         {t("sendCode")}
-      </Button>
+      </Slab>
     </form>
   );
 }

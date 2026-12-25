@@ -11,7 +11,7 @@ import type { Item } from "./useAdd";
 
 export function Key({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded-tag border border-control-border px-1.5 py-0.5 text-label">
+    <kbd className="rounded border border-edge px-1.5 py-0.5 text-meta">
       {children}
     </kbd>
   );
@@ -33,20 +33,18 @@ export function Option({
       aria-selected={isActive}
       aria-disabled={!item.run && item.line === undefined ? true : undefined}
       data-key={item.key}
-      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-control px-3 py-1.5 ${isActive ? "bg-muted shadow-[inset_3px_0_0_var(--foreground)]" : ""}`}
+      className={`flex min-h-12 cursor-pointer items-center gap-3 px-4 py-1.5 ${isActive ? "bg-wash shadow-[inset_3px_0_0_var(--ink)]" : ""}`}
     >
       <span
         aria-hidden="true"
-        className="grid size-9 flex-none place-items-center text-[1.125rem] leading-none"
+        className="grid size-7 flex-none place-items-center text-[1.125rem] leading-none"
       >
         {item.mark}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[0.9375rem] font-medium">
-          {item.label}
-        </span>
+        <span className="block truncate font-medium">{item.label}</span>
         {item.detail && (
-          <span className="block truncate text-small text-muted-foreground">
+          <span className="block truncate text-meta text-muted">
             {item.detail}
           </span>
         )}

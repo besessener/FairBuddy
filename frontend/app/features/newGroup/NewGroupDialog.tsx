@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { GroupMark } from "../../components/GroupMark";
 import { Icon } from "../../components/Icon";
@@ -151,14 +151,12 @@ function Form({ preset, onClose }: Props) {
       title={t("title")}
       onClose={onClose}
       footer={
-        <Button
-          variant="primary"
-          full
+        <Slab
           aria-disabled={blocked}
           onClick={() => guard(() => void create())}
         >
           {t("create")}
-        </Button>
+        </Slab>
       }
     >
       <div className="space-y-5">
@@ -178,10 +176,10 @@ function Form({ preset, onClose }: Props) {
             aria-label={t("changeLook")}
             title={t("changeLook")}
             onClick={() => setPicking(true)}
-            className="pressable relative mt-3.5 rounded-card"
+            className="relative mt-3.5"
           >
             <GroupMark group={mark} size={64} />
-            <span className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border border-control-border bg-card">
+            <span className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded bg-ink text-ground">
               <Icon name="edit" size={16} />
             </span>
           </button>

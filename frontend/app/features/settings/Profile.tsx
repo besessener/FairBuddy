@@ -30,13 +30,13 @@ export function Profile() {
               name={profile.name}
               emoji={profile.emoji}
               color={profile.color}
-              size={64}
+              size={52}
             />
           )
         }
         title={
           profile ? (
-            <span className="text-title">{profile.name}</span>
+            <span className="text-head">{profile.name}</span>
           ) : (
             t("nameless")
           )

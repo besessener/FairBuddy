@@ -151,9 +151,3 @@ export function affixes(formatted: string): { before: string; after: string } {
     /^(\D*)\d(?:.*\d)?(\D*)$/.exec(formatted) ?? [];
   return { before, after };
 }
-
-/** The type size that keeps the amount in one line. */
-export function amountSize(text: string): "large" | "medium" | "small" {
-  if (text.length <= 7) return "large";
-  return text.length <= 10 ? "medium" : "small";
-}

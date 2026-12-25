@@ -2,24 +2,14 @@
 
 import { type KeyboardEvent, type RefObject, useEffect } from "react";
 
-import { Icon } from "../../components/Icon";
-import {
-  amountStep,
-  symbolOf,
-  typedAmount,
-} from "../../features/editor/amountText";
+import { FieldError } from "../../components/FieldFrame";
+import { fitNumber } from "../../components/fit";
+import { symbolOf, typedAmount } from "../../features/editor/amountText";
 import { messages } from "../../features/editor/messages";
 import { RateLine } from "../../features/editor/RateLine";
 import type { DraftApi } from "../../features/editor/useEntryDraft";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Group } from "../../lib/client";
-
-const SIZES = {
-  xl: "text-amount-xl",
-  lg: "text-amount-lg",
-  md: "text-title-lg text-[2rem]",
-  sm: "text-title-lg text-[1.5rem]",
-};
 
 /** The amount, as wide as its text, over one line that says what it comes to or what is wrong. */
 export function AmountField({
@@ -62,37 +52,34 @@ export function AmountField({
   };
 
   const line = () => {
-    if (isWrong)
-      return (
-        <p
-          role="alert"
-          className="flex items-center gap-1.5 text-small font-medium text-destructive"
-        >
-          <Icon name="warning" size={16} />
-          {problemText}
-        </p>
-      );
+    if (isWrong) return <FieldError text={problemText ?? ""} isAlert />;
     if (isForeign) return <RateLine group={group} api={api} onOpen={onRate} />;
     if (!resolved.calculated || resolved.amount === null) return null;
     return (
-      <p className="text-small text-muted-foreground tabular-nums">
+      <p className="text-muted tabular-nums">
         = {format.money(resolved.amount, currency)}
       </p>
     );
   };
+  // "€54.00", but "54,00 €" and "CHF 54.00".
+  const hasGap = !isBefore || symbol.length > 1;
+  const { fontSize } = fitNumber(
+    `${symbol}${hasGap ? " " : ""}${shown}`,
+    6.25,
+    0.15,
+  );
   const sign = (
-    <span
-      aria-hidden="true"
-      className={draft.amount ? "" : "text-muted-foreground"}
-    >
+    <span aria-hidden="true" className={draft.amount ? "" : "text-muted"}>
       {symbol}
     </span>
   );
 
   return (
-    <div className="flex min-h-19 flex-col items-center justify-center [@media(height>=46.25rem)]:min-h-23.5">
+    <div className="@container pt-2">
       <label
-        className={`flex max-w-full cursor-text items-baseline gap-1.5 ${SIZES[amountStep(symbol, shown)]} leading-[1.15]!`}
+        className={`flex cursor-text items-baseline text-number ${hasGap ? "gap-[0.19em]" : ""}`}
+        // Lower screens keep room for the number pad.
+        style={{ fontSize: `min(${fontSize}, 12svh)` }}
       >
         <span className="sr-only">{t("amount")}</span>
         {isBefore && sign}
@@ -119,12 +106,12 @@ export function AmountField({
               api.set({ amount: typedAmount(event.target.value) })
             }
             onKeyDown={onKeyDown}
-            className="absolute inset-0 w-full bg-transparent p-0 caret-accent-text outline-none placeholder:text-muted-foreground"
+            className="absolute inset-0 w-full bg-transparent p-0 caret-ink outline-none placeholder:font-bold"
           />
         </span>
         {!isBefore && sign}
       </label>
-      <div id="amount-line" className="grid min-h-6 place-items-center">
+      <div id="amount-line" className="mt-1 flex min-h-6 items-center">
         {line()}
       </div>
     </div>

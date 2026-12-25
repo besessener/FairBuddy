@@ -15,7 +15,7 @@ export function ProgressLine({
       aria-valuemin={0}
       aria-valuemax={all}
       aria-valuenow={done}
-      className="h-3 overflow-hidden rounded-full border border-control-border bg-muted"
+      className="h-2 overflow-hidden bg-wash"
     >
       <div
         // Scaled and not widened, so that it moves without a new layout.
@@ -23,7 +23,7 @@ export function ProgressLine({
           transform: `scaleX(${done / Math.max(all, 1)})`,
           transition: "transform 0.15s",
         }}
-        className="bar h-full origin-left bg-foreground"
+        className="bar h-full origin-left bg-ink"
       />
     </div>
   );

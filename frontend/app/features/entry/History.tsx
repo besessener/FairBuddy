@@ -80,35 +80,34 @@ function Step({
           <p className="wrap-anywhere">
             {a(key, { ...names, title: words.title(entry) })}
           </p>
-          <p className="text-small text-muted-foreground">{time}</p>
+          <p className="text-meta text-muted">{time}</p>
         </div>
         {before && (
           <Button
-            variant="quiet"
             icon="undo"
             aria-label={t("bringBackLabel", { time })}
             aria-disabled={blocked}
             onClick={() => guard(() => bringBack(before))}
-            className="-mr-3 text-small"
+            className="text-meta"
           >
             {t("bringBack")}
           </Button>
         )}
       </div>
       {changes.length > 0 && (
-        <ul className="mt-1 text-small">
+        <ul className="mt-1 text-meta">
           {changes.map(({ field, values }) => (
             <li
               key={field}
               className="flex flex-wrap items-center gap-x-1.5 wrap-anywhere"
             >
-              <span className="text-muted-foreground">{a(field)}</span>
+              <span className="text-muted">{a(field)}</span>
               {values && (
                 <>
-                  <span className="text-muted-foreground">{values.from}</span>
+                  <span className="text-muted">{values.from}</span>
                   <Icon name="arrow" size={16} />
                   <span className="sr-only">{a("to")}</span>
-                  <span className="font-semibold">{values.to}</span>
+                  <span className="font-medium">{values.to}</span>
                 </>
               )}
             </li>

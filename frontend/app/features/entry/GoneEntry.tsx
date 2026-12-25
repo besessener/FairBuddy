@@ -59,12 +59,12 @@ export function GoneEntry({
     <div className="py-4">
       <Heading
         tabIndex={-1}
-        className="text-title-lg text-muted-foreground line-through wrap-anywhere"
+        className="text-title text-muted line-through wrap-anywhere"
       >
         {title}
       </Heading>
-      <p className="mt-3 text-body font-semibold">{t("gone")}</p>
-      <p className="mt-1 text-body text-muted-foreground">
+      <p className="mt-3 font-medium">{t("gone")}</p>
+      <p className="mt-1 text-muted">
         {by &&
           `${by.id === group.me ? t("goneByYou") : t("goneBy", { name: by.name })}, ${format.date(localDay(entry.updatedAt), "day")}. `}
         {t("goneBody")}

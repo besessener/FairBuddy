@@ -3,6 +3,7 @@
 import { type ChangeEvent, useId } from "react";
 
 import { useT } from "../hooks/i18n";
+import { FieldError } from "./FieldFrame";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { messages } from "./photo/messages";
@@ -48,7 +49,7 @@ export function PhotoField({
             <img
               src={value.url}
               alt={t("photoAlt")}
-              className="aspect-4/3 w-full rounded-card bg-muted object-contain"
+              className="aspect-4/3 w-full rounded bg-wash object-contain"
             />
           )}
           <IconButton
@@ -58,9 +59,9 @@ export function PhotoField({
           />
         </div>
       )}
-      <div className="relative flex min-h-13 items-center justify-center gap-2 rounded-control border border-dashed border-control-border bg-card px-4 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground">
+      <div className="focus-box word word-icon relative">
         {busy ? <Spinner /> : <Icon name="camera" />}
-        <label htmlFor={id} className="text-body font-medium">
+        <label htmlFor={id} className="font-medium">
           {label}
         </label>
         <input
@@ -73,18 +74,7 @@ export function PhotoField({
           className="absolute inset-0 cursor-pointer opacity-0"
         />
       </div>
-      {error && (
-        <p
-          id={`${id}-error`}
-          role="alert"
-          className="mt-1.5 flex gap-1.5 text-small font-medium text-destructive"
-        >
-          <span className="pt-0.5">
-            <Icon name="warning" size={16} />
-          </span>
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`} text={error} isAlert />}
     </div>
   );
 }

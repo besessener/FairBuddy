@@ -20,7 +20,7 @@ const NAMES = {
 const HOLD_MS = 400;
 
 const LOOK =
-  "pressable grid min-h-11 touch-manipulation place-items-center rounded-control font-display text-[1.375rem] font-bold select-none active:bg-accent-soft [@media(height>=46.25rem)]:min-h-12.5";
+  "grid min-h-12 touch-manipulation place-items-center leading-none select-none active:bg-wash focus-visible:-outline-offset-3 [@media(height>=46.25rem)]:min-h-14";
 
 export function Keypad({
   currency,
@@ -47,11 +47,7 @@ export function Keypad({
   const release = () => clearTimeout(timer.current);
 
   return (
-    <div
-      role="group"
-      aria-label={t("numberPad")}
-      className="mb-1.5 grid grid-cols-4 gap-1.5"
-    >
+    <div role="group" aria-label={t("numberPad")} className="grid grid-cols-4">
       {padKeys(currency, separator).map((key) => {
         const name = key in NAMES ? t(NAMES[key as keyof typeof NAMES]) : null;
         const isDelete = key === "⌫";
@@ -71,7 +67,7 @@ export function Keypad({
               if (isDelete && isCleared.current) isCleared.current = false;
               else onKey(key);
             }}
-            className={`${LOOK} ${"÷×−+".includes(key) ? "bg-transparent" : "bg-card"}`}
+            className={`${LOOK} ${"÷×−+".includes(key) ? "text-[2rem]" : "text-[1.625rem] font-bold"}`}
           >
             {key}
           </button>

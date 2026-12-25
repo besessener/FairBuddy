@@ -2,7 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { Button } from "../components/Button";
+import { Slab } from "../components/Slab";
 import { CodeField } from "../components/CodeField";
 import { FormAlert } from "../components/FormAlert";
 import { TextField } from "../components/TextField";
@@ -104,9 +104,9 @@ export function CodeForm({
           error ?? (wasSent && !isWholeCode(code) ? t("codeMissing") : null)
         }
       />
-      <Button type="submit" variant="primary" full busy={isBusy}>
+      <Slab type="submit" busy={isBusy}>
         {t(isReset ? "resetNow" : "confirmNow")}
-      </Button>
+      </Slab>
     </form>
   );
 }

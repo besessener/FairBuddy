@@ -73,18 +73,15 @@ export function PendingPayments({
         return (
           <li
             key={entry.id}
-            className="rounded-card bg-card p-4 card-lift @min-[40rem]/main:flex @min-[40rem]/main:items-center @min-[40rem]/main:gap-6 @min-[40rem]/main:py-3"
+            className="bleed bg-wash px-(--m) pt-2.5 pb-1 @min-[40rem]/main:flex @min-[40rem]/main:items-center @min-[40rem]/main:gap-6 @min-[40rem]/main:py-3"
           >
             <div className="flex min-w-0 items-center gap-3 @min-[40rem]/main:flex-1">
               <Avatar {...payer} />
               <div className="min-w-0">
-                <p
-                  id={id + entry.id}
-                  className="text-body font-semibold wrap-anywhere"
-                >
+                <p id={id + entry.id} className="font-medium wrap-anywhere">
                   {t("says", names)}
                 </p>
-                <p className="text-small text-muted-foreground">
+                <p className="text-meta text-muted">
                   {t("sub", {
                     method: t(entry.method ?? "other"),
                     date: format.date(entry.date),
@@ -92,9 +89,9 @@ export function PendingPayments({
                 </p>
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(7.5rem,100%),1fr))] gap-3 @min-[40rem]/main:mt-0 @min-[40rem]/main:flex @min-[40rem]/main:flex-none">
+            <div className="flex flex-wrap gap-x-6 pl-12 @min-[40rem]/main:flex-none @min-[40rem]/main:pl-0">
               <Button
-                icon="check"
+                variant="main"
                 aria-describedby={id + entry.id}
                 aria-disabled={blocked}
                 className={ACTION}
@@ -108,7 +105,6 @@ export function PendingPayments({
                 {t("gotIt")}
               </Button>
               <Button
-                variant="quiet"
                 aria-describedby={id + entry.id}
                 aria-disabled={blocked}
                 className={ACTION}

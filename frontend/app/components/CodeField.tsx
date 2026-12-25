@@ -62,14 +62,14 @@ export function CodeField({
             onChange(code);
             if (isWholeCode(code) && code !== value) onWhole?.(code);
           }}
-          className="field text-center font-display text-title-lg tracking-[0.3em] tabular-nums"
+          className="field-line field tracking-[0.3em] tabular-nums"
         />
       </FieldFrame>
       <button
         type="button"
         aria-disabled={isWaiting || undefined}
         onClick={() => void resend()}
-        className="mt-1 -ml-2 min-h-11 rounded-control px-2 text-small font-semibold tabular-nums underline underline-offset-4 aria-disabled:text-muted-foreground aria-disabled:no-underline"
+        className="word mt-1 tabular-nums"
       >
         {isWaiting ? t("againIn", { seconds: String(wait) }) : t("again")}
       </button>

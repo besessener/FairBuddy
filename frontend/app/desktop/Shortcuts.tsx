@@ -125,7 +125,7 @@ function Keys({ keys }: { keys: string }) {
   const t = useT(messages);
   const mod = modKey(navigator.platform, useLanguage());
   return (
-    <span className="flex flex-none items-center gap-1 text-small text-muted-foreground">
+    <span className="flex flex-none items-center gap-1 text-meta text-muted">
       {keys.split(" ").map((part, index) =>
         part === "|" || part === ">" ? (
           <span key={index}>
@@ -136,7 +136,7 @@ function Keys({ keys }: { keys: string }) {
         ) : (
           <kbd
             key={index}
-            className="min-w-7 rounded-tag border border-control-border bg-background px-1.5 py-1 text-center text-label text-foreground normal-case"
+            className="min-w-7 rounded border border-edge bg-ground px-1.5 py-1 text-center text-meta text-ink"
           >
             {part === "mod" ? mod : part}
           </kbd>
@@ -159,16 +159,14 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
       >
         {LIST.map(({ title, rows }) => (
           <section key={title} className="mb-5 break-inside-avoid">
-            <h3 className="mb-1 text-label text-muted-foreground">
-              {t(title)}
-            </h3>
+            <h3 className="mb-1 text-meta text-muted">{t(title)}</h3>
             <dl className="divide-y">
               {rows.map(([combination, what]) => (
                 <div
                   key={what}
                   className="flex min-h-10 items-center justify-between gap-4 py-1"
                 >
-                  <dt className="text-[0.9375rem]">{t(what)}</dt>
+                  <dt>{t(what)}</dt>
                   <dd>
                     <Keys keys={combination} />
                   </dd>

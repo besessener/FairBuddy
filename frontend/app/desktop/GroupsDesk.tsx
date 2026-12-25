@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { AppLink } from "../components/AppLink";
-import { AvatarStack } from "../components/AvatarStack";
+import { FaceRow } from "../components/Avatar";
 import { BalanceDisplay } from "../components/BalanceDisplay";
 import { BalanceText } from "../components/BalanceText";
 import { Button } from "../components/Button";
@@ -23,7 +23,6 @@ import { sortGroups } from "../lib/groupList";
 import { common } from "../lib/i18n/messages";
 import { groupsUrl, groupUrl } from "../lib/urls";
 import { Desk, Panel } from "./Desk";
-import { CARD, SMALL_BUTTON } from "./looks";
 import { messages } from "./messages";
 import { sumTotals } from "../lib/balances";
 import { onDemand } from "./onDemand";
@@ -47,48 +46,48 @@ const NewGroupDialog = onDemand(() =>
   loadNewGroup().then((module) => module.NewGroupDialog),
 );
 
-function GroupCard({ group }: { group: Group }) {
+function GroupRow({ group }: { group: Group }) {
   const t = useT(messages);
   const c = useT(common);
   const people = group.members.filter(({ archived }) => !archived);
+  const under = [
+    t("people", { count: people.length }),
+    group.toConfirm > 0 && t("toConfirm", { count: group.toConfirm }),
+  ].filter(Boolean);
   return (
-    <li className="contents">
+    <li>
       <AppLink
         href={groupUrl({ g: group.id })}
-        className={`flex min-h-36 flex-col gap-3 p-4 pressable hover:bg-muted ${CARD}`}
+        className="flex min-h-15 items-center gap-3.5 py-2 hover:bg-wash focus-visible:-outline-offset-3"
       >
-        <span className="flex items-center gap-3">
-          <GroupMark group={group} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-row">{group.name}</span>
-            <span className="block text-small text-muted-foreground">
-              {t("people", { count: people.length })}
-            </span>
+        <GroupMark group={group} size={36} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">
+            {group.name}
+            {group.unread > 0 && (
+              <span className="ml-2 inline-block size-2 bg-ink align-middle">
+                <span className="sr-only">{c("new")}</span>
+              </span>
+            )}
           </span>
-          {group.unread > 0 && (
-            <span className="size-2.5 flex-none rounded-full bg-foreground">
-              <span className="sr-only">{c("new")}</span>
-            </span>
-          )}
-          {group.pinned && (
-            <span className="text-muted-foreground">
-              <Icon name="pin" size={16} />
-            </span>
-          )}
+          <span className="block text-meta text-muted">
+            {under.join(" · ")}
+          </span>
         </span>
-        <span className="mt-auto flex items-center justify-between gap-3">
+        {group.pinned && (
+          <span className="text-muted">
+            <Icon name="pin" size={16} />
+          </span>
+        )}
+        <span className="hidden @min-[44rem]/main:block">
+          <FaceRow members={people} max={4} />
+        </span>
+        <span className="min-w-32 text-right">
           <BalanceText
             amount={balanceOf(group, group.me)}
             currency={group.currency}
           />
-          <AvatarStack members={people} max={3} />
         </span>
-        {group.toConfirm > 0 && (
-          <span className="flex items-center gap-1.5 text-small font-semibold">
-            <Icon name="check" size={16} />
-            {t("toConfirm", { count: group.toConfirm })}
-          </span>
-        )}
       </AppLink>
     </li>
   );
@@ -98,9 +97,6 @@ interface Preset {
   name: string;
   emoji: string;
 }
-
-const GRID =
-  "grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-4";
 
 /** The first group starts with what it is about. */
 function FirstGroup({ onPick }: { onPick: (preset: Preset | null) => void }) {
@@ -112,31 +108,28 @@ function FirstGroup({ onPick }: { onPick: (preset: Preset | null) => void }) {
     { emoji: "💑", name: t("couple") },
   ];
   return (
-    <section className="mx-auto max-w-2xl py-12">
-      <h2 className="mb-2 text-center text-title-lg">{t("firstTitle")}</h2>
-      <p className="mb-8 text-center text-body text-muted-foreground">
-        {t("firstBody")}
-      </p>
-      <ul className="grid grid-cols-2 gap-4 @min-[40rem]/main:grid-cols-4">
+    <section className="max-w-2xl py-8">
+      <h2 className="mb-2 text-title">{t("firstTitle")}</h2>
+      <p className="mb-6 text-muted">{t("firstBody")}</p>
+      <ul className="divide-y border-y">
         {ideas.map((idea) => (
-          <li key={idea.emoji} className="contents">
+          <li key={idea.emoji}>
             <button
               type="button"
               onClick={() => onPick(idea)}
-              className={`flex min-h-32 flex-col items-center justify-center gap-3 pressable hover:bg-muted ${CARD}`}
+              className="flex min-h-15 w-full items-center gap-4 text-left hover:bg-wash"
             >
-              <span aria-hidden="true" className="text-[2.5rem] leading-none">
+              <span aria-hidden="true" className="text-[1.625rem] leading-none">
                 {idea.emoji}
               </span>
-              <span className="text-row">{idea.name}</span>
+              <span className="flex-1 font-medium">{idea.name}</span>
+              <Icon name="forward" size={16} />
             </button>
           </li>
         ))}
       </ul>
-      <div className="mt-6 flex justify-center">
-        <Button variant="quiet" icon="plus" onClick={() => onPick(null)}>
-          {t("otherGroup")}
-        </Button>
+      <div className="mt-3">
+        <Button onClick={() => onPick(null)}>{t("otherGroup")}</Button>
       </div>
     </section>
   );
@@ -172,7 +165,7 @@ export function GroupsDesk() {
         ) : status === "failed" ? (
           <ErrorBlock title={c("loadFailed")} onRetry={retry} />
         ) : (
-          <div className={`mt-8 px-4 ${CARD}`}>
+          <div className="mt-8">
             <SkeletonRows rows={4} />
           </div>
         )}
@@ -194,33 +187,29 @@ export function GroupsDesk() {
         <SettleNext groups={active} />
       </div>
       <section className="mt-10">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-title">{t("groups")}</h2>
-          <Button
-            icon="plus"
-            className={SMALL_BUTTON}
-            onClick={() => setCreating({ preset: null })}
-          >
+        <div className="flex items-center justify-between border-b">
+          <h2 className="text-head">{t("groups")}</h2>
+          <Button icon="plus" onClick={() => setCreating({ preset: null })}>
             {t("newGroup")}
           </Button>
         </div>
-        <ul className={GRID}>
+        <ul className="divide-y">
           {active.map((group) => (
-            <GroupCard key={group.id} group={group} />
+            <GroupRow key={group.id} group={group} />
           ))}
         </ul>
       </section>
       {archived.length > 0 && (
         <details className="group mt-8">
-          <summary className="flex min-h-11 w-fit list-none items-center gap-2 rounded-control text-row">
+          <summary className="word word-icon w-fit list-none">
             {t("archived", { count: archived.length })}
             <span className="group-open:rotate-180">
               <Icon name="down" size={16} />
             </span>
           </summary>
-          <ul className={`mt-2 ${GRID}`}>
+          <ul className="divide-y">
             {archived.map((group) => (
-              <GroupCard key={group.id} group={group} />
+              <GroupRow key={group.id} group={group} />
             ))}
           </ul>
         </details>

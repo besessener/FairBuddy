@@ -2,15 +2,13 @@
 
 import { type ComponentProps, useId, useState } from "react";
 
+import { ColorChoice } from "../../components/ColorChoice";
 import { GroupMark } from "../../components/GroupMark";
-import { Icon } from "../../components/Icon";
 import { PhotoField } from "../../components/PhotoField";
 import { TextField } from "../../components/TextField";
-import { TILES } from "../../components/tiles";
 import { useT } from "../../hooks/i18n";
 import type { Color, Group } from "../../lib/client";
 import { COLORS } from "../../lib/domain/limits";
-import { colors } from "../../lib/i18n/messages";
 import { EMOJI, lastEmoji } from "./look";
 import { messages } from "./messages";
 import { usePicture } from "./usePicture";
@@ -30,7 +28,6 @@ export function LookPicker({
   onPhoto: (jpeg: Blob | null) => void;
 }) {
   const { emoji, color } = mark;
-  const colorName = useT(colors);
   const picture = usePicture(onPhoto);
   const t = useT(messages);
   const name = useId();
@@ -39,18 +36,14 @@ export function LookPicker({
 
   return (
     <div className="space-y-5">
-      <div className="flex justify-center">
-        <GroupMark group={mark} size={64} />
-      </div>
+      <GroupMark group={mark} size={64} />
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-small font-semibold">
-          {t("emoji")}
-        </legend>
+        <legend className="mb-1.5 text-meta font-medium">{t("emoji")}</legend>
         <div className="grid grid-cols-6 gap-1.5">
           {EMOJI.map((option) => (
             <label
               key={option}
-              className="grid h-12 cursor-pointer place-items-center rounded-control text-[1.625rem] leading-none hover:bg-muted has-checked:bg-accent-soft has-checked:inset-ring-2 has-checked:inset-ring-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground"
+              className="grid h-12 cursor-pointer place-items-center rounded text-[1.625rem] leading-none focus-box hover:bg-wash has-checked:inset-ring-2 has-checked:inset-ring-ink"
             >
               <input
                 type="radio"
@@ -86,31 +79,12 @@ export function LookPicker({
           onEmoji(found);
         }}
       />
-      <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-small font-semibold">
-          {t("color")}
-        </legend>
-        <div className="grid grid-cols-4 gap-3 md:grid-cols-8">
-          {COLORS.map((option) => (
-            <label
-              key={option}
-              title={colorName(option)}
-              className={`mx-auto grid size-11 cursor-pointer place-items-center rounded-full text-[#20241a] ${TILES[option]} has-checked:outline-2 has-checked:outline-offset-2 has-checked:outline-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-4 has-focus-visible:outline-foreground`}
-            >
-              <input
-                type="radio"
-                name={`${name}-color`}
-                value={option}
-                checked={option === color}
-                onChange={() => onColor(option)}
-                className="sr-only"
-              />
-              <span className="sr-only">{colorName(option)}</span>
-              {option === color && <Icon name="check" />}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <ColorChoice
+        legend={t("color")}
+        value={color}
+        options={COLORS}
+        onChange={onColor}
+      />
       <PhotoField
         value={photo}
         onPick={picture.pick}

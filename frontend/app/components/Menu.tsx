@@ -90,13 +90,13 @@ export function Menu({
         aria-label={label}
         onKeyDown={onKeyDown}
         onToggle={(event) => onToggle(event.newState === "open")}
-        className="invisible fixed m-0 min-w-52 rounded-card border bg-card p-1 text-foreground card-lift"
+        className="raised invisible fixed m-0 min-w-56 py-1"
       >
         {items.map((item) => {
           const shared = {
             role: "menuitem",
             tabIndex: -1,
-            className: `flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left text-body hover:bg-muted focus-visible:-outline-offset-2 ${item.danger ? "text-destructive" : ""}`,
+            className: `flex min-h-12 w-full items-center gap-3 px-4 text-left hover:bg-wash focus-visible:-outline-offset-3 ${item.danger ? "text-error" : ""}`,
             onClick: () => {
               close();
               item.onSelect?.();

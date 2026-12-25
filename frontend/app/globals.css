@@ -24,137 +24,110 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --background: #f2f3ec;
-  --foreground: #20241a;
-  --card: #ffffff;
-  --muted: #e8eae0;
-  --muted-foreground: #5d6353;
-  /* Decoration only: 1.2:1. Whatever identifies a control uses --control-border. */
-  --border: #dcdfd2;
-  --control-border: #7c826e;
-  --wordmark: #875500;
-  --positive: #0d6858;
-  --negative: #a33d1c;
-  --destructive: #b0201c;
-  --destructive-foreground: #ffffff;
-  --accent: #fab632;
-  --accent-text: #855400;
-  --accent-soft: color-mix(in srgb, var(--accent) 22%, var(--card));
-  --on-accent: #20241a;
-  --action-edge: #20241a;
-  --shadow-rgb: 32 36 26;
-  --shadow-contact: 0.07;
-  --shadow-ambient: 0.16;
+  --ground: #ffffff;
+  /* Sheets, dialogs, menus and toasts. In light an edge sets them off, in dark a lighter ground. */
+  --raised: #ffffff;
+  --frame: #84848c;
+  --ink: #0a0a0b;
+  --muted: #62626a;
+  /* Decoration only. Whatever identifies a control uses --edge. */
+  --line: #e3e3e6;
+  --edge: #84848c;
+  --wash: #f3f3f5;
+  --plus: #00774a;
+  --error: #c8102e;
+  --backdrop: rgb(10 10 11 / 0.56);
+  /* Always an area with --on on it, never a text, a line or an icon. */
+  --accent: #ffb300;
+  --on: #0a0a0b;
+  /* "Buddy" in the wordmark and nothing else, readable on the ground. */
+  --wordmark: #a85a00;
+  /* The margin of a page, and how far a slab reaches out to touch the edge. */
+  --m: 20px;
 }
 
-[data-accent="coral"] {
-  --accent: #ff9f85;
-  --accent-text: #a03a20;
+[data-accent="lime"] {
+  --accent: #d2ff1e;
 }
 [data-accent="rose"] {
-  --accent: #f7a3bd;
-  --accent-text: #9c2f58;
-}
-[data-accent="lilac"] {
-  --accent: #c3b1f5;
-  --accent-text: #6440ad;
-}
-[data-accent="sky"] {
-  --accent: #94c6f5;
-  --accent-text: #1b5e96;
+  --accent: #ff7ad5;
 }
 [data-accent="mint"] {
-  --accent: #8fd3b4;
-  --accent-text: #17694b;
+  --accent: #2fe9e0;
+}
+[data-accent="marigold"] {
+  --accent: #ffb300;
+}
+[data-accent="sky"] {
+  --accent: #74b9ff;
+}
+[data-accent="lilac"] {
+  --accent: #b79cff;
 }
 
 /* Paper is always light, so the dark tokens exist on screens only. */
 @media screen {
   [data-theme="dark"] {
     color-scheme: dark;
-    --background: #161813;
-    --foreground: #f0f1e8;
-    --card: #20231c;
-    --muted: #2c3027;
-    --muted-foreground: #a9ae9d;
-    --border: #363a30;
-    --control-border: #767c6a;
-    --wordmark: #f2b13c;
-    --positive: #67c9b0;
-    --negative: #f0906a;
-    --destructive: #f0776c;
-    --destructive-foreground: #161813;
-    --accent-text: #f6bd4c;
-    --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--card));
-    --action-edge: var(--accent);
-    --shadow-rgb: 0 0 0;
-    --shadow-contact: 0.5;
-    --shadow-ambient: 0.4;
+    --ground: #0a0a0b;
+    --raised: #141417;
+    --frame: #3a3a40;
+    --ink: #f7f7f8;
+    --muted: #a0a0a9;
+    --line: #27272b;
+    --edge: #74747e;
+    --wash: #18181b;
+    --plus: #45df9b;
+    --wordmark: #ffb300;
+    --error: #ff6b7d;
+    --backdrop: rgb(0 0 0 / 0.72);
   }
+  [data-theme="dark"][data-accent="lime"],
+  [data-theme="dark"] [data-accent="lime"] {
+    --accent: #c4f000;
+  }
+}
 
-  [data-theme="dark"][data-accent="coral"] {
-    --accent-text: #ffab94;
-  }
-  [data-theme="dark"][data-accent="rose"] {
-    --accent-text: #f9b1c7;
-  }
-  [data-theme="dark"][data-accent="lilac"] {
-    --accent-text: #cbbcf7;
-  }
-  [data-theme="dark"][data-accent="sky"] {
-    --accent-text: #a3cef7;
-  }
-  [data-theme="dark"][data-accent="mint"] {
-    --accent-text: #9cd9be;
+@media (width < 22.5rem) {
+  :root {
+    --m: 16px;
   }
 }
 
 @media (prefers-contrast: more) {
   :root,
   [data-theme="light"] {
-    --muted-foreground: #3d4236;
-    --border: var(--control-border);
+    --muted: #3a3a40;
+    --line: var(--edge);
   }
   [data-theme="dark"] {
-    --muted-foreground: #d3d7c8;
+    --muted: #d6d6dc;
   }
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
+  --color-ground: var(--ground);
+  --color-raised: var(--raised);
+  --color-frame: var(--frame);
+  --color-ink: var(--ink);
   --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-control-border: var(--control-border);
-  --color-wordmark: var(--wordmark);
-  --color-positive: var(--positive);
-  --color-negative: var(--negative);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-wash: var(--wash);
+  --color-plus: var(--plus);
+  --color-error: var(--error);
   --color-accent: var(--accent);
-  --color-accent-text: var(--accent-text);
-  --color-accent-soft: var(--accent-soft);
-  --color-on-accent: var(--on-accent);
-  --color-action-edge: var(--action-edge);
+  --color-on: var(--on);
+  --color-wordmark: var(--wordmark);
+  /* Of a person or a group, set by a class from `tiles.tsx`. */
+  --color-face: var(--face);
+  --color-tint: color-mix(in srgb, var(--face) var(--tint, 30%), var(--ground));
 
-  --font-display: var(--font-archivo);
-  --font-body: var(--font-inter);
-  --font-label: var(--font-plex-mono);
-  /* In place of the long lists of Tailwind. */
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-plex-mono);
+  --font-sans: var(--font-signs), var(--font-text);
 }
 
 @theme {
   --breakpoint-3xl: 112rem;
-
-  --radius-tag: 0.25rem;
-  --radius-control: 0.5rem;
-  --radius-card: 0.75rem;
-  --radius-sheet: 1.25rem;
-
   --ease-sheet: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -162,12 +135,12 @@
   *,
   ::before,
   ::after {
-    border-color: var(--border);
+    border-color: var(--line);
   }
 
   html {
     scrollbar-gutter: stable;
-    /* What takes the focus stays clear of the header, and of the tab bar or the button that saves. */
+    /* What takes the focus stays clear of the bar at the top, and of the tab bar or the slab. */
     scroll-padding-block: 4rem calc(5.5rem + env(safe-area-inset-bottom));
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
@@ -190,15 +163,14 @@
   /* No backdrop reaches the empty place of the scrollbar, so it takes the same colour. */
   html:has(dialog:modal) {
     overflow: hidden;
-    background: color-mix(in srgb, #161813 55%, var(--background));
+    background: color-mix(in srgb, #0a0a0b 56%, var(--ground));
   }
 
   body {
     min-height: 100dvh;
-    background: var(--background);
-    color: var(--foreground);
-    font-family: var(--font-body);
-    line-height: 1.5;
+    background: var(--ground);
+    color: var(--ink);
+    line-height: 1.35;
     overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
@@ -219,12 +191,16 @@
     touch-action: manipulation;
   }
 
+  kbd {
+    font-family: inherit;
+  }
+
   summary::-webkit-details-marker {
     display: none;
   }
 
   :focus-visible {
-    outline: 2px solid var(--foreground);
+    outline: 3px solid var(--ink);
     outline-offset: 2px;
   }
 
@@ -235,7 +211,7 @@
 
   ::selection {
     background: var(--accent);
-    color: var(--on-accent);
+    color: var(--on);
   }
 
   input[type="search"]::-webkit-search-cancel-button,
@@ -244,175 +220,201 @@
   }
 
   ::placeholder {
-    color: var(--muted-foreground);
+    color: var(--muted);
+    font-weight: 400;
     opacity: 1;
   }
 }
 
-@utility text-amount-xl {
-  font-family: var(--font-display);
-  font-size: 3.5rem;
+/* The number of a screen. Its size comes from `fitNumber`. */
+/* Spans, not boxes: a screen reader would make two words of boxes. */
+@utility wordmark {
+  font-family: var(--font-wordmark);
   font-weight: 700;
-  line-height: 4rem;
   letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
 }
-@utility text-amount-lg {
-  font-family: var(--font-display);
-  font-size: 2.75rem;
-  font-weight: 700;
-  line-height: 3rem;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
+@utility wordmark-ruled {
+  border-color: currentColor;
+  padding-bottom: 1px;
 }
-@utility text-title-lg {
-  font-family: var(--font-display);
-  font-size: 1.75rem;
+@utility text-number {
   font-weight: 700;
-  line-height: 2.125rem;
-  letter-spacing: -0.02em;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  /* Its first digit stands in line with the text around it. */
+  margin-left: -0.04em;
 }
 @utility text-title {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: 1.75rem;
   font-weight: 700;
-  line-height: 1.625rem;
-  letter-spacing: -0.01em;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
 }
-@utility text-row {
-  font-family: var(--font-display);
-  font-size: 1.0625rem;
+@utility text-head {
+  font-size: 1.375rem;
   font-weight: 700;
-  line-height: 1.375rem;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+}
+@utility text-go {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
   letter-spacing: -0.01em;
 }
 @utility text-body {
-  font-family: var(--font-body);
   font-size: 1rem;
-  line-height: 1.5rem;
+  line-height: 1.35;
 }
-@utility text-small {
-  font-family: var(--font-body);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-@utility text-label {
-  font-family: var(--font-label);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+@utility text-meta {
+  font-size: 0.8125rem;
+  line-height: 1.35;
 }
 
-@utility bg-tile-marigold {
-  background-color: #fab632;
+/* The colour of a face or a group; `bg-face` fills with it, `bg-tint` is a light mix for a row. */
+@utility face-marigold {
+  --face: #ffb020;
 }
-@utility bg-tile-coral {
-  background-color: #ff9f85;
+@utility face-coral {
+  --face: #ff9d85;
 }
-@utility bg-tile-rose {
-  background-color: #f7a3bd;
+@utility face-rose {
+  --face: #ff9fdc;
 }
-@utility bg-tile-lilac {
-  background-color: #c3b1f5;
+@utility face-lilac {
+  --face: #cdb5ff;
 }
-@utility bg-tile-sky {
-  background-color: #94c6f5;
+@utility face-sky {
+  --face: #8ccbff;
 }
-@utility bg-tile-mint {
-  background-color: #8fd3b4;
+@utility face-mint {
+  --face: #74e0b4;
 }
-@utility bg-tile-lime {
-  background-color: #cfd37a;
+@utility face-lime {
+  --face: #c9ee3c;
 }
-@utility bg-tile-sand {
-  background-color: #d9c3a0;
-}
-
-@utility card-lift {
-  box-shadow:
-    0 1px 2px rgb(var(--shadow-rgb) / var(--shadow-contact)),
-    0 10px 24px -8px rgb(var(--shadow-rgb) / var(--shadow-ambient));
+@utility face-sand {
+  --face: #ffd34d;
 }
 
-@utility double-rule {
-  border-bottom: 4px double currentColor;
+/* Out to the edges of the page or the dialog, against its margin. */
+@utility bleed {
+  margin-inline: calc(var(--m) * -1);
 }
+/* One line that runs off both edges and moves sideways. */
+@utility run-off {
+  margin-inline: calc(var(--m) * -1);
+  padding-inline: var(--m);
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
 
-@utility pressable {
-  transition: scale 80ms ease-out;
-  &:active:not([aria-disabled="true"], [aria-busy="true"]) {
-    scale: 0.98;
+  & > * {
+    flex: none;
+  }
+}
+/* A label with a hidden radio button or tick inside shows its focus. */
+@utility focus-box {
+  &:has(:focus-visible) {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
   }
 }
 
 /* Placeholder shapes: no words, no shimmer. */
 @utility bone {
-  background-color: var(--muted);
-  border-radius: var(--radius-tag);
+  background-color: var(--wash);
+  border-radius: 4px;
 }
 
 @layer components {
-  /* The rule is a border, so it is one flat stroke that never touches a letter. */
-  .wordmark {
-    display: inline-block;
-    font-family: var(--font-display);
-    font-size: min(1.125rem, 5vw);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
-    white-space: nowrap;
-    padding-bottom: 4px;
+  /* The next step in words, at most one on a screen. */
+  .slab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0.5rem var(--m);
+    background: var(--accent);
+    color: var(--on);
+    text-align: left;
+    @apply text-go;
   }
-  /* Not a box with a border: screen readers would make two words of it. */
-  .wordmark-ruled {
-    text-decoration: underline 2px;
-    text-decoration-skip-ink: none;
-    text-underline-offset: 0.28em;
+  /* With an amount in it, above what happens next. */
+  .slab-sum {
+    display: block;
+    padding-block: 0.625rem 0;
   }
-  .wordmark-accent {
-    color: var(--wordmark);
+  .slab:active {
+    background: color-mix(in srgb, var(--accent), var(--on) 12%);
   }
-  .wordmark-hero {
-    font-size: min(3.25rem, 14vw);
+  .slab[aria-disabled="true"] {
+    background: var(--wash);
+    color: var(--muted);
+    cursor: not-allowed;
   }
-  .wordmark-hero .wordmark-ruled {
-    text-decoration-thickness: 3px;
-    text-underline-offset: 0.25em;
+  .slab:focus-visible,
+  .plus:focus-visible {
+    outline-color: currentColor;
+    outline-offset: -6px;
   }
 
-  .button {
+  /* The square in the corner of the thumb. Ink while a slab says what is next, else the accent. */
+  .plus {
+    display: grid;
+    flex: none;
+    place-items: center;
+    background: var(--accent);
+    color: var(--on);
+  }
+  :root:has(main .slab:not([style*="display: none"] *)) .plus {
+    background: var(--ink);
+    color: var(--ground);
+  }
+  [data-theme="dark"]:has(main .slab:not([style*="display: none"] *)) .plus {
+    border: 1px solid var(--edge);
+    background: var(--line);
+    color: #ffffff;
+  }
+
+  /* A word that does something. The main or chosen one has the thicker line. */
+  .word {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
+    gap: 0.375rem;
+    min-width: 2.75rem;
     max-width: 100%;
-    min-height: 3rem;
-    padding: 0.5rem min(1.25rem, 5vw);
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-control);
-    background: var(--card);
-    color: var(--foreground);
-    text-align: center;
-    @apply text-row pressable;
-  }
-  .button-primary {
-    min-height: 3.5rem;
-    border: 2px solid var(--action-edge);
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-  .button-quiet {
     min-height: 2.75rem;
-    padding-inline: 0.75rem;
-    border-color: transparent;
-    background: transparent;
+    text-align: left;
+    text-decoration: underline 1px var(--edge);
+    text-decoration-skip-ink: none;
+    text-underline-offset: 5px;
   }
-  .button-destructive {
-    border-color: var(--destructive);
-    background: var(--destructive);
-    color: var(--destructive-foreground);
+  .word-main {
+    font-weight: 500;
+    text-decoration: underline 2px;
+    text-decoration-skip-ink: none;
+  }
+  .word-danger {
+    color: var(--error);
+    text-decoration-color: currentColor;
+  }
+  /* The icon says that it can be tapped. */
+  .word-icon {
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .word[aria-disabled="true"],
+  .icon-button[aria-disabled="true"] {
+    color: var(--muted);
+    text-decoration: none;
+    cursor: not-allowed;
   }
   .icon-button {
     display: inline-grid;
@@ -420,147 +422,148 @@
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-control);
-    @apply pressable;
+    border-radius: 4px;
+  }
+  .word:active,
+  .icon-button:active {
+    color: var(--muted);
   }
   @media (hover: hover) {
-    .button:hover,
+    .slab:not([aria-disabled="true"]):hover {
+      background: color-mix(in srgb, var(--accent), var(--on) 6%);
+    }
+    .word:not([aria-disabled="true"], .word-icon):hover {
+      text-decoration-color: currentColor;
+    }
+    .word-icon:not([aria-disabled="true"]):hover {
+      text-decoration: underline 1px;
+    }
     .icon-button:hover {
-      background: var(--muted);
-    }
-    .button-primary:hover {
-      background: color-mix(in srgb, var(--accent), var(--on-accent) 8%);
-    }
-    .button-destructive:hover {
-      background: color-mix(in srgb, var(--destructive), var(--foreground) 12%);
+      background: var(--wash);
     }
   }
-  .button[aria-disabled="true"],
-  .icon-button[aria-disabled="true"] {
-    border: 1px dashed var(--control-border);
-    background: transparent;
-    color: var(--muted-foreground);
-    cursor: not-allowed;
+
+  /* Headings in a row, of which one is open. */
+  .tabs {
+    display: flex;
+    gap: 1.375rem;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+  .tab {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-block: 0.375rem;
+    color: var(--muted);
+    white-space: nowrap;
+    cursor: pointer;
+    @apply text-head;
+  }
+  .tabs-small {
+    gap: 1rem;
+  }
+  .tabs-small .tab {
+    font-size: 1.0625rem;
+  }
+  .tab:is(:has(> :checked), [aria-current]) {
+    color: var(--ink);
+    box-shadow: inset 0 -3px var(--ink);
+  }
+  .tab:has(> :focus-visible),
+  .tab:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: -3px;
   }
 
   .field {
     display: block;
     width: 100%;
-    min-height: 3.25rem;
-    padding: 0.75rem;
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-control);
-    background: var(--card);
-    color: var(--foreground);
+    min-height: 3rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: transparent;
     @apply text-body;
+  }
+  /* The only field of a form: a line below is enough. */
+  .field-line {
+    padding-inline: 0;
+    border-width: 0 0 2px;
+    border-color: var(--ink);
+    border-radius: 0;
+    @apply text-head;
   }
   .field:focus-visible {
     outline-offset: -1px;
   }
+  .field-line:focus-visible {
+    outline: none;
+    box-shadow: 0 1px var(--ink);
+  }
   .field[aria-invalid="true"] {
-    border: 2px solid var(--destructive);
-    padding: calc(0.75rem - 1px);
+    border-color: var(--error);
+    box-shadow: inset 0 0 0 1px var(--error);
+  }
+  .field-line[aria-invalid="true"] {
+    box-shadow: 0 1px var(--error);
   }
 
-  /* Marigold is too light to be an edge, so ink draws the box and the tick. */
   .check {
     appearance: none;
+    display: grid;
     flex: none;
+    place-items: center;
     width: 1.5rem;
     height: 1.5rem;
-    border: 2px solid var(--control-border);
-    border-radius: 6px;
-    background: var(--card) center / 1rem no-repeat;
+    border: 2px solid var(--edge);
+    border-radius: 4px;
   }
   .check:checked {
-    border-color: var(--foreground);
-    background-color: var(--accent);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2320241a' stroke-width='4'%3E%3Cpath d='M4 12.5l5.5 5.5L20 6.5'/%3E%3C/svg%3E");
+    border-color: var(--ink);
+    background: var(--ink);
   }
-  .check[type="radio"] {
-    border-radius: 50%;
+  .check:checked::before {
+    content: "";
+    width: 0.8125rem;
+    height: 0.6875rem;
+    background: var(--ground);
+    clip-path: polygon(14% 44%, 0 60%, 38% 100%, 100% 18%, 85% 0, 37% 66%);
   }
-  .check[type="radio"]:checked {
-    background-image: radial-gradient(
-      circle,
-      var(--on-accent) 35%,
-      transparent 40%
-    );
+  .check[type="radio"]:checked::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    clip-path: none;
   }
   .switch {
     appearance: none;
     flex: none;
-    width: 3rem;
-    height: 1.75rem;
+    width: 2.875rem;
+    height: 1.625rem;
     padding: 3px;
-    border: 2px solid var(--control-border);
-    border-radius: 1rem;
-    background: var(--card);
+    border: 2px solid var(--edge);
+    border-radius: 4px;
     transition: background-color 120ms;
   }
   .switch::before {
     content: "";
     display: block;
-    width: 1.125rem;
-    height: 1.125rem;
-    border-radius: 50%;
-    background: var(--control-border);
+    width: 1rem;
+    height: 1rem;
+    border-radius: 1px;
+    background: var(--edge);
     transition: transform 120ms;
   }
   .switch:checked {
-    border-color: var(--foreground);
-    background: var(--accent);
+    border-color: var(--ink);
+    background: var(--ink);
   }
   .switch:checked::before {
-    background: var(--on-accent);
+    background: var(--ground);
     transform: translateX(1.25rem);
-  }
-
-  /* A radio button or a filter that looks like a chip. Selected: filled and with an ink edge. */
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    min-height: 2.75rem;
-    padding: 0.375rem 0.875rem;
-    border: 1px solid var(--control-border);
-    border-radius: 1.375rem;
-    background: var(--card);
-    font-weight: 500;
-    cursor: pointer;
-    @apply text-small;
-  }
-  .chip:has(> :checked),
-  .chip-set {
-    border-color: var(--foreground);
-    box-shadow: inset 0 0 0 1px var(--foreground);
-    background: var(--accent-soft);
-    font-weight: 600;
-  }
-  .segment {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    min-height: 2.75rem;
-    padding: 0.25rem 0.5rem;
-    border-radius: 6px;
-    text-align: center;
-    font-weight: 500;
-    cursor: pointer;
-    @apply text-small;
-  }
-  .segment:has(> :checked) {
-    background: var(--card);
-    box-shadow: inset 0 0 0 2px var(--foreground);
-    font-weight: 600;
-  }
-  .chip:has(> :focus-visible),
-  .segment:has(> :focus-visible) {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
   }
 
   .skip-link {
@@ -569,11 +572,11 @@
     left: 0.5rem;
     z-index: 30;
     translate: 0 -5rem;
-    border-radius: var(--radius-control);
-    background: var(--foreground);
-    color: var(--background);
+    border-radius: 4px;
+    background: var(--ink);
+    color: var(--ground);
     padding: 0.75rem 1rem;
-    @apply text-row;
+    font-weight: 500;
   }
   .skip-link:focus-visible {
     translate: none;
@@ -585,14 +588,22 @@
     display: none;
   }
 
+  /* What floats above the page: no shadow, an edge. */
+  .raised {
+    border: 1px solid var(--frame);
+    border-radius: 4px;
+    background: var(--raised);
+    color: var(--ink);
+  }
   .sheet {
     margin: auto auto 0;
     max-height: calc(100dvh - 24px - env(safe-area-inset-top));
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
     animation: sheet-in 240ms var(--ease-sheet);
   }
   .sheet::backdrop {
-    background: rgb(22 24 19 / 0.55);
+    background: var(--backdrop);
     animation: fade-in 240ms ease-out;
   }
   .sheet[data-closing] {
@@ -605,23 +616,46 @@
     .sheet {
       margin: auto;
       max-height: calc(100dvh - 4rem);
-      border-radius: var(--radius-sheet);
+      border-width: 1px;
+      border-radius: 4px;
       animation-name: dialog-in;
     }
     .sheet[data-closing] {
       animation-name: dialog-out;
     }
   }
+  /* The slab at the foot of a sheet or a page holds the safe area, so its colour reaches the edge. */
+  .foot > .slab:last-child {
+    min-height: calc(3.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+  @media (width >= 64rem) {
+    .foot > .slab {
+      min-height: 3rem;
+    }
+  }
 
   .toast {
     animation: toast-in 160ms ease-out;
   }
-  .toast :focus-visible {
-    outline-color: var(--background);
-  }
 
   .row-new {
     animation: row-new 1200ms ease-out;
+  }
+
+  /* A square that goes to and fro. */
+  .spinner {
+    flex: none;
+    width: 1.25rem;
+    height: 0.375rem;
+  }
+  .spinner::before {
+    content: "";
+    display: block;
+    width: 0.375rem;
+    height: 0.375rem;
+    background: currentColor;
+    animation: spinner 500ms ease-in-out infinite alternate;
   }
 
   /* The two dots of the ÷ come to rest when a group is settled. */
@@ -670,7 +704,12 @@
 }
 @keyframes row-new {
   from {
-    background-color: var(--accent-soft);
+    background-color: var(--line);
+  }
+}
+@keyframes spinner {
+  to {
+    transform: translateX(0.875rem);
   }
 }
 @keyframes settle {
@@ -690,8 +729,8 @@
     scroll-behavior: auto !important;
   }
   /* The only sign that something is still running, so it stays, but slowly. */
-  .spinner {
-    animation: spin 2s linear infinite !important;
+  .spinner::before {
+    animation: spinner 2s linear infinite alternate !important;
   }
 }
 
@@ -703,18 +742,18 @@
     border: revert;
     background: none;
   }
+  .check::before,
   .switch::before {
-    content: none;
+    content: none !important;
   }
-  .card-lift,
-  .sheet,
-  .toast,
-  button,
+  .slab,
+  .plus,
+  .icon-button,
   .bar {
     border: 1px solid ButtonBorder;
   }
   /* Colours go away, so full and hollow bars are what is left to tell two series apart. */
-  .bar:not(.bg-card) {
+  .bar:not(.bg-ground) {
     forced-color-adjust: none;
     background: CanvasText;
   }

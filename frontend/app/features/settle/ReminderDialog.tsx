@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useId, useState } from "react";
 
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { CheckRow } from "../../components/CheckRow";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { Dialog } from "../../components/Dialog";
@@ -116,7 +116,7 @@ export function useReminder({ group, member, amount, onClose }: Props): {
         {person && (
           <ChoiceGroup
             legend={t("tone")}
-            look="segments"
+            look="words"
             value={tone}
             onChange={change((value: string) => setTone(value as Tone))}
             options={TONES.map((value) => ({ value, label: t(value) }))}
@@ -124,7 +124,7 @@ export function useReminder({ group, member, amount, onClose }: Props): {
         )}
         <ChoiceGroup
           legend={t("language")}
-          look="segments"
+          look="words"
           value={language}
           onChange={change((value: string) => setLanguage(value as Language))}
           options={LANGUAGES}
@@ -157,14 +157,9 @@ export function useReminder({ group, member, amount, onClose }: Props): {
       </div>
     ),
     send: (
-      <Button
-        variant="primary"
-        full
-        icon={hasShareSheet() ? "share" : "copy"}
-        onClick={send}
-      >
+      <Slab icon={hasShareSheet() ? "share" : "copy"} onClick={send}>
         {hasShareSheet() ? t("share") : t("copyText")}
-      </Button>
+      </Slab>
     ),
   };
 }

@@ -2,7 +2,7 @@
 
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
 import { TextField } from "../../components/TextField";
@@ -70,14 +70,14 @@ function Frame({
       title={s(method)}
       onClose={onClose}
       footer={
-        <Button type="submit" form={form} variant="primary" full busy={isBusy}>
+        <Slab type="submit" form={form} busy={isBusy}>
           {c("save")}
-        </Button>
+        </Slab>
       }
     >
       <form id={form} noValidate onSubmit={save} className="space-y-5">
         {children}
-        <p className="text-small text-muted-foreground">{t("purpose")}</p>
+        <p className="text-meta text-muted">{t("purpose")}</p>
       </form>
     </Dialog>
   );
@@ -117,7 +117,7 @@ function PaypalForm(props: FormProps) {
         href="https://www.paypal.com/paypalme/"
         target="_blank"
         rel="noopener noreferrer"
-        className="flex min-h-11 items-center gap-2 text-body underline underline-offset-4"
+        className="word"
       >
         {t("handleFind")}
         <span className="sr-only">({s("newTab")})</span>

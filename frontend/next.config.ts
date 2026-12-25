@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
     turbopackRustReactCompiler: true,
     // Merging puts shared code into several files, so only what is tiny is merged.
-    turbopackChunking: { minChunkSize: 5_000, requestCost: 2_000 },
+    turbopackChunking: { minChunkSize: 8_000, requestCost: 4_000 },
   },
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,

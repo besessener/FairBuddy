@@ -39,7 +39,7 @@ export function Stepper({
         title={t(step)}
         aria-disabled={blocked || undefined}
         onClick={() => !blocked && onChange(next)}
-        className="icon-button border-control-border bg-card"
+        className="icon-button"
       >
         <Glyph path={PATHS[step]} />
       </button>
@@ -48,7 +48,7 @@ export function Stepper({
   return (
     <div role="group" aria-label={label} className="inline-flex items-center">
       {button("less", value - 1)}
-      <output className="min-w-10 px-1 text-center text-row tabular-nums">
+      <output className="min-w-8 text-center font-medium tabular-nums">
         {text}
       </output>
       {button("more", value + 1)}

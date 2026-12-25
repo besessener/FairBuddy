@@ -30,7 +30,7 @@ export function RepeatRows({ group, api }: { group: Group; api: DraftApi }) {
         : online
           ? null
           : c("needsConnection");
-  if (blocked) return <p className="text-muted-foreground">{blocked}</p>;
+  if (blocked) return <p className="text-muted">{blocked}</p>;
 
   const sentence = () => {
     if (!repeat) return null;

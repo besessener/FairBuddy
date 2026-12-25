@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { useActions } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
@@ -55,14 +55,9 @@ export function LookDialog({
       title={t("look")}
       onClose={onClose}
       footer={
-        <Button
-          variant="primary"
-          full
-          aria-disabled={blocked}
-          onClick={() => guard(save)}
-        >
+        <Slab aria-disabled={blocked} onClick={() => guard(save)}>
           {c("save")}
-        </Button>
+        </Slab>
       }
     >
       <LookPicker

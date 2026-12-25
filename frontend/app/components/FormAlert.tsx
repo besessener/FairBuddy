@@ -5,7 +5,7 @@ export function FormAlert({ text }: { text: string | null }) {
   return (
     <div role="alert">
       {text && (
-        <p className="flex gap-2 text-body text-destructive">
+        <p className="flex gap-2 text-error">
           <span className="pt-0.5">
             <Icon name="warning" />
           </span>

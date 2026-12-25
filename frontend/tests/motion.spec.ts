@@ -63,7 +63,7 @@ test("with the colors of the system everything keeps an edge", async ({
   ).toHaveCSS("outline-style", "none");
 
   // A camera needs dark on light, whatever the system wants.
-  await app.press("Settle up").click();
+  await app.press(/Settle up/).click();
   await app.press("Show QR code").click();
   const code = page.getByRole("img", { name: /^Bank QR code/ });
   await expect(code).toHaveCSS("forced-color-adjust", "none");
@@ -73,9 +73,7 @@ test("more contrast is given where it is asked for", async ({ app, page }) => {
   await app.open(demo());
   const color = () =>
     page.evaluate(() =>
-      getComputedStyle(document.documentElement).getPropertyValue(
-        "--muted-foreground",
-      ),
+      getComputedStyle(document.documentElement).getPropertyValue("--muted"),
     );
   const usual = await color();
   await page.emulateMedia({ contrast: "more" });

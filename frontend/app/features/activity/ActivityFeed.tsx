@@ -88,7 +88,7 @@ function Sentence({ activity, group }: { activity: Activity; group: Group }) {
     <>
       {text.split(MARK).map((part, index) =>
         index % 2 === 1 ? (
-          <strong key={index} className="font-semibold">
+          <strong key={index} className="font-medium">
             {part}
           </strong>
         ) : (
@@ -116,19 +116,19 @@ function Changes({ activity }: { activity: Activity }) {
   });
   if (changes.length === 0) return null;
   return (
-    <ul className="mt-1 space-y-0.5 text-small">
+    <ul className="mt-1 space-y-0.5 text-meta">
       {changes.map(({ field, values }) => (
         <li
           key={field}
           className="flex flex-wrap items-center gap-x-1.5 wrap-anywhere"
         >
-          <span className="text-muted-foreground">{t(field)}</span>
+          <span className="text-muted">{t(field)}</span>
           {values && (
             <>
-              <span className="text-muted-foreground">{values.from}</span>
+              <span className="text-muted">{values.from}</span>
               <Icon name="arrow" size={16} />
               <span className="sr-only">{t("to")}</span>
-              <span className="font-semibold">{values.to}</span>
+              <span className="font-medium">{values.to}</span>
             </>
           )}
         </li>
@@ -141,7 +141,7 @@ function Subject({ activity, group }: { activity: Activity; group: Group }) {
   const subject = subjectOf(activity, group);
   if (!subject) {
     return (
-      <span className="grid size-10 flex-none place-items-center rounded-full bg-muted">
+      <span className="grid size-9 flex-none place-items-center rounded bg-wash">
         <Icon name="repeat" />
       </span>
     );
@@ -188,18 +188,18 @@ function Row({
         {isNew && (
           <span
             aria-hidden="true"
-            className="absolute top-0 -right-0.5 size-3 rounded-full border-2 border-card bg-negative"
+            className="absolute top-0 -right-0.5 size-2.5 border-2 border-ground bg-ink"
           />
         )}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <p className="min-w-0 flex-[1_1_9rem] text-body wrap-anywhere">
+          <p className="min-w-0 flex-[1_1_9rem] wrap-anywhere">
             {isNew && <span className="sr-only">{t("unread")}: </span>}
             {isThere && entry ? (
               <AppLink
                 href={groupUrl({ g: group.id, e: entry.id })}
-                className="rounded-tag after:absolute after:inset-x-[-1rem] after:inset-y-0 hover:underline"
+                className="after:absolute after:inset-x-0 after:inset-y-0 hover:underline"
               >
                 {sentence}
               </AppLink>
@@ -211,12 +211,12 @@ function Row({
             <Money
               amount={amount.amount}
               currency={amount.currency}
-              className={`text-row ${canRestore ? "text-muted-foreground line-through" : ""}`}
+              className={`font-medium ${canRestore ? "text-muted line-through" : ""}`}
             />
           )}
         </div>
         <Changes activity={activity} />
-        <p className="mt-0.5 text-small text-muted-foreground">
+        <p className="mt-0.5 text-meta text-muted">
           {showsGroup && <span aria-hidden="true">{group.emoji} </span>}
           {showsGroup && `${group.name} · `}
           {format.time(activity.at)}
@@ -321,7 +321,7 @@ export const ActivityFeed: (props: {
       return <ErrorBlock title={c("loadFailed")} onRetry={reload} />;
     }
     return (
-      <div className="mt-9 rounded-card bg-card px-4 card-lift">
+      <div className="mt-9">
         <SkeletonRows rows={Math.min(limit ?? 6, 6)} />
       </div>
     );
@@ -334,10 +334,10 @@ export const ActivityFeed: (props: {
     <>
       {byDay(folded(items).slice(0, limit)).map(({ day, items }) => (
         <section key={day}>
-          <h2 className="flex min-h-9 items-end pb-2 text-label text-muted-foreground">
+          <h2 className="border-b py-2 text-meta text-muted">
             {format.date(day)}
           </h2>
-          <ul className="@container mb-3 divide-y overflow-hidden rounded-card bg-card px-4 card-lift">
+          <ul className="@container mb-3 divide-y">
             {items.map((activity) => (
               <Row
                 key={activity.id}
@@ -352,12 +352,12 @@ export const ActivityFeed: (props: {
         </section>
       ))}
       {more === "failed" && (
-        <p role="alert" className="pt-2 text-center text-small">
+        <p role="alert" className="pt-2 text-meta">
           {t("moreFailed")}
         </p>
       )}
       {data.next && (
-        <div className="flex justify-center py-3">
+        <div className="py-2">
           {limit ? (
             <AppLink
               href={
@@ -365,7 +365,7 @@ export const ActivityFeed: (props: {
                   ? groupUrl({ g: groupId, view: "activity" })
                   : activityUrl()
               }
-              className="button button-quiet"
+              className="word"
             >
               {t("showAll")}
             </AppLink>

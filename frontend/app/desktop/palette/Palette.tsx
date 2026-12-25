@@ -96,10 +96,10 @@ export function Palette({ onClose }: { onClose: () => void }) {
     <dialog
       ref={dialog}
       aria-label={t("title")}
-      className="sheet mx-auto mt-[12vh] mb-auto max-h-[76vh] w-full max-w-160 flex-col overflow-hidden rounded-card bg-card p-0 text-foreground open:flex"
+      className="raised sheet mx-auto mt-[12vh] mb-auto max-h-[76vh] w-full max-w-160 flex-col overflow-hidden p-0 open:flex"
     >
       <div className="flex flex-none items-center gap-3 border-b px-4">
-        <span className="text-muted-foreground">
+        <span className="text-muted">
           <Icon name="search" />
         </span>
         <input
@@ -135,7 +135,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
               setActive(0);
             }
           }}
-          className="h-14 min-w-0 flex-1 bg-transparent text-[1.0625rem] outline-none"
+          className="h-14 min-w-0 flex-1 bg-transparent text-go font-medium outline-none"
         />
       </div>
       <div
@@ -143,7 +143,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
         id={`${id}-list`}
         role="listbox"
         aria-label={t("title")}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"
       >
         {sections.map(({ title, items: some }) => (
           <ul
@@ -155,7 +155,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
             <li
               role="presentation"
               aria-hidden="true"
-              className="px-3 pt-2 pb-1 text-label text-muted-foreground"
+              className="px-4 pt-2 pb-1 text-meta text-muted"
             >
               {title}
             </li>
@@ -170,19 +170,15 @@ export function Palette({ onClose }: { onClose: () => void }) {
           </ul>
         ))}
         {count === 0 && (
-          <div className="px-3 py-8 text-center">
-            <p className="text-body font-medium">
-              {t("none", { query: text })}
-            </p>
-            <p className="mt-1 text-small text-muted-foreground">
-              {t("noneHint")}
-            </p>
+          <div className="px-4 py-6">
+            <p className="font-medium">{t("none", { query: text })}</p>
+            <p className="mt-1 text-meta text-muted">{t("noneHint")}</p>
           </div>
         )}
       </div>
       <p
         aria-hidden="true"
-        className="flex flex-none items-center gap-4 border-t px-4 py-2.5 text-small text-muted-foreground"
+        className="flex flex-none items-center gap-4 border-t px-4 py-2.5 text-meta text-muted"
       >
         <span>
           <Key>↵</Key>{" "}

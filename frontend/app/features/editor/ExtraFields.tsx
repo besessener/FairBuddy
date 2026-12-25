@@ -11,8 +11,10 @@ import {
 import { Button } from "../../components/Button";
 import { CheckRow } from "../../components/CheckRow";
 import { Dialog } from "../../components/Dialog";
+import { FieldError } from "../../components/FieldFrame";
 import { Icon, type IconName } from "../../components/Icon";
 import { PhotoField } from "../../components/PhotoField";
+import { Slab } from "../../components/Slab";
 import { Spinner } from "../../components/Spinner";
 import { TextField } from "../../components/TextField";
 import { useActions } from "../../hooks/data";
@@ -135,20 +137,16 @@ export function DatePart({
   if (!onDone) return field;
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-wrap gap-x-6">
         {[today, addDays(today, -1)].map((day) => (
           <Button
             key={day}
             aria-pressed={day === date}
+            variant={day === date ? "main" : "other"}
             onClick={() => {
               api.set({ date: day });
               onDone();
             }}
-            className={
-              day === date
-                ? "border-foreground bg-accent-soft inset-ring-1 inset-ring-foreground"
-                : ""
-            }
           >
             {format.date(day)}
           </Button>
@@ -159,7 +157,7 @@ export function DatePart({
   );
 }
 
-function ExtraChip({
+function ExtraWord({
   icon,
   isSet = false,
   children,
@@ -177,24 +175,24 @@ function ExtraChip({
     <button
       type="button"
       {...button}
-      className={`chip flex-none whitespace-nowrap focus-visible:-outline-offset-2 ${isSet ? "chip-set" : ""}`}
+      className={`word word-icon focus-visible:-outline-offset-3 ${isSet ? "" : "font-normal text-muted"}`}
     >
-      <Icon name={icon} size={16} />
+      <Icon name={icon} />
       {children}
     </button>
   );
 }
 
 /** Opens the camera or the pictures at once; with a photo, it shows it instead. */
-function PhotoChip({ api, onOpen }: { api: DraftApi; onOpen: () => void }) {
+function PhotoWord({ api, onOpen }: { api: DraftApi; onOpen: () => void }) {
   const t = useT(messages);
   const id = useId();
   const isBusy = api.photoStatus === "busy";
   if (api.draft.photo)
     return (
-      <ExtraChip icon="camera" isSet aria-haspopup="dialog" onClick={onOpen}>
+      <ExtraWord icon="camera" isSet aria-haspopup="dialog" onClick={onOpen}>
         {t("photo")}
-      </ExtraChip>
+      </ExtraWord>
     );
   const pick = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -202,8 +200,8 @@ function PhotoChip({ api, onOpen }: { api: DraftApi; onOpen: () => void }) {
     if (file) void api.pickPhoto(file);
   };
   return (
-    <span className="chip relative flex-none has-focus-visible:-outline-offset-2">
-      {isBusy ? <Spinner /> : <Icon name="camera" size={16} />}
+    <span className="word word-icon focus-box relative font-normal text-muted">
+      {isBusy ? <Spinner /> : <Icon name="camera" />}
       <label htmlFor={id}>{t("photo")}</label>
       <input
         id={id}
@@ -218,7 +216,7 @@ function PhotoChip({ api, onOpen }: { api: DraftApi; onOpen: () => void }) {
 
 type Sheet = "date" | "photo" | "note" | "repeat";
 
-function Chips({ group, api }: Props) {
+function Words({ group, api }: Props) {
   const t = useT(messages);
   const c = useT(common);
   const format = useFormat();
@@ -234,8 +232,8 @@ function Chips({ group, api }: Props) {
 
   return (
     <>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
-        <ExtraChip
+      <div className="run-off gap-5 md:mx-0 md:flex-wrap md:gap-y-0 md:px-0">
+        <ExtraWord
           icon="calendar"
           isSet={date !== todayLocal()}
           data-field="date"
@@ -243,22 +241,22 @@ function Chips({ group, api }: Props) {
         >
           <span className="sr-only">{t("date")} </span>
           {format.date(date)}
-        </ExtraChip>
-        <PhotoChip api={api} onOpen={() => setSheet("photo")} />
-        <ExtraChip
+        </ExtraWord>
+        <PhotoWord api={api} onOpen={() => setSheet("photo")} />
+        <ExtraWord
           icon="note"
           isSet={note.trim() !== ""}
           data-field="note"
           {...opens("note")}
         >
           {t("note")}
-        </ExtraChip>
+        </ExtraWord>
         {!draft.stored?.ruleId && (
-          <ExtraChip icon="repeat" isSet={repeat !== null} {...opens("repeat")}>
+          <ExtraWord icon="repeat" isSet={repeat !== null} {...opens("repeat")}>
             {t(repeat?.every ?? "repeat")}
-          </ExtraChip>
+          </ExtraWord>
         )}
-        <ExtraChip
+        <ExtraWord
           icon="refund"
           isSet={kind === "refund"}
           aria-pressed={kind === "refund"}
@@ -267,25 +265,17 @@ function Chips({ group, api }: Props) {
           }
         >
           {t("moneyBack")}
-        </ExtraChip>
+        </ExtraWord>
       </div>
-      {photoError && (
-        <p
-          role="alert"
-          className="mt-1.5 flex gap-1.5 text-small font-medium text-destructive"
-        >
-          <Icon name="warning" size={16} />
-          {photoError}
-        </p>
-      )}
+      {photoError && <FieldError text={photoError} isAlert />}
       {sheet && (
         <Dialog
           title={t(sheet)}
           onClose={close}
           footer={
-            <Button full onClick={close}>
+            <Slab icon="check" onClick={close}>
               {c("done")}
-            </Button>
+            </Slab>
           }
         >
           {sheet === "date" && <DatePart api={api} onDone={close} />}
@@ -299,7 +289,7 @@ function Chips({ group, api }: Props) {
 }
 
 /**
- * Date, photo, note, repeat and money back as chips that open sheets, or as fields one below the other. The date
+ * Date, photo, note, repeat and money back as words that open sheets, or as fields one below the other. The date
  * field, and a photo that is there already, stand further up in the panel of the desktop.
  */
 export function ExtraFields({
@@ -307,16 +297,16 @@ export function ExtraFields({
   api,
   look,
   hidesPhoto = false,
-}: Props & { look: "chips" | "fields"; hidesPhoto?: boolean }) {
+}: Props & { look: "words" | "fields"; hidesPhoto?: boolean }) {
   const t = useT(messages);
-  if (look === "chips") return <Chips group={group} api={api} />;
+  if (look === "words") return <Words group={group} api={api} />;
   return (
     <div className="space-y-5">
       <NotePart api={api} />
       {!hidesPhoto && <PhotoPart group={group} api={api} />}
       {!api.draft.stored?.ruleId && (
         <section>
-          <h3 className="mb-1.5 text-small font-semibold">{t("repeat")}</h3>
+          <h3 className="mb-1.5 text-meta font-medium">{t("repeat")}</h3>
           <RepeatRows group={group} api={api} />
         </section>
       )}

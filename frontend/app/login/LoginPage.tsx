@@ -41,23 +41,20 @@ const loadForgotForm = () =>
 const CodeForm = dynamic(loadCodeForm, { ssr: false });
 const ForgotForm = dynamic(loadForgotForm, { ssr: false });
 
-const LINK =
-  "inline-flex min-h-11 items-center rounded-control px-1 text-body font-semibold underline underline-offset-4";
-
 function ModeLink({ mode, next }: { mode: Mode; next: string | null }) {
   const t = useT(messages);
   return (
     <AppLink
       href={loginUrl(mode, next ?? undefined)}
       overlay="replace"
-      className={LINK}
+      className="word"
     >
       {t(mode)}
     </AppLink>
   );
 }
 
-const NOTE = "mb-5 rounded-control bg-muted px-4 py-3 text-body";
+const NOTE = "bleed mb-5 bg-wash px-(--m) py-3";
 
 /** What the account is for, after "Continue with email" in an invite. */
 function Joining() {
@@ -68,7 +65,7 @@ function Joining() {
       <p className="wrap-anywhere">
         {group ? t("joining", { group }) : t("joiningAny")}
       </p>
-      <AppLink href={joinUrl()} className={`${LINK} -mx-1`}>
+      <AppLink href={joinUrl()} className="word">
         {t("toInvite")}
       </AppLink>
     </div>
@@ -125,7 +122,7 @@ function Steps({ session }: { session: Session }) {
 
   return (
     <>
-      <h1 ref={heading} tabIndex={-1} className="mb-5 text-title-lg">
+      <h1 ref={heading} tabIndex={-1} className="mb-5 text-title">
         {t(step)}
       </h1>
       {ended && !place && (
@@ -166,20 +163,20 @@ function Steps({ session }: { session: Session }) {
         />
       )}
 
-      <div className="mt-4 text-center text-body text-muted-foreground">
+      <div className="mt-4">
         {isCode ? (
           <>
-            <p className="text-balance">{t("spam")}</p>
+            <p className="text-muted">{t("spam")}</p>
             <button
               type="button"
               onClick={() => setPlace(null)}
-              className={`${LINK} text-foreground`}
+              className="word"
             >
               {t("wrongAddress")}
             </button>
           </>
         ) : step === "signin" ? (
-          <div className="text-foreground">
+          <div>
             <p>
               <ModeLink mode="forgot" next={next} />
             </p>
@@ -188,7 +185,7 @@ function Steps({ session }: { session: Session }) {
             </p>
           </div>
         ) : (
-          <p className="text-foreground">
+          <p>
             {step === "signup" && t("hasAccount")}{" "}
             <ModeLink mode="signin" next={next} />
           </p>
@@ -223,7 +220,7 @@ function WithoutAccounts() {
   const t = useT(messages);
   return (
     <>
-      <h1 className="text-title-lg">{t("tryIt")}</h1>
+      <h1 className="text-title">{t("tryIt")}</h1>
       <p className="mt-3 mb-6 text-body">{t("noAccounts")}</p>
       <TrialLink isPrimary />
     </>

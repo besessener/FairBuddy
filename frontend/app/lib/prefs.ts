@@ -1,7 +1,7 @@
 import type { Color } from "./client";
 import { type Language, resolveLanguage } from "./i18n/core";
 
-export type Accent = Exclude<Color, "lime" | "sand">;
+export type Accent = Exclude<Color, "coral" | "sand">;
 
 export interface Prefs {
   /** Null: the language of the browser. */
@@ -22,11 +22,11 @@ const PREFS_KEY = "fairbuddy.prefs";
 
 export const ACCENTS = [
   "marigold",
-  "coral",
+  "lime",
   "rose",
-  "lilac",
-  "sky",
   "mint",
+  "sky",
+  "lilac",
 ] as const satisfies readonly Accent[];
 
 const DEFAULTS: Prefs = {

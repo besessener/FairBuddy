@@ -4,16 +4,16 @@ import dynamic from "next/dynamic";
 import {
   type FocusEvent,
   type KeyboardEvent,
-  type ReactNode,
   useEffect,
   useRef,
   useState,
 } from "react";
 
-import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
+import { Value } from "../../components/Value";
+import { Slab } from "../../components/Slab";
 import { EmptyState } from "../../components/EmptyState";
-import { Icon } from "../../components/Icon";
+import { FieldError } from "../../components/FieldFrame";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { typeKey } from "../../features/editor/amountText";
 import { AvatarStrip } from "../../features/editor/AvatarStrip";
@@ -75,25 +75,10 @@ function useDockAboveKeyboard() {
   return dock;
 }
 
-function FieldError({
-  api,
-  field,
-}: {
-  api: DraftApi;
-  field: Problem["field"];
-}) {
+function Problems({ api, field }: { api: DraftApi; field: Problem["field"] }) {
   if (api.problem?.field !== field) return null;
   return (
-    <p
-      id={`${field}-error`}
-      role="alert"
-      className="mt-1.5 flex gap-1.5 text-small font-medium text-destructive"
-    >
-      <span className="pt-0.5">
-        <Icon name="warning" size={16} />
-      </span>
-      {api.problemText}
-    </p>
+    <FieldError id={`${field}-error`} text={api.problemText ?? ""} isAlert />
   );
 }
 
@@ -113,14 +98,14 @@ function TitleField({
   const isWrong = api.problem?.field === "title";
   return (
     <>
-      <div className="flex gap-2">
+      <div className="flex gap-2 border-b-2 border-ink has-aria-invalid:border-error">
         <button
           type="button"
           aria-haspopup="dialog"
           aria-label={t("category", { name: names(category) })}
           title={names(category)}
           onClick={onCategory}
-          className="pressable grid w-13 flex-none place-items-center rounded-control border border-control-border bg-card text-[1.5rem] leading-none"
+          className="-ml-2 grid w-11 flex-none place-items-center text-[1.5rem] leading-none"
         >
           <span aria-hidden="true">{CATEGORY_EMOJI[category]}</span>
         </button>
@@ -140,35 +125,11 @@ function TitleField({
             event.preventDefault();
             onSave();
           }}
-          className="field min-h-12 min-w-0 flex-1 text-[1.0625rem] font-medium [@media(height>=46.25rem)]:min-h-13"
+          className="field-line field min-h-12 min-w-0 flex-1 border-0"
         />
       </div>
-      <FieldError api={api} field="title" />
+      <Problems api={api} field="title" />
     </>
-  );
-}
-
-function Choice({
-  children,
-  isWrong,
-  onClick,
-}: {
-  children: ReactNode;
-  isWrong: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      onClick={onClick}
-      className={`pressable flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-control border bg-card px-3 py-1.5 text-left text-small font-semibold [@media(height>=46.25rem)]:min-h-13 ${isWrong ? "border-destructive inset-ring-1 inset-ring-destructive" : "border-control-border"}`}
-    >
-      {children}
-      <span className="ml-auto text-muted-foreground">
-        <Icon name="down" size={16} />
-      </span>
-    </button>
   );
 }
 
@@ -215,20 +176,21 @@ function WhoAndHow({
     items: t("splitItems"),
   };
   return (
-    <div className="flex gap-2">
-      <Choice
-        isWrong={problem?.field === "payers"}
+    <div className="flex flex-wrap gap-x-6">
+      <Value
+        aria-haspopup="dialog"
+        className={problem?.field === "payers" ? "text-error" : ""}
         onClick={() => onOpen("payers")}
       >
-        {payers.length === 1 && payer && <Avatar {...payer} size={28} />}
-        <span className="line-clamp-2 min-w-0 break-words">{paidBy()}</span>
-      </Choice>
-      <Choice
-        isWrong={problem?.field === "split"}
+        <span className="line-clamp-2 font-medium">{paidBy()}</span>
+      </Value>
+      <Value
+        aria-haspopup="dialog"
+        className={problem?.field === "split" ? "text-error" : ""}
         onClick={() => onOpen("split")}
       >
-        <span className="line-clamp-2 min-w-0 break-words">{split[mode]}</span>
-      </Choice>
+        <span className="line-clamp-2 font-medium">{split[mode]}</span>
+      </Value>
     </div>
   );
 }
@@ -330,7 +292,7 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
       }
       onFocus={onFocus}
       onBlur={() => setIsTyping(false)}
-      className={hasPad ? "pb-[14rem]" : "pb-4"}
+      className={hasPad ? "pb-[19rem]" : "pb-4"}
     >
       <EditorBar
         group={group}
@@ -366,8 +328,8 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
       </div>
       <div className="mt-2">
         <WhoAndHow group={group} api={api} onOpen={setSheet} />
-        <FieldError api={api} field="payers" />
-        <FieldError api={api} field="split" />
+        <Problems api={api} field="payers" />
+        <Problems api={api} field="split" />
       </div>
       <div className="mt-1">
         <AvatarStrip
@@ -377,9 +339,9 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
         />
       </div>
       <div className="mt-1.5">
-        <ExtraFields group={group} api={api} look="chips" />
-        <FieldError api={api} field="date" />
-        <FieldError api={api} field="note" />
+        <ExtraFields group={group} api={api} look="words" />
+        <Problems api={api} field="date" />
+        <Problems api={api} field="note" />
       </div>
 
       <div
@@ -387,21 +349,23 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
         className={`${
           hasRoom
             ? "fixed inset-x-0 bottom-0 md:left-18"
-            : "sticky bottom-0 -mx-4 mt-4 md:-mx-6"
-        } z-10 border-t bg-muted px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]`}
+            : "bleed sticky bottom-0 mt-4"
+        } z-10 foot border-t bg-ground`}
       >
-        <div className="mx-auto max-w-120">
-          {hasPad && !isTyping && (
-            <Keypad
-              currency={draft.currency}
-              onKey={onKey}
-              onClear={() => api.set({ amount: "" })}
-            />
-          )}
-          <Button variant="primary" full busy={api.isSaving} onClick={onSave}>
-            {label}
-          </Button>
-        </div>
+        {hasPad && !isTyping && (
+          <Keypad
+            currency={draft.currency}
+            onKey={onKey}
+            onClear={() => api.set({ amount: "" })}
+          />
+        )}
+        <Slab
+          icon={draft.stored ? "check" : "plus"}
+          busy={api.isSaving}
+          onClick={onSave}
+        >
+          {label}
+        </Slab>
       </div>
 
       {sheet && (

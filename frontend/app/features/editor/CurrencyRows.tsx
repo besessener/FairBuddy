@@ -29,7 +29,7 @@ export function RateFields({ group, api }: { group: Group; api: DraftApi }) {
     <div className="space-y-3">
       <RateLine group={group} api={api} />
       {api.rateStatus === "old" && rate.by === "service" && (
-        <p className="text-small text-muted-foreground">
+        <p className="text-meta text-muted">
           {t("rateOld", { date: format.date(rate.date, "long") })}
         </p>
       )}
@@ -50,11 +50,7 @@ export function RateFields({ group, api }: { group: Group; api: DraftApi }) {
         }
       />
       {isByHand && (
-        <Button
-          variant="quiet"
-          onClick={() => api.set({ rate: { by: "none" } })}
-          className="-ml-3 underline decoration-1 underline-offset-4"
-        >
+        <Button onClick={() => api.set({ rate: { by: "none" } })}>
           {t("useRate")}
         </Button>
       )}
@@ -128,9 +124,7 @@ export function CurrencyRows({
       </form>
       {sections.map(({ title, list }) => (
         <section key={title} className="mt-4">
-          {title && (
-            <h3 className="text-label text-muted-foreground">{title}</h3>
-          )}
+          {title && <h3 className="text-meta text-muted">{title}</h3>}
           <ul className="divide-y">
             {list.map((currency) => {
               const isCurrent = currency === api.draft.currency;
@@ -141,9 +135,9 @@ export function CurrencyRows({
                     aria-pressed={isCurrent}
                     data-focus-first={(isTouch && isCurrent) || undefined}
                     onClick={() => pick(currency)}
-                    className="flex min-h-12 w-full items-center gap-3 text-left focus-visible:-outline-offset-2"
+                    className="flex min-h-12 w-full items-center gap-3 text-left focus-visible:-outline-offset-3"
                   >
-                    <span className="w-12 text-row">{currency}</span>
+                    <span className="w-12 font-medium">{currency}</span>
                     <span className="min-w-0 flex-1">
                       {format.currencyName(currency)}
                     </span>
@@ -156,9 +150,7 @@ export function CurrencyRows({
         </section>
       ))}
       {found.length === 0 && (
-        <p className="py-6 text-center text-muted-foreground">
-          {t("noCurrency")}
-        </p>
+        <p className="py-6 text-center text-muted">{t("noCurrency")}</p>
       )}
     </div>
   );

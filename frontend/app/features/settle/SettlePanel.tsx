@@ -10,12 +10,12 @@ import {
   useState,
 } from "react";
 
-import { Avatar } from "../../components/Avatar";
+import { FaceRow } from "../../components/Avatar";
 import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { IconButton } from "../../components/IconButton";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { ErrorBlock } from "../../components/ErrorBlock";
-import { Icon } from "../../components/Icon";
 import { SelectField } from "../../components/SelectField";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { TextField } from "../../components/TextField";
@@ -79,20 +79,16 @@ function Ask({
   onNo: () => void;
 }) {
   return (
-    <div role="group" aria-label={text} className="space-y-3">
-      <p
-        ref={useOverlayFocus()}
-        tabIndex={-1}
-        className="text-body font-semibold"
-      >
-        {text}
-      </p>
-      <div className="grid gap-3 min-[22.5rem]:grid-cols-[3fr_2fr]">
-        <Button variant="primary" onClick={onYes}>
-          {yes}
-        </Button>
+    <div role="group" aria-label={text} className="foot border-t">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 px-(--m) py-2">
+        <p ref={useOverlayFocus()} tabIndex={-1} className="font-medium">
+          {text}
+        </p>
         <Button onClick={onNo}>{no}</Button>
       </div>
+      <Slab icon="check" onClick={onYes}>
+        {yes}
+      </Slab>
     </div>
   );
 }
@@ -255,17 +251,13 @@ function Settle({
     keepSent({ ...pair, group: group.id, amount, method: by });
   };
   const way = (theirs || gets) && (
-    <div
-      className={
-        wide ? "rounded-card border p-4" : "rounded-card bg-card p-4 card-lift"
-      }
-    >
+    <div>
       {loading ? (
         <SkeletonRows rows={3} />
       ) : status === "failed" && !isUnopened ? (
         <ErrorBlock title={c("loadFailed")} onRetry={reload} />
       ) : amount === null ? (
-        <p className="text-body text-muted-foreground">{t("noAmount")}</p>
+        <p className="text-muted">{t("noAmount")}</p>
       ) : pays ? (
         <PayWay
           group={group}
@@ -313,16 +305,22 @@ function Settle({
       }}
     />
   ) : (
-    <div
-      className={canRemind ? "grid gap-3 min-[22.5rem]:grid-cols-2" : "grid"}
-    >
-      <Button variant={linkFirst ? "secondary" : "primary"} onClick={submit}>
-        {t(gets ? "gotMoney" : "markPaid")}
-      </Button>
+    <div className="foot">
       {canRemind && (
-        <Button ref={remindButton} onClick={() => onRemind(amount ?? open)}>
-          {t("remind")}
-        </Button>
+        <div className="px-(--m)">
+          <Button ref={remindButton} onClick={() => onRemind(amount ?? open)}>
+            {t("remind")}
+          </Button>
+        </div>
+      )}
+      {linkFirst ? (
+        <div className="px-(--m)">
+          <Button onClick={submit}>{t("markPaid")}</Button>
+        </div>
+      ) : (
+        <Slab icon="check" onClick={submit}>
+          {t(gets ? "gotMoney" : "markPaid")}
+        </Slab>
       )}
     </div>
   );
@@ -335,30 +333,11 @@ function Settle({
 
   const controls = (
     <div className="space-y-5">
-      <div className="text-center">
+      <div>
         {heading && (
           <>
-            <span
-              aria-hidden="true"
-              className="flex justify-center gap-3 text-small"
-            >
-              {[payer, payee].map((member, index) => (
-                <Fragment key={member.id}>
-                  {index > 0 && (
-                    <span className="flex h-16 items-center">
-                      <Icon name="arrow" size={24} />
-                    </span>
-                  )}
-                  <span className="grid w-24 justify-items-center gap-1">
-                    <Avatar {...member} size={64} />
-                    <span className="max-w-full truncate">
-                      {member.id === group.me ? c("you") : member.name}
-                    </span>
-                  </span>
-                </Fragment>
-              ))}
-            </span>
-            <h2 className="mt-3 mb-1 text-title">
+            <h2 className="mb-4 flex items-center gap-3 text-head">
+              <FaceRow members={[payer, payee]} size={36} />
               {pays
                 ? t("youPay", { name: payee.name })
                 : gets
@@ -379,8 +358,9 @@ function Settle({
           }}
         />
         {open > 1 && (
-          <div className="mt-2 flex justify-center">
+          <div className="mt-1">
             <ChoiceGroup
+              look="words"
               legend={t("part")}
               hideLegend
               value={
@@ -403,9 +383,10 @@ function Settle({
         )}
       </div>
       {loading ? (
-        <div className="h-19" />
+        <div className="h-11" />
       ) : (
         <ChoiceGroup
+          hideLegend
           legend={t(pays ? "howPay" : gets ? "howGet" : "howOther")}
           value={method}
           onChange={(value) => setChosen(value as PaymentMethod)}
@@ -414,18 +395,14 @@ function Settle({
       )}
     </div>
   );
-  const footnote = (
-    <p className="text-center text-small text-muted-foreground">
-      {small.join(" ")}
-    </p>
-  );
+  const footnote = <p className="text-meta text-muted">{small.join(" ")}</p>;
 
   if (wide && way) {
     return (
       <div className="grid grid-cols-[minmax(0,1fr)_19.5rem] items-start gap-8">
         <div className="sticky top-0 space-y-6">
           {controls}
-          {actions}
+          <div className="bleed">{actions}</div>
           {footnote}
           {splitsWay && amount !== null && (
             <BankRows
@@ -446,12 +423,10 @@ function Settle({
       {controls}
       {way}
       <div
-        className={
+        className={`bleed ${
           // Paying comes first, so its link must not lie behind this.
-          wide || (linkFirst && !question)
-            ? ""
-            : "sticky bottom-0 -mx-4 border-t bg-background px-4 py-3 md:-mx-6 md:px-6"
-        }
+          wide || (linkFirst && !question) ? "" : "sticky bottom-0 bg-ground"
+        }`}
       >
         {actions}
       </div>
@@ -466,12 +441,14 @@ function ReminderPanel(props: Parameters<typeof useReminder>[0]): ReactNode {
   const { title, fields, send } = useReminder(props);
   return (
     <div className="mx-auto max-w-md space-y-5">
-      <h3 ref={useOverlayFocus()} tabIndex={-1} className="text-title">
+      <h3 ref={useOverlayFocus()} tabIndex={-1} className="text-head">
         {title}
       </h3>
       {fields}
-      <div className="grid grid-cols-[2fr_3fr] items-center gap-3">
-        <Button onClick={props.onClose}>{c("back")}</Button>
+      <div className="bleed foot">
+        <div className="px-(--m)">
+          <Button onClick={props.onClose}>{c("back")}</Button>
+        </div>
         {send}
       </div>
     </div>
@@ -547,12 +524,12 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
   return (
     <>
       {!wide && (
-        <div className="sticky top-0 z-10 -mx-4 flex min-h-14 items-center gap-1 bg-background px-1 pt-[env(safe-area-inset-top)] md:-mx-6 md:px-3">
+        <div className="bleed sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-ground px-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)]">
           <IconButton icon="back" label={c("back")} onClick={onClose} />
           <h1
             ref={focus}
             tabIndex={-1}
-            className="min-w-0 flex-1 py-1 text-title wrap-anywhere"
+            className="min-w-0 flex-1 py-1 text-head wrap-anywhere"
           >
             {t(fixed ? "settleUp" : "another")}
           </h1>
@@ -570,8 +547,8 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
         {!fixed && (
           <div className={`space-y-4 pb-5 ${wide ? "mx-auto max-w-md" : ""}`}>
             <div>
-              <h2 className="text-title">{t("who")}</h2>
-              <p className="text-small text-muted-foreground">{t("whoHint")}</p>
+              <h2 className="text-head">{t("who")}</h2>
+              <p className="text-meta text-muted">{t("whoHint")}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <SelectField
@@ -612,9 +589,7 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
             onRemind={setReminder}
           />
         ) : (
-          <p className="rounded-card border border-dashed border-control-border px-4 py-8 text-center text-body text-muted-foreground">
-            {t("noPair")}
-          </p>
+          <p className="border-t py-4 text-muted">{t("noPair")}</p>
         )}
       </div>
     </>

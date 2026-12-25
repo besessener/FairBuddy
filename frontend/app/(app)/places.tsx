@@ -77,5 +77,7 @@ export function addTo(url: GroupUrl | null): AddLink {
 
 /** Narrow: the icon above its name. Wide: both in one row. */
 export const ITEM =
-  "flex w-full flex-col items-center justify-center gap-0.5 rounded-control px-1 py-2 text-center text-[0.75rem] leading-4 hover:bg-muted nav-full:min-h-9 nav-full:flex-row nav-full:justify-start nav-full:gap-3 nav-full:px-3 nav-full:py-1.5 nav-full:text-left nav-full:text-[0.9375rem] pointer-coarse:min-h-11";
-export const CURRENT = "bg-muted font-semibold";
+  "relative flex w-full flex-col items-center justify-center gap-0.5 px-1 py-2 text-center text-[0.75rem] leading-4 hover:bg-wash focus-visible:-outline-offset-3 nav-full:min-h-10 nav-full:flex-row nav-full:justify-start nav-full:gap-3 nav-full:px-5 nav-full:py-1.5 nav-full:text-left nav-full:text-body pointer-coarse:min-h-11";
+/** A mark of ink at the edge of the window. */
+export const CURRENT =
+  "font-bold before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:bg-ink";

@@ -15,12 +15,12 @@ import { Icon } from "./Icon";
 import { messages } from "./messages";
 
 const ACTION =
-  "inline-flex min-h-9 items-center px-1 font-semibold text-foreground underline underline-offset-4 pointer-coarse:-my-1 pointer-coarse:min-h-11";
+  "word min-h-9 font-medium text-ink pointer-coarse:-my-1 pointer-coarse:min-h-11";
 
 function Line({ children }: { children: ReactNode }) {
   return (
-    <div className="border-b bg-muted text-small text-muted-foreground print:hidden">
-      <div className="mx-auto flex min-h-9 max-w-176 flex-wrap items-center justify-center gap-x-2 px-4 text-center">
+    <div className="bg-wash text-meta text-muted print:hidden">
+      <div className="mx-auto flex min-h-9 max-w-176 flex-wrap items-center gap-x-3 px-(--m) lg:max-w-none lg:px-8">
         {children}
       </div>
     </div>
@@ -122,7 +122,7 @@ export function OfflineLine() {
       className={
         alive
           ? undefined
-          : '[html[data-line="1"]_&]:min-h-9.25 lg:[html[data-line]_&]:min-h-9.25'
+          : '[html[data-line="1"]_&]:min-h-9 lg:[html[data-line]_&]:min-h-9'
       }
     >
       {alive && (

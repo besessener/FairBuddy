@@ -46,11 +46,11 @@ function Shared({ group, memberId, amount }: SharedGroup) {
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
       <AppLink
         href={groupUrl({ g: group.id })}
-        className="flex min-h-11 min-w-0 flex-[1_1_10rem] items-center gap-3 rounded-control"
+        className="flex min-h-11 min-w-0 flex-[1_1_10rem] items-center gap-3"
       >
         <GroupMark group={group} />
         <span className="min-w-0">
-          <span className="block text-row wrap-anywhere">{group.name}</span>
+          <span className="block font-medium wrap-anywhere">{group.name}</span>
           <BalanceText amount={amount} currency={group.currency} />
         </span>
       </AppLink>
@@ -58,7 +58,7 @@ function Shared({ group, memberId, amount }: SharedGroup) {
         <AppLink
           href={groupUrl({ g: group.id, settle: true, payer, payee })}
           aria-label={t("settleIn", { group: group.name })}
-          className="button min-h-11 px-4"
+          className="word"
         >
           {t("settleUp")}
         </AppLink>
@@ -104,7 +104,7 @@ function Actions({ person, groups }: { person: Person; groups: Group[] }) {
   };
 
   return (
-    <div className="mt-6 flex flex-col items-stretch gap-3">
+    <div className="mt-6 flex flex-wrap items-center gap-x-6">
       {!person.account && place && (
         <Button
           icon="qr"
@@ -126,18 +126,13 @@ function Actions({ person, groups }: { person: Person; groups: Group[] }) {
       {profile && (
         <>
           <Button
-            variant="quiet"
             icon={isHidden ? "eye" : "eyeOff"}
             aria-disabled={blocked}
             onClick={() => guard(hide)}
           >
             {t(isHidden ? "show" : "hide")}
           </Button>
-          {isHidden && (
-            <p className="text-center text-small text-muted-foreground">
-              {t("hiddenNow")}
-            </p>
-          )}
+          {isHidden && <p className="text-meta text-muted">{t("hiddenNow")}</p>}
         </>
       )}
       {open === "add" && (
@@ -172,7 +167,7 @@ export function FriendPanel({ person: key }: { person: string }) {
     }
     return (
       <EmptyState title={t("goneTitle")} body={t("goneBody")}>
-        <AppLink href={friendUrl()} className="button">
+        <AppLink href={friendUrl()} className="word">
           {t("all")}
         </AppLink>
       </EmptyState>
@@ -187,25 +182,21 @@ export function FriendPanel({ person: key }: { person: string }) {
           name={name}
           emoji={person.emoji}
           color={person.color}
-          size={64}
+          size={52}
         />
         <div className="min-w-0 flex-[1_1_10rem]">
           {totals.length > 0 ? (
-            <BalanceDisplay totals={totals} size="panel" />
+            <BalanceDisplay totals={totals} max={3.5} />
           ) : (
-            <p className="text-row">{t("settledWith", { name })}</p>
+            <p className="font-medium">{t("settledWith", { name })}</p>
           )}
         </div>
       </div>
       {!account && (
-        <p className="pb-2 text-small text-muted-foreground">
-          {t("noAccountLong")}
-        </p>
+        <p className="pb-2 text-meta text-muted">{t("noAccountLong")}</p>
       )}
-      <h2 className="mt-4 mb-2 text-label text-muted-foreground">
-        {t("shared")}
-      </h2>
-      <ul className="divide-y rounded-card bg-card px-4 card-lift">
+      <h2 className="mt-6 text-head">{t("shared")}</h2>
+      <ul className="divide-y">
         {sharedGroups(groups, person).map((shared) => (
           <Shared key={shared.memberId} {...shared} />
         ))}

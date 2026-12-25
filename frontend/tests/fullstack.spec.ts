@@ -161,7 +161,7 @@ test("payment details reach only those who owe, with the exact amount in the lin
 
   const payer = await device({ storageState: kim.signedIn, viewport: PHONE });
   await payer.open(groupPath({ g: group.id }));
-  await payer.press("Settle up").click();
+  await payer.press(/Settle up/).click();
   const { balance } = (await kim.api.getGroup(group.id))!.group.members.find(
     ({ name }) => name === "Kim",
   )!;

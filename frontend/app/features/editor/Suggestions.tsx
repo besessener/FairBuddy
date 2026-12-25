@@ -51,7 +51,7 @@ export function Suggestions({ group, api }: { group: Group; api: DraftApi }) {
     <div
       role="group"
       aria-label={t("suggestions")}
-      className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
+      className="run-off gap-5 md:mx-0 md:flex-wrap md:gap-y-0 md:px-0"
     >
       {found.map((suggestion) => (
         <button
@@ -60,7 +60,7 @@ export function Suggestions({ group, api }: { group: Group; api: DraftApi }) {
           // Keeps the focus in the title, or the row could go away under the finger.
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => pick(suggestion)}
-          className="chip flex-none whitespace-nowrap focus-visible:-outline-offset-2"
+          className="word word-icon focus-visible:-outline-offset-3"
         >
           <span aria-hidden="true">{CATEGORY_EMOJI[suggestion.category]}</span>
           {suggestion.title}

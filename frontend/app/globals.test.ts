@@ -58,91 +58,61 @@ function contrast(one: Rgb, other: Rgb): number {
   return (light! + 0.05) / (dark! + 0.05);
 }
 
-const ACCENTS = ["marigold", "coral", "rose", "lilac", "sky", "mint"];
-const looks = ["light", "dark"].flatMap((theme) =>
-  ACCENTS.map((accent) => [theme, accent] as const),
-);
+const ACCENTS = ["marigold", "lime", "rose", "mint", "sky", "lilac"];
 
-describe.each(looks)("contrast in %s with %s", (theme, accent) => {
-  const tokens: Tokens = {
-    ...tokensOf('[data-theme="light"]'),
-    ...tokensOf(`[data-accent="${accent}"]`),
-    ...(theme === "dark" && {
-      ...tokensOf('[data-theme="dark"]'),
-      ...tokensOf(`[data-theme="dark"][data-accent="${accent}"]`),
-    }),
-  };
-  const color = (name: string) => parse(`var(--${name})`, tokens);
-  const between = (one: string, other: string) =>
-    contrast(color(one), color(other));
+const lookOf = (theme: string, accent = "marigold"): Tokens => ({
+  ...tokensOf('[data-theme="light"]'),
+  ...tokensOf(`[data-accent="${accent}"]`),
+  ...(theme === "dark" && {
+    ...tokensOf('[data-theme="dark"]'),
+    ...tokensOf(`[data-theme="dark"][data-accent="${accent}"]`),
+  }),
+});
+const ratio = (one: string, other: string, tokens: Tokens) =>
+  contrast(parse(`var(--${one})`, tokens), parse(`var(--${other})`, tokens));
 
-  const everywhere = ["background", "card", "muted"];
-  const texts = [
-    "foreground",
-    "muted-foreground",
-    "positive",
-    "negative",
-    "accent-text",
-  ];
+describe.each(["light", "dark"])("contrast in %s", (theme) => {
+  const tokens = lookOf(theme);
+  const everywhere = ["ground", "raised", "wash"];
 
-  it.each([...texts, "destructive"])("reads %s", (text) => {
-    for (const ground of everywhere) {
-      expect(between(text, ground), ground).toBeGreaterThanOrEqual(4.5);
+  it.each(["ink", "muted", "plus", "error"])("reads %s", (text) => {
+    for (const below of everywhere) {
+      expect(ratio(text, below, tokens), below).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it.each(texts)("reads %s on the soft accent", (text) => {
-    expect(between(text, "accent-soft")).toBeGreaterThanOrEqual(4.5);
+  it("reads the wordmark", () => {
+    expect(ratio("wordmark", "ground", tokens)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("shows the edges of controls", () => {
-    for (const ground of everywhere) {
-      expect(between("control-border", ground), ground).toBeGreaterThanOrEqual(
-        3,
-      );
+    for (const below of everywhere) {
+      expect(ratio("edge", below, tokens), below).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it("reads text on fills", () => {
-    expect(between("on-accent", "accent")).toBeGreaterThanOrEqual(4.5);
-    expect(
-      between("destructive-foreground", "destructive"),
-    ).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("reads the wordmark on the header, whatever scrolls below", () => {
-    const header = blend(color("background"), color("foreground"), 0.9);
-    expect(contrast(color("wordmark"), header)).toBeGreaterThanOrEqual(4.5);
+  it.each(ACCENTS)("reads text on the slab in %s", (accent) => {
+    expect(ratio("on", "accent", lookOf(theme, accent))).toBeGreaterThanOrEqual(
+      7,
+    );
   });
 });
 
-it("has dark ink that reads on every tile", () => {
-  const tiles = [
-    ...css.matchAll(
-      /@utility bg-tile-\w+ {\s*background-color: (#[\da-f]{6})/g,
-    ),
+it("has dark ink that reads on every face", () => {
+  const faces = [
+    ...css.matchAll(/@utility face-\w+ {\s*--face: (#[\da-f]{6})/g),
   ];
-  expect(tiles).toHaveLength(8);
-  for (const [, fill] of tiles) {
-    const ink = parse("#20241a", {});
-    expect(contrast(parse(fill!, {}), ink)).toBeGreaterThanOrEqual(4.5);
+  expect(faces).toHaveLength(8);
+  for (const [, fill] of faces) {
+    const ink = parse("var(--on)", lookOf("light"));
+    expect(contrast(parse(fill!, {}), ink)).toBeGreaterThanOrEqual(7);
   }
 });
 
-it.each([
-  [
-    "archivo/archivo-latin-wght-normal.woff2",
-    "8f704806dbedeaaeca334b11ec348bc3ac3a439d6431544b3afb54f534ee4967",
-  ],
-  [
-    "inter/inter-latin-wght-normal.woff2",
-    "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
-  ],
-  [
-    "ibm-plex-mono/ibm-plex-mono-latin-500-normal.woff2",
-    "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
-  ],
-])("ships %s as published", (file, hash) => {
+it("ships the font as published", () => {
+  const file = "special-gothic/special-gothic-latin-wght-normal.woff2";
   const content = read(`./fonts/${file}`);
-  expect(createHash("sha256").update(content).digest("hex")).toBe(hash);
+  expect(createHash("sha256").update(content).digest("hex")).toBe(
+    "d68269304957e670170d16d991b453daf42e691ea718fbfb6cc56aa6ed7db5ef",
+  );
 });

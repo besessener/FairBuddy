@@ -16,7 +16,7 @@ const TAGS = [
   ...["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
   "best-practice",
 ];
-const ACCENTS = ["marigold", "coral", "rose", "lilac", "sky", "mint"] as const;
+const ACCENTS = ["marigold", "lime", "rose", "mint", "sky", "lilac"] as const;
 
 async function expectAccessible({ page }: App): Promise<void> {
   await settled(page);

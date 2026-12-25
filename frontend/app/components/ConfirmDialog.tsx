@@ -7,7 +7,9 @@ import { common } from "../lib/i18n/messages";
 import { Button } from "./Button";
 import { CheckRow } from "./CheckRow";
 import { Dialog } from "./Dialog";
-import { Icon } from "./Icon";
+import { Foot } from "./Foot";
+import { FormAlert } from "./FormAlert";
+import { Slab } from "./Slab";
 
 export function ConfirmDialog({
   title,
@@ -25,7 +27,7 @@ export function ConfirmDialog({
   confirm: string;
   /** A check that has to be ticked first. */
   acknowledge?: string;
-  /** Nothing is lost, so the button is not red. */
+  /** Nothing is lost, so it is the slab and not a red word. */
   harmless?: boolean;
   busy?: boolean;
   error?: string;
@@ -35,40 +37,41 @@ export function ConfirmDialog({
   const t = useT(common);
   const [ticked, setTicked] = useState(false);
   const blocked = acknowledge !== undefined && !ticked;
+  const yes = {
+    busy,
+    "aria-disabled": blocked || undefined,
+    onClick: () => !blocked && onConfirm(),
+  };
 
   return (
     <Dialog
       title={title}
       onClose={onClose}
       footer={
-        <div className="grid grid-cols-2 gap-3">
-          <Button data-focus-first onClick={onClose}>
-            {t("cancel")}
-          </Button>
-          <Button
-            variant={harmless ? "primary" : "destructive"}
-            busy={busy}
-            aria-disabled={blocked || undefined}
-            onClick={() => !blocked && onConfirm()}
-          >
-            {confirm}
-          </Button>
-        </div>
+        <Foot
+          words={
+            <>
+              <Button data-focus-first onClick={onClose}>
+                {t("cancel")}
+              </Button>
+              {!harmless && (
+                <Button variant="danger" className="font-bold" {...yes}>
+                  {confirm}
+                </Button>
+              )}
+            </>
+          }
+        >
+          {harmless && <Slab {...yes}>{confirm}</Slab>}
+        </Foot>
       }
     >
-      <div className="space-y-3 text-body">
+      <div className="space-y-3">
         <div>{body}</div>
         {acknowledge && (
           <CheckRow label={acknowledge} checked={ticked} onChange={setTicked} />
         )}
-        {error && (
-          <p role="alert" className="flex gap-2 text-destructive">
-            <span className="pt-0.5">
-              <Icon name="warning" />
-            </span>
-            {error}
-          </p>
-        )}
+        <FormAlert text={error ?? null} />
       </div>
     </Dialog>
   );

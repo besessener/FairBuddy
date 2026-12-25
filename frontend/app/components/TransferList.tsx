@@ -7,7 +7,8 @@ import { balanceOf } from "../lib/balances";
 import type { Group, Transfer } from "../lib/client";
 import { groupUrl } from "../lib/urls";
 import { AppLink } from "./AppLink";
-import { Avatar } from "./Avatar";
+import { FaceRow } from "./Avatar";
+import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { messages } from "./balances/messages";
 import { Money } from "./Money";
@@ -36,24 +37,20 @@ function TransferRow(props: Row) {
       <AppLink
         href={groupUrl({ g: group.id, settle: true, payer: from, payee: to })}
         overlay="push"
-        className="-mx-2 flex min-h-16 items-center gap-3 rounded-control px-2 py-1 focus-visible:-outline-offset-2"
+        className="flex min-h-15 items-center gap-3 py-1 hover:bg-wash focus-visible:-outline-offset-2"
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-          <span aria-hidden="true" className="flex items-center gap-1">
-            <Avatar {...payer} size={28} />
-            <Icon name="arrow" size={16} />
-            <Avatar {...payee} size={28} />
-          </span>
+          <FaceRow members={[payer, payee]} />
           <span className="flex min-w-0 flex-[1_1_7rem] flex-wrap items-baseline justify-between gap-x-3">
-            <span className="font-semibold wrap-anywhere">{text}</span>
+            <span className="wrap-anywhere">{text}</span>
             <Money
               amount={amount}
               currency={group.currency}
-              className="text-row"
+              className="font-medium"
             />
           </span>
         </span>
-        <span className="text-muted-foreground">
+        <span className="text-muted">
           <Icon name="forward" size={16} />
         </span>
       </AppLink>
@@ -108,22 +105,13 @@ export function TransferList({
         ))}
       </ul>
       {cut && (
-        <button
-          type="button"
-          onClick={() => setAll(true)}
-          className="button button-quiet w-full border-t"
-        >
+        <Button onClick={() => setAll(true)}>
           {t("allPayments", { count: transfers.length })}
-        </button>
+        </Button>
       )}
       {rows.length > 0 && (
-        <details className="group/why border-t text-small text-muted-foreground">
-          <summary className="flex min-h-11 w-fit list-none items-center gap-1 underline decoration-1 underline-offset-4">
-            {t("why")}
-            <span className="group-open/why:rotate-180">
-              <Icon name="down" size={16} />
-            </span>
-          </summary>
+        <details className="group/why border-t text-meta text-muted">
+          <summary className="word list-none text-ink">{t("why")}</summary>
           <ul className="space-y-2 pb-3">
             {rows.map(({ key, ...row }) => (
               <Why key={key} {...row} />

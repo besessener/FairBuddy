@@ -30,7 +30,7 @@ export function Language() {
       <div className="space-y-5 py-4">
         <ChoiceGroup
           legend={t("languageName")}
-          look="segments"
+          look="words"
           value={language}
           onChange={(value) => setPrefs({ lang: value as Code })}
           options={LANGUAGES.map(({ value, label }) => ({

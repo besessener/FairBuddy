@@ -14,7 +14,7 @@ const More = dynamic(() => import("./More").then((module) => module.More), {
 
 /** All cards in the order of `SECTIONS`. The page around them brings the title. */
 export const SettingsSections: () => ReactNode = () => (
-  <div className="space-y-8 pt-2 pb-6">
+  <div className="space-y-10 pt-2 pb-6">
     <Profile />
     <Payment />
     <More />

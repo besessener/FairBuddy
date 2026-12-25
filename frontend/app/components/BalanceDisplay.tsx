@@ -1,24 +1,43 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { useFormat, useT } from "../hooks/i18n";
-import { headlines, type Total as Sum } from "../lib/balances";
+import { headlines, type Total } from "../lib/balances";
+import { AppLink } from "./AppLink";
+import { BigNumber } from "./BigNumber";
+import { Button } from "./Button";
 import { Divide } from "./Divide";
 import { messages } from "./messages";
 import { Money } from "./Money";
-import { Total } from "./Total";
+import { SumSlab } from "./SumSlab";
 
-const TONES = { getBack: "text-positive", owe: "text-negative", even: "" };
+interface Step {
+  /** "Settle up with Mia" */
+  text: string;
+  note?: ReactNode;
+  href?: string;
+  overlay?: "push" | "replace";
+  onClick?: () => void;
+}
 
-/** The final total of a screen: word, amount, double rule. One line per currency. */
+/**
+ * Where I stand: what I owe is a slab with the `step` that ends it, what I get back a number in ink below green
+ * words. Several currencies are never added up.
+ */
 export function BalanceDisplay({
   totals,
-  size = "page",
+  step,
+  max,
   settle = false,
   others = 0,
   onOthers,
 }: {
-  totals: Sum[];
-  size?: "page" | "panel";
+  totals: Total[];
+  /** Left out: there is nothing to do here, so nothing looks like it. */
+  step?: Step;
+  /** Of the number, in rem. */
+  max?: number;
   /** The last balance has just become 0 on this device. */
   settle?: boolean;
   /** For one group: so many payments between the others are open, though I am even. */
@@ -33,68 +52,101 @@ export function BalanceDisplay({
   if (lines.length === 0) {
     const open = others > 0 && t("othersOpen", { count: others });
     return (
-      <div>
-        <p
-          className={`flex items-center gap-3 ${size === "page" ? "text-title-lg" : "text-title"}`}
-        >
-          <span className="text-muted-foreground">
-            <Divide size="small" settle={settle} />
-          </span>
+      <div className="py-4">
+        <p className="flex items-center gap-3 text-head">
+          <Divide settle={settle} />
           {t(open ? "youSettled" : "allSettled")}
         </p>
         {open &&
           (onOthers ? (
-            <button
-              type="button"
-              onClick={onOthers}
-              className="-mt-1 flex min-h-11 items-center text-left text-small text-muted-foreground underline underline-offset-4"
-            >
-              {open}
-            </button>
+            <Button onClick={onOthers}>{open}</Button>
           ) : (
-            <p className="mt-1 text-small text-muted-foreground">{open}</p>
+            <p className="mt-1 text-meta text-muted">{open}</p>
           ))}
       </div>
     );
   }
 
-  const single = lines.length === 1 && size === "page";
+  const due = step ? lines.filter(({ word }) => word === "owe") : [];
+  const rest = lines.filter((line) => !due.includes(line));
+  const isAlone = rest.length === 1 && due.length === 0;
+  const bothOf = ({ both, currency }: (typeof lines)[number]) =>
+    both && (
+      <p key={currency} className="mt-2 text-meta text-muted">
+        {t("both", {
+          back: format.money(both.back, currency),
+          owe: format.money(both.owe, currency),
+        })}
+      </p>
+    );
+
   return (
-    <ul className={single ? "" : "space-y-3"}>
-      {lines.map(({ currency, word, amount, both }) => (
-        <li key={currency}>
-          <p
-            className={
-              single
-                ? ""
-                : "flex flex-wrap items-baseline justify-between gap-x-4"
-            }
-          >
-            <span className="text-body font-semibold">{t(word)}</span>{" "}
-            <span
-              className={`${TONES[word]} ${single ? "block w-fit max-w-full" : ""}`}
-            >
-              {single ? (
-                <Total amount={amount} currency={currency} size="xl" />
-              ) : (
-                <Money
-                  amount={amount}
-                  currency={currency}
-                  className="inline-block border-b-4 border-double border-current text-title-lg"
-                />
-              )}
-            </span>
-          </p>
-          {both && (
-            <p className="mt-2 text-small text-muted-foreground">
-              {t("both", {
-                back: format.money(both.back, currency),
-                owe: format.money(both.owe, currency),
-              })}
-            </p>
+    <>
+      {step && due.length > 0 && (
+        <div className="bleed">
+          <SumSlab
+            {...step}
+            label={t("owe")}
+            sums={due}
+            action={step.text}
+            max={max}
+          />
+        </div>
+      )}
+      {due.map(bothOf)}
+      {isAlone
+        ? rest.map((line) => (
+            <div key={line.currency} className="py-4">
+              <p
+                className={`mb-2 font-medium ${line.word === "getBack" ? "text-plus" : ""}`}
+              >
+                {t(line.word)}
+              </p>
+              <BigNumber
+                amount={line.amount}
+                currency={line.currency}
+                max={max}
+              />
+              {bothOf(line)}
+              {step &&
+                (step.href ? (
+                  <AppLink
+                    href={step.href}
+                    overlay={step.overlay}
+                    className="word word-main mt-2"
+                  >
+                    {step.text}
+                  </AppLink>
+                ) : (
+                  <Button
+                    variant="main"
+                    onClick={step.onClick}
+                    className="mt-2"
+                  >
+                    {step.text}
+                  </Button>
+                ))}
+            </div>
+          ))
+        : rest.length > 0 && (
+            <ul className="divide-y border-b">
+              {rest.map((line) => (
+                <li key={line.currency} className="py-3">
+                  <p
+                    className={`flex flex-wrap items-baseline justify-between gap-x-4 ${line.word === "getBack" ? "text-plus" : ""}`}
+                  >
+                    {t(line.word)}{" "}
+                    <Money
+                      amount={line.amount}
+                      currency={line.currency}
+                      className="text-head"
+                    />
+                  </p>
+                  {bothOf(line)}
+                </li>
+              ))}
+            </ul>
           )}
-        </li>
-      ))}
-    </ul>
+    </>
   );
 }

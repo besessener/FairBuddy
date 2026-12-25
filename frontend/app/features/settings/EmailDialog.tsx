@@ -2,7 +2,7 @@
 
 import { type FormEvent, useId, useState } from "react";
 
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { CodeField } from "../../components/CodeField";
 import { Dialog } from "../../components/Dialog";
 import { FormAlert } from "../../components/FormAlert";
@@ -66,9 +66,9 @@ export function EmailDialog({
           : undefined
       }
       footer={
-        <Button type="submit" form={form} variant="primary" full busy={isBusy}>
+        <Slab type="submit" form={form} busy={isBusy}>
           {t(isSent ? "confirm" : "sendCode")}
-        </Button>
+        </Slab>
       }
     >
       <form id={form} noValidate onSubmit={submit} className="space-y-4">

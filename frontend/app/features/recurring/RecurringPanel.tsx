@@ -96,11 +96,9 @@ function Row({
         </span>
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
           <div className="min-w-0 flex-[1_1_8rem]">
-            <h2 className="text-row wrap-anywhere">{title}</h2>
-            <p className="text-small text-muted-foreground">
-              {words.schedule(rule)}
-            </p>
-            <p className="text-small">
+            <h2 className="font-medium wrap-anywhere">{title}</h2>
+            <p className="text-meta text-muted">{words.schedule(rule)}</p>
+            <p className="text-meta">
               {status === "active" && next
                 ? t("next", { date: format.date(next) })
                 : t(isPaused ? "paused" : "ended")}
@@ -109,7 +107,7 @@ function Row({
           <Money
             amount={template.amount}
             currency={group.currency}
-            className={`text-row ${status === "active" ? "" : "text-muted-foreground"}`}
+            className={`font-medium ${status === "active" ? "" : "text-muted"}`}
           />
         </div>
         <div className="-mt-1 -mr-3">
@@ -148,9 +146,7 @@ function Row({
               title,
             })}
           </p>
-          <Button className="min-h-11 px-4" onClick={() => setOpen("edit")}>
-            {t("choosePayer")}
-          </Button>
+          <Button onClick={() => setOpen("edit")}>{t("choosePayer")}</Button>
         </div>
       )}
       {open === "edit" && (
@@ -182,18 +178,18 @@ function Rules({ group, onRemoved }: { group: Group; onRemoved: () => void }) {
       return <ErrorBlock title={c("loadFailed")} onRetry={reload} />;
     }
     return (
-      <div className="rounded-card bg-card px-4 card-lift">
+      <div>
         <SkeletonRows rows={2} />
       </div>
     );
   }
   if (data.length === 0) {
     return (
-      <EmptyState mark="🔁" title={t("emptyTitle")} body={t("emptyBody")}>
+      <EmptyState title={t("emptyTitle")} body={t("emptyBody")}>
         <AppLink
           href={groupUrl({ g: group.id, new: true })}
           overlay="push"
-          className="button button-primary"
+          className="word word-main"
         >
           {c("addExpense")}
         </AppLink>
@@ -201,7 +197,7 @@ function Rules({ group, onRemoved }: { group: Group; onRemoved: () => void }) {
     );
   }
   return (
-    <ul className="@container divide-y rounded-card bg-card px-4 card-lift">
+    <ul className="@container divide-y">
       {sortRules(data).map((rule) => (
         <Row key={rule.id} group={group} rule={rule} onRemoved={onRemoved} />
       ))}

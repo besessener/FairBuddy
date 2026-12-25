@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { RootEffects } from "./components/RootEffects";
-import { body, display, label } from "./fonts";
+import { fonts } from "./fonts";
 import "./globals.css";
 import { bootScript } from "./lib/boot";
 
@@ -26,18 +26,14 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f2f3ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#161813" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
   ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${display.variable} ${body.variable} ${label.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className={fonts} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript() }} />
       </head>

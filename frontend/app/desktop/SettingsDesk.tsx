@@ -63,7 +63,7 @@ export function SettingsDesk() {
       <PageBar title={t("settings")} />
       <div className="flex gap-12">
         <nav aria-label={t("sections")} className="w-52 flex-none">
-          <ul className="sticky top-4 -ml-3 space-y-0.5">
+          <ul className="sticky top-4 -ml-3">
             {shown.map((id) => (
               <li key={id}>
                 <a
@@ -77,7 +77,7 @@ export function SettingsDesk() {
                     if (heading) heading.tabIndex = -1;
                     heading?.focus({ preventScroll: true });
                   }}
-                  className={`flex min-h-9 items-center rounded-control px-3 text-[0.9375rem] hover:bg-muted pointer-coarse:min-h-11 ${id === current ? "bg-muted font-semibold" : ""}`}
+                  className={`flex min-h-9 items-center border-l-3 px-3 hover:bg-wash pointer-coarse:min-h-11 ${id === current ? "border-ink font-bold" : "border-transparent"}`}
                 >
                   {t(`section_${id}`)}
                 </a>

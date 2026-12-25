@@ -33,14 +33,11 @@ type Part = { group: Group; found: Insights; range: Range };
 function Figures({ group, found }: Part) {
   const t = useT(messages);
   return (
-    <dl className="grid grid-cols-1 gap-3 @min-[17.75rem]:grid-cols-2 @min-[36.25rem]:grid-cols-4">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 @min-[17.75rem]:grid-cols-2 @min-[36.25rem]:grid-cols-4">
       {(["spent", "share", "paid", "perDay"] as const).map((key) => (
-        <div
-          key={key}
-          className="flex flex-col justify-between rounded-card bg-card p-4 card-lift"
-        >
-          <dt className="text-small text-muted-foreground">{t(key)}</dt>
-          <dd className="mt-1 text-title wrap-anywhere">
+        <div key={key} className="flex flex-col justify-between">
+          <dt className="text-meta text-muted">{t(key)}</dt>
+          <dd className="mt-1 text-head wrap-anywhere">
             <Money amount={found[key]} currency={group.currency} />
           </dd>
         </div>
@@ -84,7 +81,7 @@ function Months({ group, found }: Part) {
           <button
             type="button"
             onClick={() => setShowsAll(true)}
-            className="min-h-11 rounded-control px-2 text-small font-semibold underline underline-offset-4"
+            className="word text-meta"
           >
             {t("allMonths", { count: months.length })}
           </button>
@@ -182,32 +179,32 @@ function Largest({ group, found }: Part) {
   const format = useFormat();
   if (found.largest.length === 0) return null;
   return (
-    <section className="h-full rounded-card bg-card p-4 card-lift">
-      <h2 className="text-title">{t("largest")}</h2>
+    <section className="h-full">
+      <h2 className="text-head">{t("largest")}</h2>
       <ol className="mt-1 divide-y">
         {found.largest.map((entry) => (
           <li key={entry.id}>
             <AppLink
               href={groupUrl({ g: group.id, view: "insights", e: entry.id })}
               overlay="push"
-              className="-mx-2 flex min-h-16 items-center gap-3 rounded-control px-2 py-2 hover:bg-muted"
+              className="flex min-h-15 items-center gap-3 py-2 hover:bg-wash"
             >
               <span className="flex-none @max-[14rem]:hidden">
                 <CategoryIcon category={entry.category} kind={entry.kind} />
               </span>
               <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
                 <span className="min-w-0 flex-[1_1_7rem]">
-                  <span className="block text-row wrap-anywhere">
+                  <span className="block font-medium wrap-anywhere">
                     {entry.title || c(entry.category ?? "other")}
                   </span>
-                  <span className="block text-small text-muted-foreground">
+                  <span className="block text-meta text-muted">
                     {format.date(entry.date)}
                   </span>
                 </span>
                 <Money
                   amount={entry.baseAmount}
                   currency={group.currency}
-                  className="text-row"
+                  className="font-medium"
                 />
               </span>
             </AppLink>
@@ -235,11 +232,11 @@ export function InsightsPanel({
 
   if (complete && expenses.length < ENOUGH) {
     return (
-      <EmptyState mark="📊" title={t("emptyTitle")} body={t("emptyBody")}>
+      <EmptyState title={t("emptyTitle")} body={t("emptyBody")}>
         <AppLink
           href={groupUrl({ g: group.id, new: true })}
           overlay="push"
-          className="button button-primary"
+          className="word word-main"
         >
           {c("addExpense")}
         </AppLink>
@@ -252,7 +249,7 @@ export function InsightsPanel({
   // A single month is what the figures above say already.
   const hasMonths = found.months.length > 1;
   return (
-    <div className="@container space-y-3">
+    <div className="@container space-y-5">
       <div className="print:hidden">
         <ChoiceGroup
           legend={t("period")}
@@ -263,8 +260,8 @@ export function InsightsPanel({
         />
       </div>
       {/* On paper the choice is gone, but it still matters. */}
-      <p className="hidden text-row print:block">{t(period)}</p>
-      <p role="status" className="text-small text-muted-foreground">
+      <p className="hidden font-medium print:block">{t(period)}</p>
+      <p role="status" className="text-meta text-muted">
         {!complete && t("loading")}
       </p>
       {found.months.length === 0 ? (
@@ -272,7 +269,7 @@ export function InsightsPanel({
       ) : (
         <>
           <Figures {...part} />
-          <div className="grid grid-cols-1 gap-3 @3xl:grid-cols-12">
+          <div className="grid grid-cols-1 gap-x-10 gap-y-9 @3xl:grid-cols-12">
             {hasMonths && (
               <div className="@3xl:col-span-8">
                 <Months {...part} />

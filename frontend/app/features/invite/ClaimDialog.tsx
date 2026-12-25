@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 
-import { Button } from "../../components/Button";
+import { FormAlert } from "../../components/FormAlert";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
-import { Icon } from "../../components/Icon";
 import { useActions } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import type { Group, Member } from "../../lib/client";
 import { ApiError } from "../../lib/data/retry";
 import { haptic } from "../../lib/haptics";
 import { errorKey, errors } from "../../lib/i18n/errors";
-import { common } from "../../lib/i18n/messages";
 import { showToast } from "../../lib/toast";
 import { messages } from "./messages";
 
@@ -26,7 +25,6 @@ export function ClaimDialog({
   onClose: () => void;
 }) {
   const t = useT(messages);
-  const c = useT(common);
   const e = useT(errors);
   const { run } = useActions();
   const [busy, setBusy] = useState(false);
@@ -51,23 +49,13 @@ export function ClaimDialog({
       title={t("claimTitle", { name: member.name })}
       onClose={onClose}
       footer={
-        <div className="grid grid-cols-2 gap-3">
-          <Button onClick={onClose}>{c("cancel")}</Button>
-          <Button variant="primary" busy={busy} onClick={claim}>
-            {t("claim")}
-          </Button>
-        </div>
+        <Slab busy={busy} onClick={claim}>
+          {t("claim")}
+        </Slab>
       }
     >
-      <p className="text-body">{t("claimBody")}</p>
-      {error && (
-        <p role="alert" className="mt-3 flex gap-2 text-body text-destructive">
-          <span className="pt-0.5">
-            <Icon name="warning" />
-          </span>
-          {error}
-        </p>
-      )}
+      <p>{t("claimBody")}</p>
+      <FormAlert text={error ?? null} />
     </Dialog>
   );
 }

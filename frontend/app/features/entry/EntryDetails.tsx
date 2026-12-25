@@ -5,11 +5,11 @@ import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { AppLink } from "../../components/AppLink";
 import { Avatar } from "../../components/Avatar";
+import { BigNumber } from "../../components/BigNumber";
 import { CategoryIcon } from "../../components/CategoryIcon";
 import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
 import { Money } from "../../components/Money";
-import { Total } from "../../components/Total";
 import { Photo } from "../../components/Photo";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { useGroup } from "../../hooks/data";
@@ -69,16 +69,14 @@ function PaidOn({ group, entry }: Props) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-6">
-      <Subheading className="mb-1 text-label text-muted-foreground">
-        {title}
-      </Subheading>
+      <Subheading className="mb-1 text-meta text-muted">{title}</Subheading>
       {children}
     </section>
   );
 }
 
-/** A name, dots, an amount: the line of a receipt. */
-function Leader({
+/** What it was for, or who, and the amount. */
+function Line({
   children,
   amount,
   currency,
@@ -91,13 +89,9 @@ function Leader({
 }) {
   return (
     <li
-      className={`flex min-h-10 items-center gap-2 ${isStrong ? "font-semibold" : ""}`}
+      className={`flex min-h-11 items-center gap-3 ${isStrong ? "font-bold" : ""}`}
     >
-      {children}
-      <span
-        aria-hidden="true"
-        className="mt-1.5 min-w-4 flex-1 self-center border-b-2 border-dotted border-control-border"
-      />
+      <span className="flex min-w-0 flex-1 items-center gap-3">{children}</span>
       <Money amount={amount} currency={currency} />
     </li>
   );
@@ -114,11 +108,11 @@ function People({
 }) {
   const { nameOf } = useEntryWords(group);
   return (
-    <ul>
+    <ul className="divide-y">
       {partsOf(parts, group).map(({ id, amount }) => {
         const member = group.members.find((other) => other.id === id);
         return (
-          <Leader
+          <Line
             key={id}
             amount={amount}
             currency={currency}
@@ -126,7 +120,7 @@ function People({
           >
             {member && <Avatar {...member} size={28} />}
             <span className="min-w-0 wrap-anywhere">{nameOf(id)}</span>
-          </Leader>
+          </Line>
         );
       })}
     </ul>
@@ -140,7 +134,7 @@ function Items({ group, entry }: Props) {
   const rest = restOf(entry);
   return (
     <Section title={t("items")}>
-      <ul>
+      <ul className="divide-y">
         {entry.split.items.map((item, index) => {
           const holders = holdersOf(item);
           const who = holders
@@ -149,20 +143,20 @@ function Items({ group, entry }: Props) {
             )
             .join(", ");
           return (
-            <Leader key={index} amount={item.price} currency={entry.currency}>
+            <Line key={index} amount={item.price} currency={entry.currency}>
               <span className="min-w-0 py-1 wrap-anywhere">
                 {item.name || t("items")}
-                <span className="block text-small text-muted-foreground">
+                <span className="block text-meta text-muted">
                   {who || t("everyone")}
                 </span>
               </span>
-            </Leader>
+            </Line>
           );
         })}
         {rest !== 0 && (
-          <Leader amount={rest} currency={entry.currency}>
+          <Line amount={rest} currency={entry.currency}>
             {t(rest > 0 ? "tip" : "discount")}
-          </Leader>
+          </Line>
         )}
       </ul>
     </Section>
@@ -186,7 +180,7 @@ function PhotoPart({ group, entry }: Props) {
         type="button"
         aria-label={t("openPhoto", { title })}
         onClick={() => setIsLarge(true)}
-        className="mt-1 block w-44 rounded-card"
+        className="mt-1 block w-44"
       >
         <Photo {...photo} width={4} height={3} />
       </button>
@@ -210,7 +204,7 @@ function Original({ entry }: { entry: Entry }) {
   if (entry.currency === entry.baseCurrency) return null;
   const amount = format.money(entry.amount, entry.currency);
   return (
-    <p className="mt-2 text-small text-muted-foreground tabular-nums">
+    <p className="mt-2 text-meta text-muted tabular-nums">
       {entry.rate
         ? t("atRate", {
             amount,
@@ -226,9 +220,7 @@ function Effect({ group, entry }: Props) {
   const format = useFormat();
   const { key, amount, isGood } = effectOf(entry, group.me);
   return (
-    <p
-      className={`mt-3 text-body font-semibold ${isGood ? "text-positive" : ""}`}
-    >
+    <p className={`mt-3 font-medium ${isGood ? "text-plus" : ""}`}>
       {t(key, { amount: format.money(amount, group.currency) })}
     </p>
   );
@@ -263,7 +255,7 @@ function PaymentState({ group, entry }: Props) {
         </p>
       )}
       {entry.method && (
-        <p className="text-small text-muted-foreground">
+        <p className="text-meta text-muted">
           {t("method", { method: t(entry.method) })}
         </p>
       )}
@@ -293,7 +285,7 @@ function Trail({ group, entry }: Props) {
   const isEdited = updatedAt !== createdAt && updatedBy;
   return (
     <section className="mt-6 border-t pt-4">
-      <ul className="space-y-0.5 text-small text-muted-foreground">
+      <ul className="space-y-0.5 text-meta text-muted">
         {line(by(createdBy, "addedBy", "addedByYou"), createdAt)}
         {isEdited && line(by(updatedBy, "editedBy", "editedByYou"), updatedAt)}
       </ul>
@@ -302,7 +294,7 @@ function Trail({ group, entry }: Props) {
           type="button"
           aria-expanded={isOpen}
           onClick={() => setIsOpen(!isOpen)}
-          className="button button-quiet -ml-3 gap-1.5"
+          className="word word-icon"
         >
           {t("history")}
           <span className={isOpen ? "rotate-180" : ""}>
@@ -337,22 +329,18 @@ function Details({
               <Heading
                 ref={Heading === "h1" ? focus : undefined}
                 tabIndex={-1}
-                className="text-title-lg wrap-anywhere"
+                className="text-title wrap-anywhere"
               >
                 {words.title(entry)}
               </Heading>
-              <p className="mt-0.5 text-body text-muted-foreground">
+              <p className="mt-1 text-muted">
                 <PaidOn group={group} entry={entry} />
               </p>
             </div>
           </div>
-          <p className="mt-4">
-            <Total
-              amount={entry.baseAmount}
-              currency={group.currency}
-              size="lg"
-            />
-          </p>
+          <div className="mt-5">
+            <BigNumber amount={entry.baseAmount} currency={group.currency} />
+          </div>
           <Original entry={entry} />
           {!isPayment && <Effect group={group} entry={entry} />}
         </header>
@@ -382,9 +370,7 @@ function Details({
         )}
         {entry.note && (
           <Section title={t("note")}>
-            <p className="text-body wrap-anywhere whitespace-pre-line">
-              {entry.note}
-            </p>
+            <p className="wrap-anywhere whitespace-pre-line">{entry.note}</p>
           </Section>
         )}
         <PhotoPart group={group} entry={entry} />
@@ -394,7 +380,7 @@ function Details({
             {t("repeats")}
             <AppLink
               href={groupUrl({ g: group.id, view: "recurring" })}
-              className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+              className="word"
             >
               {t("seeRepeats")}
             </AppLink>

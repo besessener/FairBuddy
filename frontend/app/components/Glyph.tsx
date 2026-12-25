@@ -10,9 +10,9 @@ export function Glyph({ path, size = 20 }: { path: string; size?: IconSize }) {
       className="flex-none"
       fill="none"
       stroke="currentColor"
-      strokeWidth={size === 16 ? 2.25 : 2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth={size === 16 ? 2.1 : 1.9}
+      strokeLinecap="square"
+      strokeLinejoin="miter"
       aria-hidden="true"
     >
       <path d={path} />

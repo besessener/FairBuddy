@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+/** A part of the page with its heading. */
 export function Card({
   id,
   title,
@@ -10,11 +11,8 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section
-      aria-labelledby={id}
-      className="rounded-card bg-card p-4 card-lift md:p-5"
-    >
-      <h2 id={id} className="mb-3 text-title">
+    <section aria-labelledby={id}>
+      <h2 id={id} className="mb-2 text-head">
         {title}
       </h2>
       {children}
@@ -24,4 +22,4 @@ export function Card({
 
 /** A row that opens a dialog or starts something. */
 export const ROW =
-  "pressable flex min-h-14 w-full items-center gap-3 rounded-control py-2 text-left text-body";
+  "flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-wash focus-visible:-outline-offset-3";

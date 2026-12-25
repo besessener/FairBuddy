@@ -1,13 +1,13 @@
 import type { Color } from "../lib/client";
 
-/** Written out, so that Tailwind finds the class names. */
-export const TILES: Record<Color, string> = {
-  marigold: "bg-tile-marigold",
-  coral: "bg-tile-coral",
-  rose: "bg-tile-rose",
-  lilac: "bg-tile-lilac",
-  sky: "bg-tile-sky",
-  mint: "bg-tile-mint",
-  lime: "bg-tile-lime",
-  sand: "bg-tile-sand",
+/** Sets the colour for `bg-face` and `bg-tint`. Written out, so that Tailwind finds the class names. */
+export const FACES: Record<Color, string> = {
+  marigold: "face-marigold",
+  coral: "face-coral",
+  rose: "face-rose",
+  lilac: "face-lilac",
+  sky: "face-sky",
+  mint: "face-mint",
+  lime: "face-lime",
+  sand: "face-sand",
 };

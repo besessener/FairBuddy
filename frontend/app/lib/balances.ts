@@ -7,8 +7,10 @@ export interface BalanceRow {
   percent: number;
 }
 
-/** Who gets most back comes first. People who left show up only with an open balance. */
-export function balanceRows(group: Pick<Group, "members">): BalanceRow[] {
+/** I come first, then who gets most back. People who left show up only with an open balance. */
+export function balanceRows(
+  group: Pick<Group, "me" | "members">,
+): BalanceRow[] {
   const members = group.members.filter(
     (member) => !member.archived || member.balance !== 0,
   );
@@ -17,7 +19,11 @@ export function balanceRows(group: Pick<Group, "members">): BalanceRow[] {
     ...members.map((member) => Math.abs(member.balance)),
   );
   return members
-    .toSorted((a, b) => b.balance - a.balance)
+    .toSorted(
+      (a, b) =>
+        Number(b.id === group.me) - Number(a.id === group.me) ||
+        b.balance - a.balance,
+    )
     .map((member) => ({
       member,
       side: member.balance === 0 ? "none" : member.balance > 0 ? "back" : "owe",

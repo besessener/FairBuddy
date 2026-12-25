@@ -10,18 +10,6 @@ export function typedAmount(text: string): string {
   return text.replace(/[*/-]/g, (sign) => SIGNS[sign] ?? sign);
 }
 
-/** The longer the amount, the smaller it is set. */
-export function amountStep(
-  symbol: string,
-  amount: string,
-): "xl" | "lg" | "md" | "sm" {
-  // One sign more or less makes no difference; a code of three letters does.
-  const { length } = symbol.length > 1 ? symbol + amount : amount;
-  if (length <= 7) return "xl";
-  if (length <= 10) return "lg";
-  return length <= 14 ? "md" : "sm";
-}
-
 /** The symbol and the side of the number this language puts it on. */
 export function symbolOf(
   format: Pick<Format, "money">,

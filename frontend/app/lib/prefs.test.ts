@@ -122,7 +122,7 @@ describe("reading", () => {
     const stored = JSON.stringify({
       lang: "fr",
       theme: "dark",
-      accent: "lime",
+      accent: "sand",
       density: 1,
       nav: "wide",
       keys: "yes",
@@ -130,6 +130,15 @@ describe("reading", () => {
     });
     const { prefs } = await load({ stored });
     expect(prefs.getPrefs()).toEqual({ ...DEFAULTS, theme: "dark" });
+  });
+
+  it("keeps an accent from before the new look, except for the one that is gone", async () => {
+    const accentOf = async (accent: string) =>
+      (await load({ stored: JSON.stringify({ accent }) })).prefs.getPrefs()
+        .accent;
+    expect(await accentOf("marigold")).toBe("marigold");
+    expect(await accentOf("sky")).toBe("sky");
+    expect(await accentOf("coral")).toBe("marigold");
   });
 
   it("returns the same object until something changes", async () => {

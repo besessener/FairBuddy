@@ -99,7 +99,7 @@ function SignedIn({ session }: { session: Session }) {
       </Row>
       <Row title={t("deleteAccount")} hint={t("deleteAccountHint")}>
         <Button
-          variant="destructive"
+          variant="danger"
           aria-disabled={blocked}
           onClick={() => guard(() => setOpen("delete"))}
         >
@@ -132,7 +132,7 @@ function Trial() {
         {session && (
           <AppLink
             href={loginUrl("signup", groupsUrl())}
-            className="button button-primary"
+            className="word word-main"
           >
             {c("createAccount")}
           </AppLink>
@@ -140,7 +140,7 @@ function Trial() {
       </Row>
       <Row title={t("endTrial")}>
         <Button
-          variant="destructive"
+          variant="danger"
           aria-label={t("endTrial")}
           onClick={() => setIsAsking(true)}
         >

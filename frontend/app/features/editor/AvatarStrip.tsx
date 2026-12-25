@@ -28,13 +28,15 @@ export function AvatarStrip({
   // Without a rate, or while it does not add up, nobody has a share yet.
   const hasShares = Object.keys(resolved.shares).length > 0;
 
+  const people = peopleOf(draft, group);
+
   return (
     <div
       role="group"
       aria-label={t("takesPart")}
-      className="-mx-4 flex overflow-x-auto px-3 [scrollbar-width:none]"
+      className={`run-off ${people.length > 4 ? "gap-2" : ""}`}
     >
-      {peopleOf(draft, group).map((member) => {
+      {people.map((member) => {
         const isIn = inIt.includes(member.id);
         const share = resolved.shares[member.id] ?? 0;
         const name = member.id === group.me ? c("you") : member.name;
@@ -44,28 +46,22 @@ export function AvatarStrip({
             type="button"
             aria-pressed={canToggle ? isIn : undefined}
             onClick={() => (canToggle ? api.toggle(member.id) : onOpenSplit())}
-            className="pressable flex min-w-16 flex-1 flex-col items-center rounded-control px-0.5 py-1 focus-visible:-outline-offset-2"
+            className="flex min-w-14 flex-1 flex-col items-center py-1 focus-visible:-outline-offset-3"
           >
-            <span
-              className={
-                isIn
-                  ? "rounded-full"
-                  : "rounded-full opacity-45 outline-2 outline-offset-1 outline-foreground outline-dashed"
-              }
-            >
-              <Avatar {...member} size={40} />
+            <span className={isIn ? undefined : "opacity-35 grayscale"}>
+              <Avatar {...member} size={44} />
             </span>
             <span
-              className={`mt-1 max-w-20 truncate text-[0.75rem] leading-4 font-medium ${isIn ? "" : "text-muted-foreground line-through"}`}
+              className={`mt-1 max-w-20 truncate text-meta ${isIn ? "" : "text-muted"}`}
             >
               {name}
             </span>
-            <span className="text-[0.75rem] leading-4 whitespace-nowrap text-muted-foreground tabular-nums">
+            <span className="text-meta whitespace-nowrap text-muted tabular-nums">
               {isIn && hasShares
                 ? format.money(share, group.currency)
                 : isIn
                   ? "\u00a0"
-                  : "–"}
+                  : t("notIn")}
             </span>
           </button>
         );

@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { SelectField } from "../../components/SelectField";
 import { TextField } from "../../components/TextField";
@@ -39,10 +40,13 @@ function Choices<V extends string>({
 }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 text-small font-semibold">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
+      <legend className="text-meta font-medium">{legend}</legend>
+      <div className="flex flex-wrap gap-x-5">
         {options.map(({ value, label, mark }) => (
-          <label key={value} className="chip">
+          <label
+            key={value}
+            className={`word focus-box relative cursor-pointer ${chosen.includes(value) ? "word-main" : ""}`}
+          >
             <input
               type="checkbox"
               checked={chosen.includes(value)}
@@ -90,12 +94,12 @@ export function FilterSheet({
       title={t("filter")}
       onClose={onClose}
       footer={
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={reset}>{t("reset")}</Button>
-          <Button variant="primary" className="grow" onClick={onClose}>
-            {t("show", { count })}
-          </Button>
-        </div>
+        <>
+          <div className="px-(--m) pb-1">
+            <Button onClick={reset}>{t("reset")}</Button>
+          </div>
+          <Slab onClick={onClose}>{t("show", { count })}</Slab>
+        </>
       }
     >
       <div className="space-y-5">

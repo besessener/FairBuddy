@@ -122,9 +122,9 @@ export function PictureDrop({ url }: { url: GroupUrl | null }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center border-4 border-dashed border-foreground pb-10"
+      className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center border-4 border-dashed border-ink pb-10"
     >
-      <p className="flex items-center gap-3 rounded-card bg-foreground px-5 py-3.5 text-body font-semibold text-background">
+      <p className="flex items-center gap-3 bg-ink px-5 py-3.5 font-medium text-ground">
         <Icon name="camera" />
         {t(words[over.kind] as "dropRow")}
       </p>

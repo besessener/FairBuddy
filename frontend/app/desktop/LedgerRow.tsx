@@ -1,7 +1,7 @@
 "use client";
 
 import { AppLink } from "../components/AppLink";
-import { AvatarStack } from "../components/AvatarStack";
+import { FaceRow } from "../components/Avatar";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { Icon, type IconName } from "../components/Icon";
 import { Menu } from "../components/Menu";
@@ -33,7 +33,7 @@ function Effect({ entry, group }: { entry: Entry; group: Group }) {
   const effect = myEffect(entry, group.me);
   if (effect === null) {
     return (
-      <span className="text-small text-muted-foreground">
+      <span className="text-meta text-muted">
         <span aria-hidden="true">–</span>
         <span className="sr-only">{c("notInvolved")}</span>
       </span>
@@ -43,7 +43,7 @@ function Effect({ entry, group }: { entry: Entry; group: Group }) {
   const isRefund = entry.kind === "refund";
   return (
     <span
-      className={`text-small whitespace-nowrap tabular-nums ${effect > 0 ? "text-positive" : effect === 0 ? "text-muted-foreground" : ""}`}
+      className={`font-bold whitespace-nowrap tabular-nums ${effect > 0 ? "text-plus" : effect === 0 ? "text-muted" : ""}`}
     >
       <span aria-hidden="true">
         {format.money(effect, group.currency, true)}
@@ -63,7 +63,7 @@ function Effect({ entry, group }: { entry: Entry; group: Group }) {
 
 function Sign({ icon, label }: { icon: IconName; label: string }) {
   return (
-    <span className="flex-none text-muted-foreground" title={label}>
+    <span className="flex-none text-muted" title={label}>
       <Icon name={icon} size={16} />
       <span className="sr-only">{label}</span>
     </span>
@@ -96,7 +96,7 @@ function RowLink({
         event.preventDefault();
         onBlocked();
       }}
-      className={`icon-button ${SMALL_ICON} hover:bg-border`}
+      className={`icon-button ${SMALL_ICON} hover:bg-line`}
     >
       <Icon name={icon} size={16} />
     </AppLink>
@@ -156,12 +156,12 @@ export function LedgerRow({
     <tr
       data-entry={entry.id}
       data-kind={entry.kind}
-      className={`group/row data-over:*:shadow-[inset_0_3px_0_var(--foreground),inset_0_-3px_0_var(--foreground)] scroll-my-28 cursor-pointer hover:bg-muted focus-within:bg-muted [&>td]:h-13 compact:pointer-fine:[&>td]:h-9 compact:pointer-fine:[&_.icon-button]:size-8 ${
-        isOpen ? "bg-muted" : isPicked ? "bg-accent-soft" : ""
+      className={`group/row data-over:*:shadow-[inset_0_3px_0_var(--ink),inset_0_-3px_0_var(--ink)] scroll-my-28 cursor-pointer hover:bg-wash focus-within:bg-wash [&>td]:h-10 compact:pointer-fine:[&>td]:h-9 compact:pointer-fine:[&_.icon-button]:size-8 ${
+        isOpen || isPicked ? "bg-wash" : ""
       } ${isFresh ? "row-new" : ""}`}
     >
       <td
-        className={`${CELL} select-none ${isOpen ? "shadow-[inset_3px_0_0_var(--foreground)]" : ""}`}
+        className={`${CELL} select-none ${isOpen ? "shadow-[inset_3px_0_0_var(--ink)]" : ""}`}
       >
         <input
           type="checkbox"
@@ -176,9 +176,7 @@ export function LedgerRow({
           className="check mx-auto block size-5"
         />
       </td>
-      <td
-        className={`${CELL} text-small whitespace-nowrap text-muted-foreground`}
-      >
+      <td className={`${CELL} text-meta whitespace-nowrap text-muted`}>
         {date}
       </td>
       <th
@@ -188,11 +186,7 @@ export function LedgerRow({
       >
         <span className="flex items-center gap-3">
           <span className="compact:pointer-fine:hidden">
-            <CategoryIcon
-              category={entry.category}
-              kind={entry.kind}
-              size={28}
-            />
+            <CategoryIcon category={entry.category} kind={entry.kind} />
           </span>
           <span className="min-w-0 flex-1 compact:pointer-fine:flex compact:pointer-fine:items-baseline compact:pointer-fine:gap-2">
             <span className="flex min-w-0 items-center gap-1.5">
@@ -203,7 +197,7 @@ export function LedgerRow({
                 aria-current={isOpen ? "true" : undefined}
                 onClick={isOpen ? focusHeading : undefined}
                 title={title}
-                className={`min-w-0 truncate rounded-tag text-[0.9375rem] leading-5 ${isPayment ? "" : "font-semibold"}`}
+                className={`min-w-0 truncate font-medium`}
               >
                 {title}
               </AppLink>
@@ -214,7 +208,7 @@ export function LedgerRow({
             </span>
             {under.length > 0 && (
               <span
-                className={`block min-w-0 truncate text-small leading-4.5 text-muted-foreground ${waiting ? "" : "@min-[52rem]/ledger:hidden"}`}
+                className={`block min-w-0 truncate text-meta leading-4.5 text-muted ${waiting ? "" : "@min-[44rem]/ledger:hidden"}`}
               >
                 {under.join(" · ")}
               </span>
@@ -222,7 +216,7 @@ export function LedgerRow({
           </span>
         </span>
         {!isPayment && (
-          <span className="absolute inset-y-px right-0 flex items-center bg-linear-to-r from-transparent to-25% pl-6 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-events-none group-focus-within/row:pointer-events-auto group-hover/row:pointer-events-auto to-muted [@media(hover:none)]:hidden">
+          <span className="absolute inset-y-px right-0 flex items-center bg-linear-to-r from-transparent to-25% pl-6 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-events-none group-focus-within/row:pointer-events-auto group-hover/row:pointer-events-auto to-wash [@media(hover:none)]:hidden">
             <RowLink
               href={editHref}
               overlay={overlay}
@@ -239,11 +233,11 @@ export function LedgerRow({
           </span>
         )}
       </th>
-      <td className={`${CELL} ${PAYER} truncate text-small`}>
+      <td className={`${CELL} ${PAYER} truncate`}>
         {isPayment ? "" : words.payer(entry).name}
       </td>
       <td className={`${CELL} ${SPLIT}`}>
-        {!isPayment && <AvatarStack members={people} max={3} />}
+        {!isPayment && <FaceRow members={people} max={3} />}
       </td>
       <td className={`${CELL} text-right`}>
         <Money
@@ -251,10 +245,10 @@ export function LedgerRow({
             entry.kind === "refund" ? -entry.baseAmount : entry.baseAmount
           }
           currency={group.currency}
-          className={`text-[0.9375rem] leading-5 ${isPayment ? "text-muted-foreground" : "font-semibold"}`}
+          className={`${isPayment ? "text-muted" : ""}`}
         />
         {isForeign && (
-          <span className="hidden text-[0.8125rem] leading-4 text-muted-foreground @min-[40rem]/ledger:block compact:pointer-fine:hidden">
+          <span className="hidden text-meta text-muted @min-[40rem]/ledger:block compact:pointer-fine:hidden">
             <Money amount={entry.amount} currency={entry.currency} />
           </span>
         )}

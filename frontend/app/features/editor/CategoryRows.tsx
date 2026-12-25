@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 
+import { Icon } from "../../components/Icon";
 import { useT } from "../../hooks/i18n";
 import { CATEGORIES } from "../../lib/domain/limits";
 import { categories, CATEGORY_EMOJI } from "../../lib/i18n/messages";
@@ -25,11 +26,11 @@ export function CategoryRows({
   return (
     <fieldset>
       <legend className="sr-only">{t("chooseCategory")}</legend>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-6">
         {CATEGORIES.map((category) => (
           <label
             key={category}
-            className="chip min-h-14 select-none justify-start rounded-control px-2.5 text-left text-body"
+            className="focus-box flex min-h-14 cursor-pointer select-none items-center gap-3 border-b has-checked:font-bold"
           >
             <input
               type="radio"
@@ -42,7 +43,8 @@ export function CategoryRows({
             <span aria-hidden="true" className="text-[1.375rem]">
               {CATEGORY_EMOJI[category]}
             </span>
-            {names(category)}
+            <span className="flex-1">{names(category)}</span>
+            {category === api.draft.category && <Icon name="check" />}
           </label>
         ))}
       </div>

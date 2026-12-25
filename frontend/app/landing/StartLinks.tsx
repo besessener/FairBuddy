@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "../components/Icon";
 import { groupsUrl, loginUrl } from "../lib/urls";
 import { start } from "./messages";
 import { bilingual } from "./words";
@@ -20,23 +21,22 @@ function chooseTrial() {
 /** Plain links: they load a fresh page, so the app starts in the chosen mode. */
 export function StartLinks() {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col items-start gap-1">
       {HAS_ACCOUNTS && (
-        <a href={loginUrl("signup")} className="button button-primary w-full">
-          {say((t) => t("withEmail"))}
+        <a href={loginUrl("signup")} className="slab">
+          <span>{say((t) => t("withEmail"))}</span>
+          <Icon name="arrow" />
         </a>
       )}
       <a
         href={groupsUrl()}
         onClick={chooseTrial}
-        className={`button w-full ${HAS_ACCOUNTS ? "" : "button-primary"}`}
+        className={HAS_ACCOUNTS ? "word" : "slab"}
       >
-        {say((t) => t("tryIt"))}
+        <span>{say((t) => t("tryIt"))}</span>
+        {!HAS_ACCOUNTS && <Icon name="arrow" />}
       </a>
-      <a
-        href={groupsUrl({ demo: true })}
-        className="button button-quiet w-full"
-      >
+      <a href={groupsUrl({ demo: true })} className="word">
         {say((t) => t("example"))}
       </a>
     </div>

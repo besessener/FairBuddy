@@ -22,11 +22,7 @@ export function GroupsSkeleton() {
             <>
               <BalanceBone />
               <TitleBone />
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4">
-                {[1, 2, 3].map((card) => (
-                  <span key={card} className="bone h-32 rounded-card" />
-                ))}
-              </div>
+              <RowsBone rows={5} />
             </>
           }
           side={

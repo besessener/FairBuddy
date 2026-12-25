@@ -4,7 +4,6 @@ import type { Entry, Group, Member, PaymentDetails } from "../../lib/client";
 import { validateEntry } from "../../lib/domain/entry";
 import {
   affixes,
-  amountSize,
   firstMethod,
   halfOf,
   hasDetails,
@@ -196,13 +195,4 @@ it.each([
   ["none", "", ""],
 ])("finds what surrounds the number in %s", (text, before, after) => {
   expect(affixes(text)).toEqual({ before, after });
-});
-
-it.each([
-  ["1234567", "large"],
-  ["12345678", "medium"],
-  ["1234567890", "medium"],
-  ["12345678901", "small"],
-])("shows %s %s", (text, size) => {
-  expect(amountSize(text)).toBe(size);
 });

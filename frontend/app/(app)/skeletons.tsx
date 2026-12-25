@@ -31,19 +31,15 @@ export function TitleBone() {
 
 export function BalanceBone() {
   return (
-    <div className="space-y-2 py-4">
+    <div className="space-y-3 py-4">
       <span className="bone block h-5 w-28" />
-      <span className="bone block h-14 w-52" />
+      <span className="bone block h-20 w-full max-w-80" />
     </div>
   );
 }
 
 export function RowsBone({ rows }: { rows: number }) {
-  return (
-    <div className="rounded-card bg-card px-4 card-lift">
-      <SkeletonRows rows={rows} />
-    </div>
-  );
+  return <SkeletonRows rows={rows} />;
 }
 
 /** Main column and inspector. */
@@ -56,8 +52,8 @@ export function DeskBone({
 }) {
   return (
     <>
-      <div className="min-w-0 flex-1 px-6 py-4">{main}</div>
-      <div className="w-88 flex-none border-l px-6 py-4 xl:w-100 min-[112rem]:w-110">
+      <div className="min-w-0 flex-1 px-8 py-5">{main}</div>
+      <div className="w-84 flex-none border-l px-5 py-4 min-[112rem]:w-100">
         {side}
       </div>
     </>

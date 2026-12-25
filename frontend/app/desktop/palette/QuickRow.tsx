@@ -43,8 +43,8 @@ export function QuickRow() {
 
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 left-3.5 grid place-items-center text-muted-foreground">
-        <Icon name="plus" size={16} />
+      <span className="pointer-events-none absolute inset-y-0 left-0 grid w-11 place-items-center">
+        <Icon name="plus" />
       </span>
       <input
         type="text"
@@ -76,7 +76,7 @@ export function QuickRow() {
           else return;
           event.preventDefault();
         }}
-        className="h-12 w-full rounded-t-card bg-transparent pr-4 pl-12 text-[0.9375rem] -outline-offset-3"
+        className="h-11 w-full bg-transparent pr-4 pl-13 -outline-offset-3"
       />
       <div
         ref={list}
@@ -84,7 +84,7 @@ export function QuickRow() {
         role="listbox"
         aria-label={t("quickTitle")}
         hidden={!isOpen}
-        className="absolute top-full left-2 z-20 mt-1 max-h-80 w-full max-w-[min(28rem,calc(100%-1rem))] overflow-y-auto rounded-card border bg-card p-2 text-left card-lift"
+        className="absolute top-full left-2 z-20 mt-1 max-h-80 w-full max-w-[min(28rem,calc(100%-1rem))] overflow-y-auto raised py-2 text-left"
       >
         {items.map((item) => (
           <Option
@@ -98,7 +98,7 @@ export function QuickRow() {
           <p
             role="presentation"
             aria-hidden="true"
-            className="flex gap-4 px-3 pt-2 pb-1 text-small text-muted-foreground"
+            className="flex gap-4 px-3 pt-2 pb-1 text-meta text-muted"
           >
             <span>
               <Key>↵</Key> {t(current.edit ? "save" : "edit")}

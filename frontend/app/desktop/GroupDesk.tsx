@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { AppLink } from "../components/AppLink";
-import { AvatarStack } from "../components/AvatarStack";
+import { FaceRow } from "../components/Avatar";
 import { Boundary } from "../components/Boundary";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorBlock } from "../components/ErrorBlock";
@@ -37,7 +37,6 @@ import {
 import { Desk } from "./Desk";
 import { focusedRow, leavePanel } from "./focus";
 import { LedgerView } from "./LedgerView";
-import { CARD, SMALL_BUTTON } from "./looks";
 import { messages } from "./messages";
 import { onDemand } from "./onDemand";
 import { PrintView } from "./PrintView";
@@ -105,23 +104,19 @@ function Title({ group, url }: { group: Group; url: GroupUrl }) {
   return (
     <div className="flex min-h-14 items-center gap-3">
       <GroupMark group={group} />
-      <h1 tabIndex={-1} className="line-clamp-2 min-w-0 text-title-lg">
+      <h1 tabIndex={-1} className="line-clamp-2 min-w-0 text-title">
         {group.name}
       </h1>
       <AppLink
         href={groupUrl({ g: group.id, view: "settings" })}
         title={count}
-        className="hidden min-h-11 flex-none items-center rounded-control @min-[39rem]/main:flex"
+        className="hidden min-h-11 flex-none items-center @min-[39rem]/main:flex"
       >
-        <AvatarStack members={people} max={4} />
+        <FaceRow members={people} max={4} />
         <span className="sr-only">{count}</span>
       </AppLink>
-      <div className="ml-auto flex flex-none items-center gap-2 print:hidden">
-        <button
-          type="button"
-          onClick={invite}
-          className={`button ${SMALL_BUTTON}`}
-        >
+      <div className="ml-auto flex flex-none items-center gap-5 print:hidden">
+        <button type="button" onClick={invite} className="word word-icon">
           <Icon name="qr" />
           <span className="sr-only @min-[44rem]/main:not-sr-only">
             {t("invite")}
@@ -133,7 +128,7 @@ function Title({ group, url }: { group: Group; url: GroupUrl }) {
             overlay="push"
             aria-keyshortcuts="s"
             title="(S)"
-            className={`button ${SMALL_BUTTON}`}
+            className="word word-icon"
           >
             <Icon name="transfer" />
             {t("settleUp")}
@@ -152,16 +147,16 @@ function ViewLinks({ url }: { url: GroupUrl }) {
   const current = mainView(url);
   return (
     <nav aria-label={t("views")} className="mt-2 border-b print:hidden">
-      <ul className="-mx-2 flex flex-wrap">
+      <ul className="flex flex-wrap gap-x-6">
         {VIEWS.map((view) => (
           <li key={view}>
             <AppLink
               href={groupUrl({ g: url.g, view })}
               aria-current={view === current ? "page" : undefined}
-              className={`relative flex min-h-11 items-center rounded-control px-2.5 text-[0.9375rem] focus-visible:-outline-offset-2 ${
+              className={`relative flex min-h-11 items-center text-go focus-visible:-outline-offset-3 ${
                 view === current
-                  ? "font-semibold after:absolute after:inset-x-2.5 after:-bottom-px after:h-0.5 after:bg-foreground"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "after:absolute after:inset-x-0 after:-bottom-px after:h-[3px] after:bg-ink"
+                  : "text-muted hover:text-ink"
               }`}
             >
               {t(view as "expenses")}
@@ -284,7 +279,7 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
         {status === "failed" ? (
           <ErrorBlock title={c("loadFailed")} onRetry={retry} />
         ) : (
-          <div className={`mt-30 px-4 ${CARD}`}>
+          <div className="mt-30">
             <SkeletonRows rows={8} />
           </div>
         )}
@@ -337,14 +332,13 @@ function OpenGroup({ id, url }: { id: GroupId; url: GroupUrl }) {
 function Gone() {
   const t = useT(messages);
   return (
-    <div className="pt-16">
-      <h1 className="sr-only">{t("gone")}</h1>
-      <EmptyState title={t("gone")} body={t("goneBody")}>
-        <AppLink href={groupsUrl()} className="button">
+    <Desk>
+      <EmptyState heading="h1" title={t("gone")} body={t("goneBody")}>
+        <AppLink href={groupsUrl()} className="word word-main">
           {t("toGroups")}
         </AppLink>
       </EmptyState>
-    </div>
+    </Desk>
   );
 }
 

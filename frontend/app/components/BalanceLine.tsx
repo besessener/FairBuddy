@@ -12,14 +12,12 @@ import { Money } from "./Money";
 /** "Gets back" grows right from the centre line, "owes" grows left. */
 function Bar({ side, percent }: Pick<BalanceRow, "side" | "percent">) {
   return (
-    <span aria-hidden="true" className="relative grid h-4 grid-cols-2">
-      <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-foreground" />
+    <span aria-hidden="true" className="relative grid h-5 grid-cols-2">
+      <span className="absolute inset-y-0 left-1/2 w-px bg-ink" />
       <span
         style={{ width: `${percent}%` }}
-        className={`bar my-auto h-2.5 ${
-          side === "back"
-            ? "col-start-2 rounded-r-[3px] bg-positive"
-            : "justify-self-end rounded-l-[3px] bg-negative"
+        className={`bar my-auto h-3 ${
+          side === "back" ? "col-start-2 bg-plus" : "justify-self-end bg-ink"
         }`}
       />
     </span>
@@ -39,21 +37,21 @@ function Balance({
   const t = useT(messages);
   const c = useT(common);
   if (balance === 0) {
-    return (
-      <span className="text-small text-muted-foreground">{c("settled")}</span>
-    );
+    return <span className="text-meta text-muted">{c("settled")}</span>;
   }
   const words =
     balance > 0
       ? t(mine ? "meBack" : "otherBack")
       : t(mine ? "meOwe" : "otherOwes");
   return (
-    <span className={balance > 0 ? "text-positive" : "text-negative"}>
-      <span className="text-small">{words}</span>{" "}
+    <span className={balance > 0 ? "text-plus" : ""}>
+      <span className={`text-meta ${balance > 0 ? "" : "text-muted"}`}>
+        {words}
+      </span>{" "}
       <Money
         amount={Math.abs(balance)}
         currency={currency}
-        className="text-row"
+        className="font-medium"
       />
     </span>
   );
@@ -84,7 +82,7 @@ export function BalanceLine({
             <span className="flex flex-wrap items-center gap-x-3">
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar {...member} size={28} />
-                <span className="min-w-0 font-semibold wrap-anywhere">
+                <span className="min-w-0 font-medium wrap-anywhere">
                   {mine ? t("you") : member.name}
                 </span>
               </span>
@@ -111,7 +109,7 @@ export function BalanceLine({
                 className="flex w-full items-center gap-2 focus-visible:-outline-offset-2"
               >
                 {row}
-                <span className="text-muted-foreground">
+                <span className="text-muted">
                   <Icon name="forward" size={16} />
                 </span>
               </button>

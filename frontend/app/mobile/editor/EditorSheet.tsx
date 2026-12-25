@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { CategoryRows } from "../../features/editor/CategoryRows";
 import { CurrencyRows, RateFields } from "../../features/editor/CurrencyRows";
@@ -52,11 +53,15 @@ function SplitSheet({ group, api, onClose }: Props) {
       onBack={receipt.isOpen ? () => receipt.set(undefined) : undefined}
       footer={
         <>
-          {!receipt.isOpen && <SplitStatus group={group} api={api} />}
+          {!receipt.isOpen && (
+            <div className="border-t px-(--m)">
+              <SplitStatus group={group} api={api} />
+            </div>
+          )}
           {/* One button for both, so that the focus stays on it. */}
-          <Button full onClick={done}>
+          <Slab icon="check" onClick={done}>
             {receipt.isOpen ? t("pasteAdd") : c("done")}
-          </Button>
+          </Slab>
         </>
       }
     >
@@ -81,9 +86,9 @@ function PayerSheet({ group, api, onClose }: Props) {
       onClose={onClose}
       footer={
         isMany && (
-          <Button full onClick={done}>
+          <Slab icon="check" onClick={done}>
             {c("done")}
-          </Button>
+          </Slab>
         )
       }
     >
@@ -100,9 +105,9 @@ function RateSheet({ group, api, onClose }: Props) {
       title={t("rateTitle")}
       onClose={onClose}
       footer={
-        <Button full onClick={onClose}>
+        <Slab icon="check" onClick={onClose}>
           {c("done")}
-        </Button>
+        </Slab>
       }
     >
       <RateFields group={group} api={api} />
@@ -149,17 +154,15 @@ export function EditorSheet({
           title={t("futureTitle")}
           onClose={onClose}
           footer={
-            <div className="grid gap-2">
-              <Button variant="primary" full onClick={() => onSave(false)}>
-                {t("onlyThis")}
-              </Button>
-              <Button full onClick={() => onSave(true)}>
-                {t("allFuture")}
-              </Button>
-            </div>
+            <>
+              <div className="px-(--m) pb-2">
+                <Button onClick={() => onSave(true)}>{t("allFuture")}</Button>
+              </div>
+              <Slab onClick={() => onSave(false)}>{t("onlyThis")}</Slab>
+            </>
           }
         >
-          <p className="text-body">{t("futureBody")}</p>
+          <p>{t("futureBody")}</p>
         </Dialog>
       );
   }

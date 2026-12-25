@@ -23,14 +23,12 @@ export function FaceChoice({
   return (
     <div className="space-y-4">
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-small font-semibold">
-          {t("emoji")}
-        </legend>
+        <legend className="mb-1.5 text-meta font-medium">{t("emoji")}</legend>
         <div className="grid grid-cols-6 gap-1.5 md:grid-cols-8">
           {FACES.map((face) => (
             <label
               key={face}
-              className="grid h-12 cursor-pointer place-items-center rounded-control text-[1.625rem] leading-none hover:bg-muted has-checked:bg-accent-soft has-checked:inset-ring-2 has-checked:inset-ring-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground"
+              className="grid h-12 cursor-pointer place-items-center rounded text-[1.625rem] leading-none focus-box hover:bg-wash has-checked:inset-ring-2 has-checked:inset-ring-ink"
             >
               <input
                 type="radio"

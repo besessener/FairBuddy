@@ -6,8 +6,7 @@ import { resolve } from "../../lib/forms/draft";
 import { messages } from "./messages";
 import type { DraftApi } from "./useEntryDraft";
 
-const ACTION =
-  "min-h-11 flex-none rounded-control px-2 text-small font-semibold underline underline-offset-4";
+const ACTION = "word flex-none text-meta";
 
 /** "Continue with €48.60?" Nothing while there is no draft from before. */
 export function DraftOffer({ group, api }: { group: Group; api: DraftApi }) {
@@ -24,12 +23,12 @@ export function DraftOffer({ group, api }: { group: Group; api: DraftApi }) {
     <div
       role="group"
       aria-label={t("draftLabel")}
-      className="flex min-h-11 flex-wrap items-center rounded-control bg-muted pr-1 pl-3"
+      className="flex min-h-11 flex-wrap items-center gap-x-4 bg-wash px-3"
     >
-      <p className="mr-auto min-w-0 pt-1 pr-2 pb-1 text-small font-medium wrap-anywhere">
+      <p className="mr-auto min-w-0 pt-1 pr-2 pb-1 text-meta font-medium wrap-anywhere">
         {waiting.stored ? t("draftChanges") : t("draft", { amount: what })}
       </p>
-      <span className="ml-auto flex flex-wrap justify-end">
+      <span className="ml-auto flex flex-wrap justify-end gap-x-4">
         <button type="button" onClick={api.resume} className={ACTION}>
           {t("continue")}
         </button>

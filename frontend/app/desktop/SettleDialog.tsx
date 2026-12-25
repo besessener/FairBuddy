@@ -43,7 +43,7 @@ export function SettleDialog({
           <AppLink
             href={groupUrl({ ...base, settle: true, payer: group.me })}
             overlay="replace"
-            className="button mt-4 w-full"
+            className="word mt-2"
           >
             {t("otherPayment")}
           </AppLink>

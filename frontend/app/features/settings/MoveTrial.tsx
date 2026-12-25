@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 
+import { Foot } from "../../components/Foot";
 import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { GroupMark } from "../../components/GroupMark";
 import { useActions, useTrialGroups } from "../../hooks/data";
@@ -50,41 +52,45 @@ export function MoveTrial({
       title={t("title", { count })}
       onClose={progress ? onClose : onLater}
       footer={
-        <div className="grid grid-cols-2 gap-3">
-          <Button aria-disabled={progress && true} onClick={onLater}>
-            {t("later")}
-          </Button>
-          <Button
-            variant="primary"
+        <Foot
+          words={
+            <Button aria-disabled={progress && true} onClick={onLater}>
+              {t("later")}
+            </Button>
+          }
+        >
+          <Slab
             data-focus-first
             busy={progress !== undefined}
             aria-disabled={blocked}
             onClick={() => guard(() => void move())}
           >
             {t("move")}
-          </Button>
-        </div>
+          </Slab>
+        </Foot>
       }
     >
-      <p className="text-body">{t("body")}</p>
+      <p>{t("body")}</p>
       <ul className="my-2 divide-y">
         {groups.map((group) => (
           <li key={group.id} className="flex min-h-14 items-center gap-3 py-2">
             <GroupMark group={group} />
-            <span className="min-w-0 text-row wrap-anywhere">{group.name}</span>
+            <span className="min-w-0 font-medium wrap-anywhere">
+              {group.name}
+            </span>
           </li>
         ))}
       </ul>
       {progress ? (
         <div className="space-y-2">
           <ProgressLine label={t("progress")} {...progress} />
-          <p className="text-small text-muted-foreground">{t("stay")}</p>
+          <p className="text-meta text-muted">{t("stay")}</p>
         </div>
       ) : (
-        <p className="text-small text-muted-foreground">{t("entries")}</p>
+        <p className="text-meta text-muted">{t("entries")}</p>
       )}
       {error && (
-        <p role="alert" className="mt-4 text-body text-destructive">
+        <p role="alert" className="mt-4 text-error">
           {error}
         </p>
       )}

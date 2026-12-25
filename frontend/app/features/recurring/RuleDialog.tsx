@@ -2,7 +2,7 @@
 
 import { type FormEvent, useId, useState } from "react";
 
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { Dialog } from "../../components/Dialog";
 import { SelectField } from "../../components/SelectField";
@@ -80,9 +80,9 @@ export function RuleDialog({
       title={isOrphan ? t("payerLeft", { title }) : title}
       onClose={onClose}
       footer={
-        <Button type="submit" form={form} variant="primary" full busy={isBusy}>
+        <Slab type="submit" form={form} busy={isBusy}>
           {c("save")}
-        </Button>
+        </Slab>
       }
     >
       <form id={form} noValidate onSubmit={submit} className="space-y-5">
@@ -102,7 +102,7 @@ export function RuleDialog({
         )}
         <ChoiceGroup
           legend={t("rhythm")}
-          look="segments"
+          look="words"
           value={every}
           onChange={(value) => setEvery(value as RuleInterval)}
           options={INTERVALS.map((value) => ({ value, label: t(value) }))}
@@ -124,10 +124,10 @@ export function RuleDialog({
           hint={t("endHint")}
           error={wasSent && isEarly ? t("endEarly") : undefined}
         />
-        <p aria-live="polite" className="text-row">
+        <p aria-live="polite" className="font-medium">
           {start && words.schedule({ every, start, end: null })}
         </p>
-        <p className="text-small text-muted-foreground">{t("amountHint")}</p>
+        <p className="text-meta text-muted">{t("amountHint")}</p>
       </form>
     </Dialog>
   );

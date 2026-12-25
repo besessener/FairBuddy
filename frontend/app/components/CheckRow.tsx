@@ -31,13 +31,10 @@ export function CheckRow({
         className={isSwitch ? "switch" : "check"}
       />
       {/* The label fills the row, so the whole row is the target. */}
-      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-body">
+      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
         {label}
         {hint && (
-          <span
-            id={`${id}-hint`}
-            className="block text-small text-muted-foreground"
-          >
+          <span id={`${id}-hint`} className="block text-meta text-muted">
             {hint}
           </span>
         )}

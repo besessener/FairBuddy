@@ -2,7 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 
-import { Button } from "../components/Button";
+import { Slab } from "../components/Slab";
 import { CheckRow } from "../components/CheckRow";
 import { FormAlert } from "../components/FormAlert";
 import { TextField } from "../components/TextField";
@@ -102,9 +102,9 @@ export function CredentialsForm({
         onChange={(value) => setPrefs({ stay: value })}
       />
       <FormAlert text={error} />
-      <Button type="submit" variant="primary" full busy={isBusy}>
+      <Slab type="submit" busy={isBusy}>
         {t(mode)}
-      </Button>
+      </Slab>
     </form>
   );
 }

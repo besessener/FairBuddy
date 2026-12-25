@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { AppLink } from "../components/AppLink";
+import { SlabLink } from "../components/Slab";
 import { ErrorBlock } from "../components/ErrorBlock";
 import { useT } from "../hooks/translate";
 import type { ApiErrorCode, InvitePreview } from "../lib/client";
@@ -64,19 +65,15 @@ export function Preview({ code }: { code: string }) {
   return (
     <>
       <InviteHead invite={invite} />
-      <p className="my-6 text-center text-body text-balance">{t("what")}</p>
-      <div className="space-y-3">
-        <AppLink
-          href={loginUrl("signup", joinUrl())}
-          onClick={keep}
-          className="button button-primary w-full"
-        >
+      <p className="my-6">{t("what")}</p>
+      <div>
+        <SlabLink href={loginUrl("signup", joinUrl())} onClick={keep}>
           {t("withEmail")}
-        </AppLink>
+        </SlabLink>
         <AppLink
           href={loginUrl("signin", joinUrl())}
           onClick={keep}
-          className="button w-full"
+          className="word mt-2"
         >
           {t("signIn")}
         </AppLink>

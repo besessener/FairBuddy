@@ -19,7 +19,7 @@ export function PageBar({
 }) {
   const t = useT(common);
   return (
-    <div className="flex min-h-14 items-center gap-1">
+    <div className="flex min-h-14 items-center gap-1 pt-[env(safe-area-inset-top)]">
       {backHref && (
         <AppLink
           href={backHref}
@@ -32,7 +32,7 @@ export function PageBar({
       )}
       <h1
         tabIndex={-1}
-        className={`min-w-0 flex-1 py-1 wrap-anywhere hyphens-auto ${backHref ? "text-title" : "text-title-lg"}`}
+        className={`min-w-0 flex-1 py-1 wrap-anywhere hyphens-auto ${backHref ? "text-head" : "text-title"}`}
       >
         {title}
       </h1>

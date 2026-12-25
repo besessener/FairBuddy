@@ -6,37 +6,37 @@ import { useT } from "../hooks/i18n";
 import type { Color } from "../lib/client";
 import { colors } from "../lib/i18n/messages";
 import { Icon } from "./Icon";
-import { TILES } from "./tiles";
+import { FACES } from "./tiles";
 
-/** Round swatches; the check and not the color says which one is chosen. */
+/** Squares of colour; the check and not the colour says which one is chosen. */
 export function ColorChoice<C extends Color>({
   legend,
   value,
   options,
   onChange,
+  nameOf,
 }: {
   legend: string;
   value: C;
   options: readonly C[];
   onChange: (color: C) => void;
+  /** Given: these are accents, which have colours and names of their own. */
+  nameOf?: (color: C) => string;
 }) {
   const t: (color: Color) => string = useT(colors);
   const name = useId();
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-1.5 text-small font-semibold">{legend}</legend>
+      <legend className="mb-1.5 text-meta font-medium">{legend}</legend>
       <div
-        className={
-          options.length > 6
-            ? "grid grid-cols-4 justify-items-center gap-3 sm:flex"
-            : "flex flex-wrap gap-3"
-        }
+        className={`grid justify-start gap-2 ${options.length > 6 ? "grid-cols-[repeat(4,minmax(0,2.75rem))] sm:grid-cols-[repeat(8,2.75rem)]" : "grid-cols-[repeat(6,minmax(0,2.75rem))]"}`}
       >
         {options.map((option) => (
           <label
             key={option}
-            title={t(option)}
-            className={`keep-colors grid size-11 cursor-pointer place-items-center rounded-full text-on-accent ${TILES[option]} has-checked:outline-2 has-checked:outline-offset-2 has-checked:outline-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-4 has-focus-visible:outline-foreground`}
+            title={(nameOf ?? t)(option)}
+            data-accent={nameOf && option}
+            className={`keep-colors focus-box grid aspect-square cursor-pointer place-items-center rounded text-on ${nameOf ? "bg-accent" : `bg-face ${FACES[option]}`}`}
           >
             <input
               type="radio"
@@ -46,8 +46,8 @@ export function ColorChoice<C extends Color>({
               onChange={() => onChange(option)}
               className="sr-only"
             />
-            <span className="sr-only">{t(option)}</span>
-            {option === value && <Icon name="check" />}
+            <span className="sr-only">{(nameOf ?? t)(option)}</span>
+            {option === value && <Icon name="check" size={24} />}
           </label>
         ))}
       </div>

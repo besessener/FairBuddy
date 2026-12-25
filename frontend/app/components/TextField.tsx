@@ -17,6 +17,7 @@ export function TextField({
   error,
   hint,
   hideLabel,
+  look = "box",
   multiline = false,
   type = "text",
   ref,
@@ -31,6 +32,8 @@ export function TextField({
   hint?: string;
   /** The label stays for screen readers. */
   hideLabel?: boolean;
+  /** `line`: the only field of a form, large and with a line below. */
+  look?: "box" | "line";
   multiline?: boolean;
   /** A password gets a button that shows it. */
   type?: "text" | "email" | "password" | "date" | "search";
@@ -75,7 +78,7 @@ export function TextField({
       ) : (
         <div className="relative">
           {type === "search" && (
-            <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted-foreground">
+            <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted">
               <Icon name="search" />
             </span>
           )}
@@ -86,7 +89,7 @@ export function TextField({
             autoCapitalize={machineText ? "none" : undefined}
             spellCheck={machineText ? false : undefined}
             enterKeyHint={type === "search" ? "search" : undefined}
-            className={`field ${type === "search" ? "pl-10" : ""} ${type === "search" || type === "password" ? "pr-12" : ""}`}
+            className={`field ${look === "line" ? "field-line" : ""} ${type === "search" ? "pl-10" : ""} ${type === "search" || type === "password" ? "pr-12" : ""}`}
           />
           {type === "password" && (
             <IconButton
@@ -94,7 +97,7 @@ export function TextField({
               label={t("showPassword")}
               aria-pressed={shown}
               onClick={() => setShown(!shown)}
-              className="absolute inset-y-1 right-1"
+              className="absolute inset-y-0.5 right-0.5"
             />
           )}
           {type === "search" && value && (
@@ -105,7 +108,7 @@ export function TextField({
                 onChange("");
                 document.getElementById(id)?.focus();
               }}
-              className="absolute inset-y-1 right-1"
+              className="absolute inset-y-0.5 right-0.5"
             />
           )}
         </div>

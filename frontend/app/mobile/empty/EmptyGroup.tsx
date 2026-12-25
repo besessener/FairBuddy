@@ -3,7 +3,6 @@
 import { AppLink } from "../../components/AppLink";
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
-import { Icon } from "../../components/Icon";
 import { useT } from "../../hooks/i18n";
 import type { Group } from "../../lib/client";
 import { common } from "../../lib/i18n/messages";
@@ -26,16 +25,10 @@ export function EmptyGroup({
   if (isAlone)
     return (
       <EmptyState title={t("alone")} body={t("aloneBody")}>
-        <Button
-          variant="primary"
-          icon="friends"
-          onClick={() => onAsk("people")}
-        >
+        <Button variant="main" onClick={() => onAsk("people")}>
           {t("addPeople")}
         </Button>
-        <Button icon="qr" onClick={() => onAsk("invite")}>
-          {t("invite")}
-        </Button>
+        <Button onClick={() => onAsk("invite")}>{t("invite")}</Button>
       </EmptyState>
     );
   return (
@@ -43,9 +36,8 @@ export function EmptyGroup({
       <AppLink
         href={groupUrl({ g: group.id, new: true })}
         overlay="push"
-        className="button button-primary"
+        className="word word-main"
       >
-        <Icon name="plus" />
         {c("addExpense")}
       </AppLink>
     </EmptyState>

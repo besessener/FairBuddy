@@ -3,9 +3,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "../components/Button";
+import { Slab } from "../components/Slab";
+import { Value } from "../components/Value";
 import { Dialog } from "../components/Dialog";
-import { FieldFrame } from "../components/FieldFrame";
-import { Icon } from "../components/Icon";
+import { FieldError, FieldFrame } from "../components/FieldFrame";
 import { SelectField } from "../components/SelectField";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { TextField } from "../components/TextField";
@@ -39,7 +40,6 @@ import { Panel } from "./Desk";
 import { DraftPicture } from "./DraftPicture";
 import { takeKeys } from "./early";
 import { focusRow, stayHere } from "./focus";
-import { SMALL_BUTTON } from "./looks";
 import { messages } from "./messages";
 import { takePictures } from "./pictures";
 import { useCommands } from "./useCommands";
@@ -57,7 +57,7 @@ function AmountRow({ group, api }: { group: Group; api: DraftApi }) {
   return (
     <div>
       <FieldFrame id="amount" label={t("amount")} error={error ?? undefined}>
-        <div className="flex gap-2">
+        <div className="flex gap-4">
           <input
             id="amount"
             name="amount"
@@ -81,20 +81,18 @@ function AmountRow({ group, api }: { group: Group; api: DraftApi }) {
                 ?.querySelector<HTMLElement>("[name=title]")
                 ?.focus();
             }}
-            className="field h-14 min-w-0 flex-1 text-right text-title-lg font-semibold tabular-nums"
+            className="field-line field h-14 min-w-0 flex-1 text-title"
           />
-          <button
-            type="button"
+          <Value
             aria-haspopup="dialog"
             onClick={() => setChoosing(true)}
-            className="inline-flex h-14 flex-none items-center gap-1 rounded-control border border-control-border bg-card px-3 font-semibold hover:bg-muted"
+            className="flex-none font-medium"
           >
             <span className="sr-only">
               {t("currencyOf", { name: format.currencyName(draft.currency) })}
             </span>
             {draft.currency}
-            <Icon name="down" size={16} />
-          </button>
+          </Value>
         </div>
       </FieldFrame>
       <RateLine group={group} api={api} onOpen={() => setChoosing(true)} />
@@ -103,9 +101,9 @@ function AmountRow({ group, api }: { group: Group; api: DraftApi }) {
           title={t("currency")}
           onClose={close}
           footer={
-            <Button full onClick={close}>
+            <Slab icon="check" onClick={close}>
               {c("done")}
-            </Button>
+            </Slab>
           }
         >
           <CurrencyRows group={group} api={api} onDone={close} />
@@ -189,15 +187,7 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
 }
 
 function Problem({ text }: { text: string }) {
-  return (
-    <p
-      role="alert"
-      className="mt-2 flex gap-1.5 text-small font-medium text-destructive"
-    >
-      <Icon name="warning" size={16} />
-      {text}
-    </p>
-  );
+  return <FieldError text={text} isAlert />;
 }
 
 function Editor({
@@ -306,29 +296,24 @@ function Editor({
       title={t(isNew ? "new" : "editTitle")}
       onClose={onClose}
       footer={
-        <div className="flex flex-wrap gap-2 *:grow">
-          <Button variant="quiet" className={SMALL_BUTTON} onClick={cancel}>
-            {c("cancel")}
-          </Button>
-          {isNew && (
-            <Button
-              className={SMALL_BUTTON}
-              title={`(${mod}+Shift+Enter)`}
-              onClick={() => save(true)}
-            >
-              {t("saveNew")}
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            className={SMALL_BUTTON}
+        <>
+          <div className="flex flex-wrap justify-between gap-x-6 px-(--m)">
+            <Button onClick={cancel}>{c("cancel")}</Button>
+            {isNew && (
+              <Button title={`(${mod}+Shift+Enter)`} onClick={() => save(true)}>
+                {t("saveNew")}
+              </Button>
+            )}
+          </div>
+          <Slab
+            icon="check"
             title={`(${mod}+Enter)`}
             busy={api.isSaving}
             onClick={() => save(false)}
           >
             {c("save")}
-          </Button>
-        </div>
+          </Slab>
+        </>
       }
     >
       <form
@@ -337,14 +322,14 @@ function Editor({
           event.preventDefault();
           save(false);
         }}
-        className="space-y-5 pointer-fine:[&_.chip]:min-h-9 pointer-fine:[&_.chip]:px-3 pointer-fine:[&_.field]:min-h-11 pointer-fine:[&_.field]:py-2"
+        className="space-y-4 pointer-fine:[&_.field]:min-h-11 pointer-fine:[&_.field]:py-2"
       >
         <DraftOffer group={group} api={api} />
         {showsPicture && <DraftPicture group={group} api={api} />}
         <AmountRow group={group} api={api} />
         <WhatAndWho group={group} api={api} />
         <section aria-label={t("split")}>
-          <h3 className="mb-2 text-small font-semibold">{t("split")}</h3>
+          <h3 className="mb-2 text-meta font-medium">{t("split")}</h3>
           <SplitRows group={group} api={api} />
           {api.problem?.field === "split" && api.problemText && (
             <Problem text={api.problemText} />
@@ -361,13 +346,12 @@ function Editor({
       </form>
       {asking && (
         <Dialog title={t("futureTitle")} onClose={() => setAsking(null)}>
-          <p className="mb-4 text-body">{t("futureBody")}</p>
-          <div className="grid gap-3">
-            <Button full onClick={() => void saveNow(asking)}>
+          <p className="mb-2">{t("futureBody")}</p>
+          <div className="flex flex-wrap gap-x-6">
+            <Button variant="main" onClick={() => void saveNow(asking)}>
               {t("onlyThis")}
             </Button>
             <Button
-              full
               onClick={() => void saveNow({ ...asking, allFuture: true })}
             >
               {t("allFuture")}

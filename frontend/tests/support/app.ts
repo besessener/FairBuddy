@@ -96,7 +96,7 @@ export class App {
     await (await chooser).setFiles(file);
   }
 
-  /** Radio buttons and chips are drawn by their label, so that is what a finger or a mouse hits. */
+  /** Radio buttons and ticks are drawn by their label, so that is what a finger or a mouse hits. */
   async choose(
     name: string | RegExp,
     scope: Page | Locator = this.page,

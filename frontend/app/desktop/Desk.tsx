@@ -20,16 +20,16 @@ export function Desk({
 }) {
   return (
     <div className="flex print:block print:[[data-printing]~&]:hidden">
-      <div className="@container/main min-w-0 flex-1 px-6 pt-4 pb-16 print:p-0">
+      <div className="@container/main min-w-0 flex-1 px-8 pt-5 pb-16 print:p-0">
         {children}
       </div>
       {side && (
-        <div className="grid w-88 flex-none border-l xl:w-100 3xl:w-110 print:hidden">
+        <div className="grid w-84 flex-none border-l 3xl:w-100 print:hidden">
           {side}
         </div>
       )}
       {extra && (
-        <div className="hidden w-80 flex-none border-l 3xl:grid print:hidden">
+        <div className="hidden w-84 flex-none border-l 3xl:grid print:hidden">
           {extra}
         </div>
       )}
@@ -44,6 +44,7 @@ export function Desk({
 export function Panel({
   title,
   focusKey,
+  lead,
   hideTitle = false,
   onBack,
   actions,
@@ -54,6 +55,8 @@ export function Panel({
   title: string;
   /** The heading takes the focus when this appears or changes. */
   focusKey?: string | undefined;
+  /** Above the title, flush with the edges: the slab. */
+  lead?: ReactNode;
   /** The content has its own heading. */
   hideTitle?: boolean;
   onBack?: ReactNode;
@@ -77,13 +80,14 @@ export function Panel({
         data-panel
         className={`sticky top-0 h-dvh overflow-y-auto overscroll-contain [grid-area:1/1] ${footer ? "pb-28" : "pb-12"}`}
       >
-        <div className="sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-background px-4">
+        {lead && <div className="px-(--m)">{lead}</div>}
+        <div className="sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-ground px-2">
           {onBack}
           {!hideTitle && (
             <h2
               id={heading}
               tabIndex={-1}
-              className="min-w-0 flex-1 truncate px-2 text-title"
+              className="min-w-0 flex-1 truncate px-3 text-head"
             >
               {title}
             </h2>
@@ -100,10 +104,10 @@ export function Panel({
             )}
           </div>
         </div>
-        <div className="px-6 pt-1">{children}</div>
+        <div className="px-(--m) pt-1">{children}</div>
       </div>
       {footer && (
-        <div className="sticky bottom-0 z-10 self-end border-t bg-background px-6 py-3 [grid-area:1/1]">
+        <div className="foot sticky bottom-0 z-10 self-end border-t bg-ground [grid-area:1/1]">
           {footer}
         </div>
       )}

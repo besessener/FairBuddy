@@ -20,17 +20,17 @@ function Tab({ place }: { place: (typeof PLACES)[keyof typeof PLACES] }) {
     <AppLink
       href={place.href()}
       aria-current={current}
-      className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[min(0.75rem,3.75vw)] leading-4 focus-visible:-outline-offset-2 ${
-        current ? "font-semibold" : "text-muted-foreground"
+      className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[min(0.75rem,3.75vw)] leading-none focus-visible:-outline-offset-3 ${
+        current ? "font-bold" : "text-muted"
       }`}
     >
       {current && (
         <span
           aria-hidden="true"
-          className="absolute top-1 h-0.5 w-6 bg-foreground"
+          className="absolute inset-x-2.5 -top-px h-[3px] bg-ink"
         />
       )}
-      <Icon name={place.icon} size={24} />
+      <Icon name={place.icon} />
       <Word of={place.word} />
     </AppLink>
   );
@@ -40,25 +40,24 @@ function Bar({ add }: { add: AddLink }) {
   return (
     <nav
       aria-label="FairBuddy"
-      className="fixed inset-x-0 bottom-0 z-20 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-ground md:hidden print:hidden"
     >
-      <div className="mx-auto flex h-16 max-w-176 items-stretch px-1">
+      <div className="flex h-16 min-w-0 flex-1 items-stretch mb-[env(safe-area-inset-bottom)]">
         <Tab place={PLACES.groups} />
         <Tab place={PLACES.activity} />
-        <div className="grid min-w-0 flex-1 place-items-center">
-          <AppLink
-            {...add}
-            className="pressable grid size-[min(3.5rem,18vw)] place-items-center rounded-2xl border-2 border-action-edge bg-accent text-on-accent"
-          >
-            <Icon name="plus" size={24} />
-            <span className="sr-only">
-              <Word of="newExpense" />
-            </span>
-          </AppLink>
-        </div>
         <Tab place={PLACES.friends} />
         <Tab place={PLACES.you} />
       </div>
+      {/* Covers the line of the bar, and reaches down to the edge of the screen. */}
+      <AppLink
+        {...add}
+        className="plus -mt-px w-18 pb-[env(safe-area-inset-bottom)] max-[22.4375rem]:w-16"
+      >
+        <Icon name="plus" size={24} />
+        <span className="sr-only">
+          <Word of="newExpense" />
+        </span>
+      </AppLink>
     </nav>
   );
 }

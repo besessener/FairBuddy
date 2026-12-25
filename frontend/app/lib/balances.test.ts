@@ -17,7 +17,7 @@ const group = (...members: Member[]) =>
   ({ members, me: "A", currency: "EUR" }) as Group;
 
 describe("balanceRows", () => {
-  it("sorts by balance and measures against the largest", () => {
+  it("starts with me, sorts by balance and measures against the largest", () => {
     const rows = balanceRows(
       group(
         member("A", -2000),
@@ -27,10 +27,10 @@ describe("balanceRows", () => {
       ),
     );
     expect(rows.map((row) => [row.member.id, row.side, row.percent])).toEqual([
+      ["A", "owe", 50],
       ["C", "back", 100],
       ["B", "none", 0],
       ["D", "owe", 3],
-      ["A", "owe", 50],
     ]);
   });
 
@@ -38,13 +38,13 @@ describe("balanceRows", () => {
     const rows = balanceRows(
       group(member("A", 0), member("B", 0, true), member("C", 5, true)),
     );
-    expect(rows.map((row) => row.member.id)).toEqual(["C", "A"]);
+    expect(rows.map((row) => row.member.id)).toEqual(["A", "C"]);
   });
 
   it("does not change the group", () => {
-    const { members } = group(member("A", 1), member("B", 2));
-    balanceRows({ members });
-    expect(members.map(({ id }) => id)).toEqual(["A", "B"]);
+    const { members } = group(member("B", 1), member("A", 2));
+    balanceRows({ members, me: "A" });
+    expect(members.map(({ id }) => id)).toEqual(["B", "A"]);
   });
 });
 

@@ -46,17 +46,15 @@ export function RateLine({
       {onOpen && <Icon name="edit" size={16} />}
     </>
   );
-  const look = `inline-flex items-center gap-1.5 text-small ${
-    isMissing && amount !== null
-      ? "font-medium text-negative"
-      : "text-muted-foreground"
+  const look = `inline-flex items-center gap-1.5 text-meta ${
+    isMissing && amount !== null ? "font-medium" : "text-muted"
   }`;
   return onOpen ? (
     <button
       type="button"
       data-field="rate"
       onClick={onOpen}
-      className={`${look} relative min-h-6 rounded-control px-2 text-left after:absolute after:inset-x-0 after:-inset-y-2.5`}
+      className={`${look} relative min-h-6 text-left underline decoration-edge underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5`}
     >
       {content}
     </button>

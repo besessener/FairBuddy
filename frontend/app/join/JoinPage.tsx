@@ -39,7 +39,7 @@ export function JoinPage() {
   if (session) return <Invite session={session} />;
   return (
     <>
-      <h1 className="text-title-lg">{t("title")}</h1>
+      <h1 className="text-title">{t("title")}</h1>
       <p className="mt-3 text-body">{t("noAccounts")}</p>
     </>
   );

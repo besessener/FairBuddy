@@ -95,9 +95,9 @@ export function useStatus(
 }
 
 const LOOKS = {
-  plain: "text-small text-muted-foreground",
-  right: "font-semibold text-positive",
-  wrong: "font-semibold text-negative",
+  plain: "text-meta text-muted",
+  right: "font-medium text-plus",
+  wrong: "font-medium",
 };
 
 /** Whether it adds up: "Adds up", "€3.20 left", "€1.50 too much". */
@@ -127,11 +127,7 @@ export function SplitStatus({
         {text}
       </p>
       {of === "split" && resolved.left > 0 && (
-        <Button
-          variant="quiet"
-          onClick={spread}
-          className="-mr-3 ml-auto underline decoration-1 underline-offset-4"
-        >
+        <Button onClick={spread} className="ml-auto">
           {t("rest")}
         </Button>
       )}

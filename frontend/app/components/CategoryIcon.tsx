@@ -2,37 +2,27 @@ import type { Category, EntryKind } from "../lib/client";
 import { CATEGORY_EMOJI } from "../lib/i18n/messages";
 import { Icon } from "./Icon";
 
-const SIZES = {
-  28: "size-7 text-[1rem]",
-  40: "size-10 text-[1.25rem]",
-};
-
-/** What sort of entry it is. A tag stands for "other" and for none at all. */
+/** What sort of entry it is, free on the page. A tag stands for "other" and for none at all. */
 export function CategoryIcon({
   category,
   kind,
-  size = 40,
 }: {
   category: Category | null;
   kind: EntryKind;
-  size?: keyof typeof SIZES;
 }) {
-  const iconSize = size === 40 ? 20 : 16;
   return (
     <span
       aria-hidden="true"
-      className={`grid flex-none place-items-center rounded-control bg-muted leading-none ${SIZES[size]}`}
+      className="grid size-7 flex-none place-items-center text-[1.375rem] leading-none"
     >
       {kind === "payment" ? (
-        <Icon name="transfer" size={iconSize} />
+        <Icon name="transfer" />
       ) : kind === "refund" ? (
-        <Icon name="refund" size={iconSize} />
+        <Icon name="refund" />
       ) : category && category !== "other" ? (
         CATEGORY_EMOJI[category]
       ) : (
-        <span className="text-muted-foreground">
-          <Icon name="tag" size={iconSize} />
-        </span>
+        <Icon name="tag" />
       )}
     </span>
   );

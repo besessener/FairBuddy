@@ -17,9 +17,7 @@ export function BalanceText({
 }) {
   const t = useT(common);
   if (amount === 0) {
-    return (
-      <span className="text-small text-muted-foreground">{t("settled")}</span>
-    );
+    return <span className="text-meta text-muted">{t("settled")}</span>;
   }
   const back = amount > 0;
   // In both languages the amount ends the phrase, so the words can be set smaller.
@@ -29,12 +27,14 @@ export function BalanceText({
     : t(back ? "youGetBack" : "youOwe", none);
 
   return (
-    <span className={back ? "text-positive" : "text-negative"}>
-      <span className="text-small">{words.trim()}</span>{" "}
+    <span className={back ? "text-plus" : ""}>
+      <span className={`text-meta ${back ? "" : "text-muted"}`}>
+        {words.trim()}
+      </span>{" "}
       <Money
         amount={Math.abs(amount)}
         currency={currency}
-        className="text-row"
+        className="font-medium"
       />
     </span>
   );

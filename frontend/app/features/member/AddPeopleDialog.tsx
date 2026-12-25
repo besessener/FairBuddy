@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { useActions } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
@@ -61,25 +62,15 @@ export function AddPeopleDialog({
       title={t("title")}
       onClose={onClose}
       footer={
-        <Button
-          variant="primary"
-          full
-          aria-disabled={blocked}
-          onClick={() => guard(submit)}
-        >
+        <Slab aria-disabled={blocked} onClick={() => guard(submit)}>
           {choices.length > 0
             ? t("submit", { count: choices.length })
             : t("submitNone")}
-        </Button>
+        </Slab>
       }
     >
       {field}
-      <Button
-        variant="quiet"
-        icon="qr"
-        className="mt-4 -ml-3"
-        onClick={() => setInviting(true)}
-      >
+      <Button className="mt-4" onClick={() => setInviting(true)}>
         {t("invite")}
       </Button>
     </Dialog>

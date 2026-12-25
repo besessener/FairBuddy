@@ -40,7 +40,7 @@ function Key({ children }: { children: string }) {
   return (
     <kbd
       aria-hidden="true"
-      className="ml-auto hidden text-label text-muted-foreground nav-full:inline"
+      className="ml-auto hidden font-sans text-meta font-normal text-muted nav-full:inline"
     >
       {children}
     </kbd>
@@ -56,7 +56,9 @@ function Item({
 }) {
   return (
     <>
-      <Icon name={icon} />
+      <span className="nav-full:hidden">
+        <Icon name={icon} />
+      </span>
       <Word of={word} />
     </>
   );
@@ -80,12 +82,20 @@ function AddButton({ add }: { add: AddLink }) {
     <AppLink
       {...add}
       aria-keyshortcuts="n"
-      className="button button-primary min-h-12 w-12 flex-none self-center px-0 nav-full:w-full nav-full:px-4"
+      className="grid h-14 w-full flex-none place-items-center bg-ink text-go text-ground focus-visible:-outline-offset-6 focus-visible:outline-ground nav-full:flex nav-full:items-center nav-full:justify-between nav-full:px-5"
     >
-      <Icon name="plus" />
+      <span className="nav-full:hidden">
+        <Icon name="plus" size={24} />
+      </span>
       <span className="sr-only nav-full:not-sr-only">
         <Word of="newExpense" />
       </span>
+      <kbd
+        aria-hidden="true"
+        className="hidden font-sans text-meta font-normal nav-full:inline"
+      >
+        N
+      </kbd>
     </AppLink>
   );
 }
@@ -101,13 +111,13 @@ export function SideNav() {
   return (
     <nav
       aria-label="FairBuddy"
-      className="sticky top-0 hidden h-dvh w-18 flex-none flex-col border-r bg-background md:flex print:hidden nav-full:w-60 min-[112rem]:nav-full:w-66"
+      className="sticky top-0 hidden h-dvh w-18 flex-none flex-col border-r bg-ground md:flex print:hidden nav-full:w-62"
     >
-      <div className="flex flex-none flex-col items-center gap-2 px-2 pt-3 pb-2 nav-full:items-stretch">
-        <div className="flex items-center justify-between nav-full:pl-2">
+      <div className="flex flex-none flex-col items-center nav-full:items-stretch">
+        <div className="flex h-14 items-center justify-between nav-full:pr-2 nav-full:pl-5">
           <AppLink
             href={groupsUrl()}
-            className="inline-flex min-h-11 items-center rounded-control"
+            className="inline-flex min-h-11 items-center"
           >
             {/* The rail cuts the name off; it stays the name of the link. */}
             <span className="w-6 overflow-hidden nav-full:w-full">
@@ -130,20 +140,18 @@ export function SideNav() {
           type="button"
           onClick={openPalette}
           aria-keyshortcuts="Control+k Meta+k"
-          className={`${ITEM} hidden lg:flex`}
+          className={`${ITEM} mt-2 hidden lg:flex`}
         >
           <Item icon="search" word="search" />
           {isShown && <Key>{`${modKey(navigator.platform, language)} K`}</Key>}
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
-        <div className="space-y-0.5">
-          <PlaceLink place={PLACES.groups} />
-          <PlaceLink place={PLACES.activity} />
-          <PlaceLink place={PLACES.friends} />
-        </div>
-        <div className="mt-4 mb-1 flex items-center justify-center nav-full:justify-between nav-full:pl-3">
-          <h2 className="sr-only text-label text-muted-foreground nav-full:not-sr-only">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
+        <PlaceLink place={PLACES.groups} />
+        <PlaceLink place={PLACES.activity} />
+        <PlaceLink place={PLACES.friends} />
+        <div className="mt-4 flex items-center justify-center nav-full:justify-between nav-full:pr-2 nav-full:pl-5">
+          <h2 className="sr-only text-meta font-normal text-muted nav-full:not-sr-only">
             <Word of="home" />
           </h2>
           <AppLink

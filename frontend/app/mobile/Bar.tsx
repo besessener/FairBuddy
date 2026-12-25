@@ -25,7 +25,7 @@ export function Bar({
   const t = useT(common);
   const focus = useOverlayFocus();
   return (
-    <div className="sticky top-0 z-10 -mx-4 flex min-h-14 items-center gap-1 bg-background px-1 pt-[env(safe-area-inset-top)] md:-mx-6 md:px-3 print:hidden">
+    <div className="bleed sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-ground px-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)] print:hidden">
       <IconButton
         icon="back"
         label={t("back")}
@@ -36,11 +36,11 @@ export function Bar({
       />
       {title ? (
         <div className="min-w-0 flex-1 py-1.5 wrap-anywhere hyphens-auto">
-          <h1 ref={focus} tabIndex={-1} className="text-title">
+          <h1 ref={focus} tabIndex={-1} className="text-head">
             {title}
           </h1>
           {group && (
-            <p className="text-small leading-4 text-muted-foreground">
+            <p className="text-meta text-muted">
               {group.emoji} {group.name}
             </p>
           )}

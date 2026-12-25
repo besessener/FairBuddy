@@ -4,9 +4,9 @@ import dynamic from "next/dynamic";
 import { type ReactNode, useState } from "react";
 
 import { AppLink } from "../components/AppLink";
-import { BalanceDisplay } from "../components/BalanceDisplay";
 import { BalanceLine } from "../components/BalanceLine";
 import { Boundary } from "../components/Boundary";
+import { GroupBalance } from "../components/GroupBalance";
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
 import { SkeletonRows } from "../components/SkeletonRows";
@@ -14,7 +14,7 @@ import { TransferList } from "../components/TransferList";
 import { messages as shared } from "../components/balances/messages";
 import { useT } from "../hooks/i18n";
 import { useMedia } from "../hooks/media";
-import { balancesOf, totalsOf } from "../lib/balances";
+import { balancesOf } from "../lib/balances";
 import type { Entry, Group, MemberId } from "../lib/client";
 import { transfers } from "../lib/domain/transfers";
 import { common } from "../lib/i18n/messages";
@@ -61,7 +61,7 @@ function Turn({ group, entries, url }: Props) {
     <AppLink
       href={groupUrl({ ...withoutOverlay(url), new: true, payer: member.id })}
       overlay={url.e || url.new ? "replace" : "push"}
-      className="flex min-h-11 items-center gap-2 rounded-control text-[0.9375rem] font-medium hover:underline"
+      className="word word-icon"
     >
       <Icon name="repeat" size={16} />
       {t("turn", { name: member.id === group.me ? c("you") : member.name })}
@@ -78,19 +78,12 @@ function Balances({
   const s = useT(shared);
   const payments = transfers(balancesOf(group));
   return (
-    <div className="space-y-6">
-      <div>
-        <BalanceDisplay
-          totals={totalsOf(group)}
-          size="panel"
-          others={payments.length}
-        />
-        <Turn {...props} />
-      </div>
+    <div className="space-y-5">
+      <Turn {...props} />
       <BalanceLine group={group} onSelect={onSelect} />
       {payments.length > 0 && (
         <div>
-          <h3 className="text-label text-muted-foreground">{s("whoPays")}</h3>
+          <h3 className="text-head">{s("whoPays")}</h3>
           <TransferList group={group} transfers={payments} limit={5} />
         </div>
       )}
@@ -102,7 +95,7 @@ function Balances({
             payer: group.me,
           })}
           overlay="push"
-          className="button button-quiet min-h-10 w-full text-[0.9375rem]"
+          className="word"
         >
           {t("otherPayment")}
         </AppLink>
@@ -136,7 +129,11 @@ export function BalancesPanel(props: Props) {
     );
   }
   return (
-    <Panel title={t("balances")} focusKey={audit ?? undefined}>
+    <Panel
+      title={t("balances")}
+      focusKey={audit ?? undefined}
+      lead={<GroupBalance group={group} url={withoutOverlay(props.url)} />}
+    >
       <Balances {...props} onSelect={setAudit} />
     </Panel>
   );

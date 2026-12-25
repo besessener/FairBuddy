@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { AppLink } from "../../components/AppLink";
-import { BalanceDisplay } from "../../components/BalanceDisplay";
 import { BalanceText } from "../../components/BalanceText";
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
@@ -13,9 +12,10 @@ import { ErrorBlock } from "../../components/ErrorBlock";
 import { GroupMark } from "../../components/GroupMark";
 import { Icon } from "../../components/Icon";
 import { SkeletonRows } from "../../components/SkeletonRows";
+import { HomeBalance } from "../../features/home/HomeBalance";
 import { useAppState, useHome } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
-import { balanceOf, sumTotals } from "../../lib/balances";
+import { balanceOf } from "../../lib/balances";
 import type { Group } from "../../lib/client";
 import { sortGroups } from "../../lib/groupList";
 import { common } from "../../lib/i18n/messages";
@@ -44,30 +44,32 @@ function GroupRow({ group }: { group: Group }) {
     <li>
       <AppLink
         href={groupUrl({ g: group.id })}
-        className="flex min-h-18 flex-wrap items-center gap-3 px-4 py-3 focus-visible:-outline-offset-2 active:bg-muted"
+        className="flex min-h-17 items-center gap-3.5 py-2.5 focus-visible:-outline-offset-3 active:bg-wash"
       >
         <GroupMark group={group} />
         <span className="flex min-w-0 flex-[1_1_8rem] flex-wrap items-center justify-between gap-x-3">
           <span className="min-w-0 flex-[1_1_8rem]">
-            <span className="block text-body font-semibold wrap-anywhere">
+            <span className="block font-medium wrap-anywhere">
               {group.name}
               {group.unread > 0 && (
                 <>
+                  {/* Never alone on the next line. */}
+                  {"\u00A0"}
                   <span
                     aria-hidden="true"
-                    className="ml-2 inline-block size-2 rounded-full bg-negative align-middle"
+                    className="ml-1 inline-block size-2 bg-ink align-middle"
                   />
                   <span className="sr-only"> ({t("unread")})</span>
                 </>
               )}
             </span>
-            <span className="flex items-center gap-1 text-small text-muted-foreground">
+            <span className="flex items-center gap-1 text-meta text-muted">
               {t("people", { count })}
               {group.pinned && <Icon name="pin" size={16} />}
             </span>
             {group.toConfirm > 0 && (
-              <span className="flex items-center gap-1 text-small font-medium">
-                <Icon name="clock" size={16} />
+              <span className="flex items-center gap-1.5 text-meta">
+                <span aria-hidden="true" className="size-1.5 bg-ink" />
                 {t("toConfirm", { count: group.toConfirm })}
               </span>
             )}
@@ -86,7 +88,7 @@ function GroupRow({ group }: { group: Group }) {
 
 function Rows({ groups }: { groups: Group[] }) {
   return (
-    <ul className="divide-y overflow-hidden rounded-card bg-card card-lift">
+    <ul className="divide-y">
       {groups.map((group) => (
         <GroupRow key={group.id} group={group} />
       ))}
@@ -100,22 +102,25 @@ function Start({ onPick }: { onPick: (preset: Preset | null) => void }) {
   const t = useT(messages);
   return (
     <EmptyState title={t("whatShared")} body={t("whatSharedBody")}>
-      <div className="grid w-full grid-cols-2 gap-3">
+      <div className="w-full divide-y">
         {IDEAS.map(({ word, emoji }) => (
           <button
             key={word}
             type="button"
             onClick={() => onPick({ name: t(word), emoji })}
-            className="pressable flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-card bg-card text-row card-lift"
+            className="flex min-h-15 w-full items-center gap-3 text-left font-medium active:bg-wash"
           >
-            <span aria-hidden="true" className="text-[2rem] leading-none">
+            <span aria-hidden="true" className="text-[1.625rem] leading-none">
               {emoji}
             </span>
             {t(word)}
+            <span className="ml-auto">
+              <Icon name="forward" size={16} />
+            </span>
           </button>
         ))}
       </div>
-      <Button icon="plus" full onClick={() => onPick(null)}>
+      <Button icon="plus" onClick={() => onPick(null)}>
         {t("ownGroup")}
       </Button>
     </EmptyState>
@@ -149,14 +154,13 @@ export function HomeScreen() {
     }
     return (
       <>
-        <BalanceDisplay totals={sumTotals(groups)} />
-        <div className="mt-6 mb-1 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-          <h2 className="text-label text-muted-foreground">{t("groups")}</h2>
+        <HomeBalance groups={groups} />
+        <div className="mt-5 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+          <h2 className="text-head">{t("groups")}</h2>
           <Button
-            variant="quiet"
             icon="plus"
             onClick={() => setPreset(null)}
-            className="-mr-3 ml-auto"
+            className="ml-auto"
           >
             {t("newGroup")}
           </Button>
@@ -164,22 +168,20 @@ export function HomeScreen() {
         {active.length > 0 && <Rows groups={active} />}
         {archived.length > 0 && (
           <details className="group/archive mt-5">
-            <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 rounded-control text-small font-semibold">
+            <summary className="word word-icon w-fit list-none">
               {t("archived", { count: archived.length })}
               <span className="group-open/archive:rotate-180">
                 <Icon name="down" size={16} />
               </span>
             </summary>
-            <div className="mt-2">
-              <Rows groups={archived} />
-            </div>
+            <Rows groups={archived} />
           </details>
         )}
       </>
     );
   };
   return (
-    <div className="pt-4">
+    <div>
       <h1 tabIndex={-1} className="sr-only">
         {t("home")}
       </h1>

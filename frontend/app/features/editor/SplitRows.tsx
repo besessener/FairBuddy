@@ -54,7 +54,7 @@ function PersonRow({
   const share = resolved.shares[id] ?? 0;
   const hasShare = resolved.baseAmount !== null && resolved.left === 0;
   const amount = hasShare && (
-    <Money amount={share} currency={group.currency} className="text-row" />
+    <Money amount={share} currency={group.currency} className="font-medium" />
   );
   const field = isFirst ? "split" : undefined;
 
@@ -71,7 +71,7 @@ function PersonRow({
         />
         <Avatar {...member} />
         <span
-          className={`min-w-0 flex-1 text-body font-medium ${isIn ? "" : "text-muted-foreground"}`}
+          className={`min-w-0 flex-1 font-medium ${isIn ? "" : "text-muted"}`}
         >
           {name}
         </span>
@@ -84,9 +84,9 @@ function PersonRow({
     return (
       <div className="flex min-h-14 items-center gap-3 py-1">
         <Avatar {...member} />
-        <span className="min-w-0 flex-1 text-body font-medium">
+        <span className="min-w-0 flex-1 font-medium">
           {name}
-          <span className="block text-small font-normal text-muted-foreground tabular-nums">
+          <span className="block text-meta font-normal text-muted tabular-nums">
             {hasShare ? format.money(share, group.currency) : "\u00a0"}
           </span>
         </span>
@@ -113,10 +113,10 @@ function PersonRow({
   return (
     <div className="flex min-h-14 items-center gap-2 py-1">
       <Avatar {...member} />
-      <span className="ml-1 min-w-0 flex-1 text-body font-medium">
+      <span className="ml-1 min-w-0 flex-1 font-medium">
         {name}
         {(isPercent || draft.currency !== group.currency) && (
-          <span className="block text-small font-normal text-muted-foreground tabular-nums">
+          <span className="block text-meta font-normal text-muted tabular-nums">
             {hasShare ? format.money(share, group.currency) : "\u00a0"}
           </span>
         )}
@@ -127,7 +127,7 @@ function PersonRow({
           onClick={() => type("")}
           aria-label={t("release", { name })}
           title={t("release", { name })}
-          className="grid size-11 flex-none place-items-center rounded-control text-muted-foreground"
+          className="grid size-11 flex-none place-items-center text-muted"
         >
           <Icon name="pin" size={16} />
         </button>
@@ -173,16 +173,13 @@ export function SplitRows({
 
   return (
     <div>
-      <div className="[&_.segment]:px-0.5">
-        <ChoiceGroup
-          legend={t("splitHow")}
-          hideLegend
-          look="segments"
-          value={mode}
-          onChange={(next) => api.setMode(next as SplitMode)}
-          options={MODES.map((value) => ({ value, label: t(value) }))}
-        />
-      </div>
+      <ChoiceGroup
+        legend={t("splitHow")}
+        hideLegend
+        value={mode}
+        onChange={(next) => api.setMode(next as SplitMode)}
+        options={MODES.map((value) => ({ value, label: t(value) }))}
+      />
       {mode === "items" ? (
         <div className="mt-4">
           <SplitItems group={group} api={api} isInSheet={!showsStatus} />
@@ -192,19 +189,18 @@ export function SplitRows({
           {/* As high in every mode, so that nothing moves when the mode changes. */}
           <div className="mt-1 flex min-h-11 items-center">
             {mode !== "equal" ? (
-              <p className="text-small text-muted-foreground">
+              <p className="text-meta text-muted">
                 {t(mode === "shares" ? "hintShares" : "hintRest")}
               </p>
             ) : (
               people.length > 2 && (
                 <Button
-                  variant="quiet"
                   onClick={() =>
                     api.set({
                       split: { ...draft.split, members: isEveryone ? [] : all },
                     })
                   }
-                  className="-mr-3 ml-auto text-small underline decoration-1 underline-offset-4"
+                  className="ml-auto text-meta"
                 >
                   {t(isEveryone ? "selectNone" : "selectAll")}
                 </Button>
@@ -231,7 +227,7 @@ export function SplitRows({
       )}
       {showsStatus &&
         (mode !== "items" || hasTooManyItems(draft, resolved.amount)) && (
-          <div className="mt-2 border-t pt-1">
+          <div className="border-t-2 border-ink pt-1">
             <SplitStatus group={group} api={api} />
           </div>
         )}

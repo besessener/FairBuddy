@@ -66,7 +66,7 @@ export function QrCode({
   const ready = result?.data === data ? result : null;
   if (ready && !ready.code) {
     return (
-      <p role="alert" className="text-body text-destructive">
+      <p role="alert" className="text-error">
         {t("qrFailed")}
       </p>
     );
@@ -74,16 +74,13 @@ export function QrCode({
   const code = ready?.code ?? null;
 
   return (
-    <figure className="mx-auto w-full max-w-80 lg:max-w-70">
-      <div className="overflow-hidden rounded-card border">
-        <Code code={code} label={label} />
-      </div>
-      <figcaption className="mt-2 text-center text-small text-muted-foreground">
+    <figure className="w-full max-w-64">
+      <Code code={code} label={label} />
+      <figcaption className="mt-1 text-meta text-muted">
         {caption}
         <Button
-          variant="quiet"
           onClick={() => setLarge(true)}
-          className="mx-auto flex text-foreground"
+          className="flex text-body text-ink"
         >
           {t("larger")}
         </Button>
@@ -97,9 +94,7 @@ export function QrCode({
         >
           <div className="mx-auto flex min-h-full w-full max-w-[min(40rem,calc(100dvh-9rem))] flex-col justify-center">
             <Code code={code} label={label} />
-            <p className="mt-3 text-center text-small text-muted-foreground">
-              {t("scanHint")}
-            </p>
+            <p className="mt-3 text-center text-muted">{t("scanHint")}</p>
           </div>
         </Dialog>
       )}

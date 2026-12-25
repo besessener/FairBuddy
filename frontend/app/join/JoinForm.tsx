@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { Button } from "../components/Button";
+import { Slab } from "../components/Slab";
 import { ErrorBlock } from "../components/ErrorBlock";
 import { FormAlert } from "../components/FormAlert";
 import { TextField } from "../components/TextField";
@@ -112,15 +113,13 @@ function Form({
     <form noValidate onSubmit={submit} className="mt-8 space-y-5">
       {spots.length > 0 && (
         <fieldset className="min-w-0">
-          <legend className="text-title">{t("who")}</legend>
-          <p className="mt-0.5 mb-3 text-small text-muted-foreground">
-            {t("whoHint")}
-          </p>
-          <div className="divide-y overflow-hidden rounded-card bg-card card-lift">
+          <legend className="text-head">{t("who")}</legend>
+          <p className="mt-0.5 mb-3 text-meta text-muted">{t("whoHint")}</p>
+          <div className="divide-y border-y">
             {options.map((option) => (
               <label
                 key={option.id}
-                className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 text-body hover:bg-muted has-checked:bg-accent-soft has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-foreground"
+                className="flex min-h-14 cursor-pointer items-center gap-3 py-2 text-body hover:bg-wash has-checked:font-medium focus-box has-focus-visible:-outline-offset-3"
               >
                 <input
                   type="radio"
@@ -131,7 +130,7 @@ function Form({
                     setPicked(option.id);
                     setError(null);
                   }}
-                  className="size-5 flex-none accent-foreground"
+                  className="check"
                 />
                 <span className="min-w-0 wrap-anywhere">{option.name}</span>
               </label>
@@ -160,7 +159,6 @@ function Form({
                   {t("same", { name: same.name })}
                 </p>
                 <Button
-                  className="min-h-11 px-4"
                   onClick={(event) => {
                     setPicked(same.id);
                     // The button goes away.
@@ -177,9 +175,9 @@ function Form({
         </div>
       )}
       <FormAlert text={error} />
-      <Button type="submit" variant="primary" full busy={isBusy}>
+      <Slab type="submit" busy={isBusy}>
         {t("join")}
-      </Button>
+      </Slab>
     </form>
   );
 }

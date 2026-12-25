@@ -11,7 +11,6 @@ import {
 } from "react";
 
 import { Button } from "../../components/Button";
-import { Chip } from "../../components/Chip";
 import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
@@ -98,21 +97,24 @@ function ActiveFilters({
       ref={list}
       tabIndex={-1}
       aria-label={t("filter")}
-      className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-1 outline-none [scrollbar-width:none] md:-mx-6 md:px-6"
+      className="run-off gap-5 outline-none"
     >
       {parts.map(({ name, without }) => (
         <li key={name} className="flex-none">
-          <Chip
-            set
-            removeLabel={t("removeFilter", { name })}
-            onRemove={() => {
+          <button
+            type="button"
+            aria-label={t("removeFilter", { name })}
+            title={t("removeFilter", { name })}
+            className="word word-icon"
+            onClick={() => {
               onChange(without);
               const next = parts.length > 1 ? list : opener;
               next.current?.focus({ preventScroll: true });
             }}
           >
             {name}
-          </Chip>
+            <Icon name="close" size={16} />
+          </button>
         </li>
       ))}
     </ul>
@@ -195,13 +197,10 @@ export function Search({
       </h1>
       <div
         role="search"
-        className="sticky top-0 z-10 -mx-4 flex min-h-14 items-center gap-1 bg-background px-1 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] md:-mx-6 md:px-3"
+        className="bleed sticky top-0 z-10 flex min-h-14 items-center gap-1 bg-ground px-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)]"
       >
         <IconButton icon="back" label={c("back")} onClick={onClose} />
         <div className="relative min-w-0 flex-1">
-          <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted-foreground">
-            <Icon name="search" />
-          </span>
           <input
             ref={field}
             // eslint-disable-next-line jsx-a11y/no-autofocus
@@ -221,7 +220,7 @@ export function Search({
               if (text) setText("");
               else onClose();
             }}
-            className="field min-h-11 py-1.5 pr-2 pl-10"
+            className="field-line field min-h-11 py-1.5"
           />
         </div>
         <span className="relative">
@@ -235,7 +234,7 @@ export function Search({
           {count > 0 && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-1.5 right-1.5 size-3 rounded-full border-2 border-background bg-foreground"
+              className="pointer-events-none absolute top-2 right-1.5 size-2 bg-ink"
             />
           )}
         </span>
@@ -248,7 +247,7 @@ export function Search({
           onChange={change}
         />
       )}
-      <p className="mb-2 flex min-h-9 items-center text-small text-muted-foreground tabular-nums">
+      <p className="flex min-h-9 items-center text-meta text-muted tabular-nums">
         {hasFilter && !isEmpty && result}
       </p>
       {isEmpty ? (

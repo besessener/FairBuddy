@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { Dialog } from "../../components/Dialog";
 import { Stepper } from "../../components/Stepper";
@@ -77,39 +77,34 @@ export function SplitDialog({
         <>
           <p
             role={isRefused ? "alert" : "status"}
-            className={`text-small ${problem ? "mb-3 font-semibold text-destructive" : ""}`}
+            className={`px-(--m) text-meta ${problem ? "border-t py-3 text-error" : ""}`}
           >
             {problem}
           </p>
-          <Button
-            variant="primary"
-            full
-            aria-disabled={blocked}
-            onClick={() => guard(save)}
-          >
+          <Slab aria-disabled={blocked} onClick={() => guard(save)}>
             {c("save")}
-          </Button>
+          </Slab>
         </>
       }
     >
       <ChoiceGroup
         legend={t("split")}
         hideLegend
-        look="segments"
+        look="words"
         value={mode}
         onChange={(next) => change({ mode: next as SplitChoice["mode"] })}
         options={MODES.map((value) => ({ value, label: t(value) }))}
       />
       {mode === "equal" ? (
-        <p className="py-5 text-body">{t("equalBody")}</p>
+        <p className="py-5">{t("equalBody")}</p>
       ) : (
         <ul data-parts className="mt-3 divide-y">
           {members.map((member) => {
             const { id, name } = member;
             return (
-              <li key={id} className="flex min-h-16 items-center gap-3 py-2">
+              <li key={id} className="flex min-h-15 items-center gap-3 py-2">
                 <Avatar {...member} />
-                <span className="min-w-0 flex-1 text-body font-medium wrap-anywhere">
+                <span className="min-w-0 flex-1 font-medium wrap-anywhere">
                   {id === group.me ? c("you") : name}
                 </span>
                 {mode === "shares" ? (

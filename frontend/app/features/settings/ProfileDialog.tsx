@@ -3,7 +3,7 @@
 import { type FormEvent, type Ref, useId, useRef, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { ColorChoice } from "../../components/ColorChoice";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
@@ -49,18 +49,18 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
       title={t("title")}
       onClose={onClose}
       footer={
-        <Button type="submit" form={form} variant="primary" full>
+        <Slab type="submit" form={form}>
           {c("save")}
-        </Button>
+        </Slab>
       }
     >
       <form id={form} noValidate onSubmit={save} className="space-y-5">
-        <div className="flex justify-center">
+        <div>
           <Avatar
             name={profile.name}
             emoji={profile.emoji}
             color={profile.color}
-            size={64}
+            size={52}
           />
         </div>
         <TextField

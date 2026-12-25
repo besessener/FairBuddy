@@ -4,9 +4,7 @@ import { usePathname } from "next/navigation";
 
 import { AppLink } from "../components/AppLink";
 import { Brand, Header } from "../components/Header";
-import { groupsUrl, settingsUrl } from "../lib/urls";
-import { Me } from "./Me";
-import { Word } from "./places";
+import { groupsUrl } from "../lib/urls";
 
 /** Inside a group its own bar takes this place. */
 export function PhoneHeader() {
@@ -15,20 +13,8 @@ export function PhoneHeader() {
   }
   return (
     <Header className="md:hidden">
-      <AppLink
-        href={groupsUrl()}
-        className="inline-flex min-h-11 items-center rounded-control"
-      >
+      <AppLink href={groupsUrl()} className="inline-flex min-h-11 items-center">
         <Brand />
-      </AppLink>
-      <AppLink
-        href={settingsUrl()}
-        className="-mr-1.5 grid size-11 place-items-center rounded-full"
-      >
-        <Me size={28} />
-        <span className="sr-only">
-          <Word of="settings" />
-        </span>
       </AppLink>
     </Header>
   );

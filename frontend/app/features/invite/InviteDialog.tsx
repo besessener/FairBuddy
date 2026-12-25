@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { AppLink } from "../../components/AppLink";
 import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { ErrorBlock } from "../../components/ErrorBlock";
@@ -33,21 +34,19 @@ function NeedsAccount({ onAdd }: { onAdd: () => void }) {
   const c = useT(common);
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <p className="text-body">{t("byName")}</p>
-        <Button full icon="plus" onClick={onAdd}>
+      <div className="space-y-2">
+        <p>{t("byName")}</p>
+        <Button variant="main" onClick={onAdd}>
           {t("addPeople")}
         </Button>
       </div>
-      <div className="space-y-3 border-t pt-5">
-        <p className="text-body">
-          {session ? c("needsAccount") : t("noAccounts")}
-        </p>
+      <div className="space-y-2 border-t pt-5">
+        <p>{session ? c("needsAccount") : t("noAccounts")}</p>
         {session && (
           <AppLink
             // Not this group: it has another address once it is in the account, and there somebody asks to move it.
             href={loginUrl("signup", groupsUrl())}
-            className="button w-full"
+            className="word"
           >
             {c("createAccount")}
           </AppLink>
@@ -97,53 +96,37 @@ function Link({
 
   return (
     <div className="space-y-4">
-      {member && (
-        <p className="text-body">{t("spot", { name: member.name })}</p>
-      )}
+      {member && <p>{t("spot", { name: member.name })}</p>}
       <QrCode
         data={url}
         label={t("code", { group: group.name })}
         caption={t("scan")}
       />
-      <div className={canShare ? "grid gap-3 min-[22.5rem]:grid-cols-2" : ""}>
-        {canShare && (
-          <Button
-            data-focus-first
-            variant="primary"
-            icon="share"
-            onClick={share}
-          >
-            {t("share")}
+      <p className="border-t pt-4 text-meta wrap-anywhere select-all">{url}</p>
+      {canShare ? (
+        <>
+          <Button icon="copy" onClick={copy}>
+            {t("copy")}
           </Button>
-        )}
-        <Button
-          data-focus-first
-          full
-          variant={canShare ? "secondary" : "primary"}
-          icon="copy"
-          onClick={copy}
-        >
-          {t("copy")}
-        </Button>
-      </div>
-      <p className="rounded-control bg-muted p-3 text-small wrap-anywhere select-all">
-        {url}
-      </p>
-      <p className="text-small text-muted-foreground">
+          <div className="bleed">
+            <Slab data-focus-first icon="share" onClick={share}>
+              {t("share")}
+            </Slab>
+          </div>
+        </>
+      ) : (
+        <div className="bleed">
+          <Slab data-focus-first icon="copy" onClick={copy}>
+            {t("copy")}
+          </Slab>
+        </div>
+      )}
+      <p className="text-meta text-muted">
         {t("until", {
           date: format.date(invite.expiresAt.slice(0, 10), "long"),
         })}
       </p>
-      {isOwner && (
-        <Button
-          variant="quiet"
-          icon="repeat"
-          className="-ml-3"
-          onClick={onReset}
-        >
-          {t("reset")}
-        </Button>
-      )}
+      {isOwner && <Button onClick={onReset}>{t("reset")}</Button>}
     </div>
   );
 }

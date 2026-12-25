@@ -1,4 +1,3 @@
-import { Divide } from "./components/Divide";
 import { PageTitle } from "./components/PageTitle";
 import { PlainPage } from "./components/PlainPage";
 import { Words } from "./components/Words";
@@ -13,20 +12,17 @@ export default function NotFound() {
   return (
     <PlainPage>
       <PageTitle {...title} />
-      <div className="flex flex-col items-center py-16 text-center">
-        <span className="mb-6 text-control-border">
-          <Divide />
-        </span>
-        <h1 className="text-title-lg">
+      <div className="py-8">
+        <h1 className="text-title">
           <Words {...title} />
         </h1>
-        <p className="mt-2 text-body text-muted-foreground">
+        <p className="mt-2 text-muted">
           <Words
             en="The link is wrong or old."
             de="Der Link ist falsch oder alt."
           />
         </p>
-        <a href={landingUrl()} className="button button-primary mt-8">
+        <a href={landingUrl()} className="word word-main mt-3">
           <Words en="Go to FairBuddy" de="Zu FairBuddy" />
         </a>
       </div>

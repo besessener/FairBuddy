@@ -2,7 +2,7 @@
 
 import { type FormEvent, useId, useState } from "react";
 
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { FormAlert } from "../../components/FormAlert";
 import { TextField } from "../../components/TextField";
@@ -48,9 +48,9 @@ export function PasswordDialog({
       title={t("passwordTitle")}
       onClose={onClose}
       footer={
-        <Button type="submit" form={form} variant="primary" full busy={isBusy}>
+        <Slab type="submit" form={form} busy={isBusy}>
           {t("setPassword")}
-        </Button>
+        </Slab>
       }
     >
       <form id={form} noValidate onSubmit={submit} className="space-y-5">

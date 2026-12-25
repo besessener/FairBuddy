@@ -18,19 +18,16 @@ export function PageFooter({ privacy = true }: { privacy?: boolean }) {
   const language = useLanguage();
   const { theme } = usePrefs();
   return (
-    <footer className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 border-t py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <footer className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-1 border-t py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-meta">
       {privacy && (
-        <a
-          href={privacyUrl()}
-          className="inline-flex min-h-11 items-center text-body underline underline-offset-4"
-        >
+        <a href={privacyUrl()} className="word">
           <Words en="Privacy" de="Datenschutz" />
         </a>
       )}
       <ChoiceGroup
         legend={<Words en="Language" de="Sprache" />}
         hideLegend
-        look="segments"
+        look="words"
         value={language}
         onChange={(lang) => setPrefs({ lang: lang as Language })}
         options={[
@@ -41,7 +38,7 @@ export function PageFooter({ privacy = true }: { privacy?: boolean }) {
       <ChoiceGroup
         legend={<Words en="Theme" de="Darstellung" />}
         hideLegend
-        look="segments"
+        look="words"
         value={theme}
         onChange={(next) => setPrefs({ theme: next as Prefs["theme"] })}
         options={Object.entries(THEMES).map(([value, label]) => ({

@@ -41,7 +41,7 @@ function SortHead({
       <button
         type="button"
         onClick={() => onSort(nextSort(sort, column))}
-        className={`-mx-1 inline-flex min-h-8 items-center gap-1 rounded-tag px-1 uppercase hover:text-foreground ${direction ? "text-foreground" : ""}`}
+        className={`-mx-1 inline-flex min-h-8 items-center gap-1 px-1 hover:text-ink ${direction ? "text-ink" : ""}`}
       >
         {children}
         <svg
@@ -97,17 +97,17 @@ function MonthHead({ group, block }: { group: Group; block: Section }) {
   const format = useFormat();
   const total = format.money(block.total, group.currency);
   return (
-    <tr className="text-label text-muted-foreground">
+    <tr className="text-meta text-muted">
       <th
         scope="rowgroup"
         colSpan={3}
-        className="h-11 pt-3 pb-1 pl-4 text-left align-bottom font-medium"
+        className="h-11 pt-3 pb-1 pl-2 text-left align-bottom font-medium"
       >
         {format.date(`${block.month}-01`, "month")}
       </th>
       <td className={PAYER} />
       <td className={SPLIT} />
-      <td className="px-2 pt-3 pb-1 text-right align-bottom font-body text-small font-normal tracking-normal whitespace-nowrap normal-case tabular-nums">
+      <td className="px-2 pt-3 pb-1 text-right align-bottom text-meta font-normal whitespace-nowrap tabular-nums">
         <span className="sr-only">{t("monthTotal", { amount: total })}</span>
         <span aria-hidden="true">{total}</span>
       </td>
@@ -131,12 +131,7 @@ function More({ onMore }: { onMore: () => void }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onMore}
-      className="button button-quiet w-full"
-    >
+    <button ref={ref} type="button" onClick={onMore} className="word">
       {t("showMore")}
     </button>
   );
@@ -225,8 +220,8 @@ export const Ledger = memo(function Ledger({
           <caption className="sr-only">
             {t("ledger", { group: group.name })}
           </caption>
-          <thead className="@min-[32rem]/ledger:sticky top-(--ledger-top) z-10 text-label text-muted-foreground">
-            <tr className="[&>th]:h-10 [&>th]:border-b [&>th]:bg-card [&>th]:font-medium">
+          <thead className="@min-[32rem]/ledger:sticky top-(--ledger-top) z-10 text-meta text-muted">
+            <tr className="[&>th]:h-9 [&>th]:border-b-2 [&>th]:border-ink [&>th]:bg-ground [&>th]:font-normal">
               <th scope="col" className="w-11">
                 <AllBox
                   picked={picked.length}

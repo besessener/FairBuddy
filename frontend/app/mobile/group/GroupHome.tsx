@@ -11,10 +11,10 @@ import {
 } from "react";
 
 import { AppLink } from "../../components/AppLink";
-import { AvatarStack } from "../../components/AvatarStack";
-import { BalanceDisplay } from "../../components/BalanceDisplay";
+import { FaceRow } from "../../components/Avatar";
 import { Button } from "../../components/Button";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
+import { GroupBalance } from "../../components/GroupBalance";
 import { GroupMark } from "../../components/GroupMark";
 import { IconButton } from "../../components/IconButton";
 import { SkeletonRows } from "../../components/SkeletonRows";
@@ -22,9 +22,7 @@ import { pendingPayments } from "../../features/home/payments";
 import { useSync } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useGo } from "../../hooks/screen";
-import { balanceOf, balancesOf, totalsOf } from "../../lib/balances";
-import type { Entry, Group, Transfer } from "../../lib/client";
-import { transfers } from "../../lib/domain/transfers";
+import type { Entry, Group } from "../../lib/client";
 import { common } from "../../lib/i18n/messages";
 import { closeOverlay, moveOverlay, openOverlay } from "../../lib/navigate";
 import { showToast } from "../../lib/toast";
@@ -79,8 +77,8 @@ const AskDialog = dynamic(() => loadAsk().then((module) => module.AskDialog), {
   ssr: false,
 });
 
-/** As high as so many payments that wait for me, each a card with a gap below. */
-const heightOf = (cards: number) => `${cards * 9.25 - 0.75}rem`;
+/** As high as so many payments that wait for me. */
+const heightOf = (count: number) => `${count * 6}rem`;
 
 function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
   const t = useT(messages);
@@ -91,29 +89,24 @@ function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
         <GroupMark group={group} />
         <h1
           tabIndex={-1}
-          className="min-w-0 flex-[1_1_10rem] text-title-lg wrap-anywhere"
+          className="min-w-0 flex-[1_1_10rem] text-title wrap-anywhere"
         >
           {group.name}
         </h1>
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3">
+      <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-x-3">
         <AppLink
           href={groupUrl({ g: group.id, view: "settings" })}
           overlay="push"
-          className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-2 rounded-control pr-2"
+          className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-3"
         >
-          <AvatarStack members={people} />
-          <span className="text-small text-muted-foreground">
+          <FaceRow members={people} />
+          <span className="text-meta text-muted">
             {t("people", { count: people.length })}
             <span className="sr-only">, {t("toSettings")}</span>
           </span>
         </AppLink>
-        <Button
-          variant="quiet"
-          icon="qr"
-          onClick={onInvite}
-          className="-mr-3 ml-auto"
-        >
+        <Button icon="qr" onClick={onInvite} className="ml-auto">
           {t("invite")}
         </Button>
       </div>
@@ -121,7 +114,7 @@ function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
   );
 }
 
-/** Brings the payments into view, after the segment with them has opened. */
+/** Brings the payments into view, after the tab with them has opened. */
 function usePayments(group: Group) {
   const isWanted = useRef(false);
   const show = () => {
@@ -137,69 +130,6 @@ function usePayments(group: Group) {
     show();
   };
   return { open, show };
-}
-
-function SettleUp({
-  group,
-  payments,
-  onPayments,
-}: {
-  group: Group;
-  payments: Transfer[];
-  /** With several payments, somebody has to pick one first. */
-  onPayments: () => void;
-}) {
-  const t = useT(messages);
-  const mine = payments.filter(({ from, to }) => [from, to].includes(group.me));
-  const [only, another] = mine;
-  if (!only || another)
-    return (
-      <Button onClick={onPayments} className="grow">
-        {t("settleUp")}
-      </Button>
-    );
-  return (
-    <AppLink
-      href={groupUrl({
-        g: group.id,
-        settle: true,
-        payer: only.from,
-        payee: only.to,
-      })}
-      overlay="push"
-      className="button grow"
-    >
-      {t("settleUp")}
-    </AppLink>
-  );
-}
-
-function Balance({
-  group,
-  onPayments,
-}: {
-  group: Group;
-  onPayments: () => void;
-}) {
-  const payments = transfers(balancesOf(group));
-  const settled = payments.length === 0;
-  const isEven = balanceOf(group, group.me) === 0;
-  // Only when the last debt goes away while somebody looks, the ÷ comes to rest.
-  const [wasOpen, setWasOpen] = useState(!settled);
-  if (!settled && !wasOpen) setWasOpen(true);
-  return (
-    <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 rounded-card bg-card p-4 card-lift">
-      <BalanceDisplay
-        totals={totalsOf(group)}
-        settle={settled && wasOpen}
-        others={payments.length}
-        onOthers={onPayments}
-      />
-      {!isEven && (
-        <SettleUp group={group} payments={payments} onPayments={onPayments} />
-      )}
-    </div>
-  );
 }
 
 function Main({
@@ -224,7 +154,11 @@ function Main({
   const [asked, setAsked] = useState<Ask | null>(null);
   const view = url.view === "balances" ? "balances" : "expenses";
   const isEmpty = complete && entries.length === 0;
-  const waiting = pendingPayments(group, entries).length;
+  // The group knows how many there are before its entries have come.
+  const waiting =
+    entries.length > 0
+      ? pendingPayments(group, entries).length
+      : group.toConfirm;
   /** Its code comes first: what cannot be loaded must not take the page along. */
   const ask = async (next: Ask) => {
     const isLoaded = await loadAsk().then(
@@ -258,6 +192,19 @@ function Main({
       />
     );
   };
+  const news = (
+    <div className="empty:hidden">
+      {queue.some(({ state }) => state === "failed") && (
+        <FailedItems group={group} />
+      )}
+      {waiting > 0 && (
+        // The place of the rows while their code still loads: a tap must not hit what moves in.
+        <div style={{ minHeight: heightOf(waiting) }}>
+          <PendingPayments group={group} entries={entries} />
+        </div>
+      )}
+    </div>
+  );
   return (
     <>
       <Bar onBack={() => void go(groupsUrl())}>
@@ -272,27 +219,24 @@ function Main({
         <MoreMenu group={group} entries={entries} />
       </Bar>
       <Head group={group} onInvite={() => void ask("invite")} />
-      <div className="mt-4 mb-3 space-y-3 empty:hidden">
-        {queue.some(({ state }) => state === "failed") && (
-          <FailedItems group={group} />
-        )}
-        {waiting > 0 && (
-          // The place of the cards while their code still loads: a tap must not hit what moves in.
-          <div style={{ minHeight: heightOf(waiting) }}>
-            <PendingPayments group={group} entries={entries} />
-          </div>
-        )}
-      </div>
       {isEmpty ? (
-        <EmptyGroup group={group} onAsk={(next) => void ask(next)} />
+        <>
+          {news}
+          <EmptyGroup group={group} onAsk={(next) => void ask(next)} />
+        </>
       ) : (
         <>
-          <Balance group={group} onPayments={payments.open} />
-          <div className="mt-5 mb-5">
+          <GroupBalance
+            group={group}
+            max={4.125}
+            onSeveral={payments.open}
+            onOthers={payments.open}
+          />
+          {news}
+          <div className="mt-3 mb-1">
             <ChoiceGroup
               legend={t("view")}
               hideLegend
-              look="segments"
               value={view}
               onChange={(next) =>
                 moveOverlay(
@@ -325,7 +269,6 @@ export function GroupHome({
   complete: boolean;
   url: GroupUrl;
 }) {
-  "use memo";
   const url = withoutOverlay(full);
   const [isAsked, setIsAsked] = useState(false);
   const isFiltered = isFilteredBy(filtersOf(url));

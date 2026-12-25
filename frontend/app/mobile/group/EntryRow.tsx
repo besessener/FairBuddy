@@ -19,7 +19,7 @@ function Effect({ group, entry }: { group: Group; entry: Entry }) {
   const effect = myEffect(entry, group.me);
   if (!effect)
     return (
-      <span className="ml-auto text-small text-muted-foreground">
+      <span className="ml-auto text-meta text-muted">
         {effect === null ? c("notInvolved") : t("even")}
       </span>
     );
@@ -30,17 +30,15 @@ function Effect({ group, entry }: { group: Group; entry: Entry }) {
       : c(isRefund ? "backToOthers" : "lentToMe");
   return (
     <span
-      className={`ml-auto flex flex-col-reverse items-end ${effect > 0 ? "text-positive" : ""}`}
+      className={`ml-auto flex flex-col-reverse items-end ${effect > 0 ? "text-plus" : ""}`}
     >
-      <span
-        className={`text-[0.75rem] leading-4 ${effect > 0 ? "" : "text-muted-foreground"}`}
-      >
+      <span className={`text-meta ${effect > 0 ? "" : "text-muted"}`}>
         {words}
       </span>{" "}
       <Money
         amount={Math.abs(effect)}
         currency={group.currency}
-        className="text-row"
+        className="font-bold"
       />
     </span>
   );
@@ -74,34 +72,28 @@ export function EntryRow({
         href={href}
         overlay="push"
         data-entry={entry.id}
-        className="flex min-h-16 flex-wrap scroll-mb-22 items-center gap-3 px-4 py-2.5 focus-visible:-outline-offset-2 active:bg-muted"
+        className="flex min-h-15 scroll-mb-22 items-center gap-3 py-2 focus-visible:-outline-offset-3 active:bg-wash"
       >
         <CategoryIcon category={entry.category} kind={entry.kind} />
         <span className="flex min-w-0 flex-[1_1_8rem] flex-wrap items-center justify-between gap-x-3">
           <span className="min-w-0 flex-[1_1_8rem]">
-            <span
-              className={`block text-body leading-5.5 wrap-anywhere ${isPayment ? "" : "font-semibold"}`}
-            >
+            <span className={`block font-medium wrap-anywhere`}>
               {words.title(entry)}
               {isPayment && (
                 <>
                   {" "}
-                  <Money
-                    amount={entry.baseAmount}
-                    currency={group.currency}
-                    className="font-semibold"
-                  />
+                  <Money amount={entry.baseAmount} currency={group.currency} />
                 </>
               )}
             </span>
-            <span className="mt-0.5 block text-small text-muted-foreground">
+            <span className="mt-0.5 block text-meta text-muted">
               {format.date(entry.date)}
               {!isPayment && ` · ${words.paid(entry)}`}
               {isForeign && ` (${format.money(entry.amount, entry.currency)})`}
               {pending && ` · ${pending}`}
             </span>
             {isWaiting && (
-              <span className="mt-0.5 flex items-center gap-1 text-small font-medium">
+              <span className="mt-0.5 flex items-center gap-1 text-meta">
                 <Icon name="clock" size={16} />
                 {c("waiting")}
               </span>

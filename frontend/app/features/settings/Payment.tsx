@@ -170,7 +170,7 @@ export function Payment() {
           </Row>
         ))
       )}
-      <p className="py-3 text-small text-muted-foreground">{t("privacy")}</p>
+      <p className="py-3 text-meta text-muted">{t("privacy")}</p>
     </Section>
   );
 }

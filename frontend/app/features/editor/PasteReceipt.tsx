@@ -72,7 +72,7 @@ export function PasteReceipt({
         onChange={set}
       />
       {hasActions && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="flex gap-x-6">
           <Button
             onClick={() => {
               set(undefined);
@@ -81,7 +81,7 @@ export function PasteReceipt({
           >
             {c("cancel")}
           </Button>
-          <Button onClick={() => add() && focusField("split")}>
+          <Button variant="main" onClick={() => add() && focusField("split")}>
             {t("pasteAdd")}
           </Button>
         </div>

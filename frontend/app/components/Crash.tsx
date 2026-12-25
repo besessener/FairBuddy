@@ -55,26 +55,23 @@ export function Crash({ error, page }: { error: unknown; page?: boolean }) {
 
   if (isReloading) return null;
   return (
-    <div
-      role="alert"
-      className="mx-auto flex max-w-sm flex-col items-center px-4 py-10 text-center"
-    >
-      <Title className="text-title">
+    <div role="alert" className="mx-auto w-full max-w-176 px-(--m) py-10">
+      <Title className="text-head">
         {isMissing ? text.offline : text.title}
       </Title>
-      <p className="mt-1.5 text-body text-muted-foreground">
+      <p className="mt-1.5 text-muted">
         {isMissing ? text.connect : text.body}
       </p>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-x-6">
         <button
           type="button"
           onClick={() => location.reload()}
-          className="button button-primary"
+          className="word word-main"
         >
           {text.reload}
         </button>
         {!isMissing && (
-          <button type="button" onClick={copy} className="button button-quiet">
+          <button type="button" onClick={copy} className="word">
             {copied ? text.copied : text.copy}
           </button>
         )}

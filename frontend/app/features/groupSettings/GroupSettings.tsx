@@ -63,10 +63,10 @@ function Basics({ group }: { group: Group }) {
             title={t("changeLook")}
             aria-disabled={blocked}
             onClick={() => guard(() => setOpen("look"))}
-            className="pressable relative mt-3.5 rounded-card"
+            className="relative mt-3.5"
           >
             <GroupMark group={group} size={64} />
-            <span className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border border-control-border bg-card">
+            <span className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded bg-ink text-ground">
               <Icon name="edit" size={16} />
             </span>
           </button>
@@ -91,12 +91,10 @@ function Basics({ group }: { group: Group }) {
         )}
         {isLocked ? (
           <dl>
-            <dt className="text-small font-semibold">{t("currency")}</dt>
+            <dt className="text-meta font-medium">{t("currency")}</dt>
             <dd className="text-body">
               {currency} · {format.currencyName(currency)}
-              <span className="block text-small text-muted-foreground">
-                {t("locked")}
-              </span>
+              <span className="block text-meta text-muted">{t("locked")}</span>
             </dd>
           </dl>
         ) : (
@@ -126,11 +124,9 @@ function Basics({ group }: { group: Group }) {
             className={ROW}
           >
             <span className="min-w-0 flex-1">
-              <span className="block text-small font-semibold">
-                {t("split")}
-              </span>
+              <span className="block text-meta font-medium">{t("split")}</span>
               {t(SPLITS[group.defaultSplit.mode])}
-              <span className="block text-small text-muted-foreground">
+              <span className="block text-meta text-muted">
                 {t("splitHint")}
               </span>
             </span>
@@ -187,7 +183,7 @@ function Export({ group }: { group: Group }) {
             {busy === "backup" ? <Spinner /> : <Icon name="download" />}
             <span className="min-w-0 flex-1">
               {t("backup")}
-              <span className="block text-small text-muted-foreground">
+              <span className="block text-meta text-muted">
                 {t("backupHint")}
               </span>
             </span>
@@ -256,7 +252,7 @@ function End({ group }: { group: Group }) {
               aria-haspopup="dialog"
               aria-disabled={blocked}
               onClick={() => guard(() => setOpen("delete"))}
-              className={`${ROW} text-destructive`}
+              className={`${ROW} text-error`}
             >
               <Icon name="trash" />
               {t("delete")}
@@ -279,9 +275,9 @@ export function GroupSettings({ group }: { group: Group }) {
   const t = useT(messages);
   const { online } = useOnlineOnly();
   return (
-    <div className="max-w-2xl space-y-4 py-4">
+    <div className="max-w-2xl space-y-9 py-4">
       {!online && (
-        <p role="status" className="flex gap-2 text-small">
+        <p role="status" className="flex gap-2 text-meta">
           <Icon name="offline" />
           {t("offline")}
         </p>

@@ -11,7 +11,6 @@ import {
 import { AppLink } from "../components/AppLink";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
-import { Icon } from "../components/Icon";
 import { pendingPayments } from "../features/home/payments";
 import { useSync } from "../hooks/data";
 import { useFormat, useLanguage, useT } from "../hooks/i18n";
@@ -33,7 +32,6 @@ import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { focusedRow, stayHere, stepRow } from "./focus";
 import { Ledger } from "./Ledger";
 import type { RowActions } from "./LedgerRow";
-import { CARD } from "./looks";
 import { messages } from "./messages";
 import { onDemand } from "./onDemand";
 import { extend, type Selection, toggle, toggleAll } from "./selection";
@@ -55,15 +53,16 @@ const DraftNote = onDemand(() =>
 const FailedItems = onDemand(() =>
   loadFailed().then((module) => module.FailedItems),
 );
+/** As high as so many payments that wait for me, or the list would jump under the pointer. */
+function Waiting({ count }: { count: number }) {
+  return Array.from({ length: count }, (_, at) => (
+    <div key={at} className="h-26 @min-[40rem]/main:h-16" />
+  ));
+}
 const PendingPayments = onDemand(
   () => loadPending().then((module) => module.PendingPayments),
-  // As high as the cards, or the list would jump under the pointer.
   ({ group, entries }) => (
-    <div className="space-y-3">
-      {pendingPayments(group, entries).map(({ entry }) => (
-        <div key={entry.id} className={`h-34 @min-[40rem]/main:h-17 ${CARD}`} />
-      ))}
-    </div>
+    <Waiting count={pendingPayments(group, entries).length} />
   ),
 );
 const AddPeopleDialog = onDemand(() =>
@@ -146,9 +145,8 @@ function Empty({ url }: { url: GroupUrl }) {
       <AppLink
         href={groupUrl({ ...withoutOverlay(url), new: true })}
         overlay="push"
-        className="button button-primary"
+        className="word word-main"
       >
-        <Icon name="plus" />
         {c("addExpense")}
       </AppLink>
     </EmptyState>
@@ -302,13 +300,17 @@ export function LedgerView({
   return (
     <>
       {dialog}
-      <div className="empty:hidden *:mt-4">
+      <div className="empty:hidden *:mt-3">
         {hasFailed && <FailedItems group={group} />}
-        <PendingPayments group={group} entries={entries} />
+        {entries.length === 0 ? (
+          <Waiting count={group.toConfirm} />
+        ) : (
+          <PendingPayments group={group} entries={entries} />
+        )}
       </div>
-      <div className={isEmpty ? "pt-6" : "[--ledger-top:3.5rem]"}>
+      <div className={isEmpty ? "pt-6" : "[--ledger-top:3rem]"}>
         {!isEmpty && (
-          <div className="sticky top-0 z-20 -mx-1 bg-background px-1">
+          <div className="sticky top-0 z-20 -mx-1 bg-ground px-1">
             {picked.length > 0 ? (
               <BulkBar
                 group={group}
@@ -346,7 +348,7 @@ export function LedgerView({
           <Nobody group={group} />
         ) : (
           // The line for a new expense stays the same one, also when the first entry or a search changes what is below.
-          <div className={CARD}>
+          <div>
             <div className="flex items-center border-b">
               <div className="min-w-0 flex-1">
                 <QuickRow />
@@ -389,10 +391,7 @@ export function LedgerView({
           </div>
         )}
         {!complete && rows.length > 0 && (
-          <p
-            role="status"
-            className="py-3 text-center text-small text-muted-foreground"
-          >
+          <p role="status" className="py-3 text-meta text-muted">
             {t("olderLoading")}
           </p>
         )}

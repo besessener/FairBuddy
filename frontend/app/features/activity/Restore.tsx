@@ -39,7 +39,6 @@ export function Restore({
       icon="undo"
       busy={isBusy}
       onClick={(event) => void restore(event.currentTarget.closest("li"))}
-      className="min-h-11 px-4"
     >
       {t("restore")}
     </Button>

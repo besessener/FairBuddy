@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Button } from "../../components/Button";
+import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
 import { GroupMark } from "../../components/GroupMark";
 import { useActions, useAppState } from "../../hooks/data";
@@ -74,24 +74,22 @@ export function RestoreDialog({
       onClose={onClose}
       footer={
         count > 0 ? (
-          <Button
-            variant="primary"
-            full
+          <Slab
             data-focus-first
             busy={progress !== undefined}
             aria-disabled={blocked}
             onClick={() => guard(() => void restore())}
           >
             {t("restore", { count })}
-          </Button>
+          </Slab>
         ) : (
-          <Button full onClick={onClose}>
+          <Slab icon="close" onClick={onClose}>
             {c("close")}
-          </Button>
+          </Slab>
         )
       }
     >
-      <p className="text-body">
+      <p>
         {count > 0
           ? t("from", {
               date: format.date(localDay(backup.exportedAt), "long"),
@@ -103,25 +101,25 @@ export function RestoreDialog({
           <li key={group.id} className="flex min-h-14 items-center gap-3 py-2">
             <GroupMark group={{ ...group, imageUrl: null }} />
             <span className="min-w-0 flex-1">
-              <span className="block text-row wrap-anywhere">{group.name}</span>
-              <span className="block text-small text-muted-foreground">
+              <span className="block font-medium wrap-anywhere">
+                {group.name}
+              </span>
+              <span className="block text-meta text-muted">
                 {t("entries", { count: entries.length })}
               </span>
             </span>
           </li>
         ))}
       </ul>
-      {count > 0 && (
-        <p className="mt-2 text-small text-muted-foreground">{t("spots")}</p>
-      )}
+      {count > 0 && <p className="mt-2 text-meta text-muted">{t("spots")}</p>}
       {progress && (
         <div className="mt-4 space-y-2">
           <ProgressLine label={t("progress")} {...progress} />
-          <p className="text-small text-muted-foreground">{t("stay")}</p>
+          <p className="text-meta text-muted">{t("stay")}</p>
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-4 text-body text-destructive">
+        <p role="alert" className="mt-4 text-error">
           {error}
         </p>
       )}

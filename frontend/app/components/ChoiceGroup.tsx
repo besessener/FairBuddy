@@ -1,42 +1,62 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 
+const LOOKS = {
+  tabs: ["tabs", "tab"],
+  words: ["flex flex-wrap gap-x-6", "word relative cursor-pointer"],
+};
+
+/**
+ * One of several. `tabs`: headings in a row, for views that take each other's place. `words`: the chosen one has the
+ * thick line, for settings.
+ */
 export function ChoiceGroup({
   legend,
   hideLegend = false,
   value,
   onChange,
   options,
-  look = "chips",
+  look = "tabs",
+  className = "",
 }: {
   legend: ReactNode;
   hideLegend?: boolean;
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: ReactNode; mark?: ReactNode }[];
-  /** Segments have equal widths; for at most three options. */
-  look?: "chips" | "segments";
+  look?: keyof typeof LOOKS;
+  /** Of the row. `run-off` lets tabs reach the edges of the page. */
+  className?: string;
 }) {
   const name = useId();
-  const chips = look === "chips";
+  const row = useRef<HTMLDivElement>(null);
+  const [list, item] = LOOKS[look];
+  const isWords = look === "words";
+  // Never the page: only the row moves, so that the chosen one can be seen.
+  useEffect(() => {
+    const box = row.current!;
+    const chosen = box.querySelector("input:checked")?.parentElement;
+    if (chosen && box.scrollWidth > box.clientWidth)
+      box.scrollLeft =
+        chosen.offsetLeft - (box.clientWidth - chosen.offsetWidth) / 2;
+  }, [value]);
+
   return (
     // While the text of a field is selected, browsers ignore the first tap on a label that can be selected, too.
     <fieldset className="min-w-0 select-none">
-      <legend
-        className={hideLegend ? "sr-only" : "mb-1.5 text-small font-semibold"}
-      >
+      <legend className={hideLegend ? "sr-only" : "text-meta font-medium"}>
         {legend}
       </legend>
       <div
-        className={
-          chips
-            ? "flex flex-wrap gap-2"
-            : "flex flex-wrap gap-1 rounded-control bg-muted p-1 *:flex-1"
-        }
+        ref={row}
+        className={`relative ${list} ${options.length > 3 ? "tabs-small" : ""} ${className}`}
       >
         {options.map((option) => (
-          <label key={option.value} className={chips ? "chip" : "segment"}>
+          <label
+            key={option.value}
+            className={`${item} ${isWords ? "focus-box" : ""} ${isWords && option.value === value ? "word-main" : ""}`}
+          >
             <input
               type="radio"
               name={name}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "../components/Icon";
 import { useT } from "../hooks/translate";
 import { groupsUrl } from "../lib/urls";
 import { messages } from "./messages";
@@ -31,15 +32,12 @@ export function TrialLink({ isPrimary = false }: { isPrimary?: boolean }) {
       <a
         href={groupsUrl()}
         onClick={startTrial}
-        className={`button w-full ${isPrimary ? "button-primary" : ""}`}
+        className={isPrimary ? "slab" : "word"}
       >
         {t(hasTrial() ? "toTrial" : "tryIt")}
+        {isPrimary && <Icon name="arrow" />}
       </a>
-      {!isPrimary && (
-        <p className="mt-2 text-center text-small text-muted-foreground">
-          {t("tryHint")}
-        </p>
-      )}
+      {!isPrimary && <p className="text-meta text-muted">{t("tryHint")}</p>}
     </>
   );
 }
