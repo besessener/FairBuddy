@@ -1,8 +1,34 @@
 #!/usr/bin/env bash
-# Description: Run Lighthouse against the site made by "build local".
+# Description: Run Lighthouse against the site made by "build local"; options go to Lighthouse CI.
 
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../frontend"
 
-npm run lighthouse
+# A page can be fast because it shows an error or still waits for data. Then the largest thing on
+# it is no content, and its speed says nothing.
+largest_is_content() {
+  node <<'JS'
+const { readdirSync, readFileSync } = require("node:fs");
+const noContent =
+  /skeleton|spinner|Loading|You're offline|went wrong|(could not|couldn't) |not found|not in this group|was deleted/i;
+const reports = readdirSync(".lighthouseci").filter((file) => /^lhr-.*\.json$/.test(file));
+if (reports.length === 0) throw new Error("Lighthouse left no report");
+for (const file of reports) {
+  const { finalDisplayedUrl, audits } = JSON.parse(readFileSync(`.lighthouseci/${file}`, "utf8"));
+  const { items } = audits["lcp-breakdown-insight"].details;
+  const element = items.find(({ type }) => type === "node");
+  if (element && !noContent.test(`${element.nodeLabel} ${element.snippet}`)) continue;
+  process.exitCode = 1;
+  console.error(`${finalDisplayedUrl}: the largest element is ${element?.nodeLabel ?? "unknown"}`);
+}
+JS
+}
+
+# Every page is measured, also after one that is too slow.
+status=0
+for config in lighthouserc.json lighthouserc.all.json lighthouserc.desktop.json; do
+  npx lhci autorun --config="$config" "$@" || status=1
+  largest_is_content || status=1
+done
+exit "$status"

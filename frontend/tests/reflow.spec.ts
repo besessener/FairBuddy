@@ -1,0 +1,130 @@
+import type { Page } from "@playwright/test";
+
+import { demo, DEMO_ENTRY, money } from "./support/demo";
+import { screensFor, show } from "./support/screens";
+import { expect, PHONE, test } from "./support/test";
+
+/** 1280 x 1024 at 400 %. */
+const ZOOMED = { width: 320, height: 256 };
+const NARROW = { width: 320, height: 640 };
+
+/** What is wider than the page or an open dialog, so that somebody had to scroll sideways to read it. */
+const tooWide = (page: Page) =>
+  page.evaluate(() => {
+    const boxes = [
+      document.documentElement,
+      ...document.querySelectorAll("dialog[open], :popover-open"),
+    ];
+    return boxes
+      .filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth)
+      .map((box) => `${box.tagName}: ${box.scrollWidth} > ${box.clientWidth}`);
+  });
+
+const largeText = (page: Page) =>
+  page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+
+/** WCAG 1.4.12. */
+const spacedText = (page: Page) =>
+  page.evaluate(() => {
+    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+      element.style.lineHeight = "1.5";
+      element.style.letterSpacing = "0.12em";
+      element.style.wordSpacing = "0.16em";
+    }
+  });
+
+for (const screen of screensFor("phone")) {
+  test(`${screen.name} fits at 400 % zoom and with large text`, async ({
+    device,
+    watch,
+  }) => {
+    watch.allow(/status of 404/);
+    const { page } = await show(screen, device, { viewport: NARROW });
+    expect.soft(await tooWide(page), "320 x 640").toEqual([]);
+    await page.setViewportSize(ZOOMED);
+    expect.soft(await tooWide(page), "320 x 256").toEqual([]);
+    await page.setViewportSize(PHONE);
+    await largeText(page);
+    expect.soft(await tooWide(page), "text at 200 %").toEqual([]);
+  });
+}
+
+for (const [name, path] of Object.entries({
+  home: "groups/?demo=1",
+  group: demo(),
+  editor: demo({ new: true }),
+  settings: "settings/?demo=1",
+})) {
+  test(`${name} has room for wider spacing of the text`, async ({
+    app,
+    page,
+  }) => {
+    await page.setViewportSize(NARROW);
+    await app.open(path);
+    await spacedText(page);
+    expect(await tooWide(page)).toEqual([]);
+  });
+}
+
+test("an expense can be added at 400 % zoom", async ({ app, page }) => {
+  await page.setViewportSize(ZOOMED);
+  await app.open(demo({ new: true }));
+  // No number pad: it would cover the whole screen.
+  await expect(page.getByRole("group", { name: "Number pad" })).toBeHidden();
+  await app.typeAmount("48.60");
+  await app.title.fill("Pizza");
+  await expect(app.save).toBeInViewport({ ratio: 1 });
+  await app.save.click();
+  await expect(app.entry("Pizza")).toContainText(money(4860));
+});
+
+test.describe("with a finger", () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  for (const [name, path] of Object.entries({
+    home: "groups/?demo=1",
+    group: demo(),
+    balances: demo({ view: "balances" }),
+    entry: demo({ e: DEMO_ENTRY }),
+    editor: demo({ new: true }),
+    settings: "settings/?demo=1",
+  })) {
+    test(`everything in ${name} is large enough to hit`, async ({
+      app,
+      page,
+    }) => {
+      await app.open(path);
+      await expect(
+        page.getByRole("main").getByRole("button").first(),
+      ).toBeVisible();
+      const small = await page.evaluate(() => {
+        const controls = [
+          ...document.querySelectorAll(
+            "a, button, input, select, textarea, summary",
+          ),
+        ]
+          // What is seen counts: the label of a radio button, the button around the field for a photo.
+          .map((control) =>
+            control.matches("[type=file]")
+              ? control.parentElement!
+              : (control.closest("label") ?? control),
+          )
+          // A link inside of a sentence is as high as its line.
+          .filter((control) => getComputedStyle(control).display !== "inline");
+        return [...new Set(controls)]
+          .filter((control) => control.checkVisibility())
+          .filter((control) => !control.closest(".sr-only"))
+          .map((control) => {
+            const { width, height } = control.getBoundingClientRect();
+            const name = control.getAttribute("aria-label");
+            return { width, height, name: name ?? control.textContent };
+          })
+          .filter(({ width, height }) => width > 1 && height > 1)
+          .filter(({ width, height }) => Math.min(width, height) < 43.5);
+      });
+      expect(small).toEqual([]);
+    });
+  }
+});

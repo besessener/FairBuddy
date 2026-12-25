@@ -53,13 +53,32 @@ They run on the built site under `/FairBuddy`, never on the development server, 
 
 Tests find elements by role and name, as a screen reader does. Any error in the console, any violation of the content security policy and any request to an unknown host fails the test. If a browser is already installed elsewhere, name it in `CHROMIUM_PATH`.
 
+| Specs in `frontend/tests`   | Prove                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| `journeys`                  | The main tasks, and that they take no more taps than planned                                |
+| `split`, `settle`, `views`  | Every way to split, every way to pay (QR codes are really read), every other screen         |
+| `fullstack`                 | Accounts, invitations and several people, against the local API                             |
+| `offline`, `resilience`     | No connection, slow and failing answers, conflicts, nothing lost and nothing saved twice    |
+| `update`                    | An open app survives a new version                                                          |
+| `accessibility`, `keyboard` | See below                                                                                   |
+| `reflow`, `motion`          | See below                                                                                   |
+| `desktop`                   | Widths from 768 to 1920 pixels, inspector, selection, one-line entry, print                 |
+| `look`                      | Fonts and wordmark, and that the wrong theme or language is never seen                      |
+| `performance`               | Response with 1,000 entries, layout shift while loading, no request when an entry is opened |
+
+`chromium` runs all of them; `mobile` runs `journeys`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad. Firefox and WebKit leave out `fullstack`, `offline`, `update` and `performance`.
+
+`frontend/tests/support` holds what the specs share. Import `test` from `support/test`: it brings `app` (what people do, such as `app.addExpense("48.60", "Pizza")`) and `device()` for a second person. `support/screens.ts` lists every screen, dialog, empty state and error once. A new screen needs one line there, and `accessibility` and `reflow` check it.
+
+The example group forgets its changes when the page is loaded again, so tests move inside the app with `app.go` and `app.goToGroup`.
+
 ### Accessibility
 
-axe checks every screen in both languages and themes. Other tests walk the main journeys with the keyboard only, at 320 pixels, at 400 % zoom, with 200 % text, with reduced motion and with forced colours. A unit test computes the contrast of every colour pair.
+axe checks every screen in both languages and themes, on a phone and on a desktop. Other tests walk the main journeys with the keyboard only, at 320 pixels, at 400 % zoom, with 200 % text, with reduced motion and with forced colours. A unit test computes the contrast of every colour pair.
 
 ### Lighthouse and budgets
 
-`./buddy.sh frontend lighthouse` measures the built site. Accessibility, best practices and SEO have to reach 100. The build itself fails when a page gets too heavy.
+`./buddy.sh frontend lighthouse` measures the built site with the three files `frontend/lighthouserc*.json`: the main pages three times, all others once, and once more as a desktop. Accessibility, best practices and SEO have to reach 100. The largest element of a page must be content, neither an error nor a sign that it is loading. Port 4173 has to be free. As root, for example in a container, add `--collect.settings.chromeFlags=--no-sandbox`. The build itself fails when a page gets too heavy.
 
 | Compressed size                                                | Limit                                 |
 | -------------------------------------------------------------- | ------------------------------------- |
