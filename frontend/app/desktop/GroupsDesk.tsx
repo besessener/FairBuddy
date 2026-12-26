@@ -18,11 +18,11 @@ import { PasskeyOffer } from "../features/passkeys/PasskeyOffer";
 import { nextPayments } from "../features/home/payments";
 import { useAppState, useHome } from "../hooks/data";
 import { useT } from "../hooks/i18n";
-import { useGo } from "../hooks/screen";
 import { balanceOf } from "../lib/balances";
 import type { Group } from "../lib/client";
 import { sortGroups } from "../lib/groupList";
 import { common } from "../lib/i18n/messages";
+import { closeOverlay } from "../lib/navigate";
 import { groupsUrl, groupUrl } from "../lib/urls";
 import { Desk, Lead } from "./Desk";
 import { messages } from "./messages";
@@ -151,7 +151,6 @@ function FirstGroup({ onPick }: { onPick: (preset: Preset | null) => void }) {
 export function GroupsDesk() {
   const t = useT(messages);
   const c = useT(common);
-  const go = useGo();
   const { status, retry } = useHome();
   const groups = Object.values(useAppState((state) => state.groups));
   const { active, archived } = sortGroups(groups);
@@ -169,7 +168,7 @@ export function GroupsDesk() {
       preset={creating?.preset ?? undefined}
       onClose={() => {
         setCreating(null);
-        if (asked) void go(groupsUrl(), { replace: true });
+        if (asked) void closeOverlay(groupsUrl());
       }}
     />
   );

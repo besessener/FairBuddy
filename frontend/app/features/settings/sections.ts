@@ -5,6 +5,7 @@
 export const SECTIONS = [
   "profile",
   "payment",
+  "notifications",
   "look",
   "language",
   "input",

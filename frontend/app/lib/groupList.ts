@@ -16,6 +16,13 @@ export function sortGroups(groups: readonly Group[]): {
   };
 }
 
+/** What others did in all groups since I last looked, except where I asked for quiet. */
+export function newsOf(groups: Record<GroupId, Group>): number {
+  return Object.values(groups)
+    .filter(({ archived, muted }) => !archived && !muted)
+    .reduce((sum, { unread }) => sum + unread, 0);
+}
+
 /** Where a new expense goes when no group is open: the last used group, else the first one. */
 export function groupForNewEntry(
   groups: readonly Group[],

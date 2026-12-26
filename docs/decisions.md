@@ -9,23 +9,27 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - The API runs on API Gateway's own URL, so it is a separate origin from the site. It allows CORS from the origin of `fairbuddy:siteUrl`, plus `http://localhost:3000` on stacks without protection.
 - A stack can host the site itself on CloudFront (`fairbuddy:hostSite`, off by default). Reason: forks should not depend on GitHub Pages, and an origin of its own is the only real cure for the shared one.
     - The distribution depends on nothing from the API. The API and the image bucket take their CORS origins from it. So one deployment is enough, and the content security policy with the API's address stays in the HTML.
-    - There is no own domain in the program: it would need a certificate in `us-east-1` and control over DNS, which differs for everybody.
+    - A domain (`fairbuddy:domain`) brings its certificate along, and at Cloudflare its DNS entries, too. Reason: they go with the stack. An entry that is left behind leads to nothing, until somebody else takes that address. For DNS elsewhere the deployment names the entry and waits.
+    - The key for Cloudflare is the one secret that GitHub stores for this. Reason: whoever has several apps under one domain sets each of them up the same way, and Cloudflare offers no sign-in like that of AWS. Only the step that deploys gets it. The price: it can change every entry of the zone, because Cloudflare has no right for a single one. Without it everything else still deploys, since Pulumi asks Cloudflare only about entries that change.
+    - The address of CloudFront goes on working beside it and does not lead to the domain. Reason: who uses FairBuddy without an account has everything stored under the old address, and could no longer save it.
     - The module is called `hosting.py`, because Python has a module `site` of its own that is always loaded first.
 
 ## Data model
 
 - One DynamoDB table with generic keys `pk`/`sk` and one index `gsi1` (`gsi1pk`/`gsi1sk`).
 
-    | Item            | `pk`            | `sk`          | `gsi1pk`                                | `gsi1sk`                                            |
-    | --------------- | --------------- | ------------- | --------------------------------------- | --------------------------------------------------- |
-    | Group header    | `GROUP#<id>`    | `META`        | `DUE` once deleted                      | `<purge date>#GROUP#<id>`                           |
-    | Entry           | `GROUP#<id>`    | `EXP#<ulid>`  | `GROUP#<id>`; `DUE` once deleted        | `EXP#<date>#<ulid>`; `<purge date>#EXP#<id>#<ulid>` |
-    | Rule            | `GROUP#<id>`    | `RULE#<ulid>` |                                         |                                                     |
-    | Activity        | `GROUP#<id>`    | `ACT#<ulid>`  | `ENTRY#<id>#<entry>` if it is about one | `ACT#<ulid>`                                        |
-    | Profile         | `USER#<sub>`    | `PROFILE`     | `DUE` once deleted                      | `<purge date>#USER#<sub>`                           |
-    | Payment details | `USER#<sub>`    | `PAYMENT`     |                                         |                                                     |
-    | Link to a group | `USER#<sub>`    | `GROUP#<id>`  |                                         |                                                     |
-    | Invitation      | `INVITE#<code>` | `META`        |                                         |                                                     |
+    | Item                          | `pk`            | `sk`                           | `gsi1pk`                                | `gsi1sk`                                            |
+    | ----------------------------- | --------------- | ------------------------------ | --------------------------------------- | --------------------------------------------------- |
+    | Group header                  | `GROUP#<id>`    | `META`                         | `DUE` once deleted                      | `<purge date>#GROUP#<id>`                           |
+    | Entry                         | `GROUP#<id>`    | `EXP#<ulid>`                   | `GROUP#<id>`; `DUE` once deleted        | `EXP#<date>#<ulid>`; `<purge date>#EXP#<id>#<ulid>` |
+    | Rule                          | `GROUP#<id>`    | `RULE#<ulid>`                  |                                         |                                                     |
+    | Activity                      | `GROUP#<id>`    | `ACT#<ulid>`                   | `ENTRY#<id>#<entry>` if it is about one | `ACT#<ulid>`                                        |
+    | Profile                       | `USER#<sub>`    | `PROFILE`                      | `DUE` once deleted                      | `<purge date>#USER#<sub>`                           |
+    | Payment details               | `USER#<sub>`    | `PAYMENT`                      |                                         |                                                     |
+    | Link to a group               | `USER#<sub>`    | `GROUP#<id>`                   |                                         |                                                     |
+    | Invitation                    | `INVITE#<code>` | `META`                         |                                         |                                                     |
+    | Device for push messages      | `PUSH#<sub>`    | `DEVICE#<hash of the address>` |                                         |                                                     |
+    | When all devices were removed | `PUSH#<sub>`    | `SINCE`                        |                                         |                                                     |
 
 - **Members and balances live in the group header.** Before: one item `MEMBER#<user>` per membership. Reasons: members do not need an account, so there is no user to put into a key; every request needs all names and balances, and gets them with one read; one condition on the header protects all of them.
 
@@ -47,6 +51,10 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 - Recurring entries are created when somebody reads the group, not by a schedule. Reason: nothing to pay for and nothing to repair while nobody looks.
 
+- **An activity keeps what it did to each balance** (`effect`), and who was put into the group by somebody else (`added`). Reason: the [push messages](#push-messages) are written up to half a minute later, when the entry can already say something else. The activity list does not show either.
+
+- **Devices for push messages have a partition of their own, and DynamoDB removes them by itself** (TTL on `until`). Before: only the sweep removed anything. Reasons: the start page reads all of `USER#<sub>`, and the address of a phone that nobody uses any more must not stay.
+
 - Point-in-time recovery is always on. Deletion protection follows `fairbuddy:protect`.
 
 - **The table takes at most 1,000 write and 3,000 read units per second, and its index the same.** Before: no limit. Reason: one account that writes the largest entries at the limit of the API could cost about 2,000 dollars a day; now writing and reading cost [about 210](costs.md#the-worst-day) at most. People stay far below. There is no limit per account: counting would cost a write for each request.
@@ -56,13 +64,13 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - API Gateway HTTP API with a Cognito JWT authorizer on `GET`, `POST`, `PUT`, `PATCH` and `DELETE /{proxy+}`. It asks for the scope `aws.cognito.signin.user.admin`, which only access tokens have.
 - **API Gateway answers preflights itself.** Before: a route `OPTIONS /{proxy+}` to the Lambda. Reason: without an `ANY` or `OPTIONS` route it does so for nothing, and faster.
 - `GET /public/invites/{code}` is the only route without sign-in, with a limit of its own.
-- One Lambda (Python 3.14, arm64, 10 s) in `services/api`, routed with Powertools. Domain logic (money, splits, balances) stays free of AWS code; data access goes through one module, `store.py`.
-- **1024 MB.** Before: 512 MB. Reason: more memory is more CPU, which shortens cold starts, and at our size the price is a few cents.
+- One Lambda (Python 3.14, arm64, 10 s) in `services/api` answers all requests, routed with Powertools. Domain logic (money, splits, balances) stays free of AWS code; data access goes through one module, `store.py`.
+- **1024 MB** for it. Before: 512 MB. Reason: more memory is more CPU, which shortens cold starts, and at our size the price is a few cents.
 - **50 requests per second, bursts of 100.** Before: 10 and 20. Reason: one page load makes several requests, and our own load test sends more than 10 per second.
-- The role of the Lambda lists each action and resource, without a managed policy.
+- The roles of both Lambdas list each action and resource, without a managed policy.
 - Logs are kept 14 days.
 - **API Gateway writes one line per request: account, route, status, duration and size.** Before: only errors were logged, and without the account. Reason: nobody could find out which account causes load or cost, and so nobody could stop it. The path is left out because it can hold the code of an invitation, the address because nobody needs it.
-- One rule calls the Lambda every five minutes. It purges, and as a side effect the first visitor rarely meets a cold start.
+- One rule calls it every five minutes. It purges, and as a side effect the first visitor rarely meets a cold start.
 - Everybody without a spot in a group gets 404, never 403.
 
 ## Identity
@@ -97,6 +105,21 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - **Moving a trial gives its photo only to an account that has no profile yet.** Whoever had an account before has chosen how it looks, and on a shared device the trial can be somebody else's.
 - **The old version of a face stays for one day**, not 30 like that of a receipt. Reason: whoever removes a picture of their face wants it gone, and it is easily taken again.
 
+## Push messages
+
+- **People are told when somebody else has changed their balance or has put them into a group, and of nothing else.** Before: no messages at all, because activity with marks seemed enough. Reason: without a message nobody knows that there is something to look at. More than this would soon be turned off. So these are silent: what I do myself, what I have undone at once, recurring expenses, confirmations, people who join, new titles and photos, and every group that I have muted or archived.
+- **A stream of the table calls a second Lambda.** Before: one Lambda for everything. Reasons: inside the request every expense would wait for the services of Apple, Google and others, and after it a message could get lost. The activity is already in the transaction, so nothing changes for the API.
+    - The stream holds only keys, never names or bank details. This cannot be changed on an existing stream.
+    - It waits up to 20 seconds. So several changes make one message, and what was undone makes none.
+    - Its role cannot read [bank details](security.md#push-messages), because it is the part that talks to other companies.
+- **A message is a hint, so each one is tried once.** One that gets lost is better than one that comes twice, and the activity has everything. Only while it reads the table may the Lambda fail and start again; once it sends, it never does. It also does not wait for a push service that does not answer: two seconds before its time is up it ends, and what is left counts as dropped. Nobody gets more than three messages for one batch.
+- **The server writes the whole message**, in the language of the device. Reason: Safari and Firefox show this format ([declarative web push](https://webkit.org/blog/16535/meet-declarative-web-push/)) without our code, and on iPhones taps are reported to get lost when a service worker has to answer them. For the others our service worker shows the same.
+- **Titles, names and amounts are in it.** Without them it would say nothing. Phones can hide them on the lock screen, so there is no setting for that. Notes, photos, bank details and whole balances are never in it, and neither is the name of a group that somebody has put me into.
+- **One switch per device, and none for kinds of messages.** It needs "Stay signed in": a borrowed device would otherwise go on showing amounts. We ask only after a tap, in Settings and once on the page Activity.
+- **A device belongs to a sign-in.** It ends 90 days after it, like the session. Turning it off and signing out tell only the browser, which also works offline; the push service then refuses the next message, and the server deletes the address. Signing out waits for no call to the server; if the browser is closed in that moment, the next start of the app ends what is left. Signing out everywhere, a new password and deleting the account remove all devices on the server, and it takes none from sessions that began before.
+- **`cryptography` does the encryption, about 100 lines of our own the rest.** Reason: `pywebpush` is twice as large and brings two HTTP clients.
+- **Each stack has a key pair of its own**, made by Pulumi. The private key is in the settings of the second Lambda, not in SSM or Secrets Manager. Reason: that would be one more part and one more right, and with the key alone nobody can send anything: the address and the keys of a device are needed, too. A [new pair](runbook.md#change-the-key-of-the-push-messages) works without a new release.
+
 ## Browser
 
 - The page always shows the confirmed state plus the queue of unsent changes. Trial mode uses the same code without a server.
@@ -107,7 +130,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - **The invitation code is in the fragment of the link** (`/join/#<code>`), so it reaches no server log.
 - The rules of money exist in Python and TypeScript. Common examples in `tests/vectors/` keep them equal.
 - `lean-qr` is the only package at runtime besides Next.js and React. Writing QR codes ourselves is not worth it; forms, dates, icons and queries are.
-- Exchange rates come from `https://api.frankfurter.dev`, asked by the browser. It needs no key, and the server stays without dependencies.
+- Exchange rates come from `https://api.frankfurter.dev`, asked by the browser. It needs no key, and the API waits for nobody else.
 
 ## Look
 
@@ -115,7 +138,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - **The accent colour stands in one place per screen: the slab**, an area that reaches the edge and says the next step in words, such as "Settle up with Mia". The colour is always an area with black on it, never text, a line or an icon. Without a slab, the square plus of the tab bar has it.
 - What can be tapped shows it in one of five ways: the slab, an underlined word, a value with a small arrow, an icon of its own, or a row with an arrow or an amount. Grey text without one of these signs does nothing.
 - Owing money is black, not red. Green is for money that comes to me and always has words beside it, and lies behind a row that is swiped into the archive. Red is for errors and for what deletes.
-- **What can be done with a group is in its settings, and nowhere else**: pin, archive, export, leave, delete. The menu of a phone holds only what is a tab on a desktop. Before: archive, pin and export were in both, leaving and deleting only in the settings. Swiping a row is a shortcut to two of them. It asks before it deletes, archiving can be undone, and somebody with a mouse, a keyboard or a screen reader misses nothing. The CSV of the rows on screen stays at the ledger of a desktop.
+- **What can be done with a group is in its settings, and nowhere else**: pin, mute, archive, export, leave, delete. The menu of a phone holds only what is a tab on a desktop. Before: archive, pin and export were in both, leaving and deleting only in the settings. Swiping a row is a shortcut to two of them. It asks before it deletes, archiving can be undone, and somebody with a mouse, a keyboard or a screen reader misses nothing. The CSV of the rows on screen stays at the ledger of a desktop.
 - Nothing that touches an edge is rounded; what floats has corners of 4 pixels.
 - **One typeface, Special Gothic**, 32 kB for all weights, plus 1.3 kB of Archivo for the letters of the wordmark. Before: Archivo, Inter and Plex Mono. Reason: calmer, and a third of the bytes.
 - Six accents to choose from, marigold first, because the logo has it. Coral is gone; whoever had it gets marigold.
@@ -125,12 +148,12 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 ## Resilience
 
-- pyresilience is not used (ticket 62). All calls of the Lambda go through botocore, which already retries with backoff and a limit; a second layer would multiply the attempts. Circuit breakers and rate limiters keep their state in one process, which Lambda throws away, or in Redis, which would be one more service to run and pay for. It is worth another look once the Lambda calls services other than AWS.
+- pyresilience is not used (ticket 62). All calls of the Lambda go through botocore, which already retries with backoff and a limit; a second layer would multiply the attempts. Circuit breakers and rate limiters keep their state in one process, which Lambda throws away, or in Redis, which would be one more service to run and pay for. The second Lambda does call other services, the push services, and we looked again: it [tries each message once](#push-messages), so there is nothing to repeat or to break off.
 - Instead: short timeouts that fit into the 10 seconds, ids from the client with conditional writes, versions against lost updates, repeated transactions with a random delay, and in the browser timeouts, backoff and a queue that survives a reload.
 
 ## Not now
 
-- Notifications by email and push. They need a sender, a second function and settings per person. The activity records are ready to feed them.
+- Notifications by email. They need a verified sender, a way to unsubscribe and settings per person. Push messages do the job.
 - Infracost: it does not read Pulumi. The [cost page](costs.md) and an AWS budget replace it.
 - Everything else is in [Features](features.md#what-it-does-not-do-and-why).
 
@@ -144,7 +167,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - **The React Compiler works only where a component says `"use memo"`**: the lists of entries. Reason: compiled code is a fifth larger, which every page would pay, and only long lists gain from it.
 - **Mutation tests have to notice 80 % of the changes, in each part.** They run in parts, each in a job of its own: the domain, the rest of the API in three, the frontend in eight. Before: two for Python, one for the frontend. Reason: they did not finish in time.
 - Two things are left out of them. In the frontend the text catalogues (`messages.ts`): they are data and have a test of their own. In Python the `|` between types, such as `int | None`: Python never evaluates it there, so no test can notice a change.
-- **`pyproject.toml` holds the layers of the API**, and import-linter checks them: the domain imports nothing of AWS, and only `store.py`, `images.py` and `profile.py` talk to it. Before: only this page said so. ESLint does the same for the folders of the site.
+- **`pyproject.toml` holds the layers of the API**, and import-linter checks them: the domain imports nothing of AWS, only `store.py`, `images.py` and `profile.py` talk to it, and what sends push messages knows neither pictures nor anything that writes to a group. Before: only this page said so. ESLint does the same for the folders of the site.
 - **A tool comes in only if it finds something that the others cannot.** Tried and left out: dependency-cruiser (Knip finds circular imports, unused files and wrong packages, ESLint checks the layers), eslint-plugin-sonarjs (no mistake found, only matters of style), jscpd (three short repetitions in 53,000 lines), markdownlint (mdformat writes the Markdown, a test follows the links) and editorconfig-checker (Prettier, ruff and the hooks for line ends already cover it).
 - Of the security tools of the other repositories, Trivy, OpenSSF Scorecard and attestations stay out: Trivy does not read Pulumi in Python, and osv-scanner already knows the holes in dependencies. What Scorecard finds in the files, zizmor and the repository tests find too. A release has no files whose origin could be proven.
 - Workflows call `./buddy.sh`, never the tools directly, so that CI and developers run the same thing.
@@ -159,12 +182,12 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - The state bucket is `fairbuddy-pulumi-state`; `PULUMI_BACKEND_URL` names another one.
 - **Everything that is merged goes live**, once CI on `main` is green: the workflow `Go live` deploys the stack that the repository variable `DEPLOY_STACK` names. Without `DEPLOY_ROLE` nothing happens. Before: only by hand. Reason: what is merged and what people use should not drift apart.
     - AWS trusts GitHub by OpenID Connect, only for `main` of this one repository. Reason: a stored key works for whoever finds it, and until somebody deletes it.
-    - The role may only look at what holds data, and gives roles only what the policy `boundary` allows. This does not make a merge harmless, because the app itself works with the data. It keeps a mistake from deleting everything.
+    - The role may change most settings of what holds data, but neither read nor delete it. Reason: otherwise every change of the table or of the sign-in would go live by hand, past CI. It gives roles only what the policy `boundary` allows. This does not make a merge harmless, because the app itself works with the data. It keeps a mistake from deleting everything.
     - The site is built in a job without any right, because hundreds of packages run there. The jobs with the right to deploy install only Pulumi, the AWS CLI and the API, because some of our tools update themselves.
-    - It cannot be started by hand, only repeated in a run of CI. Reason: that is the only place where everything was tested. The state of the stack remembers which commit is live, so that repeating an old run does not bring back old code.
+    - It cannot be started by hand, only repeated in a run of CI. Reason: that is the only place where everything was tested. The state of the stack remembers which commit was deployed last, so that repeating an old run does not bring back old code.
     - The passphrase is random and in the Parameter Store, where only this role and the administrator can read it. Before: chosen by a person and stored in GitHub. A key in KMS would do the same for a dollar a month.
 - The `Stack` workflow deploys, publishes the site or destroys on GitHub. It is started by hand and shows the outputs in its summary. After a deploy that creates the stack anew, the repository variables below need the new outputs.
-- The Pages build reads the repository variables `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID`, `IMAGES_URL` and `PASSKEY_DOMAIN` (stack outputs, not secrets). `./buddy.sh pulumi publish-outputs` prints the commands. Before: `LOGIN_URL`, which went with the hosted page.
+- The Pages build reads the repository variables `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID`, `IMAGES_URL`, `PASSKEY_DOMAIN` and `PUSH_KEY` (stack outputs, not secrets). `./buddy.sh pulumi publish-outputs` prints the commands. Before: `LOGIN_URL`, which went with the hosted page.
 
 ## Changes to `main`
 
@@ -175,6 +198,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 ## Lambda packaging
 
-- `./buddy.sh service package` builds `build/lambda/api` with `uv export --no-editable` and `uv pip install --target`.
+- `./buddy.sh service package` builds `build/lambda/api` and `build/lambda/notify` with `uv export --no-editable` and `uv pip install --target`.
+- **The two hold the same code, but only the second has `cryptography`** (the extra `push`). Before: one package. Reason: its 16 MB would only make the start of the API slower. import-linter makes sure that the API never needs it.
 - It compiles all modules, with hashes that Python does not check. Reason: Lambda cannot store compiled files, and without them a cold start took about 800 ms for imports instead of 263 (measured on a development machine).
 - `./buddy.sh pulumi deploy` packages first.

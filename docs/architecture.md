@@ -1,6 +1,6 @@
 # Architecture
 
-A static site, one Lambda, one table. Nothing runs when nobody uses it, except a short sweep every five minutes.
+A static site, two Lambdas, one table. Nothing runs when nobody uses it, except a short sweep every five minutes.
 
 ```mermaid
 flowchart LR
@@ -10,12 +10,14 @@ flowchart LR
     worker[Service worker]
   end
   pages[GitHub Pages<br>or CloudFront + S3]
+  push[Push services<br>of the browsers]
   rates[Exchange rates<br>api.frankfurter.dev]
   subgraph aws[AWS, one region]
     cognito[Cognito<br>user pool]
     gateway[API Gateway<br>HTTP API]
-    lambda[Lambda<br>Python, arm64]
+    lambda[Lambda of the API<br>Python, arm64]
     table[(DynamoDB<br>one table)]
+    notify[Lambda for<br>push messages]
     images[(S3<br>photos)]
     timer[EventBridge<br>every 5 minutes]
   end
@@ -31,21 +33,25 @@ flowchart LR
   lambda -->|delete account| cognito
   site <-->|signed URLs| images
   site --> rates
+  table -->|stream of keys| notify
+  notify -->|names, devices| table
+  notify -->|encrypted| push --> worker
 ```
 
 ## The parts
 
-| Part              | Job                                                                   | Code                         |
-| ----------------- | --------------------------------------------------------------------- | ---------------------------- |
-| Site              | All screens, all calculation for display, the queue of unsent changes | `frontend/`                  |
-| Cognito           | Accounts, passwords, public keys of passkeys, code emails, tokens     | `infrastructure/cognito.py`  |
-| API Gateway       | Checks tokens, answers CORS preflights, limits the rate               | `infrastructure/api.py`      |
-| Lambda            | Permissions, validation, money, writing; also the sweep               | `services/api/`              |
-| DynamoDB          | Everything except pictures                                            | `infrastructure/dynamodb.py` |
-| S3                | Photos of receipts, groups and people, private                        | `infrastructure/images.py`   |
-| CloudFront and S3 | Optional: the site on an address of its own                           | `infrastructure/hosting.py`  |
+| Part                     | Job                                                                   | Code                                        |
+| ------------------------ | --------------------------------------------------------------------- | ------------------------------------------- |
+| Site                     | All screens, all calculation for display, the queue of unsent changes | `frontend/`                                 |
+| Cognito                  | Accounts, passwords, public keys of passkeys, code emails, tokens     | `infrastructure/cognito.py`                 |
+| API Gateway              | Checks tokens, answers CORS preflights, limits the rate               | `infrastructure/api.py`                     |
+| Lambda of the API        | Permissions, validation, money, writing; also the sweep               | `services/api/`                             |
+| Lambda for push messages | Tells people that somebody has changed their balance                  | `services/api/`, `infrastructure/notify.py` |
+| DynamoDB                 | Everything except pictures                                            | `infrastructure/dynamodb.py`                |
+| S3                       | Photos of receipts, groups and people, private                        | `infrastructure/images.py`                  |
+| CloudFront and S3        | Optional: the site on an address of its own                           | `infrastructure/hosting.py`                 |
 
-The browser knows nothing about AWS beyond four addresses that are built in. Without them the site still works, with all data on the device.
+The browser knows nothing about AWS beyond four addresses and the public key for push messages, which are built in. Without them the site still works, with all data on the device.
 
 ## Signing in
 
@@ -95,6 +101,33 @@ sequenceDiagram
 - The balances are part of the group header and change in the same transaction as the entry. Reading them costs one item, however long the list is.
 - If two people change the same entry, the second one gets a 409 and is asked which version to keep. Two people who add entries at the same time do not get in each other's way.
 
+## Push messages
+
+```mermaid
+sequenceDiagram
+  participant L as Lambda of the API
+  participant D as DynamoDB
+  participant N as Second Lambda
+  participant P as Push service
+  participant B as Browser of somebody else
+  L->>D: one transaction: entry, header, activity
+  D->>N: keys of new activity, up to 20 seconds together
+  N->>D: read activity, groups, links, devices
+  Note over N: whose balance has changed?<br>muted, archived, left?
+  N->>P: one message per person and group, encrypted
+  P-->>N: 201, or 410: this device is gone
+  N->>D: delete devices that are gone
+  P->>B: message
+  Note over B: a tap opens the entry
+```
+
+- `notices.py` decides who gets which text, `notify.py` reads and sends, `webpush.py` encrypts and signs. An activity record holds what it did to each balance, so nobody has to work it out again.
+- Everything about a person is looked up at that moment: whoever has left, muted or archived the group a second before hears nothing.
+- The browser subscribes at the service of its maker and gives us the address with `PUT /me/push`. At each start the site compares the two (`lib/push.ts`): a new address, language or key, or a later sign-in, is sent again, and what is left of an earlier sign-out is ended.
+- A tap while the app is open does not load it again. The service worker tells the page where to go, the page reads that group again, and an open editor keeps its draft.
+
+[Decisions](decisions.md#push-messages) says why it is built like this.
+
 ## Refreshing
 
 The site asks for a group with the last `revision` it knows. If nothing changed, the answer is an empty 204. Otherwise the activity since the last visit tells which entries changed, and only those are sent. There is no open connection: the site refreshes when it is opened, gets the focus, comes back online or has sent something.
@@ -129,13 +162,14 @@ The service worker stores the app pages with everything they and a group can ope
 
 ## Code of the API
 
-| Module                                                                                                   | Job                                                          |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `main.py`                                                                                                | Entry point for requests and for jobs                        |
-| `routes.py`, `schemas.py`, `errors.py`                                                                   | HTTP: parse, call, answer                                    |
-| `groups.py`, `entries.py`, `rules.py`, `invites.py`, `profile.py`, `activity.py`, `images.py`, `jobs.py` | What each operation does                                     |
-| `store.py`                                                                                               | The only module that knows keys and expressions of the table |
-| `domain/`                                                                                                | Money, splits, transfers, schedules, text; no AWS, no I/O    |
+| Module                                                                                                                 | Job                                                          |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `main.py`                                                                                                              | Entry point for requests and for jobs                        |
+| `notify.py`, `notices.py`, `webpush.py`                                                                                | Entry point, texts and sending of push messages              |
+| `routes.py`, `schemas.py`, `errors.py`                                                                                 | HTTP: parse, call, answer                                    |
+| `groups.py`, `entries.py`, `rules.py`, `invites.py`, `profile.py`, `devices.py`, `activity.py`, `images.py`, `jobs.py` | What each operation does                                     |
+| `store.py`                                                                                                             | The only module that knows keys and expressions of the table |
+| `domain/`                                                                                                              | Money, splits, transfers, schedules, text; no AWS, no I/O    |
 
 ## Code of the site
 

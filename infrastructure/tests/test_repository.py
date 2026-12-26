@@ -127,7 +127,10 @@ def test_updates_that_merge_themselves_cannot_reach_the_lambda():
         while waiting:
             if (package := waiting.pop()) not in found:
                 found.add(package)
-                waiting += [dependency["name"] for dependency in packages[package].get("dependencies", [])]
+                # An extra brings packages too: one of ours is what the Lambda for push messages needs.
+                extras = packages[package].get("optional-dependencies", {}).values()
+                for dependencies in (packages[package].get("dependencies", []), *extras):
+                    waiting += [dependency["name"] for dependency in dependencies]
         return found
 
     updates = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())["updates"]
@@ -135,6 +138,7 @@ def test_updates_that_merge_themselves_cannot_reach_the_lambda():
     in_the_lambda = needs("fairbuddy-api")
 
     assert "pydantic" in in_the_lambda
+    assert "cryptography" in in_the_lambda
     assert {tool: needs(tool) & in_the_lambda for tool in tools if needs(tool) & in_the_lambda} == {}
 
 

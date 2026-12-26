@@ -533,6 +533,9 @@ export function createTrialApi(
         return details;
       }),
 
+    savePush: needsAccount,
+    removePushes: needsAccount,
+
     createGroup: (input) =>
       database.transact(GROUP_STORES, async (transaction) => {
         const existing = await transaction.get<GroupRow>("groups", input.id);

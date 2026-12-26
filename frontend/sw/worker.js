@@ -68,3 +68,33 @@ self.addEventListener("fetch", (event) => {
   if (/^(GET|HEAD)$/.test(request.method) && ours)
     event.respondWith(respond(request));
 });
+
+// Safari and Firefox show messages of this format by themselves; for the others we do. The server has written all of
+// it. A message without a notification would cost us the permission.
+self.addEventListener("push", (event) => {
+  const { title, navigate, ...options } = event.data.json().notification;
+  event.waitUntil(
+    self.registration.showNotification(title, { ...options, data: navigate }),
+  );
+});
+
+/** The pages that listen; the others, such as the one for signing in, stay as they are. */
+const SCREENS = /\/(groups?|friends|activity|settings)\/$/;
+
+async function open(address) {
+  const windows = await self.clients.matchAll({ type: "window" });
+  const app = windows.find(({ url }) => SCREENS.test(new URL(url).pathname));
+  // On the address of this app, where the person is signed in. The message may name another one of the same site.
+  const { pathname, search, origin } = new URL(address);
+  if (!app)
+    return self.clients.openWindow(
+      address.replace(origin, self.location.origin),
+    );
+  await app.focus();
+  // Not `navigate()`: a reload would end what somebody is doing.
+  app.postMessage({ open: pathname + search });
+}
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(open(event.notification.data));
+});

@@ -9,7 +9,7 @@ from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response
 from botocore.exceptions import ClientError, HTTPClientError
 from botocore.exceptions import ConnectionError as NoConnectionError
 
-from fairbuddy_api import activity, entries, groups, images, invites, members, profile, rules, schemas
+from fairbuddy_api import activity, devices, entries, groups, images, invites, members, profile, rules, schemas
 from fairbuddy_api.domain.ids import is_id
 from fairbuddy_api.errors import ApiError, Refusal
 from fairbuddy_api.ledger import load_group
@@ -69,12 +69,17 @@ def _route(method: str, rule: str) -> Callable[[Callable[..., Answer]], Callable
     return register
 
 
-def _user() -> str:
-    """Return the account of the token that API Gateway has checked. Nothing else says who is asking."""
+def _claims() -> dict[str, str]:
+    """Return what the token says that API Gateway has checked. Nothing else says who is asking."""
     authorizer = app.current_event.raw_event["requestContext"].get("authorizer")
     if not authorizer:
         raise ApiError(Refusal.UNAUTHORIZED)
-    return authorizer["jwt"]["claims"]["sub"]
+    return authorizer["jwt"]["claims"]
+
+
+def _user() -> str:
+    """Return the account of the token."""
+    return _claims()["sub"]
 
 
 def _body[M: schemas.Model](model: type[M], most: int = _BODY_BYTES) -> M:
@@ -162,6 +167,18 @@ def _get_my_payment_details() -> Answer:
 @_route("PUT", "/me/payment-details")
 def _put_my_payment_details() -> Answer:
     return profile.put_payment_details(_user(), _body(schemas.PaymentDetails))
+
+
+@_route("PUT", "/me/push")
+def _save_device() -> Answer:
+    # A number, but API Gateway passes on all claims as texts.
+    signed_in = int(_claims()["auth_time"])
+    return devices.save(_user(), signed_in, _body(schemas.PushDevice))
+
+
+@_route("DELETE", "/me/push")
+def _forget_devices() -> Answer:
+    return devices.forget(_user())
 
 
 # ---------------------------------------------------------------- groups

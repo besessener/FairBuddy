@@ -5,6 +5,7 @@ export const messages = defineMessages(
   {
     profile: "Profile",
     payment: "Getting paid",
+    notifications: "Notifications",
     look: "Look",
     language: "Language and currency",
     input: "Input",
@@ -109,6 +110,7 @@ export const messages = defineMessages(
   {
     profile: "Profil",
     payment: "Geld bekommen",
+    notifications: "Benachrichtigungen",
     look: "Aussehen",
     language: "Sprache und Währung",
     input: "Eingabe",

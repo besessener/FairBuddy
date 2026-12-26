@@ -8,6 +8,7 @@ import type { ApiClient, Entry } from "../client";
 import { setClock, todayUtc } from "../clock";
 import { DEMO_FLAT, DEMO_GROUP } from "../demo";
 import { faceUrl, wantFace } from "../faces";
+import { PUSH_MARK } from "../pushMemory";
 import { ulid } from "../ulid";
 import { App, DEMO_KEY, MODE_KEY } from "./app";
 import { deleteDatabase, openDatabase } from "./database";
@@ -127,6 +128,11 @@ class Device {
   isOnline = true;
   persisted = 0;
   downloads: string[] = [];
+  /** What was still stored each time the notifications were ended. */
+  pushesEnded: string[][] = [];
+  endPush = async (): Promise<void> => {
+    throw new Error("offline");
+  };
   /** So many downloads fail. */
   lost = 0;
   /** Tokens the servers do not accept any more. */
@@ -206,6 +212,10 @@ class Device {
         this.downloads.push(url);
         if (this.lost-- > 0) throw new Error("picture: 503");
         return JPEG;
+      },
+      endPush: () => {
+        this.pushesEnded.push(this.local.keys());
+        return this.endPush();
       },
     });
     const opened = { app, session, tab, hear };
@@ -1138,6 +1148,41 @@ describe("a page that is gone right after saving", () => {
     device.local.items.set("fairbuddy.cloud:ada:1", "[]");
     await app.signedOut();
     expect(journal()).toEqual([]);
+    expect(device.pushesEnded).toEqual([]);
+  });
+
+  it("ends the notifications of whoever signs out", async () => {
+    const { app } = await openCloud({ stays: true });
+    device.local.items.set(PUSH_MARK, "mark");
+    await app.signedOut();
+    // The mark goes also when the browser could not end them. The next start does it then.
+    expect(device.pushesEnded).toHaveLength(1);
+    expect(device.local.keys()).not.toContain(PUSH_MARK);
+  });
+
+  it("forgets the mark of the notifications first, and the data without waiting for them", async () => {
+    const { app, session } = await openCloud({ stays: true });
+    device.local.items.set(PUSH_MARK, "mark");
+    expect(await onDisk("fairbuddy.cloud")).toContain("Lisbon");
+    device.endPush = () => new Promise(() => undefined);
+    let isLeft = false;
+    void app.signedOut().then(() => (isLeft = true));
+    // The page can be gone at any moment. What is left without a mark, the next start ends.
+    expect(device.local.keys()).not.toContain(PUSH_MARK);
+    expect(session.state.status).toBe("signed-out");
+    expect(device.pushesEnded[0]).not.toContain(PUSH_MARK);
+    await settle();
+    expect(await onDisk("fairbuddy.cloud")).toBe("[[],[],[],[]]");
+    // The next page would cut it off.
+    expect(isLeft).toBe(false);
+  });
+
+  it("leaves the notifications on when a trial ends", async () => {
+    const { app } = await openTrial();
+    device.local.items.set(PUSH_MARK, "mark");
+    await app.endTrial();
+    expect(device.pushesEnded).toEqual([]);
+    expect(device.local.keys()).toContain(PUSH_MARK);
   });
 
   it("writes nothing down for somebody who does not stay signed in", async () => {
@@ -1231,6 +1276,19 @@ describe("calls that wait for their answer", () => {
     app.createEntry(G, entry({ title: "Taxi" }));
     await settle();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("reads all of a group again when a notification tells of it", async () => {
+    const { app, server } = await openCloud();
+    const reload = vi.fn();
+    app.onResources(reload);
+    await server.api.createEntry(G, entry({ title: "Pizza" }));
+    await app.refresh();
+    expect(titles(app)).toEqual([]);
+    app.readNews(G);
+    await settle();
+    expect(titles(app)).toEqual(["Pizza"]);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("notices a connection that is back, and loads again what had failed", async () => {

@@ -56,7 +56,7 @@ def create_group(user: str, wanted: GroupInput) -> tuple[dict[str, Any], bool]:
         "owner": me.id,
         "createdAt": clock.now(),
     }
-    told = record(wanted.id, wanted.id, "group.created", {"id": me.id, "name": me.name})
+    told = record(wanted.id, wanted.id, "group.created", {"id": me.id, "name": me.name}, added=members.put_in(spots))
     header = store.new_item(
         store.header_key(wanted.id),
         **dict.fromkeys(("version", "revision", "acts"), 1),
@@ -161,7 +161,7 @@ def update_link(group_id: str, user: str, patch: LinkPatch) -> None:
     link, given = group.link, patch.given()
     if "seen" in given:
         given["seen"] = max(link["seen"], min(given["seen"], group.header["acts"]))
-    changes = {key: value for key, value in given.items() if link[key] != value}
+    changes = {key: value for key, value in given.items() if link.get(key, False) != value}
     if changes:
         store.transact([store.update_item(store.key_of(link), changes, seen={"seen": link["seen"]})])
 

@@ -24,6 +24,7 @@ import { byNewest } from "../domain/entry";
 import { LIMITS } from "../domain/limits";
 import type { Backup } from "../export/backup";
 import { loadMissingFaces, takeFacesFrom } from "../faces";
+import { PUSH_MARK } from "../pushMemory";
 import { keepRatesIn } from "../rateStore";
 import { ulid } from "../ulid";
 import { LocalImages } from "./blobs";
@@ -100,6 +101,8 @@ export interface AppPorts {
   persist(): void;
   /** Reads a picture from its address. */
   download(url: string): Promise<Blob>;
+  /** Ends the notifications on this device. */
+  endPush(): Promise<void>;
 }
 
 /** Everything that belongs to one account, to the trial or to the example. */
@@ -785,6 +788,12 @@ export class App {
     else void this.engine?.reader.group(id, true);
   };
 
+  /** By itself nothing would read again what was read a moment ago. */
+  readNews(id: GroupId): void {
+    this.retryGroup(id);
+    this.reloadResources();
+  }
+
   private startAgain(): void {
     this.mode = "none";
     void this.update();
@@ -1139,6 +1148,7 @@ export class App {
   /** Nothing of the account stays on this device. */
   async signedOut(): Promise<void> {
     const { session } = this.ports;
+    const pushEnded = this.endPush();
     if (session?.getState().status === "signed-in") await session.signOut();
     if (this.engine?.mode === "cloud") {
       this.mode = "none";
@@ -1146,12 +1156,26 @@ export class App {
     }
     await this.starting;
     await this.erase(CLOUD);
+    // The caller goes to a fresh page, which would cut it off.
+    await pushEnded;
     await this.update();
   }
 
   // ---------------------------------------------------------------- storage
 
+  /**
+   * Whoever has this device next must not read the notifications. The mark goes first: without it the next start ends
+   * what is cut off here.
+   */
+  private async endPush(): Promise<void> {
+    const { local, endPush } = this.ports;
+    if (!this.read(local, PUSH_MARK)) return;
+    this.write(local, PUSH_MARK, null);
+    await endPush().catch(() => undefined);
+  }
+
   private async erase(name: string): Promise<void> {
+    if (name === CLOUD) void this.endPush();
     await deleteDatabase(name);
     forget(this.ports.local, `${name}:`);
   }

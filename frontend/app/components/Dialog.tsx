@@ -122,7 +122,7 @@ export function Dialog({
   // Going back in the browser takes the layer away, also when it leads only out of a step.
   useLayoutEffect(() => {
     focusFirst(ref.current!);
-    return pushLayer(() => void onLeave());
+    return pushLayer(() => onLeave());
   }, [isStep]);
 
   return (

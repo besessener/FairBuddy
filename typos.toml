@@ -54,3 +54,5 @@ FO = "FO"
 JOD = "JOD"
 # The end of "2nd".
 nd = "nd"
+# Part of the public key in the example of RFC 8291.
+Nto = "Nto"

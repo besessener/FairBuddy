@@ -58,6 +58,7 @@ export NEXT_PUBLIC_PASSKEY_DOMAIN=localhost
 | `NEXT_PUBLIC_USER_POOL_CLIENT_ID` | Client id of the user pool                                                                                                           |
 | `NEXT_PUBLIC_IMAGES_URL`          | Bucket with receipts and group photos                                                                                                |
 | `NEXT_PUBLIC_PASSKEY_DOMAIN`      | Domain of the passkeys, without `https://`; without it, or on another host, the site offers none                                     |
+| `NEXT_PUBLIC_PUSH_KEY`            | Public key for push messages; without it nobody is offered any                                                                       |
 | `NEXT_PUBLIC_SUPPORT_URL`         | Target of the help link; default: the issues of this repository                                                                      |
 | `NEXT_PUBLIC_LEGAL_URL`           | Page that says who is responsible for the site (Impressum); without it there is no such link                                         |
 | `NEXT_PUBLIC_HOSTING`             | `aws` when the stack hosts the site; `publish-site` sets it. The privacy page then names Amazon, and "Stay signed in" is on at first |
@@ -71,6 +72,7 @@ None of them is secret: all of them end up in the site.
 
 - Sign up with any address, for example `ada@example.com`. The code is always `123456`; no email is sent.
 - Passkeys work at `localhost`, also with the virtual authenticator in the developer tools of Chromium. The stand-in checks what the browser signed, but not the signature.
+- Push messages never leave your machine. `curl localhost:4174/_pushes` shows what has been sent since the last call, readable, and empties the list. To see one in Chrome, use the built site: `./buddy.sh frontend build local`, then `npm run serve` in `frontend/`. Turn notifications on at <http://localhost:4173/FairBuddy/settings/>, and paste a `payload` into the developer tools under **Application, Service workers, Push**.
 - All data is in memory and gone after a restart.
 - It is never part of the Lambda package.
 
@@ -85,7 +87,7 @@ The browser tests use the same server, together with a real build:
 
 | Folder            | Content                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------- |
-| `services/api/`   | The Lambda; `domain/` holds money, splits and schedules without any AWS code          |
+| `services/api/`   | Both Lambdas; `domain/` holds money, splits and schedules without any AWS code        |
 | `frontend/`       | The site; `app/lib/` is logic, `app/components/` and `app/features/` are what you see |
 | `tests/vectors/`  | Examples that Python and TypeScript both have to solve in the same way                |
 | `infrastructure/` | The Pulumi program and its tests                                                      |

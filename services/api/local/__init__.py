@@ -3,16 +3,23 @@
 Importing this comes first: it takes away every way to a real account before a client can look for one.
 """
 
+import base64
 import os
 
 # Has to be there before the first client is made, or that client talks to AWS.
 import moto.core.botocore_stubber  # noqa: F401
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 
 PORT = 4174
 ORIGIN = f"http://localhost:{PORT}"
 REGION = "eu-central-1"
 TABLE = "fairbuddy-local"
 BUCKET = "fairbuddy-local-images"
+
+# Web push knows only this curve (RFC 8292).
+_push_key = ec.generate_private_key(ec.SECP256R1())  # nosemgrep: insufficient-ec-key-size
+_push_point = _push_key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
 
 os.environ.pop("AWS_PROFILE", None)
 os.environ |= {
@@ -32,4 +39,7 @@ os.environ |= {
     "TABLE_NAME": TABLE,
     "IMAGES_BUCKET": BUCKET,
     "AUTH_URL": f"{ORIGIN}/auth",
+    "SITE_URL": "http://localhost:4173/FairBuddy",
+    "PUSH_PUBLIC_KEY": base64.urlsafe_b64encode(_push_point).decode().rstrip("="),
+    "PUSH_KEY": _push_key.private_bytes(Encoding.PEM, PrivateFormat.TraditionalOpenSSL, NoEncryption()).decode(),
 }

@@ -335,11 +335,12 @@ def get(key: Key) -> Item | None:
     return _decode(attributes) if attributes else None
 
 
-def batch_get(keys: Sequence[Key]) -> list[Item | None]:
-    """Read items in the order of their keys; None stands for a missing one."""
+def batch_get(keys: Sequence[Key], only: Sequence[str] = ()) -> list[Item | None]:
+    """Read items in the order of their keys, or `only` some attributes of them; None stands for a missing one."""
     found: dict[Key, Item] = {}
+    some = {"ProjectionExpression": ", ".join(only)} if only else {}
     for part in batched(dict.fromkeys(keys), _KEYS_PER_READ, strict=False):
-        left: dict[str, Any] = {_TABLE: {"Keys": [_key(key) for key in part], "ConsistentRead": True}}
+        left: dict[str, Any] = {_TABLE: {"Keys": [_key(key) for key in part], "ConsistentRead": True, **some}}
         for attempt in range(_TRIES):
             _wait(attempt)
             answer = client.batch_get_item(RequestItems=left)

@@ -294,6 +294,19 @@ def test_what_i_keep_about_a_group_is_mine(world, team):
     assert world.dump() == before
 
 
+def test_muting_is_mine_and_older_links_do_without(world, team):
+    ben = team.join("Ben")
+    before = world.dump()
+    assert (team.read()["muted"], ben.get("/home")["groups"][0]["muted"]) == (False, False)
+    team.owner.patch(f"{team.path}/me", {"muted": False}, 204)
+    assert world.dump() == before
+    team.owner.patch(f"{team.path}/me", {"muted": True}, 204)
+    assert (team.read()["muted"], team.read(ben)["muted"]) == (True, False)
+    team.owner.patch(f"{team.path}/me", {"pinned": True}, 204)
+    assert team.read()["muted"] is True
+    assert team.owner.call("PATCH", f"{team.path}/me", {"muted": 1}).fields == {"muted": "type"}
+
+
 def test_seen_only_grows_and_never_beyond_what_happened(team):
     ben = team.join("Ben")
     assert team.read(ben)["unread"] == 0

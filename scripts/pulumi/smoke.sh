@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Description: Ask the published addresses whether everything answers as it should, or only "site" or "api"; changes nothing. $SITE_URL, $API_URL, $AUTH_URL, $USER_POOL_CLIENT_ID and $IMAGES_URL come before the outputs of $STACK.
+# Description: Ask the published addresses whether everything answers as it should, or only "site" or "api"; changes nothing. $SITE_URL, $API_URL, $AUTH_URL, $USER_POOL_CLIENT_ID, $IMAGES_URL and $PUSH_KEY come before the outputs of $STACK.
 
 set -euo pipefail
 
@@ -54,6 +54,20 @@ has_not() {
   if grep --quiet --ignore-case --fixed-strings -- "$2" "$work/$1"; then report wrong "$3"; else report ok "$3"; fi
 }
 
+# With another key the push services refuse every message, and nobody but us would ever notice.
+check_push_key() {
+  local round
+  curl --silent --show-error --compressed --max-time 20 --output "$work/body" "$site/sw.js" || true
+  # The service worker names the scripts of the pages, these name what they load later, and so on.
+  for ((round = 1; round <= 4; round++)); do
+    { grep --only-matching --extended-regexp 'static/chunks/[^"]+\.js' "$work/body" || true; } | sort --unique |
+      sed "s|^|$site/_next/|" | xargs curl --silent --show-error --compressed --max-time 60 > "$work/scripts" || true
+    mv "$work/scripts" "$work/body"
+    if grep --quiet --fixed-strings -- "$push_key" "$work/body"; then break; fi
+  done
+  has body "$push_key" "the site was built with the push key of the stack"
+}
+
 check_site() {
   local page header
   for page in login/ groups/ group/ activity/ friends/ settings/ join/ privacy/ sw.js manifest.webmanifest; do
@@ -65,13 +79,15 @@ check_site() {
   has body "Content-Security-Policy" "the page has a content security policy"
   has_not body "localhost" "the page was not built for the local API"
   if [ -n "${api:-}" ]; then has body "$api" "the page was built for this API"; fi
-  # GitHub Pages does not let us set these.
-  if [[ "$site" == *.cloudfront.net ]]; then
+  # GitHub Pages does not let us set these. CloudFront names itself in its answers, whatever the domain.
+  if grep --quiet --ignore-case '^x-amz-cf-id:' "$work/headers"; then
     for header in "strict-transport-security: max-age=63072000" "x-frame-options: DENY" \
       "x-content-type-options: nosniff" "content-security-policy: frame-ancestors 'none'" "permissions-policy: camera=()"; do
       has headers "$header" "site sends $header"
     done
   fi
+  # Last, because it replaces the answer that the lines above look at.
+  if [ -n "${push_key:-}" ]; then check_push_key; fi
 }
 
 check_api() {
@@ -119,6 +135,8 @@ if [ "${1:-all}" != site ]; then
   auth="$(setting AUTH_URL)"
   client="$(setting USER_POOL_CLIENT_ID)"
   images="$(setting IMAGES_URL)"
+  # A stack from before there were push messages has none.
+  push_key="$(setting PUSH_KEY 2> /dev/null || true)"
   check_api
 fi
 if [ "${1:-all}" != api ]; then check_site; fi

@@ -8,7 +8,7 @@ import { CheckRow } from "../../components/CheckRow";
 import { GroupMark } from "../../components/GroupMark";
 import { Icon } from "../../components/Icon";
 import { SelectField } from "../../components/SelectField";
-import { useActions, useAppState, useGroup } from "../../hooks/data";
+import { useActions, useAppState, useGroup, useMode } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import type { Group } from "../../lib/client";
@@ -167,6 +167,7 @@ function Mine({ group }: { group: Group }) {
   const t = useT(messages);
   const { linkGroup } = useActions();
   const { guard } = useOnlineOnly();
+  const canMute = useMode() === "cloud" && process.env.NEXT_PUBLIC_PUSH_KEY;
   return (
     <Card id="mine" title={t("mine")}>
       <CheckRow
@@ -175,6 +176,16 @@ function Mine({ group }: { group: Group }) {
         checked={group.pinned}
         onChange={(pinned) => guard(() => void linkGroup(group.id, { pinned }))}
       />
+      {canMute && (
+        <CheckRow
+          kind="switch"
+          label={t("mute")}
+          hint={t("muteHint")}
+          // A group that this device has kept from before does not have it yet.
+          checked={Boolean(group.muted)}
+          onChange={(muted) => guard(() => void linkGroup(group.id, { muted }))}
+        />
+      )}
       <CheckRow
         kind="switch"
         label={t("archive")}

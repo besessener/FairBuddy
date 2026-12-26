@@ -2,32 +2,33 @@
 
 Almost everything is billed by use. Without any use a stack costs next to nothing; with 1,000 active people it is about 3 US dollars a month before AWS deducts its free amounts.
 
-Prices are for `eu-central-1` (Frankfurt) without tax, read on 2026-12-25.
+Prices are for `eu-central-1` (Frankfurt) without tax, read on 2026-12-25. What push messages use is estimated, not measured.
 
 ## For 1,000 active people a month
 
 Assumed per person and month: 200 requests to the API, 10 changes, 3 photos of 300 kB, 2 emails.
 
-| Service                          | Used                                              | Price                                | US dollars | Free each month              |
-| -------------------------------- | ------------------------------------------------- | ------------------------------------ | ---------- | ---------------------------- |
-| Cognito Essentials               | 1,000 people                                      | 0.015 per person above the free ones | 0.00       | 10,000 people                |
-| API Gateway                      | 0.2 million requests                              | 1.20 per million                     | 0.24       |                              |
-| Lambda, compute                  | 20,900 GB-seconds (0.1 s at 1 GB, sweep included) | 0.0000133334 per GB-second           | 0.28       | 400,000 GB-seconds           |
-| Lambda, requests                 | 0.21 million                                      | 0.20 per million                     | 0.04       | 1 million                    |
-| DynamoDB, reading                | 4 million units (20 per request)                  | 0.1525 per million                   | 0.61       |                              |
-| DynamoDB, writing                | 0.15 million units (15 per change)                | 0.7625 per million                   | 0.11       |                              |
-| DynamoDB, storage                | 0.5 GB                                            | 0.306 per GB                         | 0.00       | 25 GB                        |
-| DynamoDB, recovery               | 0.5 GB                                            | 0.2448 per GB                        | 0.12       |                              |
-| S3, storage after a year         | 10.8 GB                                           | 0.0245 per GB                        | 0.26       |                              |
-| S3, requests                     | 6,000 writes, 20,000 reads                        | 0.0054 per 1,000; 0.0043 per 10,000  | 0.04       |                              |
-| CloudWatch, logs                 | 0.24 GB                                           | 0.63 per GB                          | 0.15       | 5 GB                         |
-| CloudWatch, alarms               | 6 alarms, 1 metric                                | 0.10 per alarm, 0.30 per metric      | 0.90       | 10 alarms, 10 metrics        |
-| SES, if set up                   | 2,000 emails                                      | 0.10 per 1,000                       | 0.20       |                              |
-| Data to the internet             | 2 GB                                              | 0.09 per GB                          | 0.18       |                              |
-| EventBridge, budget, alarm mails | 8,760 sweeps                                      |                                      | 0.00       | 14 million; all; 1,000 mails |
-| **Sum**                          |                                                   |                                      | **3.14**   |                              |
+| Service                          | Used                                                   | Price                                | US dollars | Free each month              |
+| -------------------------------- | ------------------------------------------------------ | ------------------------------------ | ---------- | ---------------------------- |
+| Cognito Essentials               | 1,000 people                                           | 0.015 per person above the free ones | 0.00       | 10,000 people                |
+| API Gateway                      | 0.2 million requests                                   | 1.20 per million                     | 0.24       |                              |
+| Lambda, compute                  | 20,900 GB-seconds (0.1 s at 1 GB, sweep included)      | 0.0000133334 per GB-second           | 0.28       | 400,000 GB-seconds           |
+| Lambda, push messages            | 5,000 GB-seconds (one run of 1 s at 0.5 GB per change) | the same                             | 0.07       | of these                     |
+| Lambda, requests                 | 0.22 million                                           | 0.20 per million                     | 0.04       | 1 million                    |
+| DynamoDB, reading                | 4.25 million units (20 per request, 25 per message)    | 0.1525 per million                   | 0.65       |                              |
+| DynamoDB, writing                | 0.15 million units (15 per change)                     | 0.7625 per million                   | 0.11       |                              |
+| DynamoDB, storage                | 0.5 GB                                                 | 0.306 per GB                         | 0.00       | 25 GB                        |
+| DynamoDB, recovery               | 0.5 GB                                                 | 0.2448 per GB                        | 0.12       |                              |
+| S3, storage after a year         | 10.8 GB                                                | 0.0245 per GB                        | 0.26       |                              |
+| S3, requests                     | 6,000 writes, 20,000 reads                             | 0.0054 per 1,000; 0.0043 per 10,000  | 0.04       |                              |
+| CloudWatch, logs                 | 0.24 GB                                                | 0.63 per GB                          | 0.15       | 5 GB                         |
+| CloudWatch, alarms               | 7 alarms, 1 metric                                     | 0.10 per alarm, 0.30 per metric      | 1.00       | 10 alarms, 10 metrics        |
+| SES, if set up                   | 2,000 emails                                           | 0.10 per 1,000                       | 0.20       |                              |
+| Data to the internet             | 2 GB                                                   | 0.09 per GB                          | 0.18       |                              |
+| EventBridge, budget, alarm mails | 8,760 sweeps                                           |                                      | 0.00       | 14 million; all; 1,000 mails |
+| **Sum**                          |                                                        |                                      | **3.35**   |                              |
 
-Free amounts count per account, not per stack. With them, the same use costs less than 2 dollars. GitHub Pages costs nothing.
+Free amounts count per account, not per stack. With them, the same use costs less than 2 dollars. GitHub Pages costs nothing, and neither do the push services of Google, Apple, Mozilla and Microsoft, the stream that Lambda reads, and what DynamoDB removes by itself.
 
 ## Hosting with CloudFront
 
@@ -51,16 +52,19 @@ A first visit loads at most about 0.6 MB, later ones nearly nothing. 1,000 peopl
 
 Whoever has an account can send requests that cost money. These limits hold, whatever they send:
 
-| What                    | Limit                                                                    | US dollars a day at the limit |
-| ----------------------- | ------------------------------------------------------------------------ | ----------------------------- |
-| DynamoDB, writing       | 1,000 units per second for the table, and 1,000 for its index            | 132                           |
-| DynamoDB, reading       | 3,000 units per second for the table, and 3,000 for its index            | 79                            |
-| Lambda                  | 50 requests per second; here with 1 second each, 10 seconds are possible | 58                            |
-| API Gateway and its log | 50 requests per second                                                   | 6                             |
-| Data to the internet    | None of its own                                                          | 90 per terabyte               |
-| Uploads to S3           | None: a signed form works again and again for 5 minutes, past the API    | 9 per terabyte                |
+| What                     | Limit                                                                               | US dollars a day at the limit |
+| ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------- |
+| DynamoDB, writing        | 1,000 units per second for the table, and 1,000 for its index                       | 132                           |
+| DynamoDB, reading        | 3,000 units per second for the table, and 3,000 for its index                       | 79                            |
+| Lambda                   | 50 requests per second; here with 1 second each, 10 seconds are possible            | 58                            |
+| Lambda for push messages | One run at a time for each shard of the stream, so probably four; here all day long | 2                             |
+| API Gateway and its log  | 50 requests per second                                                              | 6                             |
+| Data to the internet     | None of its own                                                                     | 90 per terabyte               |
+| Uploads to S3            | None: a signed form works again and again for 5 minutes, past the API               | 9 per terabyte                |
 
 A day of writing at the limit also leaves about 90 GB behind, which cost about 35 dollars for each month they stay. Uploads that nobody attaches are gone after four days at the latest.
+
+The runs for push messages count towards the [number of Lambdas](deployment.md#more-than-10-requests-at-the-same-time) that an account may use at once. With a new account's 10, a flood of changes can take about four of them from the API, and messages come late or not at all.
 
 DynamoDB calls its limits targets: for a short time it lets through more. AWS does not say whether requests without a valid token are billed. If they are, a whole month of them at the limit, 130 million, is 156 dollars, and 16 for the log.
 

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, model_validator
 from pydantic.alias_generators import to_camel
 
-from fairbuddy_api.domain import limits
+from fairbuddy_api.domain import limits, push
 from fairbuddy_api.domain.currencies import EXPONENTS
 from fairbuddy_api.domain.ids import is_id
 from fairbuddy_api.domain.payment_details import check_detail
@@ -111,6 +111,15 @@ class PaymentDetails(Model):
     other: Other | None
 
 
+class PushDevice(Model):
+    """A browser that takes push messages, with the names that it gives to its address and keys."""
+
+    endpoint: Annotated[str, AfterValidator(push.check_endpoint)]
+    p256dh: Annotated[str, AfterValidator(partial(_fits, push.is_point)), Field(alias="p256dh")]
+    auth: Annotated[str, AfterValidator(partial(_fits, push.is_secret))]
+    language: Literal["en", "de"]
+
+
 # ---------------------------------------------------------------- groups
 
 
@@ -182,6 +191,7 @@ class LinkPatch(Model):
     seen: Annotated[int, Field(ge=0)] = 0
     pinned: bool = False
     archived: bool = False
+    muted: bool = False
 
     def given(self) -> dict[str, Any]:
         """Return only what was sent."""

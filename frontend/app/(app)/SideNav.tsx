@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { AppLink } from "../components/AppLink";
 import { Brand } from "../components/Header";
@@ -16,6 +16,7 @@ import { openPalette } from "../lib/palette";
 import { toggleNav } from "../lib/prefs";
 import { groupsUrl } from "../lib/urls";
 import { messages } from "./messages";
+import { News } from "./News";
 import {
   type AddLink,
   ADD_ANYWHERE,
@@ -65,7 +66,13 @@ function Item({
   );
 }
 
-function PlaceLink({ place }: { place: (typeof PLACES)[keyof typeof PLACES] }) {
+function PlaceLink({
+  place,
+  children,
+}: {
+  place: (typeof PLACES)[keyof typeof PLACES];
+  children?: ReactNode;
+}) {
   const current = useCurrent(place);
   return (
     <AppLink
@@ -74,6 +81,7 @@ function PlaceLink({ place }: { place: (typeof PLACES)[keyof typeof PLACES] }) {
       className={`${ITEM} ${current ? CURRENT : ""}`}
     >
       <Item icon={place.icon} word={place.word} />
+      {children}
     </AppLink>
   );
 }
@@ -153,7 +161,9 @@ export function SideNav() {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
         <PlaceLink place={PLACES.groups} />
-        <PlaceLink place={PLACES.activity} />
+        <PlaceLink place={PLACES.activity}>
+          <News className="absolute top-1 right-4 ml-auto nav-full:static" />
+        </PlaceLink>
         <PlaceLink place={PLACES.friends} />
         <div className="mt-4 flex items-center justify-center nav-full:justify-between nav-full:pr-2 nav-full:pl-5">
           <h2 className="sr-only text-meta font-normal text-muted nav-full:not-sr-only">

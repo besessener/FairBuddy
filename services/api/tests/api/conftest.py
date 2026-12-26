@@ -52,6 +52,9 @@ def _copy_table(self: Table, _memo: dict[int, Any]) -> Table:
     twin.items = defaultdict(dict)
     for pk, items in self.items.items():
         twin.items[pk] = {sk: _copy_item(item) for sk, item in items.items()}
+    if self.stream_shard:
+        twin.stream_shard = copy(self.stream_shard)
+        twin.stream_shard.items = [*self.stream_shard.items]
     return twin
 
 
@@ -116,6 +119,12 @@ class Person:
     """Somebody with an account."""
 
     user: str | None
+    signed_in: int = NOON // 1000
+
+    @property
+    def claims(self) -> dict[str, str | None]:
+        """What the token says. API Gateway passes on numbers as texts."""
+        return {"sub": self.user, "auth_time": str(self.signed_in)}
 
     def send(self, method: str, path: str, raw: str | None = None, **query: object) -> Answer:
         """Send a request as API Gateway passes it on."""
@@ -129,7 +138,7 @@ class Person:
                 "http": {"method": method, "path": path},
                 "requestId": "correlation-id",
                 "stage": "$default",
-                **({"authorizer": {"jwt": {"claims": {"sub": self.user}}}} if self.user else {}),
+                **({"authorizer": {"jwt": {"claims": self.claims}}} if self.user else {}),
             },
             "body": raw,
         }
@@ -184,7 +193,13 @@ class World:
         self.patch, self.ms = patch, NOON
         self._numbers = count(1)
         self.table.clear()
+        self.changes()
         s3_backends[ACCOUNT_ID]["aws"].buckets[BUCKET].keys.clear()
+
+    @staticmethod
+    def changes() -> dict[str, Any]:
+        """Return what has happened since the last time as the stream passes it on."""
+        return {"Records": cloud.take_changes()}
 
     @property
     def table(self) -> dict[str, dict[str, Any]]:

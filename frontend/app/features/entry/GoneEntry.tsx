@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useEffectEvent } from "react";
+
 import { AppLink } from "../../components/AppLink";
 import { Slab } from "../../components/Slab";
 import { EmptyState } from "../../components/EmptyState";
@@ -17,15 +19,18 @@ import { localDay } from "../activity/feed";
 import { messages } from "./messages";
 import { useEntryWords } from "./words/useEntryWords";
 
-/** An entry the list does not have: deleted a while ago, which can be undone, or never there. */
+/** An entry the list does not have: deleted a while ago, which can be undone, too new for the list, or never there. */
 export function GoneEntry({
   group,
   entryId,
   heading: Heading,
+  onLive,
 }: {
   group: Group;
   entryId: EntryId;
   heading: "h1" | "h2";
+  /** It is not deleted: the list has to be read again, and then shows it. */
+  onLive: () => void;
 }) {
   const t = useT(messages);
   const c = useT(common);
@@ -37,6 +42,11 @@ export function GoneEntry({
     `gone:${entryId}`,
     (client, signal) => client.getEntry(group.id, entryId, signal),
   );
+  const isLive = data !== null && !data.entry.deletedAt;
+  const tell = useEffectEvent(onLive);
+  useEffect(() => {
+    if (isLive) tell();
+  }, [isLive]);
   const isUnknown = error instanceof ApiError && error.code === "not_found";
   if (isUnknown)
     return (
@@ -58,7 +68,7 @@ export function GoneEntry({
     );
   if (status === "failed")
     return <ErrorBlock title={c("loadFailed")} onRetry={reload} />;
-  if (!data) return <SkeletonRows rows={3} />;
+  if (!data || isLive) return <SkeletonRows rows={3} />;
 
   const { entry } = data;
   const title = words.title(entry);

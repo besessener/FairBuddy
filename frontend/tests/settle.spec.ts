@@ -2,7 +2,7 @@ import { epcPayload } from "../app/lib/payments/bank";
 import type { App } from "./support/app";
 import { demo, lisbon, memberCalled, money, myPayment } from "./support/demo";
 import { readQr } from "./support/qr";
-import { expect, test, TRIAL } from "./support/test";
+import { DESKTOP, expect, test, TRIAL } from "./support/test";
 
 const MIA_ACCOUNT = {
   name: "Mia Example",
@@ -201,6 +201,26 @@ test.describe("when friends owe me", () => {
     await app.press("Got the money").click();
     await expect(app.message).toContainText("Marked as paid");
     await expect(page.getByText("All settled up").first()).toBeVisible();
+  });
+
+  // There the choice is a dialog with an address of its own: closing it must not call the next one off.
+  test("on a desktop one of several payments opens with one click", async ({
+    device,
+  }) => {
+    const app = await device({ storageState: TRIAL, viewport: DESKTOP });
+    const { page } = app;
+    await app.startGroup({
+      name: "Cabin",
+      me: "Robin",
+      people: ["Kim", "Lee"],
+    });
+    await app.addExpense("30", "Firewood");
+    await page.goto(`${page.url()}&settle=1`);
+    await app.press(/Lee pays you/, app.dialog).click();
+    await expect(
+      app.dialog.getByRole("heading", { name: "Lee pays you" }),
+    ).toBeVisible();
+    await expect(app.amount).toHaveValue("10.00");
   });
 
   test("the start page keeps what I owe apart from what I get back", async ({

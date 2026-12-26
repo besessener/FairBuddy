@@ -51,6 +51,8 @@ ignore = ["D203", "D213", "CPY001"]
 
 [tool.vulture]
 paths = ["infrastructure", "scripts", "services"]
+# Pulumi installs its packages into `infrastructure/.venv` when somebody deploys from this machine.
+exclude = ["*/.venv/*"]
 ignore_decorators = [
   "@_route",
   "@app.exception_handler",
@@ -65,7 +67,7 @@ ignore_names = [
   "aws_request_id", "function_name", "invoked_function_arn", "memory_limit_in_mb",
   # Fields that only pass through: they come from the request and go into the table.
   "baseAmount", "baseCurrency", "base_amount", "default_split", "handle", "joinedAt",
-  "note", "paypal", "pinned", "price", "title",
+  "muted", "note", "paypal", "pinned", "price", "title",
 ]
 
 [tool.importlinter]
@@ -88,6 +90,24 @@ name = "Only the store talks to the table; images and accounts have services of 
 type = "protected"
 protected_modules = ["fairbuddy_api.aws"]
 allowed_importers = ["fairbuddy_api.images", "fairbuddy_api.profile", "fairbuddy_api.store"]
+
+[[tool.importlinter.contracts]]
+name = "The function that sends push messages needs no images, and nothing that writes to groups"
+type = "forbidden"
+source_modules = ["fairbuddy_api.notify", "fairbuddy_api.notices", "fairbuddy_api.webpush"]
+forbidden_modules = [
+  "fairbuddy_api.activity",
+  "fairbuddy_api.entries",
+  "fairbuddy_api.images",
+  "fairbuddy_api.ledger",
+  "fairbuddy_api.profile",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the sender of push messages needs cryptography, which the package of the API does not have"
+type = "forbidden"
+source_modules = ["fairbuddy_api.main"]
+forbidden_modules = ["cryptography"]
 
 [tool.commitizen]
 name = "cz_conventional_commits"

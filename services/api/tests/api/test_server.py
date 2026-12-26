@@ -7,11 +7,13 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 import pytest
+from fairbuddy_api import webpush
 
 from services.api.local import ORIGIN
 from services.api.local.server import Cloud, Handler, Server
 
 from .conftest import draw_jpeg
+from .test_access import DEVICE
 
 SITE = {"origin": "http://localhost:4173"}
 PROFILE = {"name": "Ada", "emoji": "🦊", "color": "sky", "currency": "EUR", "hidden": []}
@@ -19,11 +21,14 @@ PROFILE = {"name": "Ada", "emoji": "🦊", "color": "sky", "currency": "EUR", "h
 
 @pytest.fixture(scope="module")
 def port():
-    Handler.cloud = Cloud()
-    with Server(("127.0.0.1", 0), Handler) as server:
-        Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
-        yield server.server_port
-        server.shutdown()
+    with pytest.MonkeyPatch.context() as patch:
+        # The local cloud puts a recorder there, which must not stay for other tests.
+        patch.setattr(webpush, "send", webpush.send)
+        Handler.cloud = Cloud()
+        with Server(("127.0.0.1", 0), Handler) as server:
+            Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+            yield server.server_port
+            server.shutdown()
 
 
 @pytest.fixture
@@ -93,6 +98,24 @@ def test_only_with_a_token(send, token):
     assert (status, body) == (200, {**PROFILE, "imageId": None})
     assert headers["Access-Control-Expose-Headers"] == "retry-after"
     assert send("GET", "/activity?limit=0", authorization=token)[1]["error"]["fields"][0]["path"] == "limit"
+
+
+def test_messages_stay_on_this_machine(world, send, token):
+    assert send("PUT", "/me", PROFILE, authorization=token)[0] == 200
+    assert send("PUT", "/me/push", DEVICE, authorization=token)[0] == 204
+    ben = world.person("Ben")
+    team = world.group(ben, "Mia")
+    code = ben.post(f"{team.path}/invite", {"reset": False}, 200)["code"]
+    assert send("POST", f"/invites/{code}/join", {"claim": team.spots["Mia"]}, authorization=token)[0] == 200
+    assert send("GET", "/_pushes")[1] == []
+    entry = ben.post(f"{team.path}/entries", team.expense())["entry"]
+    # The next request, whatever it is for, passes on what the stream has to tell.
+    assert send("GET", "/home", authorization=token)[0] == 200
+    status, (one,), _ = send("GET", "/_pushes")
+    assert (status, one["endpoint"], one["payload"]["web_push"]) == (200, DEVICE["endpoint"], 8030)
+    assert one["payload"]["notification"]["body"] == "Ada added Dinner, €30.00\nFor you: −€15.00"  # noqa: RUF001
+    assert one["payload"]["notification"]["tag"] == entry["id"]
+    assert send("GET", "/_pushes")[1] == []
 
 
 def test_photos_and_the_end_of_an_account(world, send, token):

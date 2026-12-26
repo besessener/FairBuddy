@@ -133,6 +133,8 @@ class FakeCognito {
 let cognito: FakeCognito;
 let items: Map<string, string>;
 let isBlocked: boolean;
+/** Then notifications cannot be ended. */
+let isApiDown: boolean;
 let now: number;
 let stays: boolean;
 let lock: Promise<unknown>;
@@ -187,6 +189,10 @@ function open(tab = new Map<string, string>()): Session {
       },
     },
     stays: () => stays,
+    removePushes: async (accessToken) => {
+      cognito.calls.push(`removePushes ${accessToken}`);
+      if (isApiDown) throw new Error("down");
+    },
   });
 }
 
@@ -205,6 +211,7 @@ beforeEach(() => {
   cognito = new FakeCognito();
   items = new Map();
   isBlocked = false;
+  isApiDown = false;
   now = 1_000_000;
   stays = false;
   lock = Promise.resolve();
@@ -502,6 +509,15 @@ describe("a forgotten password", () => {
     await session.reset(EMAIL, "123456", OTHER);
     expect(session.getState().status).toBe("signed-in");
   });
+
+  it("ends the other sessions also when their notifications go on", async () => {
+    isApiDown = true;
+    const session = open();
+    await session.reset(EMAIL, "123456", OTHER);
+    expect(countOf("removePushes")).toBe(1);
+    expect(countOf("signOutEverywhere")).toBe(1);
+    expect(session.getState().status).toBe("signed-in");
+  });
 });
 
 describe("the account", () => {
@@ -515,6 +531,22 @@ describe("the account", () => {
     now += 1_800_000;
     await session.getAccessToken();
     expect(await codeOf(other.getAccessToken())).toBe("sessionEnded");
+  });
+
+  it("ends the notifications first, and says that this device is signed in anew", async () => {
+    const session = open();
+    await session.signIn(EMAIL, PASSWORD, true);
+    const listener = vi.fn();
+    session.subscribe(listener);
+    await session.changePassword(PASSWORD, OTHER);
+    expect(cognito.calls.slice(-4)).toEqual([
+      `signIn ${EMAIL} ${OTHER}`,
+      `removePushes ${tokenOf("ada", 2)}`,
+      "signOutEverywhere",
+      `signIn ${EMAIL} ${OTHER}`,
+    ]);
+    // The registration of this device is renewed then.
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the old password when the current one is wrong", async () => {
@@ -734,11 +766,16 @@ describe("what passkeys need", () => {
       await other.signIn(EMAIL, PASSWORD, false);
       const session = open();
       await session.signIn(EMAIL, PASSWORD, true);
+      const listener = vi.fn();
+      session.subscribe(listener);
       await session.renew(PASSWORD, alone);
+      // The server may just have forgotten this device, too, so it has to register anew.
+      expect(listener).toHaveBeenCalledTimes(1);
       expect(session.getState()).toMatchObject({ user: "ada", stays: true });
       expect(stored()).toBe(`${EMAIL}/refresh3`);
       expect(await session.getAccessToken(true)).toBe(tokenOf("ada", 4));
       expect(countOf("signOutEverywhere")).toBe(alone ? 1 : 0);
+      expect(countOf("removePushes")).toBe(alone ? 1 : 0);
       const rest = other.getAccessToken(true).then(() => null, authCodeOf);
       expect(await rest).toBe(alone ? "sessionEnded" : null);
     },
@@ -844,6 +881,19 @@ describe("signing out", () => {
     expect(session.getState().status).toBe("signed-in");
     await session.signOut(true);
     expect(session.getState().status).toBe("signed-out");
+  });
+
+  it("everywhere means the notifications too, and stays when they go on", async () => {
+    isApiDown = true;
+    const session = open();
+    await session.signIn(EMAIL, PASSWORD, false);
+    await expect(session.signOut(true)).rejects.toThrow("down");
+    expect(countOf("signOutEverywhere")).toBe(0);
+    expect(session.getState().status).toBe("signed-in");
+    isApiDown = false;
+    await session.signOut(true);
+    expect(session.getState().status).toBe("signed-out");
+    expect(countOf("removePushes")).toBe(2);
   });
 
   it("is not taken back by a refresh that was under way", async () => {

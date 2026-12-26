@@ -19,6 +19,8 @@ ROUTES = {
     "deleteAccount": "DELETE /me",
     "getMyPaymentDetails": "GET /me/payment-details",
     "putMyPaymentDetails": "PUT /me/payment-details",
+    "savePush": "PUT /me/push",
+    "removePushes": "DELETE /me/push",
     "createGroup": "POST /groups",
     "getGroup": "GET /groups/{} ?",
     "updateGroup": "PATCH /groups/{}",

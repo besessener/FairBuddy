@@ -1,14 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { ToastHost } from "../components/ToastHost";
 import { loadConflict } from "../features/entry/loadConflict";
-import { useSync } from "../hooks/data";
+import { readNews, useSync } from "../hooks/data";
 import { useLayout } from "../hooks/screen";
 import { getHost, subscribeHost } from "../lib/host";
 import { getDesktop } from "../lib/layouts";
+import { closeLayers } from "../lib/navigate";
+import { parseGroupUrl, routeOf } from "../lib/urls";
 
 const ConflictDialog = dynamic(loadConflict, { ssr: false });
 
@@ -28,6 +31,23 @@ function Conflict() {
   ) : null;
 }
 
+/** Somebody has tapped a notification while the app is open. No reload: an open editor keeps its draft, one step back. */
+function useTaps() {
+  const router = useRouter();
+  useEffect(() => {
+    // Absent without HTTPS and in some private windows.
+    const workers: ServiceWorkerContainer | undefined = navigator.serviceWorker;
+    const go = ({ data }: MessageEvent<{ open: string }>) => {
+      const { searchParams } = new URL(data.open, location.origin);
+      const group = parseGroupUrl(searchParams)?.g;
+      if (group) readNews(group);
+      void closeLayers().then(() => router.push(routeOf(data.open)));
+    };
+    workers?.addEventListener("message", go);
+    return () => workers?.removeEventListener("message", go);
+  }, [router]);
+}
+
 function Tools() {
   if (useLayout() !== "desktop") return null;
   const { DesktopTools } = getDesktop();
@@ -35,6 +55,7 @@ function Tools() {
 }
 
 export function Overlays() {
+  useTaps();
   return (
     <>
       <Conflict />

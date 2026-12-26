@@ -232,6 +232,8 @@ export function createHttpApi({
     getMyPaymentDetails: (signal) =>
       send("GET", "/me/payment-details", { signal }),
     putMyPaymentDetails: (body) => send("PUT", "/me/payment-details", { body }),
+    savePush: (body) => send("PUT", "/me/push", { body }),
+    removePushes: () => send("DELETE", "/me/push"),
 
     createGroup: (body) => send("POST", "/groups", { body }),
     getGroup: (group, query, signal) =>

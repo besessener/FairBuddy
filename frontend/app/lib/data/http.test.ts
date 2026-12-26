@@ -82,6 +82,12 @@ describe("the routes", () => {
     },
   };
   const details = { paypal: null, bank: null, other: null };
+  const push = {
+    endpoint: "https://push.example.com/1",
+    p256dh: "BQ",
+    auth: "AA",
+    language: "de" as const,
+  };
   const join = { memberId: null, id: M, name: "Ben" } as never;
   const calls: [
     string,
@@ -102,6 +108,8 @@ describe("the routes", () => {
       details,
       (c) => c.putMyPaymentDetails(details),
     ],
+    ["PUT", "/me/push", push, (c) => c.savePush(push)],
+    ["DELETE", "/me/push", undefined, (c) => c.removePushes()],
     ["POST", "/groups", groupInput(), (c) => c.createGroup(groupInput())],
     ["GET", `/groups/${G}`, undefined, (c) => c.getGroup(G)],
     [

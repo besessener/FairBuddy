@@ -71,6 +71,8 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
           PULUMI_BACKEND_URL: ${{ vars.PULUMI_BACKEND_URL }}
+          # Not for publishing: that runs the code of hundreds of packages.
+          CLOUDFLARE_API_TOKEN: ${{ inputs.action != 'publish-site' && secrets.CLOUDFLARE_DNS || '' }}
           SITE_URL: ${{ vars.SITE_URL }}
           HOST_SITE: ${{ vars.HOST_SITE }}
           PASSKEY_DOMAIN: ${{ vars.PASSKEY_DOMAIN }}

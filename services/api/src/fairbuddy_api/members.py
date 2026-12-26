@@ -134,6 +134,11 @@ def link_accounts(group_id: str, spots: dict[str, dict[str, Any]]) -> list[Actio
     return [*map(store.add_item, links), *checks]
 
 
+def put_in(spots: dict[str, dict[str, Any]]) -> list[str]:
+    """Return the new spots whose accounts did not join by themselves. `notices` tells them."""
+    return [member_id for member_id, spot in spots.items() if spot["user"]]
+
+
 # ---------------------------------------------------------------- operations
 
 
@@ -152,7 +157,8 @@ def add_member(group_id: str, user: str, member: NewMember) -> tuple[dict[str, A
     check_size(edit)
     edit.include(member.id)
     edit.actions += link_accounts(group_id, spots)
-    edit.tell("member.added", group.actor(), member={"id": member.id, "name": member.name})
+    named = {"id": member.id, "name": member.name}
+    edit.tell("member.added", group.actor(), member=named, added=put_in(spots))
     return edit.save().view(), True
 
 

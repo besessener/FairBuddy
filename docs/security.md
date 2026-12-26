@@ -4,35 +4,39 @@ FairBuddy knows who spent what with whom, and the bank details of those who ente
 
 ## Threats and controls
 
-| Threat                                 | Control                                                                                                                                                                                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Reading the group of others            | The only way to a group in the code is its header plus a spot of the caller; otherwise 404. One test walks every route as a stranger and as a former member                                                                                |
-| Acting as somebody else                | Who acts comes only from the token                                                                                                                                                                                                         |
-| Using a wrong token                    | API Gateway checks issuer, client and expiry, and asks for a scope that only access tokens have                                                                                                                                            |
-| Guessing passwords                     | At least 12 characters; Cognito slows down repeated tries. A [passkey](decisions.md#identity) cannot be guessed                                                                                                                            |
-| Fake sign-in pages                     | A passkey works only on our domain. A password can still be given away                                                                                                                                                                     |
-| A stolen session that adds a passkey   | Removing a passkey does not end [the sessions that it has opened](#passkeys), so the site ends them after a new password and otherwise offers it. After ten minutes a new passkey needs the password                                       |
-| Finding out who has an account         | No search by name or email. Cognito gives the same answer for unknown addresses at sign-in with a password and at reset. Sign-up says that an address is taken, and a sign-in with a passkey lets a stranger tell an account that has none |
-| Guessing or leaking an invitation      | 128 random bits, 30 days, 5 requests per second. The code stands after `#` in the link, so it reaches no server and no log. The owner can reset it, and it ends by itself when the owner removes somebody who has an account               |
-| Collecting bank details                | Only visible to a member who owes the person money at that moment, and only in a group that the person has opened. Never cached, never logged                                                                                              |
-| Manipulated payment links and QR codes | No web address is ever stored. Links are built from checked parts: a name of letters and digits, a whole amount, a known currency                                                                                                          |
-| Changed bank details                   | The payment screen warns when the details have ever been different                                                                                                                                                                         |
-| Hostile input                          | Size limits before parsing, strict types, unknown fields refused, limited lists. The photo of a person may have 256 × 256 pixels, read from the file itself: a small file can hold a picture that needs gigabytes of memory                |
-| Script injection                       | React escapes all text, and a content security policy allows only our own scripts, by hash                                                                                                                                                 |
-| Changes that nobody notices            | Every change writes an activity in the same transaction, with the state before it; undo for 30 days                                                                                                                                        |
-| Pictures of people who do not want it  | Everybody uploads only their own photo; people without an account keep their initials. The address of a photo is given only to people who share a group with its owner at that moment                                                      |
-| Overload and cost                      | Limits per second at the API and for the table, alarms within minutes, and a log that says [which account](runbook.md#find-and-lock-out-an-account) sends the requests                                                                     |
-| Stolen developer access                | `main` takes only [signed commits through pull requests](releasing.md#rules-for-main); actions are pinned by hash; secrets are searched for in the whole history                                                                           |
+| Threat                                     | Control                                                                                                                                                                                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Reading the group of others                | The only way to a group in the code is its header plus a spot of the caller; otherwise 404. One test walks every route as a stranger and as a former member                                                                                |
+| Acting as somebody else                    | Who acts comes only from the token                                                                                                                                                                                                         |
+| Using a wrong token                        | API Gateway checks issuer, client and expiry, and asks for a scope that only access tokens have                                                                                                                                            |
+| Guessing passwords                         | At least 12 characters; Cognito slows down repeated tries. A [passkey](decisions.md#identity) cannot be guessed                                                                                                                            |
+| Fake sign-in pages                         | A passkey works only on our domain. A password can still be given away                                                                                                                                                                     |
+| A stolen session that adds a passkey       | Removing a passkey does not end [the sessions that it has opened](#passkeys), so the site ends them after a new password and otherwise offers it. After ten minutes a new passkey needs the password                                       |
+| Finding out who has an account             | No search by name or email. Cognito gives the same answer for unknown addresses at sign-in with a password and at reset. Sign-up says that an address is taken, and a sign-in with a passkey lets a stranger tell an account that has none |
+| Guessing or leaking an invitation          | 128 random bits, 30 days, 5 requests per second. The code stands after `#` in the link, so it reaches no server and no log. The owner can reset it, and it ends by itself when the owner removes somebody who has an account               |
+| Collecting bank details                    | Only visible to a member who owes the person money at that moment, and only in a group that the person has opened. Never cached, never logged                                                                                              |
+| Manipulated payment links and QR codes     | No web address is ever stored. Links are built from checked parts: a name of letters and digits, a whole amount, a known currency                                                                                                          |
+| Changed bank details                       | The payment screen warns when the details have ever been different                                                                                                                                                                         |
+| Hostile input                              | Size limits before parsing, strict types, unknown fields refused, limited lists. The photo of a person may have 256 × 256 pixels, read from the file itself: a small file can hold a picture that needs gigabytes of memory                |
+| Script injection                           | React escapes all text, and a content security policy allows only our own scripts, by hash                                                                                                                                                 |
+| Changes that nobody notices                | Every change writes an activity in the same transaction, with the state before it; undo for 30 days                                                                                                                                        |
+| Pictures of people who do not want it      | Everybody uploads only their own photo; people without an account keep their initials. The address of a photo is given only to people who share a group with its owner at that moment                                                      |
+| Reading along on a lost or borrowed device | [Push messages](#push-messages) need "Stay signed in" and end with the sign-in. "Sign out everywhere" and a new password remove all devices, and older sessions cannot add one again                                                       |
+| Making our server call other addresses     | A device can only name an address of the push services of Google, Apple, Mozilla and Microsoft: HTTPS, no port, no other host. We follow no redirect and show nobody the answer                                                            |
+| Messages from strangers                    | Changes are only sent to people who have opened the group. "Ben added you to a group" does not contain the name of the group, and nobody gets more than three messages at a time                                                           |
+| Overload and cost                          | Limits per second at the API and for the table, alarms within minutes, and a log that says [which account](runbook.md#find-and-lock-out-an-account) sends the requests                                                                     |
+| Stolen developer access                    | `main` takes only [signed commits through pull requests](releasing.md#rules-for-main); actions are pinned by hash; secrets are searched for in the whole history                                                                           |
 
 ## Tokens in the browser
 
-|                          | "Stay signed in" off | on                        |
-| ------------------------ | -------------------- | ------------------------- |
-| Access token, 30 minutes | in memory            | in memory                 |
-| Refresh token, 90 days   | in memory            | `localStorage`            |
-| Groups and entries       | in memory            | IndexedDB                 |
-| Photos of people         | in memory            | IndexedDB                 |
-| Ends                     | when the tab closes  | after sign-out or 90 days |
+|                          | "Stay signed in" off | on                                           |
+| ------------------------ | -------------------- | -------------------------------------------- |
+| Access token, 30 minutes | in memory            | in memory                                    |
+| Refresh token, 90 days   | in memory            | `localStorage`                               |
+| Groups and entries       | in memory            | IndexedDB                                    |
+| Photos of people         | in memory            | IndexedDB                                    |
+| Push messages            | not possible         | the address of this device in `localStorage` |
+| Ends                     | when the tab closes  | after sign-out or 90 days                    |
 
 At first the option is off on GitHub Pages, for the reason [below](#the-shared-origin), and on when the [stack hosts the site](deployment.md#an-address-of-its-own), because that address belongs to FairBuddy alone. After that, the last choice of the person counts. When it is off and a reload has signed somebody out, the sign-in page says why.
 
@@ -56,11 +60,19 @@ The home page offers a passkey only with "Stay signed in" on: on a borrowed devi
 
 ### The shared origin
 
-`https://nobuddy.org` is one origin for all sites of the organisation. Browsers separate storage by origin, not by path, so a script on any of these sites could read what FairBuddy stores: the refresh token of "Stay signed in", offline data, the email address of somebody with a passkey, and everything in trial mode. The same is true for every `https://<owner>.github.io`.
+`https://nobuddy.org` is one origin for all sites of the organisation. Browsers separate storage by origin, not by path, so a script on any of these sites could read what FairBuddy stores: the refresh token of "Stay signed in", offline data, the email address of somebody with a passkey, and everything in trial mode. The permission for notifications also counts for the whole origin: another site there could read the [push messages](#push-messages) that are on display, or end them. It cannot send any, and the browser names only `nobuddy.org` as the sender. The same is true for every `https://<owner>.github.io`.
 
 That is why the option is off at first on such an address, why it says what it does, and why the token can be used only once and can be revoked. Passkeys belong to the host, too: another site there could ask for one, though the person would have to confirm it. This makes the damage smaller but does not remove the cause. The cure is an address that FairBuddy has for itself: [hosting with CloudFront](deployment.md#an-address-of-its-own) or a custom domain. Whoever runs FairBuddy for more than friends should do that.
 
 Two things do not help. Cookies that scripts cannot read need a server on the same domain. Encrypting the token needs a key, which would lie in the same storage.
+
+## Push messages
+
+- **Only the browser can read them.** They are encrypted for its key (RFC 8291). The push service of its maker sees the address of the device, the time, the size and which site has sent it. We send no subject for grouping (`Topic`), because the same one for all members would tell who shares a group.
+- **They can be read on the lock screen**: the name of the group, of whoever did something, the title and amounts. Notes, photos, bank details, email addresses and whole balances are never in them. iPhones and Android can hide the text until the phone is unlocked.
+- **They end like the session**, 90 days after the sign-in at the latest. Signing out here ends them here at once, also without a connection: the browser itself does it. Signing out everywhere asks the server first and says so when that fails.
+- **Who sends them cannot read bank details.** The second Lambda is the only part that talks to other companies. Its role may read groups, but of the items of a person only whether a group is seen, archived or muted, and it can change nothing except deleting devices.
+- **Its private key** is in its settings and in the encrypted state of Pulumi. With the key alone nobody can send anything, because the address and the keys of a device are needed, too. The runbook says how to [change it](runbook.md#change-the-key-of-the-push-messages).
 
 ## Content security policy
 
@@ -70,30 +82,34 @@ A page on GitHub Pages cannot forbid being shown inside a frame, because that ne
 
 ## In AWS
 
-- The Lambda may use [exactly its own table, bucket and log group](infrastructure.md#who-may-do-what). It reads no secrets; there are none.
+- The Lambda of the API may use [exactly its own table, bucket and log group](infrastructure.md#who-may-do-what). It reads no secrets; it has none. The other Lambda has one, the key for [push messages](#push-messages).
 - All buckets block public access and refuse plain HTTP. Pictures are reached through signed addresses that end after an hour.
 - Data is encrypted at rest with keys of AWS, and always on the way.
 - A stack with real data is [protected against deletion](infrastructure.md#what-must-never-be-lost).
 
 ## Personal data
 
-| Where          | What                                                                                                                                                     |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cognito        | Email address, password (as a hash), public keys and names of passkeys, times of sign-in                                                                 |
-| Table          | Name, emoji, id of the photo, payment details if entered, groups, entries, activity                                                                      |
-| Bucket         | Photos of receipts, groups and people; the position is removed on the device                                                                             |
-| Log, 14 days   | Per request the account id, method, status, duration and size; for errors also the route. No path, IP address, name, amount, code, token or bank details |
-| Other services | The exchange rate service sees two currencies and a date, and the address of the device. PayPal is contacted only when somebody opens a link             |
+| Where          | What                                                                                                                                                                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cognito        | Email address, password (as a hash), public keys and names of passkeys, times of sign-in                                                                                                                                                       |
+| Table          | Name, emoji, id of the photo, payment details if entered, groups, entries, activity; for push messages the address, keys and language of each device                                                                                           |
+| Bucket         | Photos of receipts, groups and people; the position is removed on the device                                                                                                                                                                   |
+| Log, 14 days   | Per request the account id, method, status, duration and size; for errors also the route. No path, IP address, name, amount, code, token or bank details. When a push message fails, only the push service and its answer                      |
+| Other services | The exchange rate service sees two currencies and a date, and the address of the device. PayPal is contacted only when somebody opens a link. With notifications on, the push service of the browser gets [encrypted messages](#push-messages) |
 
 There is no tracking and no advertising.
 
-**Deleting an account** removes the login, the profile with its photo, the payment details and the link to all groups. The old version of the photo is erased after one to three days. The spots stay with their name and balance, because the others still need them; the names in older activity stay, too. The dialog says so before. The log forgets the account id after 14 days, and restore points of the table end after 35.
+**Deleting an account** removes the login, the profile with its photo, the payment details, the devices for push messages and the link to all groups. The old version of the photo is erased after one to three days. The spots stay with their name and balance, because the others still need them; the names in older activity stay, too. The dialog says so before. The log forgets the account id after 14 days, and restore points of the table end after 35.
 
 ## What we accept
 
 - If [GitHub deploys](deployment.md#after-every-merge), whoever can change `main` decides what the app does, and with that has everything people have entered. The role for it can neither read nor delete the data directly, but the code that it installs can. A protected branch and a second factor at GitHub are what counts here.
 - The password alone opens an account, also one with passkeys, and so does access to its mailbox. Only the sign-in with a passkey has two factors.
 - A stolen access token can add a passkey within its 30 minutes. The password that Settings asks for stops somebody with a borrowed device, not somebody who talks to Cognito directly, and Cognito sends no email about a new passkey.
+- Within its 30 minutes, a stolen access token can also add a device, which then gets push messages for up to 90 days. "Sign out everywhere" and a new password end that.
+- Everybody in one of your groups can put you into another one, and each time you are told "Ben added you to a group", with the name that this person has chosen.
+- A push message that is already on its way still arrives, for up to a day, also after somebody has left or muted the group.
+- The address of a device where somebody has signed out stays in our table until the next message, or until 90 days after the sign-in.
 - Every member can change every entry of a group. History and undo make up for it.
 - A member could add an expense just to owe somebody, and then see their payment details. This works only in a group that the person has opened, never in one that somebody has just put them into. The expense stays in the activity, unless somebody deletes the group or removes the person.
 - Whoever has loaded a photo keeps it, and its address works for up to an hour after they have left the group. One that is replaced or removed cannot be loaded any more.

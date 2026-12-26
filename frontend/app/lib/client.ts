@@ -141,6 +141,8 @@ export interface Group {
   pinned: boolean;
   /** Mine alone. */
   archived: boolean;
+  /** Mine alone: no notifications about this group. */
+  muted: boolean;
   createdAt: IsoTime;
 }
 
@@ -196,6 +198,15 @@ export interface GroupLinkPatch {
   seen?: number;
   pinned?: boolean;
   archived?: boolean;
+  muted?: boolean;
+}
+
+/** One browser that gets notifications, as its push service describes it. */
+export interface PushDevice {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  language: "en" | "de";
 }
 
 export interface Transfer {
@@ -563,6 +574,9 @@ export interface ApiClient {
   deleteAccount(): Promise<void>;
   getMyPaymentDetails(signal?: AbortSignal): Promise<PaymentDetails>;
   putMyPaymentDetails(details: PaymentDetailsInput): Promise<PaymentDetails>;
+  savePush(device: PushDevice): Promise<void>;
+  /** On all my devices. */
+  removePushes(): Promise<void>;
 
   createGroup(group: GroupInput): Promise<Group>;
   /** Null when `known` is still the current revision. */
