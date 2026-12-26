@@ -296,6 +296,8 @@ test("without the desktop part the phone layout takes over", async ({
     app.details(entryCalled("Dinner at the harbour").title),
   ).toBeVisible();
   await expect(page.getByTestId("ledger-root")).toHaveCount(0);
+  // More files may still be on their way, for later.
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test.describe("in the list of groups", () => {

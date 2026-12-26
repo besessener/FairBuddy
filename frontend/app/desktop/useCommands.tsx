@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { type Handlers, provide } from "./commands";
 
@@ -10,5 +10,6 @@ export function useCommands(handlers: Handlers, isBase = false): void {
   useLayoutEffect(() => {
     current.current = handlers;
   });
-  useEffect(() => provide(() => current.current, isBase), [isBase]);
+  // Before anybody can see it, or a key pressed at once would be lost.
+  useLayoutEffect(() => provide(() => current.current, isBase), [isBase]);
 }

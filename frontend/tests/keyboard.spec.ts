@@ -215,6 +215,22 @@ test("settling up by keyboard, arrow keys for the choices included", async ({
   );
 });
 
+test("a key works as soon as the page is there", async ({ app, page }) => {
+  await page.addInitScript(() => {
+    // Called right after React has put the list in, before it does anything else.
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector("[data-ledger] tr")) return;
+      observer.disconnect();
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "s", code: "KeyS", bubbles: true }),
+      );
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await app.open(demo());
+  await expect(app.dialog.getByRole("heading").first()).toBeVisible();
+  await expect(page).toHaveURL(/settle=1/);
+});
+
 test("in a sheet of choices a tap is the end, arrow keys only move", async ({
   app,
   page,
