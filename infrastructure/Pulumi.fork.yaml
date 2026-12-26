@@ -6,6 +6,6 @@ config:
   fairbuddy:boundary: "true"
   fairbuddy:domain: fair.nobuddy.org
   fairbuddy:cloudflareZone: 98dc5ccbc5aa608fc477020345e68e84
-  fairbuddy:protect: "false"
+  fairbuddy:protect: "true"
   fairbuddy:alertEmail:
     secure: v1:i24dsouHi71cgpsz:Dm5v5AQkWz0PAXhcrRV5sdPn59ma4w5G+7qXjdmh//k=

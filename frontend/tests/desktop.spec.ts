@@ -173,9 +173,13 @@ test("the keyboard leads from the search into the list", async ({
   ).toBeFocused();
   await page.keyboard.press("/");
   await page.keyboard.press("Enter");
-  await expect(app.details("Castle tickets")).toBeVisible();
+  // It is on the screen a moment before it has the focus, and until then Escape still belongs to the search.
+  await expect(
+    page.getByRole("heading", { name: "Castle tickets" }),
+  ).toBeFocused();
 
   await page.keyboard.press("Escape");
+  await expect(app.details("Castle tickets")).toBeHidden();
   await page.keyboard.press("/");
   await page.keyboard.press("Escape");
   await expect(search).toHaveValue("");
