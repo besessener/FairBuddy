@@ -154,10 +154,12 @@ test("the photo of a group is loaded once and is there offline", async ({
       loaded++;
   });
   await app.open("groups/");
+  const row = page.getByRole("link", { name: /^Cabin/ });
+  // Or its answer brings the photo already, and the reload cuts that off.
+  await expect(row).toBeVisible();
   const jpeg = await smallPhoto(page);
   await ada.api.setGroupImage(id, await ada.api.uploadImage(id, jpeg));
   await page.reload();
-  const row = page.getByRole("link", { name: /^Cabin/ });
   const photo = row.locator("img");
   const isDrawn = () =>
     photo.evaluate((image: HTMLImageElement) => image.naturalWidth);
