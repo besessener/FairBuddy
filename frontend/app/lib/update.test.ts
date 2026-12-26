@@ -30,6 +30,10 @@ class FakeContainer extends EventTarget {
   controller: object | null = {};
   known: FakeRegistration | undefined;
   registration = new FakeRegistration();
+  start!: (worker: FakeWorker) => void;
+  ready = new Promise<{ active: FakeWorker }>((resolve) => {
+    this.start = (active) => resolve({ active });
+  });
   getRegistration = vi.fn(async (scope: string) =>
     scope === "/base/" ? this.known : undefined,
   );
@@ -66,6 +70,7 @@ beforeEach(async () => {
   });
   vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
   vi.stubGlobal("removeEventListener", page.removeEventListener.bind(page));
+  watchResources(1);
   update = await import("./update");
   ready = vi.fn<() => void>();
   update.subscribeUpdate(ready);
@@ -77,6 +82,31 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.doUnmock("./basePath");
 });
+
+/** What the browser tells about the page: when a worker started for it, and each file that arrives. */
+function watchResources(workerStart: number): (...names: string[]) => void {
+  let tell: (list: { getEntries: () => { name: string }[] }) => void = () => {
+    throw new Error("Nobody listens");
+  };
+  vi.stubGlobal("performance", {
+    now: () => Date.now(),
+    getEntriesByType: (type: string) =>
+      type === "navigation" ? [{ workerStart }] : [],
+  });
+  vi.stubGlobal(
+    "PerformanceObserver",
+    class {
+      constructor(private readonly callback: typeof tell) {}
+      observe(options: object) {
+        // Without the buffer it would miss what is there already.
+        expect(options).toEqual({ type: "resource", buffered: true });
+        tell = this.callback;
+      }
+    },
+  );
+  return (...names) =>
+    tell({ getEntries: () => names.map((name) => ({ name })) });
+}
 
 const fire = (target: EventTarget, name: string) =>
   target.dispatchEvent(new Event(name));
@@ -222,25 +252,32 @@ describe("startUpdates", () => {
     expect(update.updateReady()).toBe(false);
   });
 
-  it("tells the first worker once which scripts came before it", async () => {
+  it("names every script of a page that came before the worker, also the late ones", async () => {
     container.controller = null;
-    vi.stubGlobal("performance", {
-      getEntriesByType: (type: string) =>
-        type === "resource"
-          ? [
-              { name: "https://a.example/base/_next/static/chunks/1.js" },
-              { name: "https://api.example/v1/home" },
-            ]
-          : [],
-    });
+    const arrive = watchResources(0);
     await update.startUpdates();
+    arrive(
+      "https://a.example/base/_next/static/chunks/1.js",
+      "https://api.example/v1/home",
+    );
+    arrive("https://api.example/v1/activity");
     const worker = new FakeWorker("activated");
     container.controller = worker;
     fire(container, "controllerchange");
-    fire(container, "controllerchange");
+    container.start(worker);
+    // It was on its way when the worker took over.
+    arrive("https://a.example/base/_next/static/chunks/2.js");
+    await vi.advanceTimersByTimeAsync(0);
     expect(worker.posted).toEqual([
       { keep: ["https://a.example/base/_next/static/chunks/1.js"] },
+      { keep: ["https://a.example/base/_next/static/chunks/2.js"] },
     ]);
+  });
+
+  it("names nothing when the worker has given out the page", async () => {
+    const arrive = watchResources(2.6);
+    await update.startUpdates();
+    expect(arrive).toThrow("Nobody listens");
   });
 
   it("notices who took over while it was looking", async () => {

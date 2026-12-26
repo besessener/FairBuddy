@@ -58,13 +58,22 @@ function whenInstalled(
   });
 }
 
-/** On the first visit the page was there before the worker, which has not seen its scripts. */
-function keepLoaded(): void {
-  const keep = performance
-    .getEntriesByType("resource")
-    .map(({ name }) => name)
-    .filter((name) => name.includes("/_next/static/"));
-  navigator.serviceWorker.controller?.postMessage({ keep });
+/**
+ * On the first visit the page is there before the worker, which does not see its scripts. One that is on its way when
+ * the worker takes over is seen by neither, so this names each of them as it arrives.
+ */
+function keepLoaded(workers: ServiceWorkerContainer): void {
+  const [start] = performance.getEntriesByType("navigation");
+  // Above 0 when a worker has given out this page.
+  if ((start as PerformanceNavigationTiming | undefined)?.workerStart) return;
+  new PerformanceObserver((list) => {
+    const keep = list
+      .getEntries()
+      .map(({ name }) => name)
+      .filter((name) => name.includes("/_next/static/"));
+    if (keep.length === 0) return;
+    void workers.ready.then(({ active }) => active?.postMessage({ keep }));
+  }).observe({ type: "resource", buffered: true });
 }
 
 /** The start of a page kept by the worker `first`: nobody can have typed much yet, so another version just takes over. */
@@ -94,6 +103,7 @@ export async function startUpdates(): Promise<void> {
   const workers = navigator.serviceWorker;
   // Absent without HTTPS and in some private windows.
   if (!workers) return;
+  keepLoaded(workers);
 
   const scope = withBasePath("/");
   registration = await workers.getRegistration(scope);
@@ -101,14 +111,14 @@ export async function startUpdates(): Promise<void> {
   // Without a controller this is the first visit and nothing is old.
   let found: (worker: ServiceWorker) => void = () => {};
   const { controller } = workers;
-  if (!controller) {
-    workers.addEventListener("controllerchange", keepLoaded, { once: true });
-  } else if (await isNewerThanWorker()) {
-    found = (worker) => worker.postMessage("activate");
-  } else {
-    const { waiting } = registration ?? {};
-    found = (worker) => worker !== waiting && setReady();
-    takeOver(controller, waiting);
+  if (controller) {
+    if (await isNewerThanWorker()) {
+      found = (worker) => worker.postMessage("activate");
+    } else {
+      const { waiting } = registration ?? {};
+      found = (worker) => worker !== waiting && setReady();
+      takeOver(controller, waiting);
+    }
   }
   if (document.readyState !== "complete") {
     await new Promise((resolve) =>

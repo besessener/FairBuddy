@@ -180,3 +180,32 @@ test("the photo of a group is loaded once and is there offline", async ({
   await expect.poll(isDrawn).toBe(128);
   expect(loaded).toBe(1);
 });
+
+test("a script that is on its way when the worker takes over is kept, too", async ({
+  device,
+}) => {
+  const ada = await newPerson("Ada");
+  await newGroup(ada, "Cabin");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  const { page } = app;
+  const isInCharge = () =>
+    page.waitForFunction(() => navigator.serviceWorker.controller);
+  const ahead = await (await page.request.get("sw.js")).text();
+  let late = "";
+  await page.context().route(/_next\/static\/chunks\//, async (route) => {
+    const request = route.request();
+    const name = request.url().split("/").at(-1)!;
+    // Only what the page itself asks for, and the worker does not fetch by itself.
+    if (!late && !request.serviceWorker() && !ahead.includes(name)) {
+      late = request.url();
+      await isInCharge();
+    }
+    await route.continue();
+  });
+  await app.open("groups/");
+  await isInCharge();
+  expect(late).not.toBe("");
+  await expect
+    .poll(() => page.evaluate(async (url) => !!(await caches.match(url)), late))
+    .toBe(true);
+});
