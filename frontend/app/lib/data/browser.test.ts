@@ -99,6 +99,24 @@ it("asks to keep a trial, and warns only about what the next page would not find
   expect(leave()).toBe(false);
 });
 
+it("leaves no copy of a photo in the cache of the browser", async () => {
+  stubBrowser();
+  vi.stubEnv("NEXT_PUBLIC_AUTH_URL", "https://auth.example.com");
+  const fetch = vi.fn(async (url: string) =>
+    url.endsWith("gone")
+      ? new Response(null, { status: 404 })
+      : new Response("jpeg"),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const { download } = await import("./browser");
+  expect(await (await download("https://images/1")).text()).toBe("jpeg");
+  expect(fetch).toHaveBeenCalledWith("https://images/1", {
+    credentials: "omit",
+    cache: "no-store",
+  });
+  await expect(download("https://images/gone")).rejects.toThrow("404");
+});
+
 it("signs in, sends after coming back, and stops offline", async () => {
   const { window, document } = stubBrowser();
   const API = "https://api.example.com";

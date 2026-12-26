@@ -56,6 +56,8 @@ def _purge(found: Item) -> None:
     elif key.sk.startswith("EXP#"):
         _purge_entry(item, seen)
     else:
+        # Once more: a photo that was set at the moment of the deletion can have arrived after it.
+        images.delete_all(images.face_folder(key.pk.removeprefix("USER#")))
         store.transact([store.remove_item(key, seen)])
 
 

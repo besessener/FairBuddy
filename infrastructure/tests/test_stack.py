@@ -484,9 +484,11 @@ def test_abandoned_uploads_and_old_versions_expire(stack):
     rules = stack.one("aws:s3/bucketLifecycleConfiguration:BucketLifecycleConfiguration").inputs["rules"]
 
     assert all(rule["status"] == "Enabled" for rule in rules)
-    uploads, versions = rules
+    uploads, faces, versions = rules
     assert (uploads["filter"], uploads["expiration"]) == ({"prefix": "pending/"}, {"days": 1})
     assert uploads["noncurrentVersionExpiration"] == {"noncurrentDays": 1}
+    assert faces["filter"] == {"prefix": "images/face-"}
+    assert faces["noncurrentVersionExpiration"] == {"noncurrentDays": 1}
     assert versions["filter"] == {"prefix": ""}
     assert versions["expiration"] == {"expiredObjectDeleteMarker": True}
     assert versions["noncurrentVersionExpiration"] == {"noncurrentDays": 30}

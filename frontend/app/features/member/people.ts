@@ -1,4 +1,4 @@
-import type { Color, Group, NewMember } from "../../lib/client";
+import type { Color, Group, ImageId, NewMember } from "../../lib/client";
 import { foldName } from "../../lib/domain/text";
 import { checkText } from "../../lib/domain/text";
 import { people, personKey } from "../../lib/people";
@@ -10,6 +10,7 @@ export interface Choice extends NewMember {
   key: string | null;
   emoji: string | null;
   color: Color | null;
+  imageId: ImageId | null;
 }
 export interface Suggestion extends Omit<Choice, "id" | "key" | "color"> {
   key: string;
@@ -38,17 +39,18 @@ export function textError(
 }
 
 export function choiceOf(name: string): Choice {
-  return { id: ulid(), name, key: null, emoji: null, color: null };
+  return {
+    id: ulid(),
+    name,
+    key: null,
+    emoji: null,
+    color: null,
+    imageId: null,
+  };
 }
 
-export function choiceFrom({ key, name, emoji, color, known }: Suggestion) {
-  return {
-    ...choiceOf(name),
-    key,
-    emoji,
-    color,
-    ...(known && { known }),
-  } satisfies Choice;
+export function choiceFrom(person: Suggestion) {
+  return { ...choiceOf(person.name), ...person } satisfies Choice;
 }
 
 /** What the API takes. */
@@ -99,11 +101,12 @@ export function suggestions(options: {
     )
     .sort((a, b) => b.spots.length - a.spots.length)
     .slice(0, SHOWN)
-    .map(({ key, name, emoji, color, account, spots }) => ({
+    .map(({ key, name, emoji, color, imageId, account, spots }) => ({
       key,
       name,
       emoji,
       color,
+      imageId,
       ...(account && { known: spots[0]! }),
     }));
 }

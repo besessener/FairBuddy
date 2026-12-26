@@ -115,8 +115,7 @@ export function useAdd(text: string): {
       })),
     ),
     (id) => {
-      const { name, emoji, color } = active.find((one) => one.id === id)!;
-      return <Avatar name={name} emoji={emoji} color={color} size={28} />;
+      return <Avatar {...active.find((one) => one.id === id)!} size={28} />;
     },
   );
   const today = todayLocal();

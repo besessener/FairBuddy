@@ -17,9 +17,10 @@ FairBuddy knows who spent what with whom, and the bank details of those who ente
 | Collecting bank details                | Only visible to a member who owes the person money at that moment, and only in a group that the person has opened. Never cached, never logged                                                                                              |
 | Manipulated payment links and QR codes | No web address is ever stored. Links are built from checked parts: a name of letters and digits, a whole amount, a known currency                                                                                                          |
 | Changed bank details                   | The payment screen warns when the details have ever been different                                                                                                                                                                         |
-| Hostile input                          | Size limits before parsing, strict types, unknown fields refused, limited lists                                                                                                                                                            |
+| Hostile input                          | Size limits before parsing, strict types, unknown fields refused, limited lists. The photo of a person may have 256 × 256 pixels, read from the file itself: a small file can hold a picture that needs gigabytes of memory                |
 | Script injection                       | React escapes all text, and a content security policy allows only our own scripts, by hash                                                                                                                                                 |
 | Changes that nobody notices            | Every change writes an activity in the same transaction, with the state before it; undo for 30 days                                                                                                                                        |
+| Pictures of people who do not want it  | Everybody uploads only their own photo; people without an account keep their initials. The address of a photo is given only to people who share a group with its owner at that moment                                                      |
 | Overload and cost                      | Limits per second at the API and for the table, alarms within minutes, and a log that says [which account](runbook.md#find-and-lock-out-an-account) sends the requests                                                                     |
 | Stolen developer access                | `main` takes only [signed commits through pull requests](releasing.md#rules-for-main); actions are pinned by hash; secrets are searched for in the whole history                                                                           |
 
@@ -30,9 +31,12 @@ FairBuddy knows who spent what with whom, and the bank details of those who ente
 | Access token, 30 minutes | in memory            | in memory                 |
 | Refresh token, 90 days   | in memory            | `localStorage`            |
 | Groups and entries       | in memory            | IndexedDB                 |
+| Photos of people         | in memory            | IndexedDB                 |
 | Ends                     | when the tab closes  | after sign-out or 90 days |
 
 At first the option is off on GitHub Pages, for the reason [below](#the-shared-origin), and on when the [stack hosts the site](deployment.md#an-address-of-its-own), because that address belongs to FairBuddy alone. After that, the last choice of the person counts. When it is off and a reload has signed somebody out, the sign-in page says why.
+
+The site loads photos of people with `cache: "no-store"`, and S3 sends them with that header too: the browser would keep a copy that signing out does not delete.
 
 A change is also in `localStorage` for the moment until IndexedDB has it, and only with the option on; signing out or another person's sign-in deletes it as well.
 
@@ -76,14 +80,14 @@ A page on GitHub Pages cannot forbid being shown inside a frame, because that ne
 | Where          | What                                                                                                                                                     |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Cognito        | Email address, password (as a hash), public keys and names of passkeys, times of sign-in                                                                 |
-| Table          | Name, emoji, payment details if entered, groups, entries, activity                                                                                       |
-| Bucket         | Photos of receipts and groups; the position is removed on the device                                                                                     |
+| Table          | Name, emoji, id of the photo, payment details if entered, groups, entries, activity                                                                      |
+| Bucket         | Photos of receipts, groups and people; the position is removed on the device                                                                             |
 | Log, 14 days   | Per request the account id, method, status, duration and size; for errors also the route. No path, IP address, name, amount, code, token or bank details |
 | Other services | The exchange rate service sees two currencies and a date, and the address of the device. PayPal is contacted only when somebody opens a link             |
 
 There is no tracking and no advertising.
 
-**Deleting an account** removes the login, the profile, the payment details and the link to all groups. The spots stay with their name and balance, because the others still need them; the names in older activity stay, too. The dialog says so before. The log forgets the account id after 14 days, and restore points of the table end after 35.
+**Deleting an account** removes the login, the profile with its photo, the payment details and the link to all groups. The old version of the photo is erased after one to three days. The spots stay with their name and balance, because the others still need them; the names in older activity stay, too. The dialog says so before. The log forgets the account id after 14 days, and restore points of the table end after 35.
 
 ## What we accept
 
@@ -91,6 +95,9 @@ There is no tracking and no advertising.
 - A stolen access token can add a passkey within its 30 minutes. The password that Settings asks for stops somebody with a borrowed device, not somebody who talks to Cognito directly, and Cognito sends no email about a new passkey.
 - Every member can change every entry of a group. History and undo make up for it.
 - A member could add an expense just to owe somebody, and then see their payment details. This works only in a group that the person has opened, never in one that somebody has just put them into. The expense stays in the activity, unless somebody deletes the group or removes the person.
+- Whoever has loaded a photo keeps it, and its address works for up to an hour after they have left the group. One that is replaced or removed cannot be loaded any more.
+- People see your photo as soon as they share a group with you. Everybody in one of your groups can put you into another one, so that can be before you have opened it. The privacy page says so, and the profile says that everyone in your groups sees it. You can leave the group or remove the photo.
+- If S3 fails at the very moment a photo is replaced or removed, the request fails and the old file stays there until it is repeated. If nobody does, that of a person goes with the next change of the photo or with the account, that of a group with the group. Nobody gets an address for it any more.
 - Whoever has the link of an invitation can take over an open spot. Members see it, and the owner can remove them, which also ends the link.
 - Who has seen bank details once can remember them.
 - On GitHub Pages the site can be shown in a frame, and other sites of the same owner share the storage.

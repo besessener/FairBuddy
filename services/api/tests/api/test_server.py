@@ -11,6 +11,8 @@ import pytest
 from services.api.local import ORIGIN
 from services.api.local.server import Cloud, Handler, Server
 
+from .conftest import draw_jpeg
+
 SITE = {"origin": "http://localhost:4173"}
 PROFILE = {"name": "Ada", "emoji": "🦊", "color": "sky", "currency": "EUR", "hidden": []}
 
@@ -88,7 +90,7 @@ def test_only_with_a_token(send, token):
         assert send("GET", "/home", **headers)[:2] == (401, {"message": "Unauthorized"})
     assert send("GET", "/public/invites/" + "x" * 22)[1]["error"]["code"] == "invite_invalid"
     status, body, headers = send("PUT", "/me", PROFILE, authorization=token, accept_encoding="gzip", **SITE)
-    assert (status, body) == (200, PROFILE)
+    assert (status, body) == (200, {**PROFILE, "imageId": None})
     assert headers["Access-Control-Expose-Headers"] == "retry-after"
     assert send("GET", "/activity?limit=0", authorization=token)[1]["error"]["fields"][0]["path"] == "limit"
 
@@ -121,5 +123,18 @@ def test_photos_and_the_end_of_an_account(world, send, token):
     assert send("GET", url.path)[0] == 403
     assert send("GET", f"/images/nothing.jpg?{url.query}")[0] == 404
 
+    _, wanted, _ = send("POST", "/me/images", authorization=token)
+    upload = wanted["upload"]
+    face = draw_jpeg()
+    assert put(upload["fields"], b"x" * 65_537) == 400
+    assert put(upload["fields"], face) == 204
+    status, mine, _ = send("PUT", "/me/image", {"imageId": wanted["imageId"]}, authorization=token)
+    assert (status, mine["imageId"]) == (200, wanted["imageId"])
+    found = send("GET", f"/faces?ids={mine['imageId']}", authorization=token)[1]
+    url = urlsplit(found["urls"][mine["imageId"]])
+    status, content, headers = send("GET", f"{url.path}?{url.query}", **SITE)
+    assert (status, content, headers["Access-Control-Allow-Origin"]) == (200, face, SITE["origin"])
+
     assert send("DELETE", "/me", authorization=token)[0] == 204
+    assert send("GET", f"{url.path}?{url.query}")[0] == 404
     assert send("GET", "/home", authorization=token)[1]["error"]["code"] == "account_deleted"

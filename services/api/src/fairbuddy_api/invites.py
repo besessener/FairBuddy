@@ -93,7 +93,7 @@ def join_invite(code: str, user: str, wanted: JoinInput) -> dict[str, str]:
     member_id = wanted.new.id if wanted.new else wanted.claim
     link = members.new_link(user, group_id, member_id, header["acts"] + 1)
     edit = Edit(Group(header, link, member_id))
-    account = {"user": user, "joinedAt": clock.now(), **profile.look(mine)}
+    account = {"user": user, "joinedAt": clock.now(), **members.look(mine["data"])}
     if wanted.new:
         if member_id in edit.members:
             raise ApiError(Refusal.ID_TAKEN)
@@ -108,6 +108,6 @@ def join_invite(code: str, user: str, wanted: JoinInput) -> dict[str, str]:
     actor = {"id": member_id, "name": edit.members[member_id]["name"]}
     edit.tell("member.joined", actor, member=actor)
     edit.link = None
-    edit.actions += [store.add_item(link), store.check_item(store.profile_key(user), {"deleted": None})]
+    edit.actions += [store.add_item(link), members.check_profile(user, mine)]
     edit.save()
     return {"groupId": group_id, "memberId": member_id}

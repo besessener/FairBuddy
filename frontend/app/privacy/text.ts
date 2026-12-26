@@ -27,7 +27,7 @@ export const SECTIONS: Record<Language, Section[]> = {
     {
       title: "What is stored, and where",
       text: [
-        "With an account, FairBuddy stores your email address, your name, emoji and colour, your groups with their expenses and payments, the photos you add, and your payment details if you enter them. All of it is on servers of Amazon Web Services in Frankfurt, Germany.",
+        "With an account, FairBuddy stores your email address, your name, emoji and colour, your profile photo if you add one, your groups with their expenses and payments, the photos you add, and your payment details if you enter them. All of it is on servers of Amazon Web Services in Frankfurt, Germany.",
         "Your email address and password are kept by Amazon Cognito, the sign-in service. Nobody can read your password.",
         "If you sign in with a passkey, FairBuddy gets only its public key. Your face, your finger and your device code stay on your device. After you add or use a passkey, this browser remembers your email address, also when you sign out, until you choose “Another account” when you sign in. Where several sites share an address, such as github.io, the others could read it.",
         "Without an account, everything stays in this browser on this device. Nothing is sent to us.",
@@ -36,7 +36,8 @@ export const SECTIONS: Record<Language, Section[]> = {
     {
       title: "Who sees what",
       text: [
-        "The people in a group see everything in that group: names, expenses, payments, photos and who changed what. They never see your email address.",
+        "The people in a group see everything in that group: names, profile photos, expenses, payments, photos and who changed what. They never see your email address.",
+        "Anybody you share a group with can add you to another one. The people there see your name and your profile photo at once.",
         "Your payment details are shown only to people in your groups who owe you money.",
         "Whoever has an invite link sees the name of the group and of the person who invites, and can join until the link expires.",
       ],
@@ -66,7 +67,7 @@ export const SECTIONS: Record<Language, Section[]> = {
       title: "Take it with you, or delete it",
       text: [
         "Under Settings, “Your data” saves a backup file with all your groups. You can read it, keep it or restore it.",
-        "Under Settings, “Delete account” erases your email address, your profile and your payment details at once. Your name stays in groups that you share with others, so that their sums still add up.",
+        "Under Settings, “Delete account” erases your email address, your profile with its photo and your payment details at once. Your name stays in groups that you share with others, so that their sums still add up.",
         "Without an account, “Delete everything on this device” does the same for this browser.",
       ],
     },
@@ -75,7 +76,7 @@ export const SECTIONS: Record<Language, Section[]> = {
     {
       title: "Was gespeichert wird und wo",
       text: [
-        "Mit einem Konto speichert FairBuddy deine E-Mail-Adresse, deinen Namen, dein Emoji und deine Farbe, deine Gruppen mit ihren Ausgaben und Zahlungen, die Fotos, die du hinzufügst, und deine Zahlungsdaten, falls du sie einträgst. Alles liegt auf Servern von Amazon Web Services in Frankfurt.",
+        "Mit einem Konto speichert FairBuddy deine E-Mail-Adresse, deinen Namen, dein Emoji und deine Farbe, dein Profilfoto, falls du eins hinzufügst, deine Gruppen mit ihren Ausgaben und Zahlungen, die Fotos, die du hinzufügst, und deine Zahlungsdaten, falls du sie einträgst. Alles liegt auf Servern von Amazon Web Services in Frankfurt.",
         "E-Mail-Adresse und Passwort verwaltet Amazon Cognito, der Dienst für die Anmeldung. Dein Passwort kann niemand lesen.",
         "Meldest du dich mit einem Passkey an, bekommt FairBuddy nur dessen öffentlichen Schlüssel. Gesicht, Finger und Gerätecode bleiben auf deinem Gerät. Wenn du einen Passkey hinzufügst oder nutzt, merkt sich dieser Browser deine E-Mail-Adresse, auch nach dem Abmelden, bis du beim Anmelden „Anderes Konto“ wählst. Wo sich mehrere Seiten eine Adresse teilen, zum Beispiel github.io, könnten die anderen sie lesen.",
         "Ohne Konto bleibt alles in diesem Browser auf diesem Gerät. Nichts davon wird an uns gesendet.",
@@ -84,7 +85,8 @@ export const SECTIONS: Record<Language, Section[]> = {
     {
       title: "Wer was sieht",
       text: [
-        "Die Leute in einer Gruppe sehen alles aus dieser Gruppe: Namen, Ausgaben, Zahlungen, Fotos und wer was geändert hat. Deine E-Mail-Adresse sehen sie nie.",
+        "Die Leute in einer Gruppe sehen alles aus dieser Gruppe: Namen, Profilfotos, Ausgaben, Zahlungen, Fotos und wer was geändert hat. Deine E-Mail-Adresse sehen sie nie.",
+        "Wer mit dir in einer Gruppe ist, kann dich in eine andere aufnehmen. Die Leute dort sehen dann sofort deinen Namen und dein Profilfoto.",
         "Deine Zahlungsdaten sehen nur Leute aus deinen Gruppen, die dir Geld schulden.",
         "Wer einen Einladungslink hat, sieht den Namen der Gruppe und der Person, die einlädt, und kann beitreten, bis der Link abläuft.",
       ],
@@ -114,7 +116,7 @@ export const SECTIONS: Record<Language, Section[]> = {
       title: "Mitnehmen oder löschen",
       text: [
         "In den Einstellungen speichert „Deine Daten“ eine Sicherung mit all deinen Gruppen. Du kannst sie lesen, aufheben oder wieder einspielen.",
-        "In den Einstellungen löscht „Konto löschen“ sofort deine E-Mail-Adresse, dein Profil und deine Zahlungsdaten. Dein Name bleibt in Gruppen, die du mit anderen teilst, damit deren Summen weiter stimmen.",
+        "In den Einstellungen löscht „Konto löschen“ sofort deine E-Mail-Adresse, dein Profil mit dem Foto und deine Zahlungsdaten. Dein Name bleibt in Gruppen, die du mit anderen teilst, damit deren Summen weiter stimmen.",
         "Ohne Konto macht „Alles auf diesem Gerät löschen“ dasselbe für diesen Browser.",
       ],
     },

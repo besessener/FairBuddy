@@ -201,11 +201,33 @@ export function createHttpApi({
     if (!ok) throw new ApiError(status, status < 500 ? "invalid" : "internal");
   }
 
+  /** Asks for a form and sends it back with the picture. */
+  async function upload(target: string, jpeg: Blob): Promise<ImageId> {
+    const { imageId, upload } = await send<{
+      imageId: ImageId;
+      upload: { url: string; fields: Record<string, string> };
+    }>("POST", target);
+    const form = new FormData();
+    for (const [name, value] of Object.entries(upload.fields)) {
+      form.append(name, value);
+    }
+    form.append("file", jpeg); // the storage ignores what comes after the file
+    const init = { method: "POST", body: form };
+    await call(upload.url, init, UPLOAD_TIMEOUT_MS, readUpload);
+    return imageId;
+  }
+
   return {
     kind: "cloud",
 
     getHome: (signal) => send("GET", "/home", { signal }),
     putProfile: (body) => send("PUT", "/me", { body }),
+    uploadProfileImage: (jpeg) => upload("/me/images", jpeg),
+    setProfileImage: (imageId) =>
+      send("PUT", "/me/image", { body: { imageId } }),
+    deleteProfileImage: () => send("DELETE", "/me/image"),
+    getFaces: (images, signal) =>
+      send("GET", "/faces", { query: { ids: images.join() }, signal }),
     deleteAccount: () => send("DELETE", "/me"),
     getMyPaymentDetails: (signal) =>
       send("GET", "/me/payment-details", { signal }),
@@ -224,20 +246,7 @@ export function createHttpApi({
     restoreGroup: (group) => send("POST", path`/groups/${group}/restore`),
     updateGroupLink: (group, body) =>
       send("PATCH", path`/groups/${group}/me`, { body }),
-    async uploadImage(group, jpeg) {
-      const { imageId, upload } = await send<{
-        imageId: ImageId;
-        upload: { url: string; fields: Record<string, string> };
-      }>("POST", path`/groups/${group}/images`);
-      const form = new FormData();
-      for (const [name, value] of Object.entries(upload.fields)) {
-        form.append(name, value);
-      }
-      form.append("file", jpeg); // the storage ignores what comes after the file
-      const init = { method: "POST", body: form };
-      await call(upload.url, init, UPLOAD_TIMEOUT_MS, readUpload);
-      return imageId;
-    },
+    uploadImage: (group, jpeg) => upload(path`/groups/${group}/images`, jpeg),
     getImageUrl: (group, image, signal) =>
       send<{ url: string; expiresAt: IsoTime }>(
         "GET",

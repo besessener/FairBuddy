@@ -20,6 +20,7 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 - **Nobody needs an account.** Add people by name; they can owe, pay and be paid back.
 - **Invite** with a link or QR code. Whoever joins can take over the spot that already has their name, with all its entries.
 - **Friends** are the people from your groups, with what is open between you over all groups. Add them to the next group with one tap, or hide them.
+- **Your photo**, if you like: choose or take one, move and zoom it in a square, and everybody in your groups sees it. Your emoji or initials stay underneath and are back when you remove it. A photo that was seen once is there offline too; changing it needs a connection.
 - Name, emoji, colour or photo per group; pin and archive for yourself.
 - The owner can delete a group and restore it for 30 days. Leaving is always possible; an open balance stays with the spot.
 
@@ -46,7 +47,7 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 
 ### Everywhere
 
-- **Without an account** everything about your own groups works and stays on the device; example data shows how it looks. Later it moves to an account.
+- **Without an account** everything about your own groups works and stays on the device; example data shows how it looks. Later it moves to an account; one that has a profile already keeps its name and its look.
 - **Desktop**: a ledger with a detail pane, keyboard shortcuts, a command palette that understands `pizza 24,50 @mia #food`, deleting several entries at once, receipts by drag and drop or paste, a printable statement.
 - **Yours**: six accent colours, light, dark or like the system, comfortable or compact lists, English and German.
 - **Accessible**: WCAG 2.2 AA, by keyboard, with a screen reader, zoomed, with reduced motion.
@@ -69,6 +70,7 @@ Sign up with email and password, change both, reset the password, sign out here 
 | Friend requests, finding people by email                                          | It would tell strangers who has an account                                                                                                                                                            |
 | Moving money, bank connections                                                    | Regulated                                                                                                                                                                                             |
 | Swiss QR bill, Revolut and Wise links                                             | No documented format for personal links; the field "Other" takes any text                                                                                                                             |
+| Photos of people without an account                                               | Nobody should upload a picture of somebody else. They keep their initials                                                                                                                             |
 | Payment details for people without an account                                     | A member could redirect the money of others                                                                                                                                                           |
 | Reading receipts from photos                                                      | Cost and privacy; pasted text gives most of it                                                                                                                                                        |
 | Import from Splitwise or CSV                                                      | The real export format is not verified; "Save and new", quick add and the backup cover entry in bulk                                                                                                  |

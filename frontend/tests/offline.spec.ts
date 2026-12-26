@@ -1,6 +1,7 @@
 import type { App } from "./support/app";
 import { groupPath, money } from "./support/demo";
 import { newExpense, newGroup, newPerson } from "./support/people";
+import { picture } from "./support/picture";
 import { expect, PHONE, test, TRIAL } from "./support/test";
 
 test.use({ worker: true, viewport: PHONE, storageState: TRIAL });
@@ -107,4 +108,36 @@ test("inviting needs a connection and says so", async ({ device, watch }) => {
   await app.press("Invite").click();
   await expect(app.message).toContainText(/needs a connection/i);
   await expect(app.heading).toHaveText("Cabin");
+});
+
+test("a photo seen once is there offline, but cannot be changed", async ({
+  device,
+  watch,
+}) => {
+  watch.allow(OFFLINE);
+  const ada = await newPerson("Ada");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  await app.open("settings/");
+  await app.press(/^Change: Profile/).click();
+  await app.givePhoto(picture());
+  await app.press("Use photo").click();
+  await app.press("Save", app.dialog).click();
+  await expect(app.message).toContainText("Profile saved");
+  await keptOffline(app);
+
+  await app.press(/^Change: Profile/).click();
+  await app.page.context().setOffline(true);
+  await expect(app.status).toContainText("You're offline.");
+  let isAsked = false;
+  app.page.on("filechooser", () => (isAsked = true));
+  for (const what of [/^Change photo$/, /^Remove photo$/]) {
+    const button = app.dialog.getByLabel(what).or(app.press(what, app.dialog));
+    await expect(button).toBeDisabled();
+    await button.press("Space");
+    await expect(app.message).toContainText(/needs a connection/i);
+  }
+  expect(isAsked).toBe(false);
+  await expect(app.photos(app.dialog)).toHaveCount(1);
+  await app.page.reload();
+  await expect(app.photos()).toHaveCount(1);
 });

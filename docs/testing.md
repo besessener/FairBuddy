@@ -108,21 +108,22 @@ They run on the built site under `/FairBuddy`, never on the development server, 
 
 Tests find elements by role and name, as a screen reader does. Any error in the console, any violation of the content security policy and any request to an unknown host fails the test. If a browser is already installed elsewhere, name it in `CHROMIUM_PATH`.
 
-| Specs in `frontend/tests`   | Prove                                                                                           |
-| --------------------------- | ----------------------------------------------------------------------------------------------- |
-| `journeys`                  | The main tasks in no more taps than planned, and that a reload right after saving loses nothing |
-| `split`, `settle`, `views`  | Every way to split, every way to pay (QR codes are really read), every other screen             |
-| `fullstack`                 | Accounts, invitations and several people, against the local API                                 |
-| `passkeys`                  | Adding, using, leaving and removing passkeys, with the device played by the browser             |
-| `offline`, `resilience`     | No connection, slow and failing answers, conflicts, nothing lost and nothing saved twice        |
-| `update`                    | An open app survives a new version                                                              |
-| `accessibility`, `keyboard` | See below                                                                                       |
-| `reflow`, `motion`          | See below                                                                                       |
-| `desktop`                   | Widths from 768 to 1920 pixels, inspector, selection, one-line entry, print                     |
-| `look`                      | Font and wordmark, and that the wrong theme or language is never seen                           |
-| `performance`               | Response with 1,000 entries, layout shift while loading, no request when an entry is opened     |
+| Specs in `frontend/tests`   | Prove                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `journeys`                  | The main tasks in no more taps than planned, and that a reload right after saving loses nothing               |
+| `split`, `settle`, `views`  | Every way to split, every way to pay (QR codes are really read), every other screen                           |
+| `photo`                     | The profile photo: chosen, moved and zoomed with finger, mouse and keyboard, upright, removed; every way back |
+| `fullstack`                 | Accounts, invitations and several people, against the local API                                               |
+| `passkeys`                  | Adding, using, leaving and removing passkeys, with the device played by the browser                           |
+| `offline`, `resilience`     | No connection, slow and failing answers, conflicts, nothing lost and nothing saved twice                      |
+| `update`                    | An open app survives a new version                                                                            |
+| `accessibility`, `keyboard` | See below                                                                                                     |
+| `reflow`, `motion`          | See below                                                                                                     |
+| `desktop`                   | Widths from 768 to 1920 pixels, inspector, selection, one-line entry, print                                   |
+| `look`                      | Font and wordmark, and that the wrong theme or language is never seen                                         |
+| `performance`               | Response with 1,000 entries, layout shift while loading, no request when an entry is opened                   |
 
-`chromium` runs all of them; `mobile` runs `journeys`, `passkeys`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad. Firefox and WebKit leave out `fullstack`, `passkeys`, `offline`, `update` and `performance`.
+`chromium` runs all of them; `mobile` runs `journeys`, `passkeys`, `photo`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad. Firefox and WebKit leave out `fullstack`, `passkeys`, `offline`, `update` and `performance`.
 
 `frontend/tests/support` holds what the specs share. Import `test` from `support/test`: it brings `app` (what people do, such as `app.addExpense("48.60", "Pizza")`) and `device()` for a second person. Wait for something to appear, never for a time or a quiet network: ESLint reports both. `support/screens.ts` lists every screen, dialog, empty state and error once. A new screen needs one line there, and `accessibility` and `reflow` check it.
 

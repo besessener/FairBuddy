@@ -18,6 +18,7 @@ if TYPE_CHECKING:  # pragma: no mutate
 
 
 _MOST_LINKS = 300
+LOOK = ("emoji", "color", "imageId")
 
 
 def open_spot(member_id: str, name: str) -> dict[str, Any]:
@@ -27,9 +28,20 @@ def open_spot(member_id: str, name: str) -> dict[str, Any]:
         "name": name,
         "emoji": None,
         "color": default_color(member_id),
+        "imageId": None,
         "joinedAt": clock.now(),
         "archived": False,
     }
+
+
+def look(profile: dict[str, Any]) -> dict[str, Any]:
+    """Return what a spot takes over from the profile behind it. Those from before there were photos do not name one."""
+    return {key: profile.get(key) for key in LOOK}
+
+
+def check_profile(user: str, profile: Item) -> Action:
+    """Let the write fail when that profile, which a spot was taken over from, is no longer the present one."""
+    return store.check_item(store.profile_key(user), {"deleted": None, "data": profile["data"]})
 
 
 def new_link(user: str, group_id: str, member_id: str, seen: int) -> Item:
@@ -38,7 +50,8 @@ def new_link(user: str, group_id: str, member_id: str, seen: int) -> Item:
     return store.new_item(key, memberId=member_id, seen=seen, pinned=False, archived=False)
 
 
-def _links(user: str) -> list[Item]:
+def links_of(user: str) -> list[Item]:
+    """Return the links of an account to all its groups."""
     return list(store.query(store.profile_key(user).pk, ("GROUP#", "GROUP#~")))
 
 
@@ -47,7 +60,7 @@ def require_room(user: str) -> None:
 
     Groups that were deleted do not count. But their links stay for a while, so there is a limit for these too.
     """
-    links = _links(user)
+    links = links_of(user)
     if len(links) < limits.GROUPS:
         return
     headers = store.batch_get([store.header_key(store.id_of(link)) for link in links])
@@ -80,6 +93,8 @@ def _known_spot(known: Known, user: str, items: dict[Key, Item | None]) -> dict[
 def new_spots(members: Sequence[NewMember], user: str, prefix: str = "") -> dict[str, dict[str, Any]]:
     """Return the spots for new members. Those with `known` belong to that person's account at once.
 
+    `link_accounts` gives them their looks.
+
     Only people of groups that I am in can be added this way, so nobody can find out who has an account.
     """
     known_groups = [member.known.group_id for member in members if member.known]
@@ -91,7 +106,7 @@ def new_spots(members: Sequence[NewMember], user: str, prefix: str = "") -> dict
         if member.known:
             person = _known_spot(member.known, user, items)
             if person:
-                spot |= {key: person[key] for key in ("user", "emoji", "color")}
+                spot["user"] = person["user"]
             else:
                 problems.append(Problem(f"{prefix.format(index)}known", Code.KNOWN_PERSON))
         spots[member.id] = spot
@@ -100,22 +115,23 @@ def new_spots(members: Sequence[NewMember], user: str, prefix: str = "") -> dict
 
 
 def link_accounts(group_id: str, spots: dict[str, dict[str, Any]]) -> list[Action]:
-    """Return the links to a group for the accounts behind new spots, who have seen nothing of it yet.
+    """Let new spots look like the accounts behind them, and return the links of these, who have seen nothing yet.
 
-    An account that is deleted at this moment lets the write fail.
+    An account that changes or is deleted at this moment lets the write fail.
     """
-    users = [spot["user"] for spot in spots.values() if spot["user"]]
-    for profile in store.batch_get([store.profile_key(user) for user in users]):
+    taken = {member_id: spot for member_id, spot in spots.items() if spot["user"]}
+    users = [spot["user"] for spot in taken.values()]
+    checks = []
+    for spot, profile in zip(taken.values(), store.batch_get([*map(store.profile_key, users)]), strict=True):
         if not profile or "deleted" in profile:
-            check([Problem("known", Code.KNOWN_PERSON)])
+            raise ApiError(Refusal.INVALID, [Problem("known", Code.KNOWN_PERSON)])
+        spot.update(look(profile["data"]))
+        checks.append(check_profile(spot["user"], profile))
     # Deleted groups count here, so nobody can fill up the account of somebody else.
-    if any(len(_links(user)) >= limits.GROUPS for user in users):
+    if any(len(links_of(user)) >= limits.GROUPS for user in users):
         raise limit_reached(Code.GROUPS)
-    links = [new_link(spot["user"], group_id, member_id, 0) for member_id, spot in spots.items() if spot["user"]]
-    return [
-        *map(store.add_item, links),
-        *(store.check_item(store.profile_key(user), {"deleted": None}) for user in users),
-    ]
+    links = [new_link(spot["user"], group_id, member_id, 0) for member_id, spot in taken.items()]
+    return [*map(store.add_item, links), *checks]
 
 
 # ---------------------------------------------------------------- operations

@@ -23,7 +23,7 @@ const spot = (
   }) as Member;
 const group = (id: string, currency: string, ...members: Member[]) =>
   ({ id, currency, me: "me", members }) as Group;
-const ben = { account: true, personId: "abc", emoji: "🐻" };
+const ben = { account: true, personId: "abc", emoji: "🐻", imageId: "photo" };
 
 const trip = group(
   "trip",
@@ -54,6 +54,7 @@ test("a person has one row, whatever the groups call them", () => {
       key: "abc",
       name: "Ben",
       emoji: "🐻",
+      imageId: "photo",
       color: "sky",
       account: true,
       spots: [
@@ -118,6 +119,7 @@ test("a new profile needs only a name", () => {
   const { color, emoji, ...profile } = newProfile("Ada", ["cs-CZ"]);
   expect(profile).toEqual({
     name: "Ada",
+    imageId: null,
     currency: "CZK",
     hidden: [],
   });

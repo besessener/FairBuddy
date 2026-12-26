@@ -36,5 +36,8 @@ test("limits and categories are those of the server", () => {
     entries: 5000,
     importBatch: 50,
     imageBytes: 1048576,
+    faceBytes: 65536,
+    faceSide: 256,
+    faces: 100,
   });
 });

@@ -47,6 +47,8 @@ export interface Profile {
   name: string;
   emoji: string;
   color: Color;
+  /** My photo. `putProfile` does not change it. */
+  imageId: ImageId | null;
   /** Preselected for new groups. */
   currency: CurrencyCode;
   /** Person keys (see lib/people.ts) hidden from suggestions and the friends list. */
@@ -89,6 +91,8 @@ export interface Member {
   name: string;
   emoji: string | null;
   color: Color;
+  /** The photo of the account; `getFaces` tells where it is. */
+  imageId: ImageId | null;
   /** False: an open spot ("no account yet"). */
   account: boolean;
   owner: boolean;
@@ -154,6 +158,13 @@ export interface Home {
   groups: Group[];
   /** Only groups I own. */
   deletedGroups: DeletedGroup[];
+}
+
+/** Where the photos of people are. Those that I may not see or that are gone are missing. */
+export interface Faces {
+  urls: Record<ImageId, string>;
+  /** After one hour. The photo behind an id never changes, so keep it by its id. */
+  expiresAt: IsoTime;
 }
 
 export interface NewMember {
@@ -543,6 +554,12 @@ export interface ApiClient {
 
   getHome(signal?: AbortSignal): Promise<Home>;
   putProfile(profile: Profile): Promise<Profile>;
+  /** Asks for a form and uploads my photo with it. */
+  uploadProfileImage(jpeg: Blob): Promise<ImageId>;
+  setProfileImage(image: ImageId): Promise<Profile>;
+  deleteProfileImage(): Promise<Profile>;
+  /** Of people in my groups, and mine. At most `LIMITS.faces` at once. */
+  getFaces(images: ImageId[], signal?: AbortSignal): Promise<Faces>;
   deleteAccount(): Promise<void>;
   getMyPaymentDetails(signal?: AbortSignal): Promise<PaymentDetails>;
   putMyPaymentDetails(details: PaymentDetailsInput): Promise<PaymentDetails>;

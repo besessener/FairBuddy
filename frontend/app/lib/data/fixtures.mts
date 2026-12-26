@@ -30,6 +30,7 @@ export const PROFILE: Profile = {
   name: "Ada",
   emoji: "🦊",
   color: "sky",
+  imageId: null,
   currency: "EUR",
   hidden: [],
 };
@@ -116,8 +117,8 @@ type Fault =
 /** A server that can be unreachable, slow or in a bad mood. */
 export class FakeServer {
   readonly api: TrialClient;
-  /** Applied to the next writes, one each. */
-  faults: Fault[] = [];
+  /** Applied to the next writes, one each. Null lets one through. */
+  faults: (Fault | null)[] = [];
   isDown = false;
   /** Names of the calls that arrived, with the id of the entry if there is one. */
   readonly calls: string[] = [];

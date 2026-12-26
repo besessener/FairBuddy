@@ -9,6 +9,10 @@ export const messages = defineMessages(
     length: "A name has at most 40 characters.",
     characters: "This name has characters that don't work here.",
     color: "Colour",
+    photoSeen: "Everyone in your groups sees it.",
+    emojiLater: "Without a photo, your emoji shows again.",
+    cropTitle: "Position your photo",
+    usePhoto: "Use photo",
     saved: "Profile saved",
   },
   {
@@ -19,6 +23,10 @@ export const messages = defineMessages(
     length: "Ein Name hat höchstens 40 Zeichen.",
     characters: "Dieser Name enthält Zeichen, die hier nicht gehen.",
     color: "Farbe",
+    photoSeen: "Alle in deinen Gruppen sehen es.",
+    emojiLater: "Ohne Foto ist wieder dein Emoji zu sehen.",
+    cropTitle: "Foto anpassen",
+    usePhoto: "Foto verwenden",
     saved: "Profil gespeichert",
   },
 );

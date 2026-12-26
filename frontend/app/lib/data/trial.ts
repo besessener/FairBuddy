@@ -7,6 +7,7 @@ import type {
   EntryActivity,
   EntryId,
   EntryResult,
+  Faces,
   Group,
   GroupId,
   ImageId,
@@ -41,11 +42,13 @@ import { ApiError } from "./retry";
 import {
   apply,
   countEntry,
+  EMPTY_STATE,
   isoTime,
   me,
   newEntry,
   record,
   waitsForMe,
+  withProfile,
 } from "./rules";
 import {
   checkDetails,
@@ -105,6 +108,9 @@ export interface TrialOptions {
 export interface TrialClient extends ApiClient {
   /** A picture itself, for moving it to an account. */
   getImage(image: ImageId): Promise<Blob | null>;
+  /** Whether the account has got my profile from here, but not yet the photo. */
+  isPhotoDue(): Promise<boolean>;
+  setPhotoDue(isDue: boolean): Promise<void>;
   /** Deletes everything, unless a group has changed since it had the revision given here. */
   clear(revisions: Record<GroupId, number>): Promise<boolean>;
   /** Frees the addresses of pictures. */
@@ -440,30 +446,43 @@ export function createTrialApi(
       }),
 
     putProfile: async (input) => {
-      const profile = checkProfile(input);
-      return database.transact(["kv", "groups"], async (transaction) => {
-        const old = await profileOf(transaction);
-        const rows = await transaction.all<GroupRow>("groups");
-        const next = apply(
-          {
-            profile: old,
-            groups: Object.fromEntries(
-              rows.map(({ group }) => [group.id, group]),
-            ),
-            deletedGroups: [],
-            entries: {},
-          },
-          { id: ulid(), scope: "me", kind: "profile.put", profile },
-        );
-        for (const { group, uses } of rows) {
-          const after = next.groups[group.id];
-          if (after === group) continue;
-          transaction.put("groups", group.id, { group: after, uses });
-        }
-        transaction.put("kv", "profile", profile);
-        return profile;
-      });
+      const checked = checkProfile(input);
+      return saveProfile(async (old) => ({
+        ...checked,
+        imageId: old?.imageId ?? null,
+      }));
     },
+
+    uploadProfileImage: (jpeg) => keepImage(jpeg, LIMITS.faceBytes),
+    setProfileImage: (image) =>
+      editMyImage(async (transaction) => {
+        await checkImage(transaction, image);
+        return image;
+      }),
+    deleteProfileImage: () => editMyImage(async () => null),
+
+    getFaces: (images) =>
+      database.transact<Faces>(["kv", "images"], async (transaction) => {
+        // Nobody else here has an account, and so a photo.
+        const mine = (await profileOf(transaction))?.imageId;
+        const url =
+          mine && images.includes(mine) && (await imageUrl(transaction, mine));
+        return {
+          urls: url ? { [mine]: url } : {},
+          expiresAt: isoTime(now() + HOUR_MS),
+        };
+      }),
+
+    isPhotoDue: () =>
+      database.transact(
+        ["kv"],
+        async (transaction) =>
+          (await transaction.get("kv", "photoDue")) === true,
+      ),
+    setPhotoDue: (isDue) =>
+      database.transact(["kv"], async (transaction) =>
+        transaction.put("kv", "photoDue", isDue),
+      ),
 
     deleteAccount: () => database.transact(ALL_STORES, removeEverything),
 
@@ -617,15 +636,7 @@ export function createTrialApi(
         return () => undefined;
       }),
 
-    uploadImage: async (_group, jpeg) => {
-      if (jpeg.size > LIMITS.imageBytes) throw fail(413, "too_large");
-      const id = ulid();
-      const row: ImageRow = { jpeg: await jpeg.arrayBuffer() };
-      await database.transact(["images"], async (transaction) =>
-        transaction.put("images", id, row),
-      );
-      return id;
-    },
+    uploadImage: (_group, jpeg) => keepImage(jpeg, LIMITS.imageBytes),
 
     getImage: (image) =>
       database.transact(["images"], async (transaction) => {
@@ -1053,6 +1064,51 @@ export function createTrialApi(
   };
 
   // ------------------------------------------------------------------ steps
+
+  /** Also in my groups. `edit` returns the profile as it is afterwards. */
+  function saveProfile(
+    edit: (old: Profile | null, transaction: Transaction) => Promise<Profile>,
+  ): Promise<Profile> {
+    const stores: StoreName[] = ["kv", "groups", "images"];
+    return database.transact(stores, async (transaction) => {
+      const old = await profileOf(transaction);
+      const profile = await edit(old, transaction);
+      const rows = await transaction.all<GroupRow>("groups");
+      const groups = Object.fromEntries(
+        rows.map(({ group }) => [group.id, group]),
+      );
+      const state = { ...EMPTY_STATE, profile: old, groups };
+      const next = withProfile(state, profile);
+      for (const { group, uses } of rows) {
+        const after = next.groups[group.id];
+        if (after === group) continue;
+        transaction.put("groups", group.id, { group: after, uses });
+      }
+      transaction.put("kv", "profile", profile);
+      return profile;
+    });
+  }
+
+  function editMyImage(
+    choose: (transaction: Transaction) => Promise<ImageId | null>,
+  ): Promise<Profile> {
+    return saveProfile(async (old, transaction) => {
+      if (!old) throw fail(409, "profile_required");
+      const imageId = await choose(transaction);
+      if (old.imageId !== imageId) dropImage(transaction, old.imageId);
+      return { ...old, imageId };
+    });
+  }
+
+  async function keepImage(jpeg: Blob, most: number): Promise<ImageId> {
+    if (jpeg.size > most) throw fail(413, "too_large");
+    const id = ulid();
+    const row: ImageRow = { jpeg: await jpeg.arrayBuffer() };
+    await database.transact(["images"], async (transaction) =>
+      transaction.put("images", id, row),
+    );
+    return id;
+  }
 
   function setImage(open: OpenGroup, image: ImageId | null): void {
     const change = { ...mutation("group.image", open.id), blobId: image };

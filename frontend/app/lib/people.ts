@@ -3,6 +3,7 @@ import type {
   CurrencyCode,
   Group,
   GroupId,
+  ImageId,
   Member,
   MemberId,
   Minor,
@@ -16,6 +17,7 @@ export interface Person {
   name: string;
   emoji: string | null;
   color: Color;
+  imageId: ImageId | null;
   account: boolean;
   spots: { groupId: GroupId; memberId: MemberId }[];
   /**
@@ -40,12 +42,13 @@ export function people(groups: Group[], hidden: string[]): Person[] {
       const key = personKey(member);
       if (member.id === group.me || member.archived || hidden.includes(key))
         continue;
-      const { name, emoji, color, account } = member;
+      const { name, emoji, color, imageId, account } = member;
       const person = found.get(key) ?? {
         key,
         name,
         emoji,
         color,
+        imageId,
         account,
         spots: [],
         balances: {},

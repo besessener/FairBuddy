@@ -42,7 +42,7 @@ flowchart LR
 | API Gateway       | Checks tokens, answers CORS preflights, limits the rate               | `infrastructure/api.py`      |
 | Lambda            | Permissions, validation, money, writing; also the sweep               | `services/api/`              |
 | DynamoDB          | Everything except pictures                                            | `infrastructure/dynamodb.py` |
-| S3                | Receipts and group photos, private                                    | `infrastructure/images.py`   |
+| S3                | Photos of receipts, groups and people, private                        | `infrastructure/images.py`   |
 | CloudFront and S3 | Optional: the site on an address of its own                           | `infrastructure/hosting.py`  |
 
 The browser knows nothing about AWS beyond four addresses that are built in. Without them the site still works, with all data on the device.
@@ -113,6 +113,8 @@ sequenceDiagram
   S->>L: PUT /groups/{g}/entries/{e}/image
   L->>B: check it, copy to images/
 ```
+
+The photo of a person goes the same way, through `/me/images` and `/me/image`, and is only 256 pixels wide. The profile holds its id, and every spot of the account has a copy, like the emoji and the colour. A page can show more than a hundred faces, so groups name only the ids: the site keeps each picture by its id and asks `GET /faces` for the addresses of those it has never seen.
 
 ## Time
 

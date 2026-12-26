@@ -1,5 +1,6 @@
 import { initials } from "../lib/balances";
-import type { Color, Member } from "../lib/client";
+import type { Color, ImageId, Member } from "../lib/client";
+import { FacePhoto } from "./FacePhoto";
 import { FACES } from "./tiles";
 
 const SIZES = {
@@ -17,24 +18,31 @@ const EMOJI = {
   52: "text-[1.875rem]",
 };
 
-/** A square with the emoji, else the initials, of which only one fits into a small one. The name stands beside it, so this is decoration. */
+/**
+ * A square with the photo, else the emoji, else the initials, of which only one fits into a small one. The name stands
+ * beside it, so this is decoration.
+ */
 export function Avatar({
   name,
   emoji,
   color,
+  imageId,
   size = 36,
 }: {
   name: string;
   emoji: string | null;
   color: Color;
+  /** Missing in what an earlier version has saved. */
+  imageId?: ImageId | null;
   size?: keyof typeof SIZES;
 }) {
   return (
     <span
       aria-hidden="true"
-      className={`keep-colors grid flex-none place-items-center bg-face leading-none font-bold text-on ${FACES[color]} ${SIZES[size]} ${emoji ? EMOJI[size] : ""}`}
+      className={`keep-colors relative grid flex-none place-items-center overflow-hidden bg-face leading-none font-bold text-on ${FACES[color]} ${SIZES[size]} ${emoji ? EMOJI[size] : ""}`}
     >
       {emoji ?? [...initials(name)].slice(0, size < 36 ? 1 : 2)}
+      {imageId && <FacePhoto id={imageId} />}
     </span>
   );
 }
@@ -45,7 +53,8 @@ export function FaceRow({
   max = 5,
   size = 28,
 }: {
-  members: Pick<Member, "id" | "name" | "emoji" | "color">[];
+  members: (Pick<Member, "id" | "name" | "emoji" | "color"> &
+    Partial<Pick<Member, "imageId">>)[];
   max?: number;
   size?: keyof typeof SIZES;
 }) {

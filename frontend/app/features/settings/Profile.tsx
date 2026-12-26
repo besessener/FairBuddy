@@ -30,6 +30,7 @@ export function Profile() {
               name={profile.name}
               emoji={profile.emoji}
               color={profile.color}
+              imageId={profile.imageId}
               size={52}
             />
           )

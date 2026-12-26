@@ -8,7 +8,7 @@ One Pulumi program in `infrastructure/`, one stack per deployment. Every name st
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `dynamodb.py`               | The table with one index, billed per request up to a [limit per second](costs.md#the-worst-day), point-in-time recovery always on |
 | `cognito.py`                | User pool (Essentials) for sign-in with a password or a passkey, and the public client of the site                                |
-| `images.py`                 | Private bucket for receipts and group photos, encrypted, with versions                                                            |
+| `images.py`                 | Private bucket for photos of receipts, groups and people, encrypted, with versions                                                |
 | `function.py`               | The Lambda (Python 3.14, arm64, 1024 MB, 10 seconds), its role and its log group                                                  |
 | `api.py`                    | HTTP API, authorizer, routes, stage with limits, access log                                                                       |
 | `jobs.py`                   | A rule that starts the sweep every 5 minutes                                                                                      |
@@ -20,17 +20,17 @@ Outputs: `api_url`, `auth_url`, `user_pool_id`, `user_pool_client_id`, `passkey_
 
 ## What must never be lost
 
-| Resource                                   | Holds data        | With `fairbuddy:protect` set to `true`                                                                                                                   |
-| ------------------------------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Table                                      | yes               | Pulumi and AWS refuse to delete it; can be restored to any second of the last 35 days                                                                    |
-| User pool                                  | yes               | Pulumi and AWS refuse to delete it; there is no backup, and a new pool means new user ids, passwords and passkeys                                        |
-| Image bucket                               | yes               | Pulumi refuses to delete it, AWS refuses while it is not empty; old versions of pictures stay for 30 days, those of uploads that nobody attached for one |
-| State bucket of Pulumi                     | yes               | Outside the stack; with versions, encrypted, not public                                                                                                  |
-| SES sender, DNS                            | outside the stack | Referenced by name only                                                                                                                                  |
-| User pool client, API, stage               | no                | Not protected, but their addresses are built into the site: when they are replaced, [the site must be built again](deployment.md#5-tell-the-site)        |
-| Site bucket and distribution               | no                | Not protected; the content comes from the repository, but the address is lost with the distribution, and all passkeys with the address                   |
-| Log groups                                 | no                | Kept for 14 days: `/aws/lambda/fairbuddy-<stack>-api` for errors, `/aws/vendedlogs/fairbuddy-<stack>-access` with one line per request                   |
-| Lambda, role, routes, rule, alarms, budget | no                | Can be created again at any time                                                                                                                         |
+| Resource                                   | Holds data        | With `fairbuddy:protect` set to `true`                                                                                                                                |
+| ------------------------------------------ | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table                                      | yes               | Pulumi and AWS refuse to delete it; can be restored to any second of the last 35 days                                                                                 |
+| User pool                                  | yes               | Pulumi and AWS refuse to delete it; there is no backup, and a new pool means new user ids, passwords and passkeys                                                     |
+| Image bucket                               | yes               | Pulumi refuses to delete it, AWS refuses while it is not empty; old versions of pictures stay for 30 days, those of faces and of uploads that nobody attached for one |
+| State bucket of Pulumi                     | yes               | Outside the stack; with versions, encrypted, not public                                                                                                               |
+| SES sender, DNS                            | outside the stack | Referenced by name only                                                                                                                                               |
+| User pool client, API, stage               | no                | Not protected, but their addresses are built into the site: when they are replaced, [the site must be built again](deployment.md#5-tell-the-site)                     |
+| Site bucket and distribution               | no                | Not protected; the content comes from the repository, but the address is lost with the distribution, and all passkeys with the address                                |
+| Log groups                                 | no                | Kept for 14 days: `/aws/lambda/fairbuddy-<stack>-api` for errors, `/aws/vendedlogs/fairbuddy-<stack>-access` with one line per request                                |
+| Lambda, role, routes, rule, alarms, budget | no                | Can be created again at any time                                                                                                                                      |
 
 A stack with real data must have `protect: true`. A test keeps two lists of resource types, with data and without. A new type that is in neither list fails the test, so whoever adds one has to decide.
 

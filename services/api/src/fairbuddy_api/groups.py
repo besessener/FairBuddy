@@ -41,8 +41,9 @@ def create_group(user: str, wanted: GroupInput) -> tuple[dict[str, Any], bool]:
     if len(accounts) > _MOST_KNOWN:
         raise limit_reached(Code.MEMBERS)
     members.require_room(user)
+    joining = members.link_accounts(wanted.id, spots)
 
-    account = {**members.open_spot(me.id, me.name), "user": user, **profile.look(mine)}
+    account = {**members.open_spot(me.id, me.name), "user": user, **members.look(mine["data"])}
     settings = {
         "name": wanted.name,
         "emoji": wanted.emoji,
@@ -68,8 +69,8 @@ def create_group(user: str, wanted: GroupInput) -> tuple[dict[str, Any], bool]:
     store.transact(
         [
             *map(store.add_item, (header, told, link)),
-            *members.link_accounts(wanted.id, spots),
-            store.check_item(store.profile_key(user), {"deleted": None}),
+            *joining,
+            members.check_profile(user, mine),
         ],
     )
     return Group(header, link, me.id).view(), True

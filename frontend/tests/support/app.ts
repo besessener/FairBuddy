@@ -118,6 +118,21 @@ export class App {
     await (await chooser).setFiles(file);
   }
 
+  /** In the open profile. On a phone there is a button for the camera too. */
+  async givePhoto(file: {
+    name: string;
+    mimeType: string;
+    buffer: Buffer;
+  }): Promise<void> {
+    await this.dialog
+      .getByLabel(/^(Add a|Change|Choose a) photo$/)
+      .setInputFiles(file);
+  }
+  /** The photos of people in this part of the page, once they are loaded. */
+  photos(scope: Page | Locator = this.page): Locator {
+    return scope.locator('span > img[src^="blob:"]').filter({ visible: true });
+  }
+
   /** Radio buttons and ticks are drawn by their label, so that is what a finger or a mouse hits. */
   async choose(
     name: string | RegExp,

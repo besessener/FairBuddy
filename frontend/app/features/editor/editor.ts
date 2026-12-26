@@ -109,6 +109,8 @@ export type Outcome =
   | { kind: "offline" }
   /** The first tap is still at work. */
   | { kind: "busy" }
+  /** The photo it waited for is none. Saving again goes without it. */
+  | { kind: "photo" }
   | { kind: "failed"; code: ApiErrorCode; fields: FieldError[] };
 
 const CURRENCY_MS = 7 * 86_400_000;
@@ -164,6 +166,8 @@ export class Editor {
   /** Currency and day the present rate is for. */
   private rateKey: string;
   private rateLoad: Promise<void> | null = null;
+  /** Whether it has worked. */
+  private photoLoad: Promise<boolean> | null = null;
   private isStarted = false;
   private isTouched = false;
   private writeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -407,29 +411,38 @@ export class Editor {
   }
 
   pickPhoto = async (file: File): Promise<void> => {
+    this.photoLoad = this.loadPhoto(file);
+    await this.photoLoad;
+  };
+
+  private async loadPhoto(file: File): Promise<boolean> {
     this.update({ photoStatus: "busy" });
     try {
       const jpeg = await this.ports.prepareImage(file);
       const blobId = await this.ports.actions.keepPhoto(jpeg);
       this.set({ photo: { kind: "local", blobId } });
       this.update({ photoStatus: "idle" });
+      return true;
     } catch (error) {
       const reason = error instanceof Error ? error.message : "";
       this.update({
         photoStatus: reason === "type" || reason === "size" ? reason : "failed",
       });
+      return false;
     }
-  };
+  }
 
   // --------------------------------------------------------------- saving
 
   async save(options: SaveOptions = {}): Promise<Outcome> {
     if (this.state.isSaving) return { kind: "busy" };
+    const photo = this.state.photoStatus === "busy" ? this.photoLoad : null;
     this.update({ isSaving: true });
     try {
       // The button answers first: with many entries the rest takes a moment.
       await this.ports.shown();
       if (this.state.rateStatus === "loading") await this.rateLoad;
+      if (photo && !(await photo)) return { kind: "photo" };
       return await this.check(options);
     } catch (error) {
       const { code = "internal", fields = [] } = error as {

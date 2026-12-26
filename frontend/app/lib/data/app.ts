@@ -21,7 +21,9 @@ import type {
 import { now, setClock } from "../clock";
 import { type Session, SESSION_KEY } from "../auth/session";
 import { byNewest } from "../domain/entry";
+import { LIMITS } from "../domain/limits";
 import type { Backup } from "../export/backup";
+import { loadMissingFaces, takeFacesFrom } from "../faces";
 import { keepRatesIn } from "../rateStore";
 import { ulid } from "../ulid";
 import { LocalImages } from "./blobs";
@@ -54,6 +56,8 @@ export const DEMO_KEY = "fairbuddy.demo";
 const LOOK_AGAIN_MS = 10_000;
 const PHOTO_HOLD_MS = 10_000;
 const DAY_MS = 86_400_000;
+/** So long the first page waits for the faces of this device at most. Then it starts with emoji. */
+const FACES_MS = 150;
 
 export interface SyncStatus {
   /** "cloud" without a session: nobody is signed in and there is no trial either. */
@@ -229,6 +233,7 @@ export class App {
     const turn = (this.turn += 1);
     const old = this.engine;
     this.engine = null;
+    takeFacesFrom(null);
     this.isBroken = false;
     this.groups.clear();
     this.notify();
@@ -236,8 +241,14 @@ export class App {
       if (!mode || turn !== this.turn) return close(old);
       try {
         const next = await this.build(mode, old);
+        try {
+          await this.prepare(next);
+        } catch (error) {
+          await close(next);
+          throw error;
+        }
         if (turn !== this.turn) return await close(next);
-        await this.show(next);
+        this.show(next);
       } catch {
         // For example a part of the app that could not be loaded.
         if (turn !== this.turn) return;
@@ -253,7 +264,14 @@ export class App {
     return mode === "demo" ? this.buildDemo(old) : this.buildTrial(old);
   }
 
-  private async show(engine: Engine): Promise<void> {
+  /** Reads what this device has. All of it appears at once then. */
+  private async prepare({ store, images }: Engine): Promise<void> {
+    await store.sync();
+    await store.recover();
+    await this.loadImages(store, images);
+  }
+
+  private show(engine: Engine): void {
     this.engine = engine;
     engine.store.subscribe(() => this.notify());
     const data = () => engine.data();
@@ -265,12 +283,34 @@ export class App {
           transaction.put("kv", key, value),
         ),
     });
-    await engine.store.sync();
-    await engine.store.recover();
-    await this.loadImages(engine);
+    takeFacesFrom({
+      url: (id) => engine.images.url(id),
+      load: (ids, onFound) => this.loadFaces(engine, ids, onFound),
+    });
     this.notify();
     void engine.store.flush();
     void this.readFirst(engine);
+  }
+
+  /** From this device, else from the server: a photo keeps its id, so it is loaded once. */
+  private async loadFaces(
+    { client, images }: Engine,
+    ids: ImageId[],
+    onFound: () => void,
+  ): Promise<void> {
+    const kept = await images.getAll(ids);
+    onFound();
+    const missing = ids.filter((_, index) => !kept[index]);
+    for (let start = 0; start < missing.length; start += LIMITS.faces) {
+      const some = missing.slice(start, start + LIMITS.faces);
+      const { urls } = await client.getFaces(some);
+      const { download } = this.ports;
+      const load = async ([id, url]: [ImageId, string]) => {
+        await images.put(id, await download(url).catch(() => download(url)));
+        onFound();
+      };
+      await Promise.allSettled(Object.entries(urls).map(load));
+    }
   }
 
   private async readFirst(engine: Engine): Promise<void> {
@@ -279,12 +319,14 @@ export class App {
     if (engine.mode === "cloud") await this.lookForTrial(engine);
   }
 
-  /** Pictures that are not sent yet can be shown only from here. */
-  private async loadImages({ store, images }: Engine): Promise<void> {
+  /** Pictures that are not sent yet can be shown only from here. Faces that are here should not begin as emoji. */
+  private async loadImages(store: Store, images: LocalImages): Promise<void> {
     const waiting = store
       .getStored()
       .queue.flatMap(({ mutation }) => blobOf(mutation) ?? []);
-    await Promise.all(waiting.map((id) => images.get(id)));
+    const faces = images.getAll(facesIn(store.get()));
+    const enough = new Promise((resolve) => setTimeout(resolve, FACES_MS));
+    await Promise.all([images.getAll(waiting), Promise.race([faces, enough])]);
   }
 
   // ---------------------------------------------------------------- engines
@@ -584,6 +626,7 @@ export class App {
     // Only an answer tells that the server is there again, so what is fresh is read as well.
     const isBack = this.ports.isOnline() && !this.isReached;
     await Promise.all([engine.store.flush(true), engine.reader.all(isBack)]);
+    loadMissingFaces();
   }
 
   /** Whether closing the tab now would lose something. */
@@ -754,6 +797,7 @@ export class App {
 
   private reloadResources(): void {
     this.resources.forEach((reload) => reload());
+    loadMissingFaces();
   }
 
   /** Null while the data of this mode is being opened. */
@@ -803,7 +847,8 @@ export class App {
     const drafts = await data().transact(["drafts"], (transaction) =>
       transaction.all("drafts"),
     );
-    const used = JSON.stringify([drafts, store.getStored().queue]);
+    const faces = facesIn(store.get());
+    const used = JSON.stringify([drafts, store.getStored().queue, faces]);
     await images.sweep((id) => used.includes(id));
   }
 
@@ -1132,6 +1177,13 @@ export class App {
   }
 }
 
+/** The photos of everybody, each once. */
+function facesIn({ profile, groups }: AppState): ImageId[] {
+  const people = Object.values(groups).flatMap(({ members }) => members);
+  const all = [profile, ...people].flatMap((person) => person?.imageId ?? []);
+  return [...new Set(all)];
+}
+
 async function close(engine: Engine | null): Promise<void> {
   (await engine?.stop())?.close();
 }
@@ -1145,6 +1197,12 @@ function withLocalPictures(client: ApiClient, images: LocalImages): ApiClient {
       const url = images.url(image);
       if (!url) return client.getImageUrl(group, image, signal);
       return { url, expiresAt: isoTime(now() + DAY_MS) };
+    },
+    uploadProfileImage: async (jpeg) => {
+      const image = await client.uploadProfileImage(jpeg);
+      // A trial has kept it already.
+      if (!(await images.get(image))) await images.put(image, jpeg);
+      return image;
     },
   };
 }

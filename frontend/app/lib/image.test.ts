@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { prepareImage } from "./image";
+import { measure, prepareImage } from "./image";
 
 interface Drawing {
   size: [number, number];
@@ -131,6 +131,23 @@ test("a group picture is the square in the middle", async () => {
   ]);
 });
 
+test("a photo of a person is the chosen square, small enough for the storage", async () => {
+  givePicture(4000, 3000);
+  const chosen = { left: 100.7, top: 200, side: 1024 };
+  bytes = [70_000, 65_537, 65_536];
+  expect((await prepareImage(file(), "face", chosen)).size).toBe(65_536);
+  expect(drawings.map(({ from }) => from)).toEqual(
+    [0, 1, 2].map(() => [100, 200, 1024, 1024]),
+  );
+  expect(drawings.map(({ size, quality }) => [...size, quality])).toEqual([
+    [256, 256, 0.85],
+    [256, 256, 0.7],
+    [256, 256, 0.5],
+  ]);
+  bytes = [70_000, 70_000, 65_537];
+  await expect(prepareImage(file(), "face", chosen)).rejects.toThrow(/^size$/);
+});
+
 test("too large before or after is refused", async () => {
   givePicture(100, 100);
   await expect(prepareImage(file(25_000_001), "receipt")).rejects.toThrow(
@@ -145,6 +162,13 @@ test("too large before or after is refused", async () => {
   expect((await prepareImage(file(), "group")).size).toBe(1_048_576);
 });
 
+test("the size is known before anything is drawn", async () => {
+  givePicture(4000, 3000);
+  expect(await measure(file())).toEqual({ width: 4000, height: 3000 });
+  expect(close).toHaveBeenCalledOnce();
+  expect(drawings).toEqual([]);
+});
+
 test("what the browser cannot read is no picture", async () => {
   vi.stubGlobal(
     "createImageBitmap",
@@ -155,4 +179,5 @@ test("what the browser cannot read is no picture", async () => {
     ),
   );
   await expect(prepareImage(file(), "receipt")).rejects.toThrow(/^type$/);
+  await expect(measure(file())).rejects.toThrow(/^type$/);
 });

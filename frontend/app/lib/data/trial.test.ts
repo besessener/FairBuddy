@@ -89,6 +89,7 @@ describe("the profile", () => {
       name: " ",
       emoji: "",
       color: "red" as never,
+      imageId: null,
       currency: "XXZ",
       hidden: Array.from({ length: 501 }, () => "x"),
     };
@@ -119,6 +120,96 @@ describe("the profile", () => {
       emoji: "🐙",
     });
     expect((await api.getHome()).profile).toEqual(saved);
+  });
+});
+
+describe("my photo", () => {
+  it("is mine in all groups until it is replaced or removed", async () => {
+    const one = await api.uploadProfileImage(JPEG);
+    const before = await read();
+    const mine = await api.setProfileImage(one);
+    expect(mine).toEqual({ ...PROFILE, imageId: one });
+    const group = await read();
+    expect(group.members.map(({ imageId }) => imageId)).toEqual([
+      one,
+      null,
+      null,
+    ]);
+    expect(group.version).toBe(before.version + 1);
+    expect(group.activityCount).toBe(before.activityCount);
+    expect(await api.setProfileImage(one)).toEqual(mine);
+    expect((await read()).version).toBe(group.version);
+    expect(await api.getImage(one)).not.toBeNull();
+
+    const two = await api.uploadProfileImage(JPEG);
+    await api.setProfileImage(two);
+    expect(await api.getImage(one)).toBeNull();
+    expect(await api.deleteProfileImage()).toEqual(PROFILE);
+    expect(await api.getImage(two)).toBeNull();
+    expect((await read()).members[0]).toMatchObject({
+      emoji: "🦊",
+      imageId: null,
+    });
+    expect(await api.deleteProfileImage()).toEqual(PROFILE);
+  });
+
+  it("stays when the rest of the profile changes, and comes to new groups", async () => {
+    const image = await api.uploadProfileImage(JPEG);
+    await api.setProfileImage(image);
+    const saved = await api.putProfile({ ...PROFILE, emoji: "🐙" });
+    expect(saved).toMatchObject({ emoji: "🐙", imageId: image });
+    expect((await read()).members[0]?.imageId).toBe(image);
+    const other = await api.createGroup(groupInput({ id: H }));
+    expect(other.members[0]?.imageId).toBe(image);
+  });
+
+  it("is found by its id, others are not", async () => {
+    const image = await api.uploadProfileImage(JPEG);
+    const none = { urls: {}, expiresAt: "2026-06-15T13:00:00Z" };
+    expect(await api.getFaces([image])).toEqual(none);
+    await api.setProfileImage(image);
+    const { urls } = await api.getFaces([image, ulid()]);
+    expect(Object.keys(urls)).toEqual([image]);
+    expect(urls[image]).toMatch(/^blob:/);
+    expect(await api.getFaces([ulid()])).toEqual(none);
+  });
+
+  it("has to be small, there and a JPEG, and needs a profile", async () => {
+    const huge = new Blob([new Uint8Array(65_537)]);
+    expect(await codeOf(api.uploadProfileImage(huge))).toBe("too_large");
+    const most = new Blob([new Uint8Array(65_536)]);
+    const text = await api.uploadProfileImage(most);
+    expect(await fieldsOf(api.setProfileImage(text))).toEqual([
+      "imageId format",
+    ]);
+    expect(await codeOf(api.setProfileImage(ulid()))).toBe("image_missing");
+    const fresh = createTrialApi(memoryDatabase());
+    expect(await codeOf(fresh.setProfileImage(ulid()))).toBe(
+      "profile_required",
+    );
+    expect(await codeOf(fresh.deleteProfileImage())).toBe("profile_required");
+  });
+
+  it("can be the first one of a profile from before there were photos", async () => {
+    const database = memoryDatabase();
+    const old = createTrialApi(database);
+    await old.putProfile(PROFILE);
+    await old.createGroup(groupInput());
+    await database.transact(["kv", "groups"], async (transaction) => {
+      const row = (await transaction.get<GroupRow>("groups", G))!;
+      const members = row.group.members.map((member) =>
+        without(member, "imageId"),
+      );
+      const group = { ...row.group, members };
+      transaction.put("groups", G, { ...row, group });
+      transaction.put("kv", "profile", without(PROFILE, "imageId"));
+    });
+    const { version } = (await old.getHome()).groups[0]!;
+    await old.putProfile(PROFILE);
+    expect((await old.getHome()).groups[0]?.version).toBe(version);
+    const image = await old.uploadProfileImage(JPEG);
+    expect((await old.setProfileImage(image)).imageId).toBe(image);
+    expect((await old.getHome()).groups[0]?.members[0]?.imageId).toBe(image);
   });
 });
 

@@ -19,8 +19,8 @@ def test_a_new_avatar_shows_in_every_group(world, team):
     other = world.group(ben)
     ben.patch(f"{team.path}/members/{team.spots['Ben']}", {"name": "Benny"})
     new = {"name": "Benjamin", "emoji": "🐻", "color": "lime", "currency": "CHF", "hidden": ["x"]}
-    ben.put("/me", new)
-    assert ben.get("/home")["profile"] == new
+    assert ben.put("/me", new) == {**new, "imageId": None}
+    assert ben.get("/home")["profile"] == {**new, "imageId": None}
     spot = team.member("Ben")
     assert (spot["name"], spot["emoji"], spot["color"]) == ("Benny", "🐻", "lime")
     assert ben.get(other.path)["group"]["members"][0]["name"] == "Ada"
@@ -45,20 +45,27 @@ def test_a_group_that_i_leave_at_this_moment(world, team):
     ben = team.join("Ben")
     new = {"name": "Benjamin", "emoji": "🐻", "color": "lime", "currency": "EUR", "hidden": []}
     world.meanwhile(lambda: ben.delete(f"{team.path}/members/{team.spots['Ben']}", 204))
-    assert ben.put("/me", new) == new
+    assert ben.put("/me", new)["emoji"] == "🐻"
 
 
-def test_a_profile_is_saved_last(team, monkeypatch):
-    """A request that broke off can be repeated, because the old name is still known."""
-
-    def refuse(*_: str) -> None:
-        raise ApiError(Refusal.BUSY)
-
-    monkeypatch.setattr(profile, "load_group", refuse)
+def test_a_new_name_that_broke_off_can_be_repeated(world, team, monkeypatch):
+    """The profile is saved after the groups, so the old name is still known."""
+    other, write, left = world.group(team.owner), store.transact, [None]
     mine = team.owner.get("/home")["profile"]
+
+    def refuse_second(actions: list[store.Action]) -> None:
+        if not left:
+            raise ApiError(Refusal.BUSY)
+        left.pop()
+        write(actions)
+
+    monkeypatch.setattr(store, "transact", refuse_second)
     assert team.owner.call("PUT", "/me", {**mine, "name": "Eva"}).code == "busy"
-    monkeypatch.undo()
+    monkeypatch.setattr(store, "transact", write)
     assert team.owner.get("/home")["profile"] == mine
+    assert {team.member("Ada")["name"], other.member("Ada")["name"]} == {"Ada", "Eva"}
+    team.owner.put("/me", {**mine, "name": "Eva"})
+    assert (team.member("Ada")["name"], other.member("Ada")["name"]) == ("Eva", "Eva")
 
 
 @pytest.mark.parametrize(
@@ -210,6 +217,9 @@ def test_a_deleted_account_can_do_nothing(world, team, sign_in_deleted):
         ("GET", "/home", None),
         ("GET", "/activity", None),
         ("PUT", "/me", good),
+        ("POST", "/me/images", None),
+        ("PUT", "/me/image", {"imageId": world.id("FMAG")}),
+        ("DELETE", "/me/image", None),
         ("GET", "/me/payment-details", None),
         ("PUT", "/me/payment-details", NOTHING),
         ("POST", "/groups", group),
@@ -218,6 +228,7 @@ def test_a_deleted_account_can_do_nothing(world, team, sign_in_deleted):
     ):
         answer = ben.call(method, path, sent)
         assert (answer.status, answer.code) == (410, "account_deleted"), path
+    assert ben.call("GET", "/faces", ids=world.id("FMAG")).code == "account_deleted"
     assert ben.call("GET", team.path).code == "not_found"
     assert world.dump() == before
     ben.delete("/me", 204)

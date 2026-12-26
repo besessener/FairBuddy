@@ -126,6 +126,7 @@ class Group(NamedTuple):
             "name": spot["name"],
             "emoji": spot["emoji"],
             "color": spot["color"],
+            "imageId": spot.get("imageId"),
             "account": spot["user"] is not None,
             "owner": member_id == self.settings["owner"],
             "archived": spot["archived"],

@@ -7,6 +7,7 @@ const spot = (id: string, change: Partial<Member> = {}): Member => ({
   name: `Name ${id}`,
   emoji: null,
   color: "sky",
+  imageId: null,
   account: false,
   owner: false,
   archived: false,
@@ -16,7 +17,13 @@ const spot = (id: string, change: Partial<Member> = {}): Member => ({
   ...change,
 });
 const account = (id: string, change: Partial<Member> = {}) =>
-  spot(id, { account: true, personId: `person ${id}`, emoji: "🙂", ...change });
+  spot(id, {
+    account: true,
+    personId: `person ${id}`,
+    emoji: "🙂",
+    imageId: `photo ${id}`,
+    ...change,
+  });
 const group = (
   members: Member[],
   defaultSplit: DefaultSplit = { mode: "equal" },

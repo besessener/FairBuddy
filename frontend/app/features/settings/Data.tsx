@@ -154,10 +154,17 @@ function HiddenPeople() {
       <h3 className="font-medium">{t("hidden")}</h3>
       <p className="text-meta text-muted">{t("hiddenHint")}</p>
       <ul className="divide-y">
-        {hidden.map(({ key, name, emoji, color }) => (
+        {hidden.map(({ key, name, ...look }) => (
           <li key={key}>
             <Row
-              mark={<Avatar name={name} emoji={emoji} color={color} />}
+              mark={
+                <Avatar
+                  name={name}
+                  emoji={look.emoji}
+                  color={look.color}
+                  imageId={look.imageId}
+                />
+              }
               title={name}
             >
               <Button

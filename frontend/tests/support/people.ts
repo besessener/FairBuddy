@@ -46,6 +46,7 @@ export async function newPerson(name: string): Promise<Person> {
     name,
     emoji: "🦊",
     color: "sky",
+    imageId: null,
     currency: "EUR",
     hidden: [],
   });

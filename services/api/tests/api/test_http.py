@@ -49,7 +49,7 @@ def test_a_body_in_base64(ada):
         "body": base64.b64encode(json.dumps(profile).encode()).decode(),
         "isBase64Encoded": True,
     }
-    assert ada.receive(event).body == profile
+    assert ada.receive(event).body == {**profile, "imageId": None}
 
 
 def test_a_body_that_is_too_large_is_not_even_parsed(ada, team):

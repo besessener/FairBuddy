@@ -73,11 +73,12 @@ class Model(BaseModel):
 
 
 class Profile(Model):
-    """How I appear in new groups."""
+    """How I appear in new groups. The photo comes back with the rest, but has a route of its own to change it."""
 
     name: Name
     emoji: Emoji
     color: Color
+    image_id: Annotated[Id | None, Field(exclude=True)] = None
     currency: Currency
     hidden: Annotated[list[Annotated[str, Field(max_length=limits.HIDDEN_KEY)]], Field(max_length=limits.HIDDEN)]
 
@@ -349,6 +350,12 @@ class EntryQuery(Model):
     end: Annotated[Day, Field(alias="to")] = ""
     before: Annotated[str, _matches("[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-7][0-9A-HJKMNP-TV-Z]{25}")] | None = None
     limit: Annotated[Number, Field(ge=1, le=200)] = 50
+
+
+class FaceQuery(Model):
+    """The photos to show, with commas in between."""
+
+    ids: Annotated[list[Id], BeforeValidator(lambda text: text.split(",")), Field(max_length=limits.FACES)]
 
 
 class ActivityQuery(Model):

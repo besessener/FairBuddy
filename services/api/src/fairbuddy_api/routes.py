@@ -134,6 +134,26 @@ def _delete_account() -> Answer:
     return profile.delete_account(_user(), token)
 
 
+@_route("POST", "/me/images")
+def _request_face_upload() -> Answer:
+    return profile.request_upload(_user()), True
+
+
+@_route("PUT", "/me/image")
+def _set_face() -> Answer:
+    return profile.set_image(_user(), _body(schemas.ImageRef).image_id)
+
+
+@_route("DELETE", "/me/image")
+def _delete_face() -> Answer:
+    return profile.set_image(_user(), None)
+
+
+@_route("GET", "/faces")
+def _get_faces() -> Answer:
+    return profile.get_faces(_user(), _query(schemas.FaceQuery).ids)
+
+
 @_route("GET", "/me/payment-details")
 def _get_my_payment_details() -> Answer:
     return profile.get_payment_details(_user())

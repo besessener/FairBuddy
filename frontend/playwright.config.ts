@@ -6,7 +6,8 @@ import type { Options } from "./tests/support/test";
 const CHROMIUM_ONLY =
   /(fullstack|passkeys|performance|offline|update)\.spec\.ts/;
 /** What also has to work with a finger, on the layout of a phone. The rest sets its own sizes. */
-const ON_PHONES = /(journeys|passkeys|split|settle|views|resilience)\.spec\.ts/;
+const ON_PHONES =
+  /(journeys|passkeys|photo|split|settle|views|resilience)\.spec\.ts/;
 
 const launchOptions = { executablePath: process.env.CHROMIUM_PATH };
 

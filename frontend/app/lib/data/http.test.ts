@@ -92,6 +92,9 @@ describe("the routes", () => {
     ["GET", "/home", undefined, (c) => c.getHome()],
     ["PUT", "/me", PROFILE, (c) => c.putProfile(PROFILE)],
     ["DELETE", "/me", undefined, (c) => c.deleteAccount()],
+    ["PUT", "/me/image", { imageId: I }, (c) => c.setProfileImage(I)],
+    ["DELETE", "/me/image", undefined, (c) => c.deleteProfileImage()],
+    ["GET", `/faces?ids=${I}%2C${E}`, undefined, (c) => c.getFaces([I, E])],
     ["GET", "/me/payment-details", undefined, (c) => c.getMyPaymentDetails()],
     [
       "PUT",
@@ -468,6 +471,22 @@ describe("tokens", () => {
     expect([...form.keys()]).toEqual(["key", "policy", "file"]);
     expect(form.get("policy")).toBe("p");
     expect((form.get("file") as Blob).size).toBe(JPEG.size);
+  });
+
+  it("lead to a form for a group or for myself", async () => {
+    const form = json({
+      imageId: I,
+      upload: { url: "https://s3", fields: {} },
+    });
+    answers = [form, empty, form, empty];
+    await api.uploadImage(G, JPEG);
+    expect(await api.uploadProfileImage(JPEG)).toBe(I);
+    expect(requests().map(({ method, url }) => `${method} ${url}`)).toEqual([
+      `POST /groups/${G}/images`,
+      "POST https://s3",
+      "POST /me/images",
+      "POST https://s3",
+    ]);
   });
 
   it("says what is wrong with an upload", async () => {

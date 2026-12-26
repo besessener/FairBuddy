@@ -153,6 +153,7 @@ export function usePeople({
                   name={choice.name}
                   emoji={choice.emoji}
                   color={choice.color ?? defaultColor(choice.id)}
+                  imageId={choice.imageId}
                   size={28}
                 />
                 <span className="sr-only">
@@ -196,6 +197,7 @@ export function usePeople({
                   name={person.name}
                   emoji={person.emoji}
                   color={person.color}
+                  imageId={person.imageId}
                   size={28}
                 />
                 <span className="sr-only">

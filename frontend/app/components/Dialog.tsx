@@ -41,6 +41,7 @@ export function Dialog({
   title,
   onClose,
   onBack,
+  isStep = false,
   footer,
   size = "sheet",
   theme,
@@ -50,6 +51,8 @@ export function Dialog({
   onClose: () => void;
   /** Arrow left of the title: the content is swapped, there is never a second dialog. */
   onBack?: () => void;
+  /** The content is a step that `onBack` leads out of, and so does every other way of closing. */
+  isStep?: boolean;
   /** Touches the edges: a `Slab`, and above it what else there is, with the margin `px-(--m)`. */
   footer?: ReactNode;
   size?: keyof typeof SIZES;
@@ -64,6 +67,10 @@ export function Dialog({
   const leave = async () => {
     const dialog = ref.current;
     if (!dialog || "closing" in dialog.dataset) return;
+    if (isStep) {
+      if (!dialog.open) dialog.showModal();
+      return onBack?.();
+    }
     dialog.dataset.closing = "";
     await Promise.allSettled(
       dialog.getAnimations().map((animation) => animation.finished),
@@ -95,9 +102,7 @@ export function Dialog({
     };
 
     dialog.showModal();
-    focusFirst(dialog);
     const removeHost = pushHost(dialog);
-    const removeLayer = pushLayer(() => void onLeave());
     dialog.addEventListener("pointerdown", onPress);
     dialog.addEventListener("click", onClick);
     dialog.addEventListener("cancel", onCancel);
@@ -108,12 +113,17 @@ export function Dialog({
       dialog.removeEventListener("click", onClick);
       dialog.removeEventListener("cancel", onCancel);
       dialog.removeEventListener("close", onNativeClose);
-      removeLayer();
       removeHost();
       // Before the element leaves the page, or the focus would not return to the opener.
       dialog.close();
     };
   }, []);
+
+  // Going back in the browser takes the layer away, also when it leads only out of a step.
+  useLayoutEffect(() => {
+    focusFirst(ref.current!);
+    return pushLayer(() => void onLeave());
+  }, [isStep]);
 
   return (
     <dialog
@@ -145,6 +155,7 @@ export function Dialog({
         />
       </header>
       <div
+        key={String(isStep)} // from the top again
         data-dialog-body
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-(--m) pt-2 pb-6"
       >

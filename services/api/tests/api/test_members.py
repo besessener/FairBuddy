@@ -23,6 +23,7 @@ def test_add_a_member(world, team):
         "name": "Jonas",
         "emoji": None,
         "color": group["members"][-1]["color"],
+        "imageId": None,
         "account": False,
         "owner": False,
         "archived": False,

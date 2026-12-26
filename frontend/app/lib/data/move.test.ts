@@ -137,6 +137,50 @@ it("moves everything there is, and then deletes it here", async () => {
   expect((await trial.getHome()).groups).toEqual([]);
 });
 
+it("moves my photo unless the account has one", async () => {
+  await trial.setProfileImage(await trial.uploadProfileImage(JPEG));
+  await moveHalf();
+  const { profile } = await server.api.getHome();
+  expect(profile).toMatchObject({ name: "Ada", imageId: expect.any(String) });
+  expect(await server.api.getImage(profile!.imageId!)).toEqual(JPEG);
+  expect((await read()).members[0]?.imageId).toBe(profile?.imageId);
+  await move();
+  expect((await server.api.getHome()).profile).toEqual(profile);
+});
+
+it("leaves an account as it looks that was there before", async () => {
+  await server.api.putProfile({ ...PROFILE, name: "Adele" });
+  await trial.setProfileImage(await trial.uploadProfileImage(JPEG));
+  await move();
+  const { profile } = await server.api.getHome();
+  expect(profile).toMatchObject({ name: "Adele", imageId: null });
+  expect((await read()).members[0]?.imageId).toBeNull();
+});
+
+it("goes on with the photo, unless the account has got one or lost it since", async () => {
+  await trial.setProfileImage(await trial.uploadProfileImage(JPEG));
+  server.faults = [null, "down"];
+  await expect(move()).rejects.toMatchObject({ code: "network" });
+  const imageId = async () =>
+    (await server.api.getHome()).profile?.imageId ?? null;
+  expect(await imageId()).toBeNull();
+  await moveHalf();
+  expect(await imageId()).not.toBeNull();
+  await server.api.deleteProfileImage();
+  await move();
+  expect(await imageId()).toBeNull();
+});
+
+it("does not replace a photo that the account has got in the meantime", async () => {
+  await trial.setProfileImage(await trial.uploadProfileImage(JPEG));
+  server.faults = [null, "down"];
+  await expect(move()).rejects.toMatchObject({ code: "network" });
+  const theirs = await server.api.uploadProfileImage(JPEG);
+  await server.api.setProfileImage(theirs);
+  await move();
+  expect((await server.api.getHome()).profile?.imageId).toBe(theirs);
+});
+
 it("moves settings and rules too that no activity tells about", async () => {
   const database = memoryDatabase();
   await fillDemo(database);

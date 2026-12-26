@@ -11,6 +11,7 @@ import {
   newPerson,
   PASSWORD,
 } from "./support/people";
+import { picture, smallPhoto } from "./support/picture";
 import { readQr } from "./support/qr";
 import { DESKTOP, expect, PHONE, test, TRIAL } from "./support/test";
 
@@ -202,6 +203,92 @@ test("a photo of the receipt is kept with the entry", async ({ device }) => {
     .toBeGreaterThan(100);
 });
 
+test("others see my photo until I remove it", async ({ device }) => {
+  const ada = await newPerson("Ada");
+  const ben = await newPerson("Ben");
+  const group = await newGroup(ada, "Cabin");
+  await joinGroup(ben, ada, group.id);
+  await newExpense(ada, group.id, 4000, "Firewood");
+  const mine = await device({ storageState: ada.signedIn, viewport: PHONE });
+  const other = await device({ storageState: ben.signedIn, viewport: DESKTOP });
+  await other.open(groupPath({ g: group.id }));
+  await expect(other.entry("Firewood")).toBeVisible();
+  await expect(other.photos()).toHaveCount(0);
+
+  await mine.open("settings/");
+  await mine.press(/^Change: Profile/).click();
+  await mine.givePhoto(picture());
+  await mine.press("Use photo").click();
+  await mine.press("Save", mine.dialog).click();
+  await expect(mine.message).toContainText("Profile saved");
+  await expect(mine.photos()).not.toHaveCount(0);
+
+  await other.page.reload();
+  await expect(other.photos()).not.toHaveCount(0);
+
+  await mine.press(/^Change: Profile/).click();
+  await mine.press("Remove photo", mine.dialog).click();
+  await mine.press("Save", mine.dialog).click();
+  await expect(mine.photos()).toHaveCount(0);
+  await other.page.reload();
+  await expect(other.entry("Firewood")).toBeVisible();
+  await expect(other.photos()).toHaveCount(0);
+});
+
+test("a new name leaves alone what another device does with the photo", async ({
+  device,
+}) => {
+  const ada = await newPerson("Ada");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  await app.open("settings/");
+  await app.press(/^Change: Profile/).click();
+  // Opened before the photo came, and still open when this device learns of it.
+  const image = await ada.api.uploadProfileImage(await smallPhoto(app.page));
+  await ada.api.setProfileImage(image);
+  await app.page.clock.install({ time: Date.now() + 60_000 });
+  await app.page.evaluate(() => dispatchEvent(new Event("focus")));
+  await expect(app.photos(app.dialog)).toHaveCount(1);
+  await app.dialog.getByLabel("Your name").fill("Ada L.");
+  await app.press("Save", app.dialog).click();
+  await expect(app.message).toContainText("Profile saved");
+  await expect
+    .poll(async () => (await ada.api.getHome()).profile)
+    .toMatchObject({ name: "Ada L.", imageId: image });
+});
+
+test("when the photo cannot be saved, nothing of the profile is", async ({
+  device,
+  watch,
+}) => {
+  watch.allow(/500/);
+  const ada = await newPerson("Ada");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  await app.open("settings/");
+  await app.press(/^Change: Profile/).click();
+  await app.dialog.getByLabel("Your name").fill("Eva");
+  await app.givePhoto(picture());
+  await app.press("Use photo").click();
+  await app.page.route("**/me/images", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 500,
+          headers: { "access-control-allow-origin": "*" },
+        })
+      : route.fallback(),
+  );
+  await app.press("Save", app.dialog).click();
+  await expect(app.message).toContainText("That didn't work");
+  await expect(app.dialog.getByLabel("Your name")).toHaveValue("Eva");
+  expect((await ada.api.getHome()).profile?.name).toBe("Ada");
+
+  await app.page.unroute("**/me/images");
+  await app.press("Save", app.dialog).click();
+  await expect(app.message).toContainText("Profile saved");
+  await expect
+    .poll(async () => (await ada.api.getHome()).profile)
+    .toMatchObject({ name: "Eva", imageId: expect.any(String) });
+});
+
 test("a deleted account leaves its name, and the others go on", async ({
   device,
   watch,
@@ -309,10 +396,19 @@ test.describe("somebody who started without an account", () => {
     );
   });
 
-  test("takes the groups along", async ({ app, device, page }) => {
+  test("takes the groups and the photo along", async ({
+    app,
+    device,
+    page,
+  }) => {
     await app.startGroup({ name: "Oslo", me: "Robin", people: ["Kim"] });
     await app.addExpense("30", "Ferry");
     await app.go("Settings");
+    await app.press(/^Change: Profile/).click();
+    await app.givePhoto(picture());
+    await app.press("Use photo").click();
+    await app.press("Save", app.dialog).click();
+    await expect(app.photos()).not.toHaveCount(0);
     await app.press("Create account").click();
     const email = newEmail("robin");
     await signUp(app, email);
@@ -327,5 +423,7 @@ test.describe("somebody who started without an account", () => {
     await signInWithPassword(other, email, PASSWORD);
     await other.goToGroup("Oslo");
     await expect(other.entry("Ferry")).toContainText(money(3000, "USD"));
+    await other.showBalances();
+    await expect(other.photos()).not.toHaveCount(0);
   });
 });

@@ -15,6 +15,7 @@ export function newProfile(name: string, locales: readonly string[]): Profile {
     name,
     emoji: ANIMALS[Math.floor(Math.random() * ANIMALS.length)]!,
     color: defaultColor(ulid()),
+    imageId: null,
     currency: currencyOfLocales(locales),
     hidden: [],
   };

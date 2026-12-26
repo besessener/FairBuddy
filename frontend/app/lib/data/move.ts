@@ -103,12 +103,24 @@ function isEmpty({ paypal, bank, other }: PaymentDetails): boolean {
   return !paypal && !bank && !other;
 }
 
-/** Who I am and how I get paid, unless the account knows it already. */
+/**
+ * Who I am and how I get paid, unless the account knows it already. An account that has a profile without a photo may
+ * have chosen that, so it gets mine only when the profile came from here.
+ */
 async function moveMe(trial: TrialClient, account: ApiClient): Promise<void> {
   const { profile } = await account.getHome();
-  if (!profile) {
-    const mine = (await trial.getHome()).profile;
-    if (mine) await account.putProfile(mine);
+  const mine = (await trial.getHome()).profile;
+  if (mine && !profile) {
+    await account.putProfile(mine);
+    await trial.setPhotoDue(true);
+  }
+  if (await trial.isPhotoDue()) {
+    const image = profile?.imageId ? null : mine?.imageId;
+    const jpeg = image && (await trial.getImage(image));
+    if (jpeg) {
+      await account.setProfileImage(await account.uploadProfileImage(jpeg));
+    }
+    await trial.setPhotoDue(false);
   }
   const details = await trial.getMyPaymentDetails();
   if (isEmpty(details)) return;

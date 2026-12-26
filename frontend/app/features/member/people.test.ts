@@ -65,7 +65,7 @@ describe("suggestions", () => {
       currency: "EUR",
       members: [person("me", "Ada", { personId: "p0" }), ...members],
     }) as Group;
-  const mia = { account: true, personId: "p1", emoji: "🦉" };
+  const mia = { account: true, personId: "p1", emoji: "🦉", imageId: "photo" };
   const groups = [
     group("g1", person("t1", "Tom"), person("m1", "Mia", mia)),
     group("g2", person("m2", "Mia", mia)),
@@ -90,7 +90,11 @@ describe("suggestions", () => {
     expect(first!.known).toEqual({ groupId: "g1", memberId: "m1" });
     expect(second).not.toHaveProperty("known");
     const choice = choiceFrom(first!);
-    expect(choice).toMatchObject({ key: first!.key, emoji: "🦉" });
+    expect(choice).toMatchObject({
+      key: first!.key,
+      emoji: "🦉",
+      imageId: "photo",
+    });
     expect(toMembers([choice])).toEqual([
       { id: choice.id, name: "Mia", known: first!.known },
     ]);
@@ -125,6 +129,7 @@ it("makes an open spot of a typed name", () => {
     key: null,
     emoji: null,
     color: null,
+    imageId: null,
   });
   expect(toMembers([choice])).toEqual([{ id: choice.id, name: "Tom" }]);
 });

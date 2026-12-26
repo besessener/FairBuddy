@@ -1,26 +1,29 @@
 """My profile, my start page, how I get paid, and deleting all of it."""
 
 import os
+from itertools import chain
 from typing import TYPE_CHECKING, Any
 
 from aws_lambda_powertools import Logger
 from botocore import UNSIGNED
 from botocore.exceptions import BotoCoreError, ClientError
 
-from fairbuddy_api import activity, aws, clock, members, rules, store
+from fairbuddy_api import activity, aws, clock, images, members, rules, store
+from fairbuddy_api.domain import limits
 from fairbuddy_api.domain.payment_details import needs_bic
 from fairbuddy_api.domain.problems import Code, Problem
 from fairbuddy_api.errors import ApiError, Refusal, check
 from fairbuddy_api.ledger import Edit, Group, can_come_back, load_group, open_group
 
 if TYPE_CHECKING:  # pragma: no mutate
+    from collections.abc import Collection, Iterable
+
     from fairbuddy_api.schemas import ActivityQuery, PaymentDetails, Profile
     from fairbuddy_api.store import Item
 
 logger = Logger(child=True)
 
 _METHODS = ("paypal", "bank", "other")
-_LOOK = ("emoji", "color")
 _TOMBSTONE_DAYS = 2
 
 
@@ -30,9 +33,9 @@ def require_live(profile: Item | None) -> None:
         raise ApiError(Refusal.ACCOUNT_DELETED)
 
 
-def look(profile: Item) -> dict[str, str]:
-    """Return what a spot takes over from the profile behind it."""
-    return {key: profile["data"][key] for key in _LOOK}
+def _view(profile: Item) -> dict[str, Any]:
+    """Return Profile of client.ts. Those from before there were photos do not name one."""
+    return {"imageId": None, **profile["data"]}
 
 
 def _read_account(user: str) -> tuple[Item | None, list[Item]]:
@@ -72,8 +75,11 @@ def get_home(user: str) -> dict[str, Any]:
     """Return everything the start page needs."""
     profile, links = _read_account(user)
     live, deleted = _groups(user, links)
+    if profile:
+        # A change of the profile can have broken off before it was in every group.
+        _update_spots(user, _view(profile), chain(live, deleted))
     return {
-        "profile": profile["data"] if profile else None,
+        "profile": _view(profile) if profile else None,
         "groups": [group.view() for group in _create_due(live)],
         "deletedGroups": [
             {
@@ -97,36 +103,118 @@ def list_activity(user: str, wanted: ActivityQuery) -> dict[str, Any]:
 
 
 @store.until_unchanged
-def _update_spot(group_id: str, user: str, old_name: str | None, new: dict[str, Any]) -> None:
-    """Show a new avatar in a group, and a new name unless I use another one there."""
-    try:
-        group = load_group(group_id, user)
-    except ApiError as error:
-        if error.code is not Refusal.NOT_FOUND:
-            raise
-        return  # I left in the meantime, or the group was deleted.
+def _update_spot(group_id: str, user: str, old_name: str | None = None, change: dict[str, Any] | None = None) -> None:
+    """Let my spot in a group look like my profile at this moment, or like it will after a change.
+
+    With `old_name` it gets the new name too, unless I use another one there. A deleted group can come back, so it is
+    no exception.
+    """
+    keys = store.header_key(group_id), store.link_key(user, group_id), store.profile_key(user)
+    header, link, profile = store.batch_get(keys)
+    require_live(profile)
+    group = open_group(header, link, user)
+    if group is None or profile is None:
+        return  # I left in the meantime.
     edit = Edit(group)
     spot = edit.members[group.me]
+    mine = {**profile["data"], **(change or {})}
+    spot |= members.look(mine)
     if spot["name"] == old_name:
-        spot["name"] = new["name"]
-    spot |= {key: new[key] for key in _LOOK}
+        spot["name"] = mine["name"]
     if edit.settings != group.settings:
+        edit.actions.append(members.check_profile(user, profile))
         edit.save()
+
+
+def _update_spots(user: str, mine: dict[str, Any], groups: Iterable[Group]) -> None:
+    """Let my spots look like my profile, wherever they do not."""
+    for group in groups:
+        spot = group.members[group.me]
+        if any(spot.get(key) != mine[key] for key in members.LOOK):
+            _update_spot(group.id, user)
+
+
+def _save(user: str, profile: Item | None, new: dict[str, Any]) -> dict[str, Any]:
+    """Replace my profile."""
+    if profile is None or _view(profile) != new:
+        item = store.new_item(store.profile_key(user), data=new)
+        # One request changes the photo and another one the rest, and neither may undo the other.
+        store.transact([store.put_item(item, {"deleted": None, "data": profile and profile["data"]})])
+    return new
+
+
+def _show(user: str, mine: dict[str, Any]) -> dict[str, Any]:
+    """Bring my groups in line with my profile.
+
+    This comes after the profile was written: whoever gets into a group from then on takes over the new one. So no group
+    is missed, and it is never too late to repeat a request that broke off.
+    """
+    _update_spots(user, mine, chain(*_groups(user, members.links_of(user))))
+    return mine
 
 
 @store.until_unchanged
 def put_profile(user: str, wanted: Profile) -> dict[str, Any]:
-    """Create or replace my profile. It is saved last, so a request that broke off can be repeated."""
+    """Create or replace my profile, but for the photo."""
     profile, links = _read_account(user)
-    new = wanted.data()
-    old = profile["data"] if profile else {}
-    if any(old.get(key) != new[key] for key in ("name", *_LOOK)):
+    old = _view(profile) if profile else {"imageId": None}
+    new = {**wanted.data(), "imageId": old["imageId"]}
+    if profile and old["name"] != new["name"]:
+        # Before the profile, which still knows the old name when the request is repeated.
         for link in links:
-            _update_spot(store.id_of(link), user, old.get("name"), new)
-    if old != new:
-        item = store.new_item(store.profile_key(user), data=new)
-        store.transact([store.put_item(item, {"deleted": None})])
-    return new
+            _update_spot(store.id_of(link), user, old["name"], wanted.data())
+    return _show(user, _save(user, profile, new))
+
+
+# ---------------------------------------------------------------- photo
+
+
+def request_upload(user: str) -> dict[str, Any]:
+    """Return an id and a form for a photo of me."""
+    require_live(store.get(store.profile_key(user)))
+    return images.request_upload(images.face_folder(user), limits.FACE_BYTES)
+
+
+@store.until_unchanged
+def set_image(user: str, image_id: str | None) -> dict[str, Any]:
+    """Show an uploaded photo of me, or with None my emoji again.
+
+    A request that broke off can be repeated: nothing here relies on what the profile says already.
+    """
+    profile = store.get(store.profile_key(user))
+    require_live(profile)
+    if profile is None:
+        raise ApiError(Refusal.PROFILE_REQUIRED)
+    if image_id:
+        images.keep(images.face_folder(user), image_id, images.FACE)
+    new = _save(user, profile, {**_view(profile), "imageId": image_id})
+    _delete_other_images(user, image_id)
+    return _show(user, new)
+
+
+def _delete_other_images(user: str, image_id: str | None) -> None:
+    """Delete all photos of me but the one in my profile, also what an earlier request has left behind."""
+    folder = images.face_folder(user)
+    found = images.find(folder)
+    profile = store.get(store.profile_key(user))
+    require_live(profile)
+    present = profile and _view(profile)["imageId"]
+    images.delete(folder, *(found - {present}))
+    if image_id and image_id == present and image_id not in found:
+        # Another request did the same for its photo, before mine was in the profile. The upload is still there.
+        raise store.ChangedError
+
+
+def get_faces(user: str, wanted: Collection[str]) -> dict[str, Any]:
+    """Return where photos are: mine, and those of the people in my groups. Others are left out without a word.
+
+    Groups name only the ids. To sign an address for every face in them would slow down each request.
+    """
+    profile, links = _read_account(user)
+    owners = {_view(profile)["imageId"]: user} if profile else {}
+    for group in _groups(user, links)[0]:
+        owners |= {spot.get("imageId"): spot["user"] for spot in group.members.values()}
+    return images.view_faces({i: owners[i] for i in wanted if i in owners})
 
 
 # ---------------------------------------------------------------- payment details
@@ -202,8 +290,9 @@ def delete_account(user: str, access_token: str) -> None:
         **store.purge_after(_TOMBSTONE_DAYS, f"USER#{user}"),
     )
     store.transact([store.put_item(mark), store.remove_item(store.payment_key(user))])
-    for link in store.query(store.profile_key(user).pk, ("GROUP#", "GROUP#~")):
+    for link in members.links_of(user):
         members.forget_account(user, link)
+    images.delete_all(images.face_folder(user))
     _delete_sign_in(access_token)
 
 

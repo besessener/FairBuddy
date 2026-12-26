@@ -37,6 +37,19 @@ describe("pictures on this device", () => {
     expect(await images.get(IMAGE)).toBeNull();
   });
 
+  it("are read all at once, what is missing left empty", async () => {
+    await images.put(ID, JPEG);
+    const next = reload();
+    const transact = vi.spyOn(database, "transact");
+    expect(await next.getAll([ID, IMAGE, ID])).toEqual([JPEG, null, JPEG]);
+    expect(transact).toHaveBeenCalledTimes(1);
+    expect(await next.getAll([ID])).toEqual([await next.get(ID)]);
+    expect(next.url(ID)).toMatch(/^blob:/);
+    expect(transact).toHaveBeenCalledTimes(1);
+    transact.mockRejectedValue(new StorageError("gone"));
+    expect(await reload().getAll([ID])).toEqual([null]);
+  });
+
   it("remember under which id they were uploaded", async () => {
     await images.put(ID, JPEG);
     expect(await images.uploaded(ID)).toBeNull();

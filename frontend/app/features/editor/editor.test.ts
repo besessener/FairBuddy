@@ -552,6 +552,34 @@ describe("saving a new expense", () => {
     expect(next.getState().draft.currency).toBe("CZK");
   });
 
+  it("waits for a photo that is still being made smaller", async () => {
+    const { editor, actions, prepareImage } = setUp();
+    const small = Promise.withResolvers<Blob>();
+    prepareImage.mockReturnValue(small.promise);
+    editor.set({ amount: "1" });
+    void editor.pickPhoto(new File(["x"], "a.jpg"));
+    const saving = editor.save();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(actions.createEntry).not.toHaveBeenCalled();
+    small.resolve(new Blob(["x"]));
+    expect((await saving).kind).toBe("saved");
+    expect(actions.readPhoto).toHaveBeenCalledWith("blob");
+    expect(actions.createEntry).toHaveBeenCalledWith(
+      ...[expect.anything(), expect.anything(), expect.any(Blob)],
+    );
+  });
+
+  it("says that the photo is none before it saves without it", async () => {
+    const { editor, state, actions, prepareImage } = setUp();
+    prepareImage.mockRejectedValue(new Error("type"));
+    editor.set({ amount: "1" });
+    void editor.pickPhoto(new File(["x"], "a.txt"));
+    expect(await editor.save()).toEqual({ kind: "photo" });
+    expect(state()).toMatchObject({ photoStatus: "type", isSaving: false });
+    expect(actions.createEntry).not.toHaveBeenCalled();
+    expect((await editor.save()).kind).toBe("saved");
+  });
+
   it("works offline, but not when it repeats", async () => {
     const { editor, actions } = setUp({}, { isOnline: false });
     editor.set({ amount: "1", repeat: { every: "week", end: null } });

@@ -1,4 +1,4 @@
-"""Defines the private bucket for receipts and group photos."""
+"""Defines the private bucket for receipts and for photos of groups and people."""
 
 import pulumi_aws as aws
 from buckets import https_only, policy_document, private_bucket
@@ -27,6 +27,15 @@ aws.s3.BucketLifecycleConfiguration(
             filter=aws.s3.BucketLifecycleConfigurationRuleFilterArgs(prefix="pending/"),
             expiration=aws.s3.BucketLifecycleConfigurationRuleExpirationArgs(days=1),
             # An upload form works more than once within its five minutes, and each time leaves another version.
+            noncurrent_version_expiration=aws.s3.BucketLifecycleConfigurationRuleNoncurrentVersionExpirationArgs(
+                noncurrent_days=1,
+            ),
+        ),
+        aws.s3.BucketLifecycleConfigurationRuleArgs(
+            # Whoever removes their face wants it gone. The shorter of two rules counts.
+            id="old-faces",
+            status="Enabled",
+            filter=aws.s3.BucketLifecycleConfigurationRuleFilterArgs(prefix="images/face-"),
             noncurrent_version_expiration=aws.s3.BucketLifecycleConfigurationRuleNoncurrentVersionExpirationArgs(
                 noncurrent_days=1,
             ),

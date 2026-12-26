@@ -12,6 +12,7 @@ import type {
   Mutation,
   NewMember,
   PerMember,
+  Profile,
   Receipt,
   Ulid,
 } from "../client";
@@ -148,9 +149,16 @@ export function knownMember(
   const group = groups[known.groupId];
   const person = group?.members.find(({ id }) => id === known.memberId);
   if (!person?.account || person.id === group?.me) return null;
-  const { emoji, color, personId } = person;
+  const { emoji, color, imageId, personId } = person;
   const [spot] = addMember(EMPTY_GROUP, { id, name }).members;
-  return { ...(spot as Member), account: true, emoji, color, personId };
+  return {
+    ...(spot as Member),
+    account: true,
+    emoji,
+    color,
+    imageId,
+    personId,
+  };
 }
 
 const EMPTY_GROUP = {
@@ -187,6 +195,7 @@ function newGroup(input: GroupInput, state: AppState, at: IsoTime): Group {
         ...me,
         emoji: state.profile?.emoji ?? null,
         color: state.profile?.color ?? defaultColor(me.id),
+        imageId: state.profile?.imageId ?? null,
         account: true,
         owner: true,
         archived: false,
@@ -254,22 +263,21 @@ function editEntry(
   };
 }
 
-function putProfile(
-  state: AppState,
-  profile: NonNullable<AppState["profile"]>,
-): AppState {
+/** Who I am, and what of it stands in my groups. */
+export function withProfile(state: AppState, profile: Profile): AppState {
   const old = state.profile;
   const isSame =
     old?.name === profile.name &&
     old.emoji === profile.emoji &&
-    old.color === profile.color;
+    old.color === profile.color &&
+    (old.imageId ?? null) === profile.imageId;
   if (isSame) return { ...state, profile };
-  const { emoji, color } = profile;
+  const { emoji, color, imageId } = profile;
   const groups = Object.entries(state.groups).map(([id, group]) => {
     const members = group.members.map((member) => {
       if (member.id !== group.me) return member;
       const name = member.name === old?.name ? profile.name : member.name;
-      return { ...member, name, emoji, color };
+      return { ...member, name, emoji, color, imageId };
     });
     const { version, revision } = group;
     return [
@@ -288,7 +296,11 @@ export function apply(state: AppState, mutation: Mutation): AppState {
   const at = timeOf(mutation.id);
   switch (mutation.kind) {
     case "profile.put":
-      return putProfile(state, mutation.profile);
+      // The photo has operations of its own.
+      return withProfile(state, {
+        ...mutation.profile,
+        imageId: state.profile?.imageId ?? null,
+      });
     case "group.create": {
       const { group } = mutation;
       if (state.groups[group.id]) return state;

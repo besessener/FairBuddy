@@ -228,6 +228,10 @@ export function useEntryDraft(group: Group, source: DraftSource): DraftApi {
         haptic("rejected");
         showToast({ text: t("notSaved"), tone: "error" });
         return false;
+      case "photo":
+        // The text beside it says why.
+        haptic("rejected");
+        return false;
       case "busy":
         return false;
     }

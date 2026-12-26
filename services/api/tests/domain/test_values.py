@@ -105,6 +105,9 @@ def test_limits_are_those_of_the_contract():
         "HIDDEN_KEY": 80,
         "IMPORT_BATCH": 50,
         "IMAGE_BYTES": 1048576,
+        "FACE_BYTES": 65536,
+        "FACE_SIDE": 256,
+        "FACES": 100,
         "DAYS_AHEAD": 366,
         "DAYS_BACK": 366,
     }

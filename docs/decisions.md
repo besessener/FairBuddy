@@ -89,6 +89,13 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - Private S3 bucket, uploaded with a signed form, read through signed addresses. The Lambda never moves the bytes to or from the browser.
 - JPEG only, made on the device: smaller, and without the position of the photo.
 - An upload that is never attached expires after a day, and its old version after one more. Before: the old version stayed for 30 days like that of a real picture. Reason: anybody with an account can upload a lot, and nobody needs it back.
+- **People can show a photo of themselves, and only of themselves.** Emoji and initials stay the default. People without an account keep their initials: nobody should find a picture of themselves that somebody else has uploaded.
+- **Groups name the id of a face, not its address.** The photo of a group has a signed address in every answer. 20 groups of 6 would need 120 of them, 25 to 75 ms of computing where we measured it, and most of these pictures are on the device already. So `GET /faces` signs only those that somebody asks for. The id is random and nobody can do anything with it alone.
+- The folder of a person is `face-` and a hash of the account id, because the address of a photo shows it to others.
+- **The profile is written before the groups that show it.** Afterwards every group is brought in line, deleted ones too because they can come back, and each of these writes makes sure that the profile is still the same. Whoever gets into a group at that moment does the same check. So no group keeps a photo that is gone. If the request breaks off, repeating it, saving the profile or opening the start page finishes the work. Only a new name goes to the groups first, because the old one tells in which of them I use another name.
+- **There is one file per person.** Every change of the photo deletes all others in the folder, also what an earlier attempt has left.
+- **Moving a trial gives its photo only to an account that has no profile yet.** Whoever had an account before has chosen how it looks, and on a shared device the trial can be somebody else's.
+- **The old version of a face stays for one day**, not 30 like that of a receipt. Reason: whoever removes a picture of their face wants it gone, and it is easily taken again.
 
 ## Browser
 

@@ -119,7 +119,9 @@ describe("tests/vectors/scenario.json", () => {
 /** Uploads are not part of the scenario, so what it attaches has to be put there. */
 function imageOf({ operation, args, error }: Step): string | null {
   const isAttached =
-    operation === "setGroupImage" || operation === "setEntryImage";
+    operation === "setGroupImage" ||
+    operation === "setEntryImage" ||
+    operation === "setProfileImage";
   return isAttached && error !== "image_missing"
     ? (args.at(-1) as string)
     : null;

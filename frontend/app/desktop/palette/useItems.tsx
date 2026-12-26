@@ -173,6 +173,7 @@ export function useItems(text: string): {
             name={person.name}
             emoji={person.emoji}
             color={person.color}
+            imageId={person.imageId}
             size={28}
           />
         ),

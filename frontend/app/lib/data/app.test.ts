@@ -3,9 +3,12 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Session, SessionState } from "../auth/session";
+import { changePhoto } from "../../features/settings/photo";
 import type { ApiClient, Entry } from "../client";
 import { setClock, todayUtc } from "../clock";
 import { DEMO_FLAT, DEMO_GROUP } from "../demo";
+import { faceUrl, wantFace } from "../faces";
+import { ulid } from "../ulid";
 import { App, DEMO_KEY, MODE_KEY } from "./app";
 import { deleteDatabase, openDatabase } from "./database";
 import {
@@ -124,6 +127,8 @@ class Device {
   isOnline = true;
   persisted = 0;
   downloads: string[] = [];
+  /** So many downloads fail. */
+  lost = 0;
   /** Tokens the servers do not accept any more. */
   refused = new Set<string>();
   private lock: Promise<unknown> = Promise.resolve();
@@ -199,6 +204,7 @@ class Device {
       persist: () => (this.persisted += 1),
       download: async (url) => {
         this.downloads.push(url);
+        if (this.lost-- > 0) throw new Error("picture: 503");
         return JPEG;
       },
     });
@@ -910,6 +916,145 @@ describe("photos", () => {
     await settle();
     expect(second.app.getSync().queue).toEqual([]);
     expect((await first.server.api.getGroup(G))?.group.imageId).not.toBeNull();
+  });
+});
+
+describe("photos of people", () => {
+  const stops: (() => void)[] = [];
+  const want = (...ids: string[]) =>
+    stops.push(...ids.map((id) => wantFace(id)));
+  const count = (server: FakeServer, name: string) =>
+    server.calls.filter((call) => call === name).length;
+  /** Somebody who has one, as the server knows it. */
+  async function withPhoto(user = "ada") {
+    const server = device.server(user);
+    await server.fill();
+    const id = await server.api.uploadProfileImage(JPEG);
+    await server.api.setProfileImage(id);
+    return { server, id };
+  }
+
+  afterEach(() => stops.splice(0).forEach((stop) => stop()));
+
+  it("are loaded once and are there without a connection later", async () => {
+    const { server, id } = await withPhoto();
+    const first = await openCloud({ stays: true });
+    want(id, ulid());
+    await settle();
+    expect(faceUrl(id)).toMatch(/^blob:/);
+    expect(count(server, "getFaces")).toBe(1);
+    expect(device.downloads).toHaveLength(1);
+    device.close(first);
+
+    // Longer than pictures stay that nobody needs.
+    device.now += 40 * 86_400_000;
+    server.isDown = true;
+    const { app } = await device.open();
+    await settle();
+    expect(faceUrl(id)).toMatch(/^blob:/);
+    expect(device.downloads).toHaveLength(1);
+    await app.refresh();
+    expect(count(server, "getFaces")).toBe(1);
+  });
+
+  it("are there as soon as the data of this device is", async () => {
+    const { id } = await withPhoto();
+    const first = await openCloud({ stays: true });
+    want(id);
+    await settle();
+    device.close(first);
+    let seen: string | null | undefined;
+    const opening = device.open();
+    const { app } = device.tabs.at(-1)!;
+    app.subscribe(() => {
+      if (app.getState().profile) seen ??= faceUrl(id);
+    });
+    // Nobody has asked for it on a page yet.
+    await opening;
+    expect(seen).toMatch(/^blob:/);
+  });
+
+  it("are tried again at once when one gets lost", async () => {
+    const { id } = await withPhoto();
+    await openCloud();
+    device.lost = 1;
+    want(id);
+    await settle();
+    expect(faceUrl(id)).toMatch(/^blob:/);
+    expect(device.downloads).toHaveLength(2);
+  });
+
+  it("come with the next look at the page when two tries have failed", async () => {
+    const { id } = await withPhoto();
+    const { app } = await openCloud();
+    device.lost = 2;
+    want(id);
+    await settle();
+    expect(faceUrl(id)).toBeNull();
+    await app.refresh();
+    await settle();
+    expect(faceUrl(id)).toMatch(/^blob:/);
+  });
+
+  it("are asked for a hundred at a time", async () => {
+    const { server } = await withPhoto();
+    const getFaces = vi.spyOn(server.api, "getFaces");
+    await openCloud();
+    want(...Array.from({ length: 101 }, () => ulid()));
+    await settle();
+    expect(getFaces.mock.calls.map(([ids]) => ids.length)).toEqual([100, 1]);
+  });
+
+  it("come when the connection is back", async () => {
+    const { server, id } = await withPhoto();
+    const { app } = await openCloud();
+    server.isDown = true;
+    want(id);
+    await settle();
+    expect(faceUrl(id)).toBeNull();
+    expect(app.getSync().online).toBe(false);
+    server.isDown = false;
+    await app.refresh();
+    await settle();
+    expect(faceUrl(id)).toMatch(/^blob:/);
+  });
+
+  it("are not loaded again after I have chosen mine", async () => {
+    const { app, server } = await openCloud();
+    const local = await app.keepImage(JPEG);
+    const jpeg = await app.readImage(local);
+    const profile = await app.run((client) => changePhoto(client, local, jpeg));
+    const id = profile.imageId!;
+    expect(id).not.toBe(local);
+    expect(app.getState().profile?.imageId).toBe(id);
+    expect(app.getState().groups[G]?.members[0]?.imageId).toBe(id);
+    want(id);
+    await settle();
+    expect(faceUrl(id)).toMatch(/^blob:/);
+    expect(count(server, "getFaces")).toBe(0);
+    await app.run((client) => client.deleteProfileImage());
+    expect(app.getState().profile?.imageId).toBeNull();
+  });
+
+  it("are gone after signing out", async () => {
+    const { id } = await withPhoto();
+    const { session } = await openCloud({ stays: true });
+    want(id);
+    await settle();
+    expect(faceUrl(id)).not.toBeNull();
+    await session.asSession().signOut();
+    await settle();
+    expect(faceUrl(id)).toBeNull();
+  });
+
+  it("are kept in a trial without an account", async () => {
+    const { app } = await openTrial();
+    const image = await app.run((client) => client.uploadProfileImage(JPEG));
+    await app.run((client) => client.setProfileImage(image));
+    want(image);
+    await settle();
+    expect(faceUrl(image)).toMatch(/^blob:/);
+    expect(app.getState().groups[G]?.members[0]?.imageId).toBe(image);
   });
 });
 

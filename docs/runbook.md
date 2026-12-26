@@ -165,7 +165,7 @@ To bring back a single group, restore in the same way but leave out steps 1 and 
 
 ## Bring back a picture
 
-A deleted or replaced picture stays as an old version for 30 days.
+A deleted or replaced picture of a receipt or a group stays as an old version for 30 days. The photo of a person stays for one, in `images/face-<hash>/`.
 
 ```bash
 bucket="$(uv run aws s3api list-buckets --output text \

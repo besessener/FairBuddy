@@ -147,6 +147,7 @@ function Subject({ activity, group }: { activity: Activity; group: Group }) {
       name={subject.name}
       emoji={member?.emoji ?? null}
       color={member?.color ?? defaultColor(subject.id)}
+      imageId={member?.imageId}
       size={18}
     />
   );

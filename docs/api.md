@@ -28,13 +28,13 @@ JSON over HTTPS, on one HTTP API in front of one Lambda. The exact shape of ever
 
 ### Me
 
-| Operation             | Route                     | Answer           | Notes                                                                        |
-| --------------------- | ------------------------- | ---------------- | ---------------------------------------------------------------------------- |
-| `getHome`             | `GET /home`               | `Home`           | `profile` is null at the first visit. Creates recurring entries that are due |
-| `putProfile`          | `PUT /me`                 | `Profile`        | Name, emoji and colour are copied to my spots                                |
-| `deleteAccount`       | `DELETE /me`              | 204              | [Deleting an account](security.md#personal-data); can be repeated            |
-| `getMyPaymentDetails` | `GET /me/payment-details` | `PaymentDetails` |                                                                              |
-| `putMyPaymentDetails` | `PUT /me/payment-details` | `PaymentDetails` | Null removes a method. `changed` says that it ever held another value        |
+| Operation             | Route                     | Answer           | Notes                                                                                                                            |
+| --------------------- | ------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `getHome`             | `GET /home`               | `Home`           | `profile` is null at the first visit. Creates recurring entries that are due, and finishes a change of my profile that broke off |
+| `putProfile`          | `PUT /me`                 | `Profile`        | Name, emoji and colour are copied to my spots. `imageId` is ignored: the photo has routes of its own                             |
+| `deleteAccount`       | `DELETE /me`              | 204              | [Deleting an account](security.md#personal-data); can be repeated                                                                |
+| `getMyPaymentDetails` | `GET /me/payment-details` | `PaymentDetails` |                                                                                                                                  |
+| `putMyPaymentDetails` | `PUT /me/payment-details` | `PaymentDetails` | Null removes a method. `changed` says that it ever held another value                                                            |
 
 ### Groups
 
@@ -50,16 +50,22 @@ JSON over HTTPS, on one HTTP API in front of one Lambda. The exact shape of ever
 
 ### Pictures
 
-| Operation          | Route                                  | Answer                  | Notes                                                                                |
-| ------------------ | -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------ |
-| `uploadImage`      | `POST /groups/{g}/images`              | 201 `{imageId, upload}` | Then post all `upload.fields` and the `file`, last, to `upload.url` within 5 minutes |
-| `getImageUrl`      | `GET /groups/{g}/images/{imageId}`     | `{url, expiresAt}`      | Signed for 1 hour                                                                    |
-| `setGroupImage`    | `PUT /groups/{g}/image`                | `Group`                 | `{imageId}`                                                                          |
-| `deleteGroupImage` | `DELETE /groups/{g}/image`             | `Group`                 |                                                                                      |
-| `setEntryImage`    | `PUT /groups/{g}/entries/{e}/image`    | `EntryResult`           | `{imageId}`. Never conflicts with an edit                                            |
-| `deleteEntryImage` | `DELETE /groups/{g}/entries/{e}/image` | `EntryResult`           |                                                                                      |
+| Operation            | Route                                  | Answer                  | Notes                                                                                                         |
+| -------------------- | -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `uploadImage`        | `POST /groups/{g}/images`              | 201 `{imageId, upload}` | Then post all `upload.fields` and the `file`, last, to `upload.url` within 5 minutes                          |
+| `getImageUrl`        | `GET /groups/{g}/images/{imageId}`     | `{url, expiresAt}`      | Signed for 1 hour                                                                                             |
+| `setGroupImage`      | `PUT /groups/{g}/image`                | `Group`                 | `{imageId}`                                                                                                   |
+| `deleteGroupImage`   | `DELETE /groups/{g}/image`             | `Group`                 |                                                                                                               |
+| `setEntryImage`      | `PUT /groups/{g}/entries/{e}/image`    | `EntryResult`           | `{imageId}`. Never conflicts with an edit                                                                     |
+| `deleteEntryImage`   | `DELETE /groups/{g}/entries/{e}/image` | `EntryResult`           |                                                                                                               |
+| `uploadProfileImage` | `POST /me/images`                      | 201 `{imageId, upload}` | Like `uploadImage`, but at most 64 kB                                                                         |
+| `setProfileImage`    | `PUT /me/image`                        | `Profile`               | `{imageId}`. Needs a profile. Copied to my spots, like emoji and colour, also in deleted groups               |
+| `deleteProfileImage` | `DELETE /me/image`                     | `Profile`               | Emoji and colour show again. Can be repeated: it deletes every file there is of my photo                      |
+| `getFaces`           | `GET /faces?ids=`                      | `Faces`                 | 1 to 100 image ids with commas in between. Signed for 1 hour; ids of people in none of my groups are left out |
 
 Only JPEG, at most 1 MiB. An upload that is never attached disappears after a day or two. One picture belongs to one entry or group; attached to a second one, the answer is `image_missing`.
+
+A photo of a person is a JPEG of at most 64 kB and 256 pixels on each side; a larger one is `invalid`. Everybody sets only their own, so an open spot never has one. Groups and `Home` name just the `imageId` of each member. The picture behind an id never changes, so the site keeps it and asks `getFaces` only for those it does not have.
 
 ### Members
 
@@ -217,6 +223,7 @@ The reference is `services/api/src/fairbuddy_api/domain/`; `tests/vectors/` has 
 | Date                                                                | 2000-01-01 to 366 days from today               |
 | Body                                                                | 128 KB; import 512 KB                           |
 | Picture                                                             | JPEG, 1 MiB                                     |
+| Photo of a person                                                   | JPEG, 64 kB, 256 × 256 pixels                   |
 | Requests                                                            | 50 per second, bursts of 100, for the whole API |
 
 A backup or a trial group is restored with everybody in it, also those who have left. With more than 50 people that is refused, because they count as active until the end.

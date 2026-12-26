@@ -4,6 +4,7 @@ import type { App } from "./app";
 import { demo, DEMO_ENTRY, DEMO_FLAT } from "./demo";
 import { CODE, newEmail, newGroup, newPerson, PASSWORD } from "./people";
 import { givePasskey, pretendSensor, signInWithPassword } from "./passkeys";
+import { picture } from "./picture";
 import { complete, type Device, TRIAL } from "./test";
 
 type Size = "phone" | "desktop";
@@ -114,6 +115,14 @@ const HOME_SCREENS: Screen[] = [
     name: "profile",
     shows: "Your profile",
     open: at(SETTINGS, /^Change: Profile/),
+  },
+  {
+    name: "photo of me",
+    shows: /^Drag the photo/,
+    open: async (app) => {
+      await at(SETTINGS, /^Change: Profile/)(app);
+      await app.givePhoto(picture());
+    },
   },
   {
     name: "PayPal details",

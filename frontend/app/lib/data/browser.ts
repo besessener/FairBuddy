@@ -4,8 +4,10 @@ import { exclusiveIn, openChannel } from "./tabs";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-async function download(url: string): Promise<Blob> {
-  const response = await fetch(url, { credentials: "omit" });
+export async function download(url: string): Promise<Blob> {
+  // What stays on this device is for the app to decide, and signing out deletes it. The browser would keep a copy.
+  const init = { credentials: "omit", cache: "no-store" } as const;
+  const response = await fetch(url, init);
   if (!response.ok) throw new Error(`picture: ${response.status}`);
   return response.blob();
 }

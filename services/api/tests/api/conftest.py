@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).parents[4]))
 from services.api.local import BUCKET, REGION, TABLE, cloud
 
 # isort: split
-from fairbuddy_api import clock, entries, store
+from fairbuddy_api import clock, entries, images, store
 from fairbuddy_api.main import lambda_handler
 
 if TYPE_CHECKING:
@@ -68,6 +68,13 @@ AttributePicker.__call__ = lambda self, context: (
 
 NOON = 1_781_524_800_000  # 2026-06-15T12:00:00Z
 DAY_MS = 86_400_000
+
+
+def draw_jpeg(width: int = 256, height: int = 256) -> bytes:
+    """Return the start of a JPEG, which is all that the server looks at."""
+    frame = bytes([8, *height.to_bytes(2), *width.to_bytes(2), 1, 1, 0x11, 0])
+    parts = ((0xE0, b"JFIF\0\1\2\0\0\1\0\1\0\0"), (0xDB, bytes(65)), (0xC0, frame), (0xDA, bytes(6)))
+    return b"\xff\xd8" + b"".join(bytes([0xFF, kind, *(len(it) + 2).to_bytes(2)]) + it for kind, it in parts)
 
 
 @dataclass
@@ -228,6 +235,10 @@ class World:
         """Put an image where the browser uploads it."""
         cloud.s3.put_object(Bucket=BUCKET, Key=f"pending/{group_id}/{image_id}.jpg", Body=content)
         return image_id
+
+    def upload_face(self, person: Person, image_id: str = "", content: bytes = b"") -> str:
+        """Put a photo of somebody where the browser uploads it."""
+        return self.upload(images.face_folder(f"{person.user}"), image_id or self.id("FMAG"), content or draw_jpeg())
 
     def images(self) -> list[str]:
         """Return the keys of all images."""

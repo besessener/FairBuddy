@@ -25,6 +25,7 @@ import {
   merge,
   waitsForMe,
   without,
+  withProfile,
 } from "./rules";
 import { timeOf } from "../domain/ids";
 
@@ -193,6 +194,20 @@ describe("my profile", () => {
       expect(group().version).toBe(2);
     },
   );
+
+  it("does not touch my photo, which has operations of its own", () => {
+    state = withProfile(state, { ...PROFILE, imageId: "photo" });
+    expect(group().members.map(({ imageId }) => imageId)).toEqual([
+      "photo",
+      null,
+      null,
+    ]);
+    expect(group().version).toBe(2);
+    const profile = { ...PROFILE, emoji: "🐙", imageId: "other" };
+    run(change({ kind: "profile.put", profile }));
+    expect(state.profile?.imageId).toBe("photo");
+    expect(group().members[0]).toMatchObject({ emoji: "🐙", imageId: "photo" });
+  });
 
   it("leaves groups alone when only my currency changes", () => {
     const before = group();

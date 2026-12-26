@@ -39,6 +39,9 @@ export const LIMITS = {
   entries: 5000,
   importBatch: 50,
   imageBytes: 1_048_576,
+  faceBytes: 65_536,
+  faceSide: 256,
+  faces: 100,
 } as const;
 
 /** Colour of a new group or open spot: the sum of the character codes of its id modulo 8. */

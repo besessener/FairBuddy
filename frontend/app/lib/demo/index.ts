@@ -84,6 +84,7 @@ export const DEMO_PROFILE: Profile = {
   name: "Ada",
   emoji: "🦊",
   color: "sky",
+  imageId: null,
   currency: "EUR",
   hidden: [],
 };
@@ -118,6 +119,7 @@ function person(
     name,
     emoji,
     color,
+    imageId: null,
     account: personId !== null,
     owner: name === "Ada",
     archived: false,

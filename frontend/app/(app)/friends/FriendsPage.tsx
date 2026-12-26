@@ -72,6 +72,7 @@ export function FriendsPage() {
                   name={friend.name}
                   emoji={friend.emoji}
                   color={friend.color}
+                  imageId={friend.imageId}
                 />
               )
             }

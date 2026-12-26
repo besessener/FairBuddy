@@ -45,7 +45,12 @@ function Row({ person, isSelected }: { person: Person; isSelected: boolean }) {
         aria-current={isSelected || undefined}
         className={`bleed flex min-h-15 flex-wrap items-center gap-x-3 gap-y-0.5 px-(--m) py-2.5 hover:bg-wash focus-visible:-outline-offset-3 compact:min-h-13 compact:py-1.5 ${isSelected ? "bg-wash mark-left" : ""}`}
       >
-        <Avatar name={person.name} emoji={person.emoji} color={person.color} />
+        <Avatar
+          name={person.name}
+          emoji={person.emoji}
+          color={person.color}
+          imageId={person.imageId}
+        />
         <span className="min-w-0 flex-[1_1_6rem]">
           <span className="block font-medium wrap-anywhere">{person.name}</span>
           <span className="line-clamp-2 text-meta text-pretty wrap-anywhere text-muted">

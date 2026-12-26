@@ -13,6 +13,9 @@ STORY = json.loads((Path(__file__).parents[4] / "tests" / "vectors" / "scenario.
 ROUTES = {
     "getHome": "GET /home",
     "putProfile": "PUT /me",
+    "setProfileImage": "PUT /me/image : imageId",
+    "deleteProfileImage": "DELETE /me/image",
+    "getFaces": "GET /faces ? ids",
     "deleteAccount": "DELETE /me",
     "getMyPaymentDetails": "GET /me/payment-details",
     "putMyPaymentDetails": "PUT /me/payment-details",
@@ -59,6 +62,8 @@ def send(person, operation, args):
     path = path.format(*ids)
     kind, name = (*rest, None, None)[:2]
     last = more[0] if more else None
+    if operation == "getFaces":
+        last = ",".join(more[0])
     if kind == "?":
         return person.call(method, path, **({name: last} if name else last or {}))
     return person.call(method, path, {name: last} if name else last)
@@ -101,6 +106,8 @@ def test_every_step_gives_the_same_result_here(world):
         ]
         if operation in {"setGroupImage", "setEntryImage"} and step.get("error") != "image_missing":
             world.upload(args[0], args[-1])
+        if operation == "setProfileImage" and "error" not in step:
+            world.upload_face(world.account(name), args[0])
 
         answer = send(world.account(name), operation, args)
 

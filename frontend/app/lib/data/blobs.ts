@@ -84,9 +84,26 @@ export class LocalImages implements Blobs {
   }
 
   async get(id: Ulid): Promise<Blob | null> {
-    const shown = this.shown.get(id);
-    if (shown) return shown;
-    const saved = await this.read(id);
+    return this.shown.get(id) ?? this.show(id, await this.read(id));
+  }
+
+  /** Many at once: one by one takes several times as long. */
+  async getAll(ids: Ulid[]): Promise<(Blob | null)[]> {
+    const missing = ids.filter((id) => !this.shown.has(id));
+    if (missing.length > 0) {
+      const found = await this.try(() =>
+        this.database.transact(["images"], (transaction) =>
+          Promise.all(
+            missing.map((id) => transaction.get<Saved>("images", id)),
+          ),
+        ),
+      );
+      missing.forEach((id, index) => this.show(id, found?.[index]));
+    }
+    return ids.map((id) => this.shown.get(id) ?? null);
+  }
+
+  private show(id: Ulid, saved: Saved | undefined): Blob | null {
     if (!saved) return null;
     const jpeg = new Blob([saved.jpeg], { type: "image/jpeg" });
     this.shown.set(id, jpeg);

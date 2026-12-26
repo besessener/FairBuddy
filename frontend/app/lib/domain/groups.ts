@@ -17,6 +17,7 @@ function openSpot({ id, name }: NewMember): Member {
     name,
     emoji: null,
     color: defaultColor(id),
+    imageId: null,
     account: false,
     owner: false,
     archived: false,
@@ -88,6 +89,7 @@ export function removeMember(
   if (isNamed && !account && (balance !== 0 || spot.archived)) return group;
   const left: Member = {
     ...spot,
+    imageId: null,
     account: false,
     owner: false,
     personId: null,
@@ -109,12 +111,13 @@ export function removeMember(
 export function claimMember(group: Group, member: MemberId): Group {
   const mine = group.members.find(({ id }) => id === group.me);
   if (!mine || member === group.me) return group;
-  const { emoji, color, account, owner, personId } = mine;
+  const { emoji, color, imageId, account, owner, personId } = mine;
+  const look = { emoji, color, imageId };
   const members = group.members
     .filter((other) => other !== mine)
     .map((other) =>
       other.id === member
-        ? { ...other, emoji, color, account, owner, personId, archived: false }
+        ? { ...other, ...look, account, owner, personId, archived: false }
         : other,
     );
   return { ...withMembers(group, members), me: member };
