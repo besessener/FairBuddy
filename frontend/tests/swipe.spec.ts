@@ -281,6 +281,25 @@ test.describe("an expense", () => {
     await expect(row).toHaveAttribute("href", place!);
   });
 
+  test("that came back stays, also after the search was open", async ({
+    app,
+    page,
+  }) => {
+    await app.open(demo());
+    const row = linkOf(app);
+    await swipe(row, -200);
+    await app.press("Undo", app.message).click();
+    await expect(row).toBeVisible();
+    // The list sleeps behind the search, and wakes up again.
+    await app.press("Search").click();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("searchbox")).toBeHidden();
+    await settled(page);
+    await expect(row).toBeVisible();
+    await expect(app.message).toBeHidden();
+  });
+
   test("can be changed with a push to the right", async ({ app }) => {
     await app.open(demo());
     const row = linkOf(app);

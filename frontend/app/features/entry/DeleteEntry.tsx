@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import type { Entry, Group } from "../../lib/client";
 import { useDeleteEntry } from "./useDeleteEntry";
@@ -16,7 +16,13 @@ export function DeleteEntry({
   onDeleted?: () => void;
 }) {
   const { remove, dialog } = useDeleteEntry(group, onDeleted);
-  const ask = useEffectEvent(() => remove(entry));
+  // A list that sleeps behind something runs its effects again when it wakes up. By then the entry may be back.
+  const isAsked = useRef(false);
+  const ask = useEffectEvent(() => {
+    if (isAsked.current) return;
+    isAsked.current = true;
+    remove(entry);
+  });
   useEffect(() => ask(), []);
   return dialog;
 }
