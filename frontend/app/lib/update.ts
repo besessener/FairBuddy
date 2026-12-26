@@ -101,8 +101,8 @@ function takeOver(first: ServiceWorker, waiting?: ServiceWorker | null): void {
  */
 export async function startUpdates(): Promise<void> {
   const workers = navigator.serviceWorker;
-  // Absent without HTTPS and in some private windows.
-  if (!workers) return;
+  // Absent without HTTPS and in some private windows. Turbopack believes it is always there and leaves out `!workers`.
+  if (workers === undefined) return;
   keepLoaded(workers);
 
   const scope = withBasePath("/");
