@@ -3,7 +3,7 @@
     "collect": {
       "startServerCommand": "npm run serve",
       "startServerReadyPattern": "http://localhost",
-      "numberOfRuns": 1,
+      "numberOfRuns": 3,
       "url": [
         "http://localhost:4173/FairBuddy/login/",
         "http://localhost:4173/FairBuddy/join/",
@@ -24,6 +24,7 @@
       "assertMatrix": [
         {
           "matchingUrlPattern": ".*",
+          "aggregationMethod": "median",
           "assertions": {
             "categories:accessibility": [
               "error",
@@ -47,6 +48,7 @@
         },
         {
           "matchingUrlPattern": "/privacy/",
+          "aggregationMethod": "median",
           "assertions": {
             "categories:performance": [
               "error",
@@ -76,6 +78,7 @@
         },
         {
           "matchingUrlPattern": "FairBuddy/(?!privacy)",
+          "aggregationMethod": "median",
           "assertions": {
             "categories:performance": [
               "error",

@@ -136,7 +136,7 @@ axe checks every screen in both languages and themes, on a phone and on a deskto
 
 ### Lighthouse and budgets
 
-`./buddy.sh frontend lighthouse` measures the built site with the three files `frontend/lighthouserc*.json`: the main pages three times, all others once, and once more as a desktop. Accessibility, best practices and SEO have to reach 100. The largest element of a page must be content, neither an error nor a sign that it is loading. Port 4173 has to be free. As root, for example in a container, add `--collect.settings.chromeFlags=--no-sandbox`. The build itself fails when a page gets too heavy.
+`./buddy.sh frontend lighthouse` measures the built site with the three files `frontend/lighthouserc*.json`: all pages as a phone, and the biggest ones once more as a desktop. Each page is measured three times: the best value counts for the main pages, the middle one for all others. A single measurement says little: on a slow processor the same page was blocked for 56 to 488 ms. Accessibility, best practices and SEO have to reach 100. The largest element of a page must be content, neither an error nor a sign that it is loading. Port 4173 has to be free. As root, for example in a container, add `--collect.settings.chromeFlags=--no-sandbox`. The build itself fails when a page gets too heavy.
 
 | Compressed size                                                    | Limit                                 |
 | ------------------------------------------------------------------ | ------------------------------------- |
