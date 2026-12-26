@@ -2,18 +2,18 @@
 
 import { useEffect, useEffectEvent } from "react";
 
-import { useDeleteEntry } from "../features/entry/useDeleteEntry";
-import type { Entry, Group } from "../lib/client";
+import type { Entry, Group } from "../../lib/client";
+import { useDeleteEntry } from "./useDeleteEntry";
 
-/** Asks whether the rest of the series goes too. Mounted once per question. */
-export function DeleteRepeating({
+/** Deletes as soon as it is there, for lists that load this only when it is needed. Mounted once per entry. */
+export function DeleteEntry({
   group,
   entry,
   onDeleted,
 }: {
   group: Group;
   entry: Entry;
-  onDeleted: () => void;
+  onDeleted?: () => void;
 }) {
   const { remove, dialog } = useDeleteEntry(group, onDeleted);
   const ask = useEffectEvent(() => remove(entry));

@@ -257,6 +257,36 @@ it.each([
   },
 );
 
+describe("vibrating", () => {
+  async function phone(stored: string | null = null) {
+    const { prefs } = await load({ stored });
+    const vibrate = vi.fn();
+    vi.stubGlobal("navigator", { vibrate });
+    return { ...prefs, vibrate };
+  }
+
+  it("differs by kind", async () => {
+    const { hasHaptics, haptic, vibrate } = await phone();
+    expect(hasHaptics()).toBe(true);
+    haptic("tap");
+    haptic("saved");
+    haptic("rejected");
+    expect(vibrate.mock.calls).toEqual([[8], [[12, 40, 12]], [40]]);
+  });
+
+  it("can be switched off", async () => {
+    const { haptic, vibrate } = await phone('{"haptics":false}');
+    haptic("tap");
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it("does nothing where it is not supported", async () => {
+    const { prefs } = await load();
+    expect(prefs.hasHaptics()).toBe(false);
+    expect(() => prefs.haptic("tap")).not.toThrow();
+  });
+});
+
 describe("the script in the head", () => {
   function boot(options?: Options) {
     const env = browser(options);

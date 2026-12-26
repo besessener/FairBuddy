@@ -22,7 +22,7 @@ import {
 } from "../../lib/forms/draft";
 import { clearHandover } from "../../lib/forms/handoff";
 import { markSaved } from "../../lib/forms/saved";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { common } from "../../lib/i18n/messages";
 import { rates } from "../../lib/rates";
 import { showToast } from "../../lib/toast";

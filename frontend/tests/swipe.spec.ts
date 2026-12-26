@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import type { App } from "./support/app";
-import { demo } from "./support/demo";
+import { demo, DEMO_FLAT, entries, groupPath } from "./support/demo";
 import { joinGroup, newGroup, newPerson } from "./support/people";
 import { DESKTOP, expect, PHONE, settled, test } from "./support/test";
 
@@ -16,6 +16,7 @@ const isChromium = (page: Page) =>
 /** A finger on a row. In Chromium a real one, so that the browser also decides whether it scrolls. */
 async function touch(row: Locator) {
   const page = row.page();
+  await row.scrollIntoViewIfNeeded();
   const box = (await row.boundingBox())!;
   const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   if (isChromium(page)) {
@@ -62,6 +63,10 @@ async function push(row: Locator, by: number, down = 0) {
 async function swipe(row: Locator, by: number, down = 0): Promise<void> {
   await (await push(row, by, down)).release();
 }
+
+/** What comes to light there. */
+const behind = (row: Locator) =>
+  row.locator("xpath=preceding-sibling::*[@aria-hidden]");
 
 /** The example in the list of groups. */
 async function openGroups(app: App): Promise<Locator> {
@@ -116,22 +121,21 @@ test("to the left a group is deleted, but only after a question", async ({
 
 test("a symbol on green or red is behind the row", async ({ app, page }) => {
   const row = await openGroups(app);
-  const behind = page.locator("li > [aria-hidden]").filter({ visible: true });
   const edge = async () => (await row.boundingBox())!.x;
-  await expect(behind).toHaveCount(0);
+  await expect(behind(row)).toHaveCount(0);
 
   const right = await push(row, 90);
-  await expect(behind).toHaveCSS("background-color", "rgb(0, 119, 74)");
+  await expect(behind(row)).toHaveCSS("background-color", "rgb(0, 119, 74)");
   await expect.poll(edge).toBeCloseTo(80, 0);
   // Not far enough: nothing happens, and the row is no longer aside.
   await right.release();
   await expect.poll(edge).toBeCloseTo(0, 0);
-  await expect(behind).toHaveCount(0);
+  await expect(behind(row)).toHaveCount(0);
 
   const left = await push(row, -90);
-  await expect(behind).toHaveCSS("background-color", "rgb(200, 16, 46)");
+  await expect(behind(row)).toHaveCSS("background-color", "rgb(200, 16, 46)");
   await left.release();
-  await expect(behind).toHaveCount(0);
+  await expect(behind(row)).toHaveCount(0);
   await settled(page);
   await expect(app.dialog).toBeHidden();
 
@@ -157,7 +161,7 @@ test("the phone vibrates once and the symbol grows where letting go does it", as
   const felt = () =>
     page.evaluate(() => (window as unknown as { felt: unknown[] }).felt);
   const row = await openGroups(app);
-  const symbol = page.locator("li > [aria-hidden] > span");
+  const symbol = behind(row).locator("span");
   const before = await felt();
 
   const finger = await push(row, -120);
@@ -176,10 +180,10 @@ test("the phone vibrates once and the symbol grows where letting go does it", as
   await expect(row).toBeVisible();
 });
 
-test("scrolling moves no row", async ({ app, page }) => {
+test("scrolling moves no row", async ({ app }) => {
   const row = await openGroups(app);
   await swipe(row, 60, -200);
-  await expect(page.locator("li > [aria-hidden]")).toHaveCount(0);
+  await expect(behind(row)).toHaveCount(0);
   await expect(app.message).toBeHidden();
   await expect(app.heading).toHaveText("Your groups");
   await expect(row).toBeVisible();
@@ -257,4 +261,141 @@ test("a group that has changed meanwhile can still be deleted", async ({
   await host.press("Delete group", host.dialog).click();
   await expect(host.message).toContainText("Cabin deleted");
   await expect(row).toBeHidden();
+});
+
+test.describe("an expense", () => {
+  const TITLE = entries.find(({ kind }) => kind === "expense")!.title;
+  const linkOf = (app: App, title = TITLE) =>
+    app.entry(title).getByRole("link").first();
+
+  test("goes to the left, and comes back with Undo", async ({ app }) => {
+    await app.open(demo());
+    const row = linkOf(app);
+    const place = await row.getAttribute("href");
+    await swipe(row, -200);
+    await expect(app.message).toContainText(`“${TITLE}” deleted`);
+    await expect(row).toBeHidden();
+    await expect(app.dialog).toBeHidden();
+    await expect(app.heading).toHaveText(NAME);
+    await app.press("Undo", app.message).click();
+    await expect(row).toHaveAttribute("href", place!);
+  });
+
+  test("can be changed with a push to the right", async ({ app }) => {
+    await app.open(demo());
+    const row = linkOf(app);
+    await swipe(row, 200);
+    await expect(app.title).toHaveValue(TITLE);
+    await app.title.fill("Something else");
+    await app.save.click();
+    await expect(linkOf(app, "Something else")).toBeVisible();
+    // One step back leads out of the group, not into the editor again.
+    await expect(app.heading).toHaveText(NAME);
+    await app.press("Back").click();
+    await expect(app.heading).toHaveText("Your groups");
+  });
+
+  test("has a pencil or a bin behind it, and stays when not pushed far", async ({
+    app,
+    page,
+  }) => {
+    await app.open(demo());
+    const row = linkOf(app);
+    const edge = async () => (await row.boundingBox())!.x;
+    const right = await push(row, 90);
+    await expect(behind(row)).toHaveCSS("background-color", "rgb(10, 10, 11)");
+    await expect.poll(edge).toBeCloseTo(80, 0);
+    await right.release();
+    await expect(behind(row)).toHaveCount(0);
+    const left = await push(row, -90);
+    await expect(behind(row)).toHaveCSS("background-color", "rgb(200, 16, 46)");
+    // The page itself never moves sideways.
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(PHONE.width);
+    await left.release();
+    await expect(behind(row)).toHaveCount(0);
+    await expect.poll(edge).toBeCloseTo(0, 0);
+    await expect(row).toBeVisible();
+    await expect(app.message).toBeHidden();
+  });
+
+  test("cannot be changed if it is a payment, only deleted", async ({
+    app,
+    page,
+  }) => {
+    await app.open(demo());
+    const row = page
+      .getByRole("main")
+      .getByRole("listitem")
+      .getByRole("link", { name: /Payment/ })
+      .first();
+    await swipe(row, 200);
+    await expect(behind(row)).toHaveCount(0);
+    await expect(app.heading).toHaveText(NAME);
+    await swipe(row, -200);
+    await expect(app.message).toContainText("deleted");
+  });
+
+  test("stays without a connection, and the page says why", async ({
+    browserName,
+    device,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "One browser is enough for the server",
+    );
+    const ada = await newPerson("Ada");
+    const { id } = await newGroup(ada, "Cabin", ["Ben"]);
+    const host = await device({
+      storageState: ada.signedIn,
+      viewport: PHONE,
+      hasTouch: true,
+    });
+    await host.open(groupPath({ g: id, new: true }));
+    await host.typeAmount("12");
+    await host.title.fill("Bread");
+    await host.save.click();
+    const row = linkOf(host, "Bread");
+    await expect(row).toBeVisible();
+    await host.loadedAhead();
+    await host.page.context().setOffline(true);
+    await expect(host.status).toContainText("You're offline.");
+    for (const by of [200, -200]) {
+      await swipe(row, by);
+      await expect(host.message).toContainText("Needs a connection");
+      await expect(row).toBeVisible();
+    }
+    expect((await ada.api.listEntries(id, {})).items).toHaveLength(1);
+  });
+
+  test("of a series asks whether the rest goes too", async ({ app }) => {
+    await app.open(demo({ g: DEMO_FLAT }));
+    const row = linkOf(app, "Rent");
+    await swipe(row, -200);
+    await expect(app.dialog).toContainText("This expense repeats");
+    await expect(row).toBeVisible();
+    await app.press("Only this one", app.dialog).click();
+    await expect(app.message).toContainText("“Rent” deleted");
+    await expect(app.dialog).toBeHidden();
+    // Once more: the question comes back for the next one.
+    await swipe(row, -200);
+    await expect(app.dialog).toContainText("This expense repeats");
+  });
+
+  test("can be deleted in the search too, which stays open", async ({
+    app,
+  }) => {
+    await app.open(demo({ q: TITLE }));
+    const row = linkOf(app);
+    await swipe(row, -200);
+    await expect(app.message).toContainText(`“${TITLE}” deleted`);
+    await expect(row).toBeHidden();
+    await expect(app.page.getByRole("searchbox")).toHaveValue(TITLE);
+    await app.press("Undo", app.message).click();
+    await swipe(row, 200);
+    await expect(app.title).toHaveValue(TITLE);
+    await app.page.goBack();
+    await expect(app.page.getByRole("searchbox")).toHaveValue(TITLE);
+  });
 });

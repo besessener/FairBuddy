@@ -12,7 +12,7 @@ export const loadGroupActions = () => import("./GroupActions");
 export const loadNewGroup = () => import("../features/newGroup/NewGroupDialog");
 export const loadPalette = () => import("./palette/Palette");
 export const loadShortcuts = () => import("./Shortcuts");
-export const loadRepeating = () => import("./DeleteRepeating");
+export const loadDelete = () => import("../features/entry/DeleteEntry");
 export const loadSettle = () => import("./SettleDialog");
 export const loadActivity = () => import("../features/activity/ActivityFeed");
 export const loadInsights = () => import("../features/insights/InsightsPanel");
@@ -38,7 +38,7 @@ const THEN = [
   loadMember,
   loadInvite,
   loadNewGroup,
-  loadRepeating,
+  loadDelete,
   loadShortcuts,
   loadFriends,
   loadFriend,

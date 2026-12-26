@@ -6,7 +6,7 @@ import { TextField } from "../../components/TextField";
 import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import { LIMITS } from "../../lib/domain/limits";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { showToast } from "../../lib/toast";
 import { textError } from "../member/people";
 import { messages } from "./messages";

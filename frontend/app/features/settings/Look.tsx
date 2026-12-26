@@ -6,8 +6,7 @@ import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { ColorChoice } from "../../components/ColorChoice";
 import { useFormat, useT } from "../../hooks/i18n";
 import { usePrefs } from "../../hooks/prefs";
-import { hasHaptics } from "../../lib/haptics";
-import { ACCENTS, type Prefs, setPrefs } from "../../lib/prefs";
+import { ACCENTS, type Prefs, setPrefs, hasHaptics } from "../../lib/prefs";
 import { messages } from "./messages";
 import { Section } from "./Section";
 

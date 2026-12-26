@@ -18,6 +18,10 @@ import type { Entry, EntryId, Group } from "../../lib/client";
 import { todayLocal } from "../../lib/clock";
 import { getSaved, subscribeSaved } from "../../lib/forms/saved";
 import type { Sort } from "../../lib/ledger";
+import { openOverlay } from "../../lib/navigate";
+import { common } from "../../lib/i18n/messages";
+import { showToast } from "../../lib/toast";
+import { loadEntry } from "../preload";
 import { messages } from "./messages";
 import { EntryRow } from "./EntryRow";
 import { sectionsOf } from "../../lib/ledger";
@@ -56,7 +60,7 @@ export function EntryList({
   sort: Sort;
   /** False while older entries are still on their way. */
   complete: boolean;
-  hrefOf: (id: EntryId) => string;
+  hrefOf: (id: EntryId, edit?: true) => string;
 }) {
   "use memo";
   const t = useT(messages);
@@ -66,6 +70,20 @@ export function EntryList({
   const { online, queue } = useSync();
   const saved = useSyncExternalStore(subscribeSaved, getSaved, () => null);
   const [limit, setLimit] = useState(FIRST_ROWS);
+  const c = useT(common);
+  const [gone, setGone] = useState<
+    | (Awaited<ReturnType<typeof loadEntry>> & { entry: Entry; time: number })
+    | null
+  >(null);
+  const sayOffline = () => showToast({ text: c("needsConnection") });
+  const edit = (id: EntryId) =>
+    online ? openOverlay(hrefOf(id, true)) : sayOffline();
+  const remove = (entry: Entry) =>
+    void loadEntry().then(
+      (code) =>
+        setGone((last) => ({ ...code, entry, time: (last?.time ?? 0) + 1 })),
+      sayOffline,
+    );
   const today = todayLocal();
   const rows = rowsFor(limit, entries, saved);
   const waiting = new Set(online ? [] : queue.map(({ entryId }) => entryId));
@@ -88,7 +106,8 @@ export function EntryList({
               </span>
             </div>
           )}
-          <ul>
+          {/* A row that is pushed aside leaves at the edge of the page. */}
+          <ul className="bleed overflow-x-clip px-(--m)">
             {entries.map((entry, index) => (
               <EntryRow
                 key={entry.id}
@@ -109,6 +128,8 @@ export function EntryList({
                 }
                 isNew={entry.id === saved}
                 isWaiting={waiting.has(entry.id)}
+                onEdit={() => edit(entry.id)}
+                onDelete={() => remove(entry)}
               />
             ))}
           </ul>
@@ -122,6 +143,9 @@ export function EntryList({
           <Spinner />
           {t("loadingOlder")}
         </p>
+      )}
+      {gone && (
+        <gone.DeleteEntry key={gone.time} group={group} entry={gone.entry} />
       )}
     </div>
   );

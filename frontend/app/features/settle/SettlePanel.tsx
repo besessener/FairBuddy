@@ -34,7 +34,7 @@ import type {
   PaymentMethod,
 } from "../../lib/client";
 import { todayLocal } from "../../lib/clock";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { common } from "../../lib/i18n/messages";
 import { showToast } from "../../lib/toast";
 import { ulid } from "../../lib/ulid";

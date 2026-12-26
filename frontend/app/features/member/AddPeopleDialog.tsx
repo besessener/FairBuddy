@@ -10,7 +10,7 @@ import { useActions } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import type { Group } from "../../lib/client";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { showToast } from "../../lib/toast";
 import { messages } from "./messages";
 import { toMembers } from "./people";

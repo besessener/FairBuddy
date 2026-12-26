@@ -9,7 +9,7 @@ import { useActions } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import type { Group, Member } from "../../lib/client";
 import { ApiError } from "../../lib/data/retry";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { errorKey, errors } from "../../lib/i18n/errors";
 import { showToast } from "../../lib/toast";
 import { messages } from "./messages";

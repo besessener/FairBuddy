@@ -11,7 +11,7 @@ import { useT } from "../../hooks/i18n";
 import { announce } from "../../lib/announce";
 import type { Group } from "../../lib/client";
 import { defaultColor, LIMITS } from "../../lib/domain/limits";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { messages } from "./messages";
 import {
   type Choice,

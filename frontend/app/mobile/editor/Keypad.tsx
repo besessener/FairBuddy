@@ -7,7 +7,7 @@ import { useFormat, useT } from "../../hooks/i18n";
 import { padKeys } from "../../features/editor/amountText";
 import { messages } from "../../features/editor/messages";
 import type { CurrencyCode } from "../../lib/client";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 
 const NAMES = {
   "÷": "dividedBy",

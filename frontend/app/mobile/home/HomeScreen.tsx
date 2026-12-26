@@ -25,8 +25,8 @@ import { closeOverlay } from "../../lib/navigate";
 import { preloadLater } from "../../lib/preload";
 import { groupsUrl, groupUrl, routeOf } from "../../lib/urls";
 import { loadEditor, loadSheet } from "../loadEditor";
+import { SwipeRow } from "../swipe/SwipeRow";
 import { messages } from "./messages";
-import { SwipeRow } from "./SwipeRow";
 
 const loadNewGroup = () => import("../../features/newGroup/NewGroupDialog");
 const NewGroupDialog = dynamic(
@@ -50,12 +50,16 @@ function GroupRow({ group, onEnd }: { group: Group; onEnd: OnEnd }) {
   return (
     <SwipeRow
       href={groupUrl({ g: group.id })}
+      linkClass="min-h-17 items-center gap-3.5 py-2.5"
       right={{
         icon: group.archived ? "undo" : "archive",
+        colour: "bg-plus",
         act: () => archive(group),
+        leaves: true,
       }}
       left={{
         icon: isOwner(group) ? "trash" : "leave",
+        colour: "bg-error",
         act: () => onEnd(group),
       }}
     >

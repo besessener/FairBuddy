@@ -15,6 +15,9 @@ import { closeOverlay, moveOverlay } from "../../lib/navigate";
 import { groupUrl, withoutOverlay } from "../../lib/urls";
 import { Bar } from "../Bar";
 
+/** The list deletes with the same code, which is here already: a file of its own would put more into others. */
+export { DeleteEntry } from "../../features/entry/DeleteEntry";
+
 /** One entry over the list, which stays as it was. */
 export function EntryScreen({ group }: { group: Group }) {
   const t = useT(messages);

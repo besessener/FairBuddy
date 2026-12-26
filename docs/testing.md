@@ -115,7 +115,7 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 | `journeys`                  | The main tasks in no more taps than planned, and that a reload right after saving loses nothing                                                      |
 | `split`, `settle`, `views`  | Every way to split, every way to pay (QR codes are really read), every other screen                                                                  |
 | `photo`                     | The profile photo: chosen, moved and zoomed with finger, mouse and keyboard, upright, removed; every way back                                        |
-| `swipe`                     | A group pushed aside in the list of a phone: archived with undo, deleted or left only after a question                                               |
+| `swipe`                     | A group pushed aside in the list of a phone: archived with undo, deleted or left only after a question. An entry: changed, or deleted with undo      |
 | `fullstack`                 | Accounts, invitations and several people, against the local API                                                                                      |
 | `push`                      | Notifications: on, off, blocked, offered once; from the expense of somebody else to the tap, with the push service of the browser played by the test |
 | `passkeys`                  | Adding, using, leaving and removing passkeys, with the device played by the browser                                                                  |

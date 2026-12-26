@@ -15,7 +15,7 @@ vi.mock("../features/entry/FailedItems", mock("failed"));
 vi.mock("../features/home/PendingPayments", mock("pending"));
 vi.mock("./palette/Palette", mock("palette"));
 vi.mock("./SettleDialog", mock("settle"));
-vi.mock("./DeleteRepeating", mock("repeating"));
+vi.mock("../features/entry/DeleteEntry", mock("repeating"));
 vi.mock("./Shortcuts", mock("shortcuts"));
 vi.mock("../features/activity/ActivityFeed", mock("activity"));
 vi.mock("../features/insights/InsightsPanel", mock("insights"));

@@ -3,8 +3,12 @@ import { expect, it } from "vitest";
 import { Swipe } from "./swipe";
 
 /** Moves through these places, seen from where the finger came down. */
-function swipe(places: [x: number, y?: number][], width = 400) {
-  const path = new Swipe({ x: 200, y: 50 }, width);
+function swipe(
+  places: [x: number, y?: number][],
+  width = 400,
+  sides = { right: true, left: true },
+) {
+  const path = new Swipe({ x: 200, y: 50 }, width, sides);
   const by = places.map(([x, y = 0]) => path.move({ x: 200 + x, y: 50 + y }));
   return { by, end: path.end };
 }
@@ -63,4 +67,13 @@ it("asks for no more than a thumb can do on a wide screen", () => {
 it("does nothing when the row comes back before letting go", () => {
   expect(swipe([[200], [100]]).end).toBeNull();
   expect(swipe([[-200], [0]]).end).toBeNull();
+});
+
+it("does not go where nothing waits", () => {
+  const toLeft = { right: false, left: true };
+  expect(swipe([[200]], 400, toLeft)).toEqual({ by: [0], end: null });
+  expect(swipe([[200], [-200]], 400, toLeft)).toEqual({
+    by: [0, -190],
+    end: "left",
+  });
 });
