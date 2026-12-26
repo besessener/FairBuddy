@@ -3,7 +3,14 @@ import type { Route } from "@playwright/test";
 import type { App } from "./support/app";
 import { groupPath, money } from "./support/demo";
 import { joinGroup, newGroup, newPerson, type Person } from "./support/people";
-import { type Device, expect, stored, test, TRIAL } from "./support/test";
+import {
+  type Device,
+  expect,
+  stored,
+  test,
+  TRIAL,
+  UNANSWERED,
+} from "./support/test";
 
 const ENTRIES = /:4174\/.*\/entries$/;
 
@@ -59,12 +66,7 @@ for (const [what, answers] of [
     viewport,
     watch,
   }) => {
-    watch.allow(
-      /status of (503|429)/,
-      // A lost answer, in the words of Chromium and Firefox.
-      /ERR_CONNECTION_RESET/,
-      /CORS request did not succeed/,
-    );
+    watch.allow(/status of (503|429)/, UNANSWERED);
     const { app, ada, id } = await openGroup(device, viewport);
     await answerWith(app, ...answers);
 
@@ -111,7 +113,7 @@ test("an expense for a group that I was removed from is not lost without a word"
   viewport,
   watch,
 }) => {
-  watch.allow(/status of 404/, /ERR_FAILED/);
+  watch.allow(/status of 404/, UNANSWERED);
   const [ada, ben] = [await newPerson("Ada"), await newPerson("Ben")];
   const { id } = await newGroup(ada, "Cabin");
   await joinGroup(ben, ada, id);

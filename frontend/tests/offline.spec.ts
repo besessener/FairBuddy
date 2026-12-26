@@ -2,12 +2,9 @@ import type { App } from "./support/app";
 import { groupPath, money } from "./support/demo";
 import { newExpense, newGroup, newPerson } from "./support/people";
 import { picture, smallPhoto } from "./support/picture";
-import { expect, PHONE, test, TRIAL } from "./support/test";
+import { expect, PHONE, test, TRIAL, UNANSWERED } from "./support/test";
 
 test.use({ worker: true, viewport: PHONE, storageState: TRIAL });
-
-/** The browser reports what cannot be loaded, also files that are only fetched ahead of time. */
-const OFFLINE = /ERR_(INTERNET_DISCONNECTED|FAILED)/;
 
 /** On the first visit the worker comes after the page and then keeps what the page has loaded. */
 async function keptOffline({ page }: App): Promise<void> {
@@ -27,7 +24,7 @@ test("what is added without a connection survives a reload and is sent once", as
   device,
   watch,
 }) => {
-  watch.allow(OFFLINE);
+  watch.allow(UNANSWERED);
   const ada = await newPerson("Ada");
   const { id } = await newGroup(ada, "Cabin", ["Ben"]);
   await newExpense(ada, id, 9000, "Firewood");
@@ -64,7 +61,7 @@ test("without an account everything works offline, from the first visit on", asy
   page,
   watch,
 }) => {
-  watch.allow(OFFLINE);
+  watch.allow(UNANSWERED);
   // From the start page, which must not keep other files than the group asks for after a reload.
   await app.startGroup({ name: "Oslo", me: "Robin", people: ["Kim"] });
   await app.loadedAhead();
@@ -97,7 +94,7 @@ test("without an account everything works offline, from the first visit on", asy
 });
 
 test("inviting needs a connection and says so", async ({ device, watch }) => {
-  watch.allow(OFFLINE);
+  watch.allow(UNANSWERED);
   const ada = await newPerson("Ada");
   const { id } = await newGroup(ada, "Cabin");
   const app = await device({ storageState: ada.signedIn, viewport: PHONE });
@@ -114,7 +111,7 @@ test("a photo seen once is there offline, but cannot be changed", async ({
   device,
   watch,
 }) => {
-  watch.allow(OFFLINE);
+  watch.allow(UNANSWERED);
   const ada = await newPerson("Ada");
   const app = await device({ storageState: ada.signedIn, viewport: PHONE });
   await app.open("settings/");
@@ -146,7 +143,7 @@ test("the photo of a group is loaded once and is there offline", async ({
   device,
   watch,
 }) => {
-  watch.allow(OFFLINE);
+  watch.allow(UNANSWERED);
   const ada = await newPerson("Ada");
   const { id } = await newGroup(ada, "Cabin");
   const app = await device({ storageState: ada.signedIn, viewport: PHONE });

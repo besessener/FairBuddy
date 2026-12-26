@@ -18,7 +18,7 @@ import {
 } from "./support/demo";
 import type { App } from "./support/app";
 import { newGroup, newPerson } from "./support/people";
-import { expect, test, TRIAL } from "./support/test";
+import { expect, test, TRIAL, UNANSWERED } from "./support/test";
 
 const SETTINGS = "settings/?demo=1";
 
@@ -393,7 +393,7 @@ test("Undo takes back all that a repeating expense has made, and says when it co
   viewport,
   watch,
 }) => {
-  watch.allow(/ERR_INTERNET_DISCONNECTED/);
+  watch.allow(UNANSWERED);
   const ada = await newPerson("Ada");
   const { id } = await newGroup(ada, "Flat", ["Ben"]);
   const app = await device({ storageState: ada.signedIn, viewport });

@@ -18,7 +18,14 @@ import {
   theSwitch,
   turnOn,
 } from "./support/push";
-import { DESKTOP, type Device, expect, PHONE, test } from "./support/test";
+import {
+  DESKTOP,
+  type Device,
+  expect,
+  PHONE,
+  test,
+  UNANSWERED,
+} from "./support/test";
 
 /** Two people in a group in which both have looked around. */
 async function cabin(): Promise<{ ada: Person; ben: Person; id: string }> {
@@ -303,7 +310,7 @@ test.describe("in the settings", () => {
     device,
     watch,
   }) => {
-    watch.allow(/status of 500/, /ERR_INTERNET_DISCONNECTED/);
+    watch.allow(/status of 500/, UNANSWERED);
     const { signedIn } = await newPerson("Ada");
     const app = await device({ storageState: signedIn, viewport: PHONE });
     const { page } = app;
