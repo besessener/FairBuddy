@@ -170,6 +170,7 @@ test("a photo that a phone has stored lying on its side stands upright", async (
 test("what is no picture is refused, and going back changes nothing", async ({
   app,
   page,
+  browserName,
 }) => {
   await start(app);
   await app.givePhoto({
@@ -187,7 +188,8 @@ test("what is no picture is refused, and going back changes nothing", async ({
   await expect(app.dialog).toContainText("Your profile");
   await expect(app.photos(app.dialog)).toHaveCount(0);
 
-  // The browser shows these, but cannot turn them into a photo.
+  // The browser shows these, but cannot turn them into a photo. Firefox and Safari can.
+  const answer = browserName === "chromium" ? refusal : refusal.or(square(app));
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>';
   const { name, mimeType, buffer } = picture();
   for (const file of [
@@ -195,7 +197,8 @@ test("what is no picture is refused, and going back changes nothing", async ({
     { name, mimeType, buffer: buffer.subarray(0, buffer.length / 2) },
   ]) {
     await app.givePhoto(file);
-    await expect(refusal).toBeVisible();
+    await expect(answer).toBeVisible();
+    if (await square(app).isVisible()) await page.keyboard.press("Escape");
     await expect(square(app)).toHaveCount(0);
     await choose(app);
     await app.press("Back", app.dialog).click();
