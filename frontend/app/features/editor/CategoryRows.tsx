@@ -8,6 +8,7 @@ import { CATEGORIES } from "../../lib/domain/limits";
 import { categories, CATEGORY_EMOJI } from "../../lib/i18n/messages";
 import { messages } from "./messages";
 import type { DraftApi } from "./useEntryDraft";
+import { useTap } from "./useTap";
 
 export function CategoryRows({
   api,
@@ -19,12 +20,13 @@ export function CategoryRows({
   const t = useT(messages);
   const names = useT(categories);
   const name = useId();
+  const { keys, isTap } = useTap();
   const pick = (category: (typeof CATEGORIES)[number]) => {
     api.set({ category });
     onDone?.();
   };
   return (
-    <fieldset>
+    <fieldset {...keys}>
       <legend className="sr-only">{t("chooseCategory")}</legend>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-6">
         {CATEGORIES.map((category) => (
@@ -37,7 +39,7 @@ export function CategoryRows({
               name={name}
               checked={category === api.draft.category}
               onChange={() => api.set({ category })}
-              onClick={(event) => event.detail > 0 && pick(category)}
+              onClick={() => isTap() && pick(category)}
               className="sr-only"
             />
             <span aria-hidden="true" className="text-[1.375rem]">
