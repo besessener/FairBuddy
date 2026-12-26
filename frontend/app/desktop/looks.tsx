@@ -13,6 +13,8 @@ export const PAYER = "@max-[42rem]/ledger:sr-only";
  */
 export const QUIET =
   "isolate opacity-0 focus-visible:opacity-100 pointer-coarse:opacity-100 group-data-picking/table:opacity-100";
+/** The same for what belongs to a row, which is the `group/row`. */
+export const QUIET_ROW = `${QUIET} group-focus-within/row:opacity-100 group-hover/row:opacity-100`;
 /** A field that is a whole line of the page: the line below it shows the focus. */
 export const LINE_FIELD =
   "w-full bg-transparent text-ellipsis focus-visible:mark-below focus-visible:outline-hidden";

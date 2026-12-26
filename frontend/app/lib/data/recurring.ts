@@ -13,11 +13,10 @@ import type {
   Split,
 } from "../client";
 import { isDate, membersOf, sameEntry, validateEntry } from "../domain/entry";
+import { LIMITS } from "../domain/limits";
 import { addDays, occurrence } from "../domain/schedule";
 import { allocate } from "../domain/split";
 
-/** How far a rule can reach into the past. */
-export const DAYS_BACK = 366;
 const DAY_MS = 86_400_000;
 const PERCENT = 10_000;
 
@@ -97,7 +96,7 @@ export function validateRule(
   }
   if (errors.length > 0) return errors;
   if (end && end < start) errors.push({ path: "end", code: "range" });
-  if (!stored && (rule.from ?? start) < addDays(today, -DAYS_BACK)) {
+  if (!stored && (rule.from ?? start) < addDays(today, -LIMITS.daysBack)) {
     errors.push({ path: "from", code: "range" });
   }
   const entry = (of: RuleTemplate) => ({

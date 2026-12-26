@@ -18,9 +18,6 @@ export const messages = defineMessages(
     signOut: "Sign out",
     unread: "New",
     news: "({count} new)",
-    insights: "Insights",
-    recurring: "Repeating",
-    balances: "Balances",
     settle: "Settle up",
   },
   {
@@ -40,9 +37,6 @@ export const messages = defineMessages(
     signOut: "Abmelden",
     unread: "Neu",
     news: "({count} neu)",
-    insights: "Auswertung",
-    recurring: "Wiederkehrend",
-    balances: "Salden",
     settle: "Ausgleichen",
   },
 );

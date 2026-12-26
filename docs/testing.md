@@ -21,10 +21,10 @@ The parts of `test frontend` are commands of their own: `./buddy.sh frontend typ
 | ------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Domain, twice       | pytest and vitest                        | Money, splits, balances, transfers, schedules, text and payment data                                                                           |
 | API                 | pytest with an emulated table and bucket | Routes, permissions, conflicts, retries, purging, what is logged; who gets which push message, and its encryption with the example of RFC 8291 |
-| Site logic          | vitest                                   | Store, queue, offline copy, sign-in, parsers, exports                                                                                          |
+| Site logic          | vitest                                   | Store, queue, offline copy, also one of the first release, service worker, sign-in, parsers, exports                                           |
 | Site in the browser | Playwright                               | Whole journeys in Chromium, Firefox and WebKit, by touch, mouse and keyboard                                                                   |
 | Infrastructure      | pytest with Pulumi mocks                 | Permissions, origins, protection, hosting                                                                                                      |
-| Repository          | pytest                                   | Workflows use `buddy.sh`, documentation links lead somewhere, required checks exist                                                            |
+| Repository          | pytest                                   | Workflows use `buddy.sh`, documentation links lead somewhere, required checks exist, no tool that merges itself reaches the site or the Lambda |
 
 ### Coverage
 
@@ -45,7 +45,7 @@ The last one needs `./buddy.sh frontend build local`, which puts source maps int
 | `./buddy.sh security codeql`       | Input that reaches a dangerous place, across functions and files; weak randomness | CodeQL, about 4 minutes |
 | `./buddy.sh security dependencies` | Known holes in `uv.lock` and `package-lock.json`                                  | osv-scanner             |
 | `./buddy.sh security zap`          | Missing headers, leaks and errors in answers, while it attacks the local API      | Docker, about 5 minutes |
-| `./buddy.sh security opengrep`     | Dangerous patterns in one place                                                   | opengrep                |
+| `./buddy.sh security opengrep`     | Dangerous patterns in one place                                                   | opengrep, jq            |
 
 - **ZAP** reads every file of the built site and plays a [story](#golden-vectors) of requests, then changes each of them into attacks. It starts the site and the API itself, so ports 4173 and 4174 have to be free. Instead of Docker, `ZAP=/path/to/zap.sh` uses an installed one. It never sees AWS; do not point it there. `.zap/` says what it does, and why a rule is off.
 - **osv-scanner** loads the whole database and compares here, so nobody learns what we use. A hole becomes known without a commit, so the workflow **Dependencies** looks every day, and in a pull request only when a lock file changes. If there is no fixed version, write the id with a reason and an `ignoreUntil` into `osv-scanner.toml` beside the lock file.
@@ -57,7 +57,7 @@ The last one needs `./buddy.sh frontend build local`, which puts source maps int
 STACK=home ./buddy.sh pulumi smoke
 ```
 
-It asks the site for its pages and the API for its refusals: no token, a wrong one, a stranger's origin, an unknown invitation. It creates nothing and needs no account. The addresses come from the stack, or from `SITE_URL`, `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID`, `IMAGES_URL` and `PUSH_KEY`; then it needs no AWS. It also looks for the key for push messages in the scripts of the site: with an old one the site looks fine, but no message ever arrives. The workflows **Deploy Pages**, **Go live** and **Stack** run it after they have published something.
+It asks the site for its pages and the API for its refusals: no token, a wrong one, a stranger's origin, an unknown invitation. It creates nothing and needs no account. The addresses come from the stack, or from `SITE_URL`, `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID`, `IMAGES_URL` and `PUSH_KEY`; then it needs no AWS. It also looks for the key for push messages in the scripts of the site: with an old one the site looks fine, but no message ever arrives. With CloudFront it also checks what browsers may keep, and that files are compressed. The workflows **Deploy Pages** and **Go live** run it after they have published something.
 
 ### Unused code and imports
 
@@ -73,7 +73,7 @@ Hypothesis and fast-check make up their own cases: shares always add up, transfe
 
 ### Golden vectors
 
-The rules for money exist in Python for the server and in TypeScript for the browser. `tests/vectors/*.json` keeps them equal: both sides solve the same cases. Add a case there when you find a mistake in the maths. `scenario.json` plays a whole story of requests against the API, against trial mode and against the HTTP client.
+The rules for money exist in Python for the server and in TypeScript for the browser. `tests/vectors/*.json` keeps them equal: both sides solve the same cases. Add a case there when you find a mistake in the maths. `scenario.json` plays a whole story of requests against the API, against trial mode and against the HTTP client. `limits.json` holds the limits, categories and colours: a change on one side alone fails the test of that side.
 
 ### Mutation tests
 
@@ -85,10 +85,10 @@ They change the code in many small ways and expect a test to fail each time. At 
 | Rest of the API | cosmic-ray | `cosmic-ray-api.toml`; run with `./buddy.sh test mutation 80 api`      |
 | Site logic      | Stryker    | `frontend/stryker.config.mjs`; run with `./buddy.sh frontend mutation` |
 
-All of it takes hours, so CI splits it: the rest of the API into three parts, the site into eight. Each part has to reach 80 % by itself. The same parts work here, and a small one is a quick look:
+All of it takes hours, so CI splits it: the rest of the API into ten parts, the site into eight. Each part has to reach 80 % by itself. The same parts work here, and a small one is a quick look:
 
 ```bash
-./buddy.sh test mutation 80 api 1/3
+./buddy.sh test mutation 80 api 1/10
 ./buddy.sh frontend mutation 1/8
 ```
 
@@ -106,6 +106,8 @@ They run on the built site under `/FairBuddy`, never on the development server, 
 ./buddy.sh frontend e2e --project=firefox accessibility    # one browser, one file
 ```
 
+This build has the settings of the live site, so "Stay signed in" is on at first. Only the base path differs. To test without one, set `PAGES_BASE_URL=http://localhost:4173` for both commands; CI does that with `journeys`, `offline` and `update`.
+
 Tests find elements by role and name, as a screen reader does. Any error in the console, any violation of the content security policy and any request to an unknown host fails the test. If a browser is already installed elsewhere, name it in `CHROMIUM_PATH`.
 
 | Specs in `frontend/tests`   | Prove                                                                                                                                                |
@@ -117,15 +119,16 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 | `fullstack`                 | Accounts, invitations and several people, against the local API                                                                                      |
 | `push`                      | Notifications: on, off, blocked, offered once; from the expense of somebody else to the tap, with the push service of the browser played by the test |
 | `passkeys`                  | Adding, using, leaving and removing passkeys, with the device played by the browser                                                                  |
+| `decisions`                 | The buttons beside the usual way do what they say: "Use theirs", "Bring back", a new invite, signing out with something unsent                       |
 | `offline`, `resilience`     | No connection, slow and failing answers, conflicts, nothing lost and nothing saved twice                                                             |
 | `update`                    | An open app survives a new version                                                                                                                   |
 | `accessibility`, `keyboard` | See below                                                                                                                                            |
 | `reflow`, `motion`          | See below                                                                                                                                            |
-| `desktop`                   | Widths from 768 to 1920 pixels, inspector, selection, one-line entry, print                                                                          |
+| `desktop`                   | Widths from 768 to 1920 pixels, inspector, selection, one-line entry, print, buttons of a group                                                      |
 | `look`                      | Font and wordmark, and that the wrong theme or language is never seen                                                                                |
 | `performance`               | Response with 1,000 entries, layout shift while loading, no request when an entry is opened                                                          |
 
-`chromium` runs all of them; `mobile` runs `journeys`, `passkeys`, `photo`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad. Firefox and WebKit leave out `fullstack`, `passkeys`, `push`, `offline`, `update` and `performance`.
+`chromium` runs all of them; `mobile` runs `journeys`, `passkeys`, `photo`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad; `iphone` runs the same in WebKit, without `passkeys`. Firefox and WebKit leave out `fullstack`, `passkeys`, `push`, `offline`, `update` and `performance`.
 
 `frontend/tests/support` holds what the specs share. Import `test` from `support/test`: it brings `app` (what people do, such as `app.addExpense("48.60", "Pizza")`) and `device()` for a second person. Wait for something to appear, never for a time or a quiet network: ESLint reports both. `support/screens.ts` lists every screen, dialog, empty state and error once. A new screen needs one line there, and `accessibility` and `reflow` check it.
 
@@ -133,7 +136,7 @@ The example group forgets its changes when the page is loaded again, so tests mo
 
 ### Accessibility
 
-axe checks every screen in both languages and themes, on a phone and on a desktop. Other tests walk the main journeys with the keyboard only, at 320 pixels, at 400 % zoom, with 200 % text, with reduced motion and with forced colours. A unit test computes the contrast of every colour pair.
+axe checks every screen in both languages and themes, on a phone and on a desktop. Other tests walk the main journeys with the keyboard only, at 320 pixels, at 400 % zoom, with 200 % text, on a phone on its side with the camera at one edge, with reduced motion and with forced colours. A unit test computes the contrast of every colour pair.
 
 ### Lighthouse and budgets
 
@@ -153,6 +156,7 @@ axe checks every screen in both languages and themes, on a phone and on a deskto
 | Lighthouse performance, phone; desktop                                | 95; 95              | 85; 95              |
 | Largest content; blocking time; layout shift                          | 1.8 s; 200 ms; 0.02 | 3.8 s; 300 ms; 0.02 |
 | Response to a tap with 1,000 entries and a CPU slowed down four times |                     | 200 ms              |
+| The way back to 1,000 entries that are all on the page, just as slow  |                     | 700 ms              |
 
 The times are those of Lighthouse's slow phone on a first visit with an empty cache. The app shows data that only the device or the API has, so nothing of it can be in the HTML: the page for joining, which has little more than the framework and two lines of text, already needs 2.4 seconds there. On later visits everything comes from the service worker.
 
@@ -166,7 +170,7 @@ When a page gets slow, look at these first:
 
 ## In CI
 
-A pull request runs everything except the tests against AWS, which wait until the rest is green and are skipped in a fork without a state bucket. Each browser has a job of its own; `chromium` includes `mobile`. The browser tests and Lighthouse use one build for the local API; the published site is built separately with the real addresses.
+A pull request runs everything except the tests against AWS, which wait until the rest is green and are skipped in a fork without a state bucket. Each browser has a job of its own; `chromium` includes `mobile`, `webkit` includes `iphone`. A browser test that passes only on the second try counts as red, because most of them look for races. The browser tests and Lighthouse use one build for the local API; the published site is built separately with the real addresses.
 
 | Job                                 | When it is red                                                                                             |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -181,6 +185,19 @@ A pull request runs everything except the tests against AWS, which wait until th
 | `zap`                               | Download `zap` from the run: it names the request and the answer                                           |
 | `lighthouse`                        | The summary has the values of all pages, the log names the one that is too high                            |
 | `integration-tests`                 | Look for a stack `test-...` that was left behind and destroy it                                            |
+
+### Tests against AWS
+
+`./buddy.sh test integration` creates a stack `test-...`, tries the table and destroys the stack again. In CI the job `integration-tests` does it, with these secrets of the GitHub environment `ci`:
+
+| Secret                                                             |                                             |
+| ------------------------------------------------------------------ | ------------------------------------------- |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | An access key for these tests only          |
+| `PULUMI_CONFIG_PASSPHRASE`                                         | Any passphrase; the stack lives for minutes |
+
+In a fork they are skipped until the repository variable `PULUMI_BACKEND_URL` names your state bucket, `s3://...`.
+
+The job runs in pull requests, so whoever may push to the repository can read this key. Take one from an AWS account in which no stack with real data runs.
 
 ## Load test
 

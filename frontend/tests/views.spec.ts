@@ -9,12 +9,15 @@ import {
   DEMO_FLAT,
   entries,
   entryCalled,
+  groupPath,
   lisbon,
   memberCalled,
   money,
   myPayment,
   nameOf,
 } from "./support/demo";
+import type { App } from "./support/app";
+import { newGroup, newPerson } from "./support/people";
 import { expect, test, TRIAL } from "./support/test";
 
 const SETTINGS = "settings/?demo=1";
@@ -376,8 +379,93 @@ test("theme, accent and language stay after a reload", async ({
   await check();
 });
 
+async function repeatMonthly(app: App): Promise<void> {
+  if (app.isPhone) await app.press("Repeat").click();
+  await app.choose(
+    "Monthly",
+    app.isPhone ? app.dialog : app.page.getByRole("group", { name: "Repeat" }),
+  );
+  if (app.isPhone) await app.press("Done", app.dialog).click();
+}
+
+test("Undo takes back all that a repeating expense has made, and says when it could not", async ({
+  device,
+  viewport,
+  watch,
+}) => {
+  watch.allow(/ERR_INTERNET_DISCONNECTED/);
+  const ada = await newPerson("Ada");
+  const { id } = await newGroup(ada, "Flat", ["Ben"]);
+  const app = await device({ storageState: ada.signedIn, viewport });
+  await app.open(groupPath({ g: id, new: true }));
+  await app.typeAmount("800");
+  await app.title.fill("Rent");
+  await repeatMonthly(app);
+  if (app.isPhone) await app.press("Date Today").click();
+  const past = new Date();
+  past.setUTCDate(past.getUTCDate() - 80);
+  await app.page
+    .getByRole("textbox", { name: app.isPhone ? "Another day" : "Date" })
+    .fill(past.toISOString().slice(0, 10));
+  if (app.isPhone) await app.press("Done", app.dialog).click();
+  await app.save.click();
+  await expect(app.entry("Rent")).toHaveCount(3);
+
+  await app.page.context().setOffline(true);
+  await app.press("Undo").click();
+  await expect(app.message).toContainText("Needs a connection");
+  await expect(app.entry("Rent")).toHaveCount(3);
+  await app.page.context().setOffline(false);
+  await app.press("Undo").click();
+  await expect(app.entry("Rent")).toHaveCount(0);
+  await expect
+    .poll(async () => (await ada.api.listEntries(id, {})).items)
+    .toEqual([]);
+  expect(await ada.api.listRules(id)).toEqual([]);
+});
+
 test.describe("without an account", () => {
   test.use({ storageState: TRIAL });
+
+  test("an expense that repeats from now on is not one that its rule has made", async ({
+    app,
+  }) => {
+    await app.startGroup({ name: "Flat", me: "Robin", people: ["Kim"] });
+    await app.addExpense("80", "Cleaning");
+    await app.openEntry("Cleaning");
+    await app.press("Edit").first().click();
+    await repeatMonthly(app);
+    await app.save.click();
+    await expect(app.save).toBeHidden();
+    await app.goToView("Repeating");
+    await app.menu("Options for Cleaning", "Change");
+    // There is no expense yet that asks about "This and all future".
+    await expect(app.dialog).toContainText("delete this and turn on Repeat");
+  });
+
+  test("the latest of its expenses changes the amount of what repeats", async ({
+    app,
+    page,
+  }) => {
+    await app.startGroup({ name: "Flat", me: "Robin", people: ["Kim"] });
+    await app.newExpense.click();
+    await app.typeAmount("80");
+    await app.title.fill("Cleaning");
+    await repeatMonthly(app);
+    await app.save.click();
+    await expect(app.save).toBeHidden();
+
+    await app.openEntry("Cleaning");
+    await app.press("Edit").first().click();
+    await app.amount.fill("95");
+    await app.save.click();
+    await app.press("This and all future").click();
+    await expect(app.save).toBeHidden();
+    await app.goToView("Repeating");
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "Cleaning" }),
+    ).toContainText(money(9500, "USD"));
+  });
 
   test("a backup can be saved, everything deleted, and the backup restored", async ({
     app,

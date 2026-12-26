@@ -18,9 +18,7 @@ import { addDays } from "./schedule";
 import { allocate, splitError, splitWeights } from "./split";
 import { checkText } from "./text";
 
-const MAX_PAYERS = 50;
 const FIRST_DATE = "2000-01-01";
-const DAYS_AHEAD = 366;
 
 /** What an entry does, in the group's currency: paid, shares and the change of every balance. */
 export function effect(
@@ -79,7 +77,7 @@ function inRange(amount: number): boolean {
 
 function dateError(date: IsoDate, today: IsoDate): FieldCode | null {
   if (!isDate(date)) return "format";
-  return date < FIRST_DATE || date > addDays(today, DAYS_AHEAD)
+  return date < FIRST_DATE || date > addDays(today, LIMITS.daysAhead)
     ? "range"
     : null;
 }
@@ -98,7 +96,7 @@ function isConverted(
 function paysExactly({ payers, amount }: EntryInput): boolean {
   const paid = Object.values(payers);
   return (
-    paid.length <= MAX_PAYERS &&
+    paid.length <= LIMITS.payers &&
     paid.every(inRange) &&
     paid.reduce((all, value) => all + value, 0) === amount
   );

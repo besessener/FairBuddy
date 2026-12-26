@@ -8,12 +8,12 @@ type Step = { side: number; quality: number };
 /** Tried in this order until the picture is small enough. */
 const STEPS: Record<Kind, [Step, ...Step[]]> = {
   receipt: [
-    { side: 1600, quality: 0.8 },
-    { side: 1600, quality: 0.65 },
-    { side: 1600, quality: 0.5 },
+    { side: LIMITS.receiptSide, quality: 0.8 },
+    { side: LIMITS.receiptSide, quality: 0.65 },
+    { side: LIMITS.receiptSide, quality: 0.5 },
     { side: 1200, quality: 0.5 },
   ],
-  group: [{ side: 512, quality: 0.8 }],
+  group: [{ side: LIMITS.groupSide, quality: 0.8 }],
   face: [
     { side: LIMITS.faceSide, quality: 0.85 },
     { side: LIMITS.faceSide, quality: 0.7 },

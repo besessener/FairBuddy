@@ -8,10 +8,14 @@ import {
   halfOf,
   hasDetails,
   maySeeDetails,
+  nextStep,
+  noteOf,
   openAmount,
   payingMembers,
   paymentEntry,
+  paypalLinkOf,
   samePayment,
+  sentOf,
   spacedIban,
   wasJustChanged,
 } from "./settle";
@@ -195,4 +199,72 @@ it.each([
   ["none", "", ""],
 ])("finds what surrounds the number in %s", (text, before, after) => {
   expect(affixes(text)).toEqual({ before, after });
+});
+
+describe("the note below the amount", () => {
+  const note = (amount: number | null, more = {}) =>
+    noteOf({ open: 1000, amount, hasChanged: false, gets: false, ...more });
+
+  it("says what is left, or who would then owe what is too much", () => {
+    expect(note(400)).toEqual({ key: "leftOpen", amount: 600 });
+    expect(note(1200)).toEqual({ key: "tooMuch", amount: 200 });
+    expect(note(1200, { gets: true })).toEqual({
+      key: "tooMuchMe",
+      amount: 200,
+    });
+  });
+  it("is silent when it settles everything, and while nothing usable is typed", () => {
+    expect(note(1000)).toBeNull();
+    expect(note(null)).toBeNull();
+  });
+  it("says that nothing is open, or that something else is by now", () => {
+    const nothing = { key: "nothingOpen", amount: 0 };
+    expect(note(400, { open: 0 })).toEqual(nothing);
+    expect(note(null, { open: 0 })).toEqual(nothing);
+    expect(note(1000, { hasChanged: true })).toEqual({
+      key: "changedOpen",
+      amount: 1000,
+    });
+  });
+});
+
+it("asks later about the part that was entered, and how it was sent", () => {
+  expect(sentOf({ id: "g" }, pair("a", "b"), 400, "bank")).toEqual({
+    group: "g",
+    payer: "a",
+    payee: "b",
+    amount: 400,
+    method: "bank",
+  });
+});
+
+describe("the way to PayPal", () => {
+  const us = { me: "a", currency: "EUR" };
+  const details = { paypal: { handle: "Mia" } } as PaymentDetails;
+  const link = (
+    who = pair("a", "b"),
+    its: PaymentDetails | null = details,
+    amount: number | null = 450,
+    method: "paypal" | "bank" = "paypal",
+  ) => paypalLinkOf(us, who, its, amount, method);
+
+  it("asks for the part that was entered", () => {
+    expect(link()).toBe("https://paypal.me/Mia/4.50EUR");
+  });
+  it("is only for me, with this method, a name and an amount", () => {
+    expect(link(pair("b", "a"))).toBeNull();
+    expect(link(pair("a", "b"), null)).toBeNull();
+    expect(link(pair("a", "b"), { ...details, paypal: null })).toBeNull();
+    expect(link(pair("a", "b"), details, null)).toBeNull();
+    expect(link(pair("a", "b"), details, 450, "bank")).toBeNull();
+  });
+});
+
+it.each([
+  [true, "https://paypal.me/Mia/4.50EUR", "ask"],
+  [true, null, "ask"],
+  [false, "https://paypal.me/Mia/4.50EUR", "openPaypal"],
+  [false, null, "save"],
+])("asks first, then pays, then saves: %s, %s", (isAsking, link, step) => {
+  expect(nextStep(isAsking, link)).toBe(step);
 });

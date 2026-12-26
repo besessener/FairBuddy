@@ -142,7 +142,8 @@ export class App {
     const input = scope
       .getByRole(role, { name, exact: typeof name === "string" })
       .filter({ visible: true });
-    await input.locator("..").click();
+    // A second click on a tick takes it away again.
+    if (!(await input.isChecked())) await input.locator("..").click();
     await expect(input).toBeChecked();
   }
 

@@ -106,6 +106,7 @@ const shown = () =>
 
 function useSaveToast(group: Group) {
   const t = useT(messages);
+  const c = useT(common);
   const format = useFormat();
   return (outcome: Extract<Outcome, { kind: "saved" }>, date: string) => {
     const { isNew, repeat, result, undo } = outcome;
@@ -128,7 +129,15 @@ function useSaveToast(group: Group) {
         ? t("addedOwe", { amount: money(result.share) })
         : t("addedNone");
     };
-    showToast({ text: text(), undo: undo ?? undefined });
+    const takeBack = () =>
+      void undo!().catch(() =>
+        showToast({
+          text: navigator.onLine ? t("notUndone") : c("needsConnection"),
+          tone: "error",
+          undo: takeBack,
+        }),
+      );
+    showToast({ text: text(), undo: undo ? takeBack : undefined });
   };
 }
 

@@ -8,6 +8,8 @@ from fairbuddy_api import images, store
 
 from services.api.local import BUCKET, cloud
 
+from .conftest import draw_jpeg
+
 
 def key_of(url):
     parts = urlsplit(url)
@@ -121,14 +123,37 @@ def test_only_one_thing_shows_an_image(world, team):
     assert team.owner.call("PUT", first, {"imageId": shown}).code == "image_missing"
 
 
-@pytest.mark.parametrize("content", [b"<svg onload=alert(1)>", b"\x89PNG\r\n", b"\xff\xd8", b"\xff"])
-def test_only_jpeg(world, team, content):
+@pytest.mark.parametrize(
+    ("of", "content"),
+    [
+        ("group", b"<svg onload=alert(1)>"),
+        ("group", b"\x89PNG\r\n"),
+        ("group", b"\xff\xd8"),
+        ("group", b"\xff"),
+        ("group", b"\xff\xd8\xff photo"),
+        ("group", draw_jpeg(513, 1)),
+        ("group", draw_jpeg(1, 513)),
+        ("entry", b"\xff\xd8\xff photo"),
+        ("entry", draw_jpeg(1601, 1)),
+        ("entry", draw_jpeg(1, 1601)),
+    ],
+)
+def test_only_a_jpeg_that_is_not_too_large(world, team, of, content):
+    path = f"{team.path}/image" if of == "group" else f"{team.path}/entries/{team.add()['id']}/image"
     image = world.upload(team.id, world.id("FMAG"), content)
     before = world.dump()
-    answer = team.owner.call("PUT", f"{team.path}/image", {"imageId": image})
+    answer = team.owner.call("PUT", path, {"imageId": image})
     assert (answer.status, answer.fields) == (422, {"imageId": "format"})
     assert world.dump() == before
     assert len(world.images()) == 1
+
+
+def test_every_size_that_the_site_makes(world, team):
+    group = world.upload(team.id, world.id("FMAG"), draw_jpeg(512, 512))
+    assert team.owner.put(f"{team.path}/image", {"imageId": group})["imageId"] == group
+    receipt = world.upload(team.id, world.id("FMAG"), draw_jpeg(1600, 1600))
+    path = f"{team.path}/entries/{team.add()['id']}/image"
+    assert team.owner.put(path, {"imageId": receipt})["entry"]["imageId"] == receipt
 
 
 def test_an_upload_of_another_group(world, team):

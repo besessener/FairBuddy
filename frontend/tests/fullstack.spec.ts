@@ -165,6 +165,13 @@ test("payment details reach only those who owe, with the exact amount in the lin
     "href",
     `https://paypal.me/${PAYPAL}/${(-balance / 100).toFixed(2)}EUR`,
   );
+  // It asks for the part when only a part is paid.
+  await payer.amount.fill("4.50");
+  await expect(payer.press("Open PayPal, €4.50")).toHaveAttribute(
+    "href",
+    `https://paypal.me/${PAYPAL}/4.50EUR`,
+  );
+  await payer.choose("All");
   // For the phone of somebody else; this one opens PayPal.
   await payer.press("Show QR code").click();
   const code = payer.page.getByRole("img", { name: /^PayPal QR code/ });
@@ -303,6 +310,7 @@ test("a deleted account leaves its name, and the others go on", async ({
   const leaving = await device({ storageState: ben.signedIn, viewport: PHONE });
   await leaving.open("settings/");
   await leaving.press("Delete account").click();
+  await leaving.dialog.getByLabel("Current password").fill(PASSWORD);
   await leaving.dialog.getByText("I understand").click();
   await leaving.press("Delete account", leaving.dialog).click();
   await expect(leaving.page).not.toHaveURL(/settings/);

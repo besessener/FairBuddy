@@ -14,6 +14,8 @@ const STORES = [
   "payment",
 ] as const;
 export type StoreName = (typeof STORES)[number];
+/** Raise it with every new store: only then does a device that has the others get it as well. */
+const VERSION = 1;
 /** Pairs are a group id and the id of something in it. */
 type Key = string | [group: string, id: string];
 
@@ -121,14 +123,29 @@ async function runIn<R>(
   }
 }
 
-async function connect(name: string, onLost: () => void): Promise<IDBDatabase> {
-  const request = indexedDB.open(name, 1);
-  request.onupgradeneeded = () =>
-    STORES.forEach((store) => request.result.createObjectStore(store));
+/**
+ * Why another tab wants the database for itself: it deletes it (sign-out, or the end of the trial), or it runs a newer
+ * version of the app. From then on the version here cannot open it any more.
+ */
+type Loss = "deleted" | "outdated";
+
+async function connect(
+  name: string,
+  version: number,
+  onLost: (why: Loss) => void,
+): Promise<IDBDatabase> {
+  const request = indexedDB.open(name, version);
+  request.onupgradeneeded = () => {
+    const { result } = request;
+    STORES.filter((store) => !result.objectStoreNames.contains(store)).forEach(
+      (store) => result.createObjectStore(store),
+    );
+  };
   const database = await answer(request);
-  database.onversionchange = () => {
+  database.onversionchange = ({ newVersion }) => {
+    // The other tab waits for this.
     database.close();
-    onLost();
+    onLost(newVersion === null ? "deleted" : "outdated");
   };
   return database;
 }
@@ -136,15 +153,15 @@ async function connect(name: string, onLost: () => void): Promise<IDBDatabase> {
 /** Rejects with `StorageError` when the browser does not allow it. */
 export async function openDatabase(
   name: string,
-  /** Another tab deletes the database: sign-out, or the end of the trial. */
-  onDeleted: () => void = () => undefined,
+  onLost: (why: Loss) => void = () => undefined,
+  version = VERSION,
 ): Promise<Database> {
   let deleted = false;
   let closed = false;
   const open = () =>
-    connect(name, () => {
-      deleted = true;
-      onDeleted();
+    connect(name, version, (why) => {
+      deleted = why === "deleted";
+      onLost(why);
     }).catch((error: unknown) => {
       throw new StorageError(error);
     });

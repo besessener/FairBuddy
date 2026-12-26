@@ -180,6 +180,39 @@ describe("on disk", () => {
     expect(await read(again, "secret")).toBeUndefined();
   });
 
+  it("gets the stores that a newer version has added, and keeps the rest", async () => {
+    const name = nextName();
+    const request = indexedDB.open(name, 1);
+    request.onupgradeneeded = () => {
+      const queue = request.result.createObjectStore("queue");
+      queue.put("not sent", "Q");
+    };
+    await new Promise((resolve) => (request.onsuccess = resolve));
+    request.result.close();
+    const database = await openDatabase(name, undefined, 2);
+    opened.push(database);
+    await write(database, "x", 1);
+    expect(await read(database, "x")).toBe(1);
+    const queue = await database.transact(["queue"], (transaction) =>
+      transaction.rows("queue"),
+    );
+    expect(queue).toEqual([{ key: "Q", value: "not sent" }]);
+  });
+
+  it("tells a newer version in another tab from being deleted", async () => {
+    const name = nextName();
+    const onLost = vi.fn();
+    const old = await openDatabase(name, onLost);
+    await write(old, "x", 1);
+    const newer = await openDatabase(name, onLost, 2);
+    expect(onLost.mock.calls).toEqual([["outdated"]]);
+    expect(await read(newer, "x")).toBe(1);
+    // What this tab does until it is loaded again must not look like the end of the account.
+    await expect(write(old, "x", 2)).rejects.toMatchObject({ deleted: false });
+    await deleteDatabase(name);
+    expect(onLost.mock.calls).toEqual([["outdated"], ["deleted"]]);
+  });
+
   it("does not come back to life after closing", async () => {
     const database = await openDatabase(nextName());
     database.close();

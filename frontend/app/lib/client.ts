@@ -1,5 +1,5 @@
-// Copied verbatim to frontend/app/lib/client.ts. Types only: no runtime code lives here.
-// Every shape mirrors spec/API.md. Method names of ApiClient are the operation ids of API.md.
+// The shapes of the API, types only. docs/api.md explains them, services/api/src/fairbuddy_api/schemas.py checks them
+// on the server.
 
 // ---------------------------------------------------------------- scalars
 
@@ -13,7 +13,7 @@ export type ActivityId = Ulid;
 export type ImageId = Ulid;
 /** 16 hex characters; the same person has a different id for every viewer. */
 type PersonId = string;
-/** ISO 4217, upper case, one of the codes in API.md section 3. */
+/** ISO 4217, upper case, one of the codes in tests/vectors/currencies.json. */
 export type CurrencyCode = string;
 /** `YYYY-MM-DD` */
 export type IsoDate = string;

@@ -42,9 +42,6 @@ export interface Backup {
 
 type Check = (value: unknown) => boolean;
 
-const MAX_SPOTS = 100;
-const MAX_RULES = 50;
-
 const isText: Check = (value) => typeof value === "string";
 const isTime: Check = (value) =>
   typeof value === "string" && !Number.isNaN(Date.parse(value));
@@ -97,9 +94,9 @@ const isGroupInput = shape({
   color: oneOf(...COLORS),
   currency: (value) => typeof value === "string" && isCurrency(value),
   me: isSpot,
-  members: listOf(isSpot, MAX_SPOTS - 1),
+  members: listOf(isSpot, LIMITS.spots - 1),
 });
-const members = listOf(isId, MAX_SPOTS);
+const members = listOf(isId, LIMITS.spots);
 const isItem = shape({ name: isText, price: isInteger, units: perMember });
 const isSplit: Check = (value) =>
   [
@@ -159,9 +156,9 @@ const isBackup = shape({
       defaultSplit: isDefaultSplit,
       archived: members,
       entries: listOf(isEntry, LIMITS.entries),
-      rules: listOf(isRule, MAX_RULES),
+      rules: listOf(isRule, LIMITS.rules),
     }),
-    MAX_SPOTS,
+    LIMITS.spots,
   ),
 });
 
@@ -282,7 +279,6 @@ export function withFreshIds(backup: Backup): Backup {
 }
 
 const BATCH_BYTES = 400_000;
-const DAYS_BACK = 366;
 
 function batches(entries: NewEntry[]): NewEntry[][] {
   const encoder = new TextEncoder();
@@ -311,7 +307,7 @@ async function importRule(
   const { paused, ...input } = rule;
   const today = todayUtc();
   // A paused rule must not create anything between being made and being paused.
-  const earliest = addDays(today, paused ? 2 : -DAYS_BACK);
+  const earliest = addDays(today, paused ? 2 : -LIMITS.daysBack);
   const wanted = input.from ?? input.start;
   const from = wanted > earliest ? wanted : earliest;
   if (input.end !== null && input.end < from) return group;

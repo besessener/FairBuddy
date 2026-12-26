@@ -10,6 +10,7 @@ import { useActions } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import type { Group, Member } from "../../lib/client";
 import { ApiError } from "../../lib/data/retry";
+import { LIMITS } from "../../lib/domain/limits";
 import { errorKey, errors } from "../../lib/i18n/errors";
 import { common } from "../../lib/i18n/messages";
 import { showToast } from "../../lib/toast";
@@ -72,7 +73,7 @@ export function RenameDialog({ group, member, onClose }: Props) {
           name="member"
           value={name}
           autoComplete="off"
-          maxLength={40}
+          maxLength={LIMITS.name}
           error={error}
           onChange={(text) => {
             setName(text);

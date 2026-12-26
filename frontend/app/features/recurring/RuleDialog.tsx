@@ -7,6 +7,7 @@ import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { Dialog } from "../../components/Dialog";
 import { SelectField } from "../../components/SelectField";
 import { TextField } from "../../components/TextField";
+import { useHeldGroup } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useSend } from "../../hooks/send";
 import type { Group, Rule, RuleInterval } from "../../lib/client";
@@ -40,6 +41,8 @@ export function RuleDialog({
   const [wasSent, setWasSent] = useState(false);
   const isOrphan = rule.status === "paused" && rule.reason !== null;
   const [payer, setPayer] = useState(group.me);
+  const { entries } = useHeldGroup(group.id);
+  const hasMade = entries.some(({ ruleId }) => ruleId === rule.id);
 
   const isEarly = end !== "" && end < start;
   const title = words.title(rule);
@@ -127,7 +130,10 @@ export function RuleDialog({
         <p aria-live="polite" className="font-medium">
           {start && words.schedule({ every, start, end: null })}
         </p>
-        <p className="text-meta text-muted">{t("amountHint")}</p>
+        {/* An expense that was there before the rule does not ask about all future ones. */}
+        <p className="text-meta text-muted">
+          {t(hasMade ? "amountHint" : "amountHintNew")}
+        </p>
       </form>
     </Dialog>
   );

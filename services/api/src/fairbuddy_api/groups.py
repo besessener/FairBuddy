@@ -56,7 +56,8 @@ def create_group(user: str, wanted: GroupInput) -> tuple[dict[str, Any], bool]:
         "owner": me.id,
         "createdAt": clock.now(),
     }
-    told = record(wanted.id, wanted.id, "group.created", {"id": me.id, "name": me.name}, added=members.put_in(spots))
+    # Sorts behind nothing: the time in the id of the group is that of the client.
+    told = record(wanted.id, "0" * 26, "group.created", {"id": me.id, "name": me.name}, added=members.put_in(spots))
     header = store.new_item(
         store.header_key(wanted.id),
         **dict.fromkeys(("version", "revision", "acts"), 1),
@@ -174,7 +175,7 @@ def set_group_image(group_id: str, user: str, image_id: str | None) -> dict[str,
     if old == image_id:
         return group.view()
     if image_id:
-        images.keep(group_id, image_id, "group")
+        images.keep(group_id, image_id, images.GROUP)
     edit = Edit(group)
     edit.settings["imageId"] = image_id
     edit.tell("group.updated", group.actor(), changes=[{"field": "image", "from": None, "to": None}])

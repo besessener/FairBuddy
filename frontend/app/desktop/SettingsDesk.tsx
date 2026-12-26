@@ -18,35 +18,52 @@ const SettingsSections = dynamic(
   { ssr: false, loading: () => <SkeletonRows rows={5} /> },
 );
 
-/** Sections that are there: without an account some are missing. */
-function useSections(): { shown: Section[]; current: Section | undefined } {
-  const [state, setState] = useState<{ shown: Section[]; current?: Section }>({
+interface Shown {
+  id: Section;
+  title: string;
+}
+
+/** Sections that are there, by their headings: without an account some are missing. */
+function useSections(): { shown: Shown[]; current: Section | undefined } {
+  const [state, setState] = useState<{ shown: Shown[]; current?: Section }>({
     shown: [],
   });
   useEffect(() => {
     const main = document.getElementById("main")!;
     const find = (id: string) => document.getElementById(id);
     const update = () => {
-      const shown = SECTIONS.filter((id) => find(id));
+      const shown = SECTIONS.flatMap((id) => {
+        const title = find(id)?.querySelector("h2")?.textContent;
+        return title ? [{ id, title }] : [];
+      });
       // The last heading that has reached the upper part; at the very end the last section.
       const atEnd =
         scrollY > 0 &&
         innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
-      const current = atEnd
-        ? shown.at(-1)
-        : (scrollY > 0 &&
-            shown.findLast(
-              (id) => find(id)!.getBoundingClientRect().top < innerHeight / 4,
-            )) ||
-          shown[0];
+      const current = (
+        atEnd
+          ? shown.at(-1)
+          : (scrollY > 0 &&
+              shown.findLast(
+                ({ id }) =>
+                  find(id)!.getBoundingClientRect().top < innerHeight / 4,
+              )) ||
+            shown[0]
+      )?.id;
+      const titles = (shown: Shown[]) => shown.map(({ title }) => title).join();
       setState((before) =>
-        before.current === current && before.shown.join() === shown.join()
+        before.current === current && titles(before.shown) === titles(shown)
           ? before
           : { shown, current },
       );
     };
     const observer = new MutationObserver(update);
-    observer.observe(main, { childList: true, subtree: true });
+    // With the text: another language changes the headings.
+    observer.observe(main, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
     addEventListener("scroll", update, { passive: true });
     update();
     return () => {
@@ -66,7 +83,7 @@ export function SettingsDesk() {
       <div className="flex gap-12">
         <nav aria-label={t("sections")} className="w-52 flex-none">
           <ul className="sticky top-4 -ml-3.75">
-            {shown.map((id) => (
+            {shown.map(({ id, title }) => (
               <li key={id}>
                 <a
                   href={`#${id}`}
@@ -81,7 +98,7 @@ export function SettingsDesk() {
                   }}
                   className={`flex min-h-9 items-center border-l-3 px-3 hover:bg-wash pointer-coarse:min-h-11 ${id === current ? "border-ink font-bold" : "border-transparent"}`}
                 >
-                  {t(`section_${id}`)}
+                  {title}
                 </a>
               </li>
             ))}

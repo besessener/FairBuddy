@@ -22,7 +22,7 @@ import { focusInvalid } from "../hooks/invalid";
 import { useGo } from "../hooks/screen";
 import type { GroupId, InviteDetails, MemberId } from "../lib/client";
 import { ApiError } from "../lib/data/retry";
-import { defaultColor } from "../lib/domain/limits";
+import { defaultColor, LIMITS } from "../lib/domain/limits";
 import { errorKey, errors } from "../lib/i18n/errors";
 import { newProfile } from "../lib/newProfile";
 import { showToast } from "../lib/toast";
@@ -162,7 +162,7 @@ function Form({
             name="name"
             value={name}
             autoComplete="given-name"
-            maxLength={40}
+            maxLength={LIMITS.name}
             error={nameError}
             onChange={(value) => {
               setName(value);

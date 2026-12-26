@@ -162,7 +162,8 @@ def test_changes_of_the_schedule(team, rent):
     team.owner.post(f"{team.path}/rules", rule)
     changed = team.owner.put(path, update(rule, 1, every="week"))
     assert changed["rule"]["next"] == "2026-06-22"
-    assert days(team) == ["2026-06-15", "2026-06-08", "2026-06-01"]
+    # Days that are over stay as they were.
+    assert days(team) == ["2026-06-15", "2026-06-01"]
     ended = team.owner.put(path, update(rule, 2, every="week", end="2026-06-20"))["rule"]
     assert (ended["status"], ended["next"]) == ("ended", None)
     again = team.owner.put(path, update(rule, 3, every="week", end="2026-06-29"))["rule"]

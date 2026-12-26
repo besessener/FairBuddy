@@ -128,8 +128,9 @@ def link_accounts(group_id: str, spots: dict[str, dict[str, Any]]) -> list[Actio
         spot.update(look(profile["data"]))
         checks.append(check_profile(spot["user"], profile))
     # Deleted groups count here, so nobody can fill up the account of somebody else.
-    if any(len(links_of(user)) >= limits.GROUPS for user in users):
-        raise limit_reached(Code.GROUPS)
+    for links in map(links_of, users):
+        if len(links) >= limits.GROUPS or sum(link["seen"] == 0 for link in links) >= limits.UNOPENED:
+            raise limit_reached(Code.GROUPS, "known")
     links = [new_link(spot["user"], group_id, member_id, 0) for member_id, spot in taken.items()]
     return [*map(store.add_item, links), *checks]
 

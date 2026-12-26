@@ -162,26 +162,29 @@ The service worker stores the app pages with everything they and a group can ope
 
 ## Code of the API
 
-| Module                                                                                                                 | Job                                                          |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `main.py`                                                                                                              | Entry point for requests and for jobs                        |
-| `notify.py`, `notices.py`, `webpush.py`                                                                                | Entry point, texts and sending of push messages              |
-| `routes.py`, `schemas.py`, `errors.py`                                                                                 | HTTP: parse, call, answer                                    |
-| `groups.py`, `entries.py`, `rules.py`, `invites.py`, `profile.py`, `devices.py`, `activity.py`, `images.py`, `jobs.py` | What each operation does                                     |
-| `store.py`                                                                                                             | The only module that knows keys and expressions of the table |
-| `domain/`                                                                                                              | Money, splits, transfers, schedules, text; no AWS, no I/O    |
+| Module                                                                                                                               | Job                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.py`                                                                                                                            | Entry point for requests and for jobs                                                                                                  |
+| `notify.py`, `notices.py`, `webpush.py`                                                                                              | Entry point, texts and sending of push messages                                                                                        |
+| `routes.py`, `schemas.py`, `errors.py`                                                                                               | HTTP: parse, call, answer                                                                                                              |
+| `groups.py`, `members.py`, `entries.py`, `rules.py`, `invites.py`, `profile.py`, `devices.py`, `activity.py`, `images.py`, `jobs.py` | What each operation does                                                                                                               |
+| `ledger.py`                                                                                                                          | One group: the only way in, what each member sees of it, and the transaction with balances and activity                                |
+| `store.py`                                                                                                                           | The only module that knows expressions, conditions and transactions; the layout of the keys is in [Decisions](decisions.md#data-model) |
+| `aws.py`, `clock.py`                                                                                                                 | Clients of AWS, the time                                                                                                               |
+| `domain/`                                                                                                                            | Money, splits, transfers, schedules, text; no AWS, no I/O                                                                              |
 
 ## Code of the site
 
-| Folder                       | Job                                                       | May use                     |
-| ---------------------------- | --------------------------------------------------------- | --------------------------- |
-| `lib/domain`, `lib/payments` | The rules of money, as in Python                          | each other                  |
-| `lib`                        | Store, queue, API client, sign-in, formats; no React      | `lib`                       |
-| `hooks`, `components`        | React building blocks                                     | `lib`                       |
-| `features`                   | One folder per topic, used by phone and desktop           | the above                   |
-| `mobile`, `desktop`          | The two layouts; the desktop part is loaded from 64rem on | the above, never each other |
+| Folder                       | Job                                                                          | May use                                               |
+| ---------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `lib/domain`, `lib/payments` | The rules of money, as in Python                                             | each other, `client.ts`                               |
+| `lib`                        | Store, queue, API client, sign-in, formats; no React                         | `lib`                                                 |
+| `hooks`, `components`        | React building blocks                                                        | `lib`                                                 |
+| `features`                   | One folder per topic, used by phone and desktop                              | the above                                             |
+| `mobile`, `desktop`          | The two layouts; the desktop part is loaded from 64rem on                    | the above, never each other                           |
+| `(app)`, `login`, `join`     | The pages, with what only they need; parts of the home page are in `landing` | all of these; `desktop` only through `lib/layouts.ts` |
 
-ESLint enforces the right-hand column.
+ESLint enforces the right-hand column, also for `import()`.
 
 Colours, sizes and the few shared classes (`slab`, `word`, `tabs`, `field`) are in `app/globals.css`, the parts that use them in `components`. Look there before writing a new style: all CSS together may have 14 kB. The rules behind the look are in [Decisions](decisions.md#look).
 

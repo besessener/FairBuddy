@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { setClock } from "../clock";
 import { DEMO_GROUP } from "../demo";
-import { memoryDatabase } from "./database";
+import { deleteDatabase, memoryDatabase } from "./database";
 import { entry, G, groupInput, PROFILE, settle } from "./fixtures.mjs";
 import { createTrialApi } from "./trial";
 
@@ -97,6 +97,20 @@ it("asks to keep a trial, and warns only about what the next page would not find
   expect(leave()).toBe(true);
   await vi.waitFor(() => expect(app!.getSync().queue).toEqual([]));
   expect(leave()).toBe(false);
+});
+
+it("loads the page again when another tab has a newer version", async () => {
+  stubBrowser();
+  const reload = vi.fn();
+  Object.assign(location, { reload });
+  localStorage.setItem("fairbuddy.mode", "trial");
+  const { app } = await import("./browser");
+  await vi.waitFor(() => expect(app?.getHome().status).toBe("ready"));
+  const { openDatabase } = await import("./database");
+  const newer = await openDatabase("fairbuddy.trial", undefined, 2);
+  await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+  newer.close();
+  await deleteDatabase("fairbuddy.trial");
 });
 
 it("leaves no copy of a photo in the cache of the browser", async () => {

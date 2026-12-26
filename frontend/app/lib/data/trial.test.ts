@@ -1008,6 +1008,7 @@ describe("recurring expenses", () => {
     // Another day does not bring back days that are over.
     const moved = await update({ template, start: "2026-04-12" }, 2);
     expect(moved.rule.next).toBe("2026-07-12");
+    expect(await dates()).toEqual(["2026-06-10", "2026-05-10", "2026-04-10"]);
     expect(await codeOf(api.updateRule(G, ulid(), {} as never))).toBe(
       "not_found",
     );

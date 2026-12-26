@@ -17,6 +17,10 @@ prefix = f"fairbuddy-{stack}"
 
 protect = config.get_bool("protect") or False
 stateful = pulumi.ResourceOptions(protect=protect)
+alert_email = config.get_secret("alertEmail")
+if protect and not alert_email:
+    msg = "fairbuddy:protect is for real data, so somebody has to get the alarms: set fairbuddy:alertEmail, too."
+    raise ValueError(msg)
 
 site_url = config.get("siteUrl") or "https://nobuddy.org/FairBuddy"
 host_site = config.get_bool("hostSite") or False

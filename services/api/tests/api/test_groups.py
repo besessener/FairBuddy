@@ -110,7 +110,7 @@ def test_deleted_groups_leave_room_but_not_endlessly(world, team):
 
     fill(world, ben, 98, deletedAt=clock.now())
     assert add_ben() == 201
-    assert add_ben() == [{"path": "", "code": "groups"}]
+    assert add_ben() == [{"path": "known", "code": "groups"}]
     fill(world, ben, 199, deletedAt=clock.now())
     ben.post("/groups", new_group(world))
     assert ben.call("POST", "/groups", new_group(world)).code == "limit_reached"

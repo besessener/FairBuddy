@@ -5,6 +5,7 @@ import { useState } from "react";
 import { TextField } from "../../components/TextField";
 import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
+import { LIMITS } from "../../lib/domain/limits";
 import { haptic } from "../../lib/haptics";
 import { showToast } from "../../lib/toast";
 import { textError } from "../member/people";
@@ -64,7 +65,7 @@ export function SavedField({
         name={field}
         value={typed ?? stored}
         autoComplete="off"
-        maxLength={field === "name" ? 40 : 60}
+        maxLength={LIMITS[field]}
         error={error}
         onBlur={save}
         onChange={(text) => {

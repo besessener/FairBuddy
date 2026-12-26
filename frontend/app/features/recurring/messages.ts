@@ -35,6 +35,8 @@ export const messages = defineMessages(
     startMissing: "Choose the first day.",
     endEarly: "The last day has to be after the first.",
     amountHint:
+      "To change the amount or the split, edit the latest of its expenses and choose “This and all future”.",
+    amountHintNew:
       "To change the amount or the split, delete this and turn on Repeat in a new expense.",
 
     removeTitle: "Stop repeating “{title}”?",
@@ -78,6 +80,8 @@ export const messages = defineMessages(
     startMissing: "Wähl den ersten Tag aus.",
     endEarly: "Der letzte Tag muss nach dem ersten liegen.",
     amountHint:
+      "Betrag oder Aufteilung ändern: Bearbeite die neueste Ausgabe davon und wähle „Diese und alle künftigen“.",
+    amountHintNew:
       "Betrag oder Aufteilung ändern: Lösch das hier und schalte bei einer neuen Ausgabe Wiederholen an.",
 
     removeTitle: "„{title}“ nicht mehr wiederholen?",

@@ -85,6 +85,11 @@ check_site() {
       "x-content-type-options: nosniff" "content-security-policy: frame-ancestors 'none'" "permissions-policy: camera=()"; do
       has headers "$header" "site sends $header"
     done
+    has headers "must-revalidate" "browsers ask for the page again each time"
+    [[ "$(< "$work/body")" =~ _next/static/chunks/[^\"]+\.js ]] || true
+    answers 200 "site, a script with a hash in its name" "$site/${BASH_REMATCH[0]:-no-script-in-the-page}"
+    has headers "immutable" "browsers keep such a file"
+    has headers "content-encoding:" "it is compressed"
   fi
   # Last, because it replaces the answer that the lines above look at.
   if [ -n "${push_key:-}" ]; then check_push_key; fi

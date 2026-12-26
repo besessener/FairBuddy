@@ -18,7 +18,7 @@ import { useMedia } from "../hooks/media";
 import { balancesOf } from "../lib/balances";
 import type { Entry, Group, MemberId } from "../lib/client";
 import { transfers } from "../lib/domain/transfers";
-import { common } from "../lib/i18n/messages";
+import { common, views } from "../lib/i18n/messages";
 import { whoseTurn } from "../lib/turn";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { Panel } from "./Desk";
@@ -122,8 +122,8 @@ function Balances({
 /** Balances and, after a click on a person, what is behind their number. */
 export function BalancesPanel(props: Props) {
   const { group, entries } = props;
-  const t = useT(messages);
   const c = useT(common);
+  const v = useT(views);
   const [audit, setAudit] = useState<MemberId | null | "back">(null);
   const member = group.members.find(({ id }) => id === audit);
   if (member) {
@@ -145,7 +145,7 @@ export function BalancesPanel(props: Props) {
   }
   return (
     <Panel
-      title={t("balances")}
+      title={v("balances")}
       focusKey={audit ?? undefined}
       lead={
         <GroupBalance

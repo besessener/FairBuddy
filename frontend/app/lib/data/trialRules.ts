@@ -11,12 +11,12 @@ import type {
 } from "../client";
 import { now, todayUtc } from "../clock";
 import { byAscii } from "../domain/ids";
+import { LIMITS } from "../domain/limits";
 import { addDays, occurrenceId } from "../domain/schedule";
 import { ulid } from "../ulid";
 import type { Transaction } from "./database";
 import {
   dayAfter,
-  DAYS_BACK,
   entryOfTemplate,
   nextDue,
   templateFor,
@@ -147,8 +147,9 @@ export function newRule(groupId: GroupId, input: RuleInput): RuleRow {
 const latest = (...days: IsoDate[]) => days.sort(byAscii).at(-1) as IsoDate;
 
 /**
- * Where a changed rule goes on: never before what it has created, without a backlog after a pause or after its end,
- * and never with years of expenses because it starts long ago. `from` follows the first day unless it was another one.
+ * Where a changed rule goes on: never before what it has created, without days that are over after another rhythm, a
+ * pause or its end, and never with years of expenses because it starts long ago. `from` follows the first day unless
+ * it was another one.
  */
 export function goOn(
   row: RuleRow,
@@ -161,8 +162,8 @@ export function goOn(
   const from = old === rule.start ? schedule.start : old;
   const isSame = rule.every === schedule.every && rule.start === schedule.start;
   let earliest = last
-    ? dayAfter(last)
-    : latest(from, schedule.start, addDays(today, -DAYS_BACK));
+    ? latest(dayAfter(last), today)
+    : latest(from, schedule.start, addDays(today, -LIMITS.daysBack));
   if (isSame && rule.next) earliest = rule.next;
   const isResumed = rule.status !== "active" && status === "active";
   if (isResumed) earliest = latest(earliest, today);

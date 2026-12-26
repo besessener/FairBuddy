@@ -94,11 +94,12 @@ export function EntryRow({
     <li
       className={`${isNew ? "row-new" : ""} ${!day || day.isFirst ? "border-t" : ""}`}
     >
+      {/* The browser skips what is not on the screen: with 1,000 rows every way back took a second. Two lines without the padding are 2.57rem high; any other guess makes the page jump. */}
       <AppLink
         href={href}
         overlay="push"
         data-entry={entry.id}
-        className={`relative -mx-2 flex min-h-14 scroll-mb-24 gap-2.5 px-2 py-2 focus-visible:-outline-offset-3 active:bg-wash ${day ? "pl-13" : ""}`}
+        className={`relative -mx-2 flex min-h-14 [content-visibility:auto] [contain-intrinsic-size:auto_2.57rem] scroll-mb-24 gap-2.5 px-2 py-2 focus-visible:-outline-offset-3 active:bg-wash ${day ? "pl-13" : ""}`}
       >
         {day?.isFirst && (
           <span aria-hidden="true" className="absolute top-2 left-2">

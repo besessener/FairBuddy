@@ -129,7 +129,7 @@ def test_photos_and_the_end_of_an_account(world, send, token):
     upload = wanted["upload"]
     assert upload["url"].startswith(f"{ORIGIN}/images/")
     form = {"content_type": "multipart/form-data; boundary=xyz"}
-    photo = b"\xff\xd8\xff\r\n--photo\r\n\x00"
+    photo = draw_jpeg() + b"\r\n--photo\r\n\x00"
 
     def put(fields, content):
         return send("POST", urlsplit(upload["url"]).path, multipart(fields, content), **form)[0]

@@ -66,11 +66,12 @@ function vectors<I, O>(
   });
 }
 
-test("every vector file is used here or in the tests of the API client", () => {
+test("every vector file is used here or in the tests of the limits and the API client", () => {
   const known = [
     "convert",
     "currencies",
     "entry",
+    "limits",
     "paymentDetails",
     "paymentLinks",
     "scenario",

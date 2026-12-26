@@ -1,4 +1,4 @@
-"""The table: keys, conditions and transactions. No other module knows about them.
+"""The table: conditions and transactions. No other module knows about them; the keys are in docs/decisions.md.
 
 An item is a dict with "pk", "sk", a few attributes that conditions and counters use, and "data" with the rest.
 `add_item`, `update_item` and `delete_item` describe a write; `transact` runs one or several of them, all or none.

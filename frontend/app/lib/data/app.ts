@@ -57,8 +57,8 @@ export const DEMO_KEY = "fairbuddy.demo";
 const LOOK_AGAIN_MS = 10_000;
 const PHOTO_HOLD_MS = 10_000;
 const DAY_MS = 86_400_000;
-/** So long the first page waits for the faces of this device at most. Then it starts with emoji. */
-const FACES_MS = 150;
+/** So long the first page waits for the photos of this device at most. Then it starts with emoji. */
+const PHOTOS_MS = 150;
 
 export interface SyncStatus {
   /** "cloud" without a session: nobody is signed in and there is no trial either. */
@@ -99,6 +99,8 @@ export interface AppPorts {
   channel: Channel;
   /** Asks the browser not to clear the storage. */
   persist(): void;
+  /** Loads the page again, with the newest version there is. */
+  reload(): void;
   /** Reads a picture from its address. */
   download(url: string): Promise<Blob>;
   /** Ends the notifications on this device. */
@@ -172,6 +174,10 @@ export class App {
   private home: HomeStatus = { status: "loading" };
   private shown: { state: AppState; decorated: AppState } | null = null;
   private trialGroups: Group[] = [];
+  /** Photos of groups that are on their way, and addresses that were tried already. */
+  private readonly asked = new Set<string>();
+  /** Groups with their photo, so that each stays the same object as long as nothing of it changes. */
+  private readonly withPhoto = new WeakMap<Group, Group>();
 
   constructor(private readonly ports: AppPorts) {
     this.isDemo =
@@ -276,7 +282,11 @@ export class App {
 
   private show(engine: Engine): void {
     this.engine = engine;
-    engine.store.subscribe(() => this.notify());
+    const follow = () => {
+      this.notify();
+      void this.loadGroupPhotos(engine);
+    };
+    engine.store.subscribe(follow);
     const data = () => engine.data();
     keepRatesIn({
       get: (key) =>
@@ -290,7 +300,7 @@ export class App {
       url: (id) => engine.images.url(id),
       load: (ids, onFound) => this.loadFaces(engine, ids, onFound),
     });
-    this.notify();
+    follow();
     void engine.store.flush();
     void this.readFirst(engine);
   }
@@ -304,16 +314,40 @@ export class App {
     const kept = await images.getAll(ids);
     onFound();
     const missing = ids.filter((_, index) => !kept[index]);
+    const load = async ([id, url]: [ImageId, string]) => {
+      await this.fetchImage(images, id, url);
+      onFound();
+    };
     for (let start = 0; start < missing.length; start += LIMITS.faces) {
       const some = missing.slice(start, start + LIMITS.faces);
       const { urls } = await client.getFaces(some);
-      const { download } = this.ports;
-      const load = async ([id, url]: [ImageId, string]) => {
-        await images.put(id, await download(url).catch(() => download(url)));
-        onFound();
-      };
       await Promise.allSettled(Object.entries(urls).map(load));
     }
+  }
+
+  /** The address of a group photo is another one in every answer. By its id it is loaded once, like that of a person. */
+  private async loadGroupPhotos({ store, images }: Engine): Promise<void> {
+    const load = async ({ imageId, imageUrl }: Group) => {
+      if (!imageId || !imageUrl || images.url(imageId)) return;
+      if (this.asked.has(imageId) || this.asked.has(imageUrl)) return;
+      this.asked.add(imageId).add(imageUrl);
+      try {
+        if (!(await images.get(imageId))) {
+          await this.fetchImage(images, imageId, imageUrl);
+        }
+        this.shown = null;
+        this.notify();
+      } catch {
+        // The emoji stays until the next answer brings another address.
+      }
+      this.asked.delete(imageId);
+    };
+    await Promise.all(Object.values(store.get().groups).map(load));
+  }
+
+  private async fetchImage(images: LocalImages, id: ImageId, url: string) {
+    const { download } = this.ports;
+    await images.put(id, await download(url).catch(() => download(url)));
   }
 
   private async readFirst(engine: Engine): Promise<void> {
@@ -322,14 +356,14 @@ export class App {
     if (engine.mode === "cloud") await this.lookForTrial(engine);
   }
 
-  /** Pictures that are not sent yet can be shown only from here. Faces that are here should not begin as emoji. */
+  /** Pictures that are not sent yet can be shown only from here. Photos that are here should not begin as emoji. */
   private async loadImages(store: Store, images: LocalImages): Promise<void> {
     const waiting = store
       .getStored()
       .queue.flatMap(({ mutation }) => blobOf(mutation) ?? []);
-    const faces = images.getAll(facesIn(store.get()));
-    const enough = new Promise((resolve) => setTimeout(resolve, FACES_MS));
-    await Promise.all([images.getAll(waiting), Promise.race([faces, enough])]);
+    const photos = images.getAll(photosIn(store.get()));
+    const enough = new Promise((resolve) => setTimeout(resolve, PHOTOS_MS));
+    await Promise.all([images.getAll(waiting), Promise.race([photos, enough])]);
   }
 
   // ---------------------------------------------------------------- engines
@@ -390,9 +424,12 @@ export class App {
     };
   }
 
-  private async openDisk(name: string, onDeleted: () => void) {
+  private async openDisk(name: string) {
     try {
-      return await openDatabase(name, onDeleted);
+      return await openDatabase(name, (why) => {
+        if (why === "deleted") void this.deletedElsewhere();
+        else this.ports.reload();
+      });
     } catch (error) {
       if (!(error instanceof StorageError)) throw error;
       this.isBlocked = true;
@@ -474,7 +511,7 @@ export class App {
     user: string | null,
     old: Engine | null,
   ): Promise<Database> {
-    const open = () => this.openDisk(CLOUD, () => void this.deletedElsewhere());
+    const open = () => this.openDisk(CLOUD);
     let database = await open();
     const owner = await this.ownerOf(database);
     if (owner && user && owner !== user) {
@@ -518,7 +555,12 @@ export class App {
       }
       if (engine.owner === user) return token;
     } catch (error) {
-      throw toApiError(error);
+      const reason = toApiError(error);
+      // No request follows that could tell.
+      if (reason instanceof ApiError && reason.status === 0) {
+        this.reached(false);
+      }
+      throw reason;
     }
     // Somebody else has signed in in another tab. Nothing of this account may be sent in their name.
     void this.update();
@@ -529,7 +571,7 @@ export class App {
     (await old?.stop())?.close();
     this.isBlocked = false;
     const { createTrialApi } = await import("./trial");
-    const disk = await this.openDisk(TRIAL, () => void this.deletedElsewhere());
+    const disk = await this.openDisk(TRIAL);
     const data = resilient(disk, () => {
       this.isBlocked = true;
       this.notify();
@@ -667,17 +709,20 @@ export class App {
     return this.shown.decorated;
   };
 
-  /** A group photo that is still on its way has no address yet. */
+  /** Only from this device: the address in an answer is for loading the photo, and it expires. */
   private withLocalImages(state: AppState): AppState {
     const images = this.engine?.images;
-    const local = Object.values(state.groups).flatMap((group) => {
-      const url =
-        !group.imageUrl && group.imageId && images?.url(group.imageId);
-      return url ? [{ ...group, imageUrl: url }] : [];
+    const local = Object.entries(state.groups).map(([id, group]) => {
+      const { imageId } = group;
+      if (!imageId) return [id, group];
+      const imageUrl = images?.url(imageId) ?? null;
+      const known = this.withPhoto.get(group);
+      if (known?.imageUrl === imageUrl) return [id, known];
+      const next = { ...group, imageUrl };
+      this.withPhoto.set(group, next);
+      return [id, next];
     });
-    if (local.length === 0) return state;
-    const groups = Object.fromEntries(local.map((group) => [group.id, group]));
-    return { ...state, groups: { ...state.groups, ...groups } };
+    return { ...state, groups: Object.fromEntries(local) };
   }
 
   /** The same object until something of it changes: much on a page follows it, and most news is not about it. */
@@ -857,8 +902,8 @@ export class App {
     const drafts = await data().transact(["drafts"], (transaction) =>
       transaction.all("drafts"),
     );
-    const faces = facesIn(store.get());
-    const used = JSON.stringify([drafts, store.getStored().queue, faces]);
+    const photos = photosIn(store.get());
+    const used = JSON.stringify([drafts, store.getStored().queue, photos]);
     await images.sweep((id) => used.includes(id));
   }
 
@@ -1202,10 +1247,13 @@ export class App {
   }
 }
 
-/** The photos of everybody, each once. */
-function facesIn({ profile, groups }: AppState): ImageId[] {
-  const people = Object.values(groups).flatMap(({ members }) => members);
-  const all = [profile, ...people].flatMap((person) => person?.imageId ?? []);
+/** The photos of all groups and of everybody in them, each once. */
+function photosIn({ profile, groups }: AppState): ImageId[] {
+  const shown = Object.values(groups).flatMap((group) => [
+    group,
+    ...group.members,
+  ]);
+  const all = [profile, ...shown].flatMap((one) => one?.imageId ?? []);
   return [...new Set(all)];
 }
 

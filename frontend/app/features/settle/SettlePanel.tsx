@@ -4,7 +4,6 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
 } from "react";
@@ -23,8 +22,8 @@ import { TextField } from "../../components/TextField";
 import { useActions, useAppState, useResource } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOverlayFocus } from "../../hooks/screen";
-import { announce } from "../../lib/announce";
 import type {
+  CurrencyCode,
   Entry,
   Group,
   IsoDate,
@@ -35,12 +34,11 @@ import type {
   PaymentMethod,
 } from "../../lib/client";
 import { todayLocal } from "../../lib/clock";
-import { parseAmount } from "../../lib/forms/amount";
 import { haptic } from "../../lib/haptics";
 import { common } from "../../lib/i18n/messages";
-import { paypalUrl } from "../../lib/payments/paypal";
 import { showToast } from "../../lib/toast";
 import { ulid } from "../../lib/ulid";
+import { Ask, MarkPaid } from "./Actions";
 import { AmountInput } from "./AmountInput";
 import { messages } from "./messages";
 import {
@@ -48,62 +46,27 @@ import {
   useRemindedToday,
   useReminder,
 } from "./ReminderDialog";
-import { keepSent, readSent } from "./sent";
+import { keepSent } from "./sent";
 import {
   firstMethod,
   halfOf,
   maySeeDetails,
   METHODS,
+  nextStep,
+  noteOf,
   openAmount,
   type Pair,
   payingMembers,
   paymentEntry,
+  paypalLinkOf,
   samePayment,
+  sentOf,
 } from "./settle";
+import { useAmount } from "./useAmount";
+import { type Payment, useQuestion } from "./useQuestion";
 import { GetWay, PayCode, PayWay } from "./Ways";
 
 const NO_ENTRIES: Record<string, Entry> = {};
-
-type Payment = { amount: Minor; method: PaymentMethod };
-/** What stands in place of the buttons: did the money leave, or is this payment there already? */
-type Question = Payment & { about: "sent" | "again"; found?: Entry };
-
-function Ask({
-  text,
-  yes,
-  no,
-  onYes,
-  onNo,
-}: {
-  text: string;
-  yes: string;
-  no: string;
-  onYes: () => void;
-  onNo: () => void;
-}) {
-  return (
-    <div role="group" aria-label={text} className="foot">
-      <Foot
-        words={
-          <>
-            <p
-              ref={useOverlayFocus()}
-              tabIndex={-1}
-              className="min-w-0 py-2 font-medium"
-            >
-              {text}
-            </p>
-            <Button onClick={onNo}>{no}</Button>
-          </>
-        }
-      >
-        <Slab icon="check" onClick={onYes}>
-          {yes}
-        </Slab>
-      </Foot>
-    </div>
-  );
-}
 
 function Person({ member, text }: { member: Member; text: string }) {
   return (
@@ -111,6 +74,146 @@ function Person({ member, text }: { member: Member; text: string }) {
       <Avatar {...member} />
       <span className="min-w-0 wrap-anywhere">{text}</span>
     </span>
+  );
+}
+
+interface Parties {
+  group: Group;
+  payer: Member;
+  payee: Member;
+}
+
+/** Who pays whom. The face of the payee stands before the name, wherever a language puts it. */
+function Headline({ group, payer, payee, wide }: Parties & { wide: boolean }) {
+  const t = useT(messages);
+  const sentence =
+    payer.id === group.me
+      ? t("youPay", { name: "|" })
+      : payee.id === group.me
+        ? t("paysYou", { name: payer.name })
+        : t("pays", { a: payer.name, b: "|" });
+  const [lead = "", rest] = sentence.split("|");
+  const Heading = wide ? "h3" : "h2";
+  return (
+    <Heading
+      className={`flex flex-wrap items-center gap-2.5 text-title ${wide ? "mb-4 min-h-11 pb-1.5" : "mb-5 short:mb-3"}`}
+    >
+      <Person member={payer} text={lead} />
+      {rest !== undefined && <Person member={payee} text={payee.name} />}
+    </Heading>
+  );
+}
+
+function Footnote({
+  group,
+  payer,
+  payee,
+  wasReminded,
+}: Parties & { wasReminded: boolean }) {
+  const t = useT(messages);
+  const gets = payee.id === group.me;
+  return (
+    <p className="text-meta text-muted">
+      {[
+        gets && wasReminded && t("remindedToday", { name: payer.name }),
+        !gets && payee.account && t("willConfirm", { name: payee.name }),
+        t("noTransfer"),
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    </p>
+  );
+}
+
+/** Null is all of it, whatever that is by then. */
+function AllOrHalf({
+  open,
+  amount,
+  currency,
+  onChange,
+}: {
+  open: Minor;
+  amount: Minor | null;
+  currency: CurrencyCode;
+  onChange: (text: string | null) => void;
+}) {
+  const t = useT(messages);
+  const format = useFormat();
+  const half = halfOf(open);
+  return (
+    <ChoiceGroup
+      look="words"
+      legend={t("part")}
+      hideLegend
+      value={amount === open ? "all" : amount === half ? "half" : ""}
+      onChange={(part) =>
+        onChange(part === "all" ? null : format.plain(half, currency))
+      }
+      options={[
+        { value: "all", label: t("all") },
+        {
+          value: "half",
+          label: t("half", { amount: format.money(half, currency) }),
+        },
+      ]}
+    />
+  );
+}
+
+/** What the payee has written about getting money, or I have. Others do not see any of it. */
+function useDetails(group: Group, pair: Pair) {
+  const theirs = maySeeDetails(group, pair);
+  const isMine = pair.payee === group.me;
+  const { status, data, error, reload } = useResource<PaymentDetails | null>(
+    theirs
+      ? `payment:${group.id}:${pair.payee}`
+      : isMine
+        ? "payment:me"
+        : "none",
+    async (client, signal) =>
+      theirs
+        ? client.getMemberPaymentDetails(group.id, pair.payee, signal)
+        : isMine
+          ? client.getMyPaymentDetails(signal)
+          : null,
+  );
+  const isUnopened = error?.code === "not_opened";
+  return {
+    details: data,
+    canSee: theirs || isMine,
+    isLoading: (theirs || isMine) && status === "loading",
+    hasFailed: status === "failed" && !isUnopened,
+    isUnopened,
+    reload,
+  };
+}
+
+/** How the money gets there, as soon as it is known. */
+function Way({
+  found: { details, canSee, isLoading, hasFailed, isUnopened, reload },
+  amount,
+  paypalLink,
+  wide,
+  onLeave,
+  ...rest
+}: Parties & {
+  found: ReturnType<typeof useDetails>;
+  amount: Minor | null;
+  method: PaymentMethod;
+  wide: boolean;
+  paypalLink: ReactNode;
+  onLeave: (method: PaymentMethod) => void;
+}) {
+  const c = useT(common);
+  if (isLoading) return <SkeletonRows rows={3} />;
+  if (hasFailed) return <ErrorBlock title={c("loadFailed")} onRetry={reload} />;
+  if (!canSee || amount === null) return null;
+  return rest.payer.id === rest.group.me ? (
+    <PayWay
+      {...{ ...rest, amount, details, wide, paypalLink, isUnopened, onLeave }}
+    />
+  ) : (
+    <GetWay {...{ ...rest, amount, details }} />
   );
 }
 
@@ -139,7 +242,6 @@ function Settle({
   onRemind: (amount: Minor) => void;
 }) {
   const t = useT(messages);
-  const c = useT(common);
   const format = useFormat();
   const { createEntry } = useActions();
   // Once it is saved, the panel stays as it was until it is gone.
@@ -157,58 +259,18 @@ function Settle({
   const gets = payee.id === group.me;
 
   const open = openAmount(group, pair);
-  const [first] = useState(open);
-  // Null: all that is open, also when the balance changes. What somebody has entered stays.
-  const [typed, setTyped] = useState<string | null>(null);
-  const text = typed ?? (open > 0 ? format.plain(open, currency) : "");
-  const hasChanged = typed === null && open !== first && open > 0;
-  const changed = t("changedOpen", { amount: money(open) });
-  const tellChange = useEffectEvent(() => {
-    if (hasChanged) announce(changed);
-  });
-  useEffect(() => tellChange(), [open]);
-  const input = useRef<HTMLInputElement>(null);
-  const parsed = parseAmount(text, currency);
-  const amount = "minor" in parsed ? parsed.minor : null;
-  const [checked, setChecked] = useState(false);
-  const wrong =
-    !checked || amount !== null
-      ? null
-      : text.trim() === ""
-        ? t("noAmount")
-        : t("wrongAmount", { example: format.plain(1250, currency) });
-
-  const theirs = maySeeDetails(group, pair);
-  const loads = theirs || gets;
-  const { status, data, error, reload } = useResource<PaymentDetails | null>(
-    theirs ? `payment:${group.id}:${payee.id}` : gets ? "payment:me" : "none",
-    async (client, signal) =>
-      theirs
-        ? client.getMemberPaymentDetails(group.id, payee.id, signal)
-        : gets
-          ? client.getMyPaymentDetails(signal)
-          : null,
+  const { text, amount, hasChanged, error, setTyped, check, input } = useAmount(
+    open,
+    currency,
   );
-  const loading = loads && status === "loading";
-  const isUnopened = error?.code === "not_opened";
+  const found = useDetails(group, pair);
+  const { details, isLoading } = found;
   const [chosen, setChosen] = useState<PaymentMethod | null>(null);
-  const method = chosen ?? firstMethod(data, amount ?? 100, currency);
+  const method = chosen ?? firstMethod(details, amount ?? 100, currency);
 
-  const [question, setQuestion] = useState<Question | null>(() => {
-    const sent = readSent(group.id, pair);
-    return sent && { ...sent, about: "sent" };
-  });
-  const back = useEffectEvent(() => {
-    const sent = readSent(group.id, pair);
-    if (document.hidden || !sent || question) return;
-    setQuestion({ ...sent, about: "sent" });
-    announce(t("didSend", { amount: money(sent.amount), name: payee.name }));
-  });
-  useEffect(() => {
-    const listener = () => back();
-    document.addEventListener("visibilitychange", listener);
-    return () => document.removeEventListener("visibilitychange", listener);
-  }, []);
+  const { question, ask, dismiss } = useQuestion(group.id, pair, (sent) =>
+    t("didSend", { amount: money(sent), name: payee.name }),
+  );
 
   const save = (payment: Payment) => {
     setSaved(group);
@@ -235,154 +297,42 @@ function Settle({
     onClose();
   };
   const saveOnce = (payment: Payment) => {
-    const found = samePayment(
+    const same = samePayment(
       Object.values(entries),
       pair,
       payment.amount,
       date ?? todayLocal(),
     );
-    if (found) setQuestion({ ...payment, about: "again", found });
+    if (same) ask({ ...payment, about: "again", found: same });
     else save(payment);
   };
   const submit = () => {
-    setChecked(true);
-    if (amount === null) {
-      haptic("rejected");
-      input.current?.focus();
-    } else saveOnce({ amount, method });
+    if (check() && amount !== null) saveOnce({ amount, method });
   };
 
-  const left = amount === null ? 0 : open - amount;
-  const note = () => {
-    if (hasChanged) return changed;
-    if (open === 0) return t("nothingOpen");
-    if (left > 0) return t("leftOpen", { amount: money(left) });
-    if (left === 0) return null;
-    return gets
-      ? t("tooMuchMe", { amount: money(-left) })
-      : t("tooMuch", { amount: money(-left), name: payee.name });
-  };
+  const note = noteOf({ open, amount, hasChanged, gets });
 
   const leave = (by: PaymentMethod) => {
     if (amount === null) return;
     setTyped(text);
-    keepSent({ ...pair, group: group.id, amount, method: by });
+    keepSent(sentOf(group, pair, amount, by));
   };
-  const paypal =
-    pays && method === "paypal" && data?.paypal && amount !== null
-      ? paypalUrl(data.paypal.handle, amount, currency)
-      : null;
-  /** The main action, until somebody comes back from PayPal. */
-  const openPaypal = (look: string) => (
+  const paypal = paypalLinkOf(group, pair, details, amount, method);
+  const step = nextStep(question !== null, paypal);
+  const openPaypal = paypal && (
     <a
-      href={paypal!}
+      href={paypal}
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => leave("paypal")}
-      className={look}
+      className={step === "ask" ? "word word-main" : "slab"}
     >
       {t("openPaypal", { amount: money(amount!) })}
-      {look === "slab" && <Icon name="arrow" />}
+      {step !== "ask" && <Icon name="arrow" />}
     </a>
   );
-  const way = loading ? (
-    <SkeletonRows rows={3} />
-  ) : status === "failed" && !isUnopened ? (
-    <ErrorBlock title={c("loadFailed")} onRetry={reload} />
-  ) : !loads || amount === null ? null : pays ? (
-    <PayWay
-      group={group}
-      payee={payee}
-      amount={amount}
-      method={method}
-      details={data}
-      wide={wide}
-      paypalLink={question && openPaypal("word word-main")}
-      isUnopened={isUnopened}
-      onLeave={leave}
-    />
-  ) : (
-    <GetWay
-      group={group}
-      payer={payer}
-      amount={amount}
-      method={method}
-      details={data}
-    />
-  );
-
-  const actions = question ? (
-    <Ask
-      text={
-        question.about === "sent"
-          ? t("didSend", { amount: money(question.amount), name: payee.name })
-          : t("again", {
-              amount: money(question.amount),
-              date: format.date(question.found!.date, "long"),
-            })
-      }
-      yes={t(question.about === "sent" ? "yesPaid" : "yesAgain")}
-      no={question.about === "sent" ? t("notYet") : c("cancel")}
-      onYes={() =>
-        question.about === "sent" ? saveOnce(question) : save(question)
-      }
-      onNo={() => {
-        keepSent(null);
-        setQuestion(null);
-      }}
-    />
-  ) : paypal ? (
-    <Foot
-      words={
-        <Button variant="main" onClick={submit} className="min-h-14 w-full">
-          {t("markPaid")}
-        </Button>
-      }
-    >
-      {openPaypal("slab")}
-    </Foot>
-  ) : (
-    <Foot
-      words={
-        gets &&
-        open > 0 && (
-          <Button ref={remindButton} onClick={() => onRemind(amount ?? open)}>
-            {t("remind")}
-          </Button>
-        )
-      }
-    >
-      <Slab
-        icon="check"
-        aria-disabled={text.trim() === "" || undefined}
-        onClick={submit}
-      >
-        {t(text.trim() === "" ? "noAmount" : gets ? "gotMoney" : "markPaid")}
-      </Slab>
-    </Foot>
-  );
-
-  const footnote = (
-    <p className="text-meta text-muted">
-      {[
-        gets && wasReminded && t("remindedToday", { name: payer.name }),
-        !gets && payee.account && t("willConfirm", { name: payee.name }),
-        t("noTransfer"),
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    </p>
-  );
-  // The face of the payee stands before the name, wherever a language puts it.
-  const [lead = "", rest] = (
-    pays
-      ? t("youPay", { name: "|" })
-      : gets
-        ? t("paysYou", { name: payer.name })
-        : t("pays", { a: payer.name, b: "|" })
-  ).split("|");
-
-  const Heading = wide ? "h3" : "h2";
+  const parties = { group, payer, payee };
+  const footnote = <Footnote {...parties} wasReminded={wasReminded} />;
   // Between two others there is nothing to see for a way to pay: only one to choose.
   const isMine = pays || gets;
 
@@ -392,61 +342,27 @@ function Settle({
         className={`flex-1 ${wide ? "grid grid-cols-2 grid-rows-[auto_1fr] items-start gap-x-10" : "stack-4 short:stack-2"}`}
       >
         <div>
-          {heading && (
-            <Heading
-              className={`flex flex-wrap items-center gap-2.5 text-title ${wide ? "mb-4 min-h-11 pb-1.5" : "mb-5 short:mb-3"}`}
-            >
-              <Person member={payer} text={lead} />
-              {rest !== undefined && (
-                <Person member={payee} text={payee.name} />
-              )}
-            </Heading>
-          )}
+          {heading && <Headline {...parties} wide={wide} />}
           <AmountInput
             ref={input}
             value={text}
             currency={currency}
-            error={wrong}
-            note={note()}
+            error={error}
+            note={
+              note &&
+              t(note.key, { amount: money(note.amount), name: payee.name })
+            }
             widest={money(open)}
-            onChange={(value) => {
-              setTyped(value);
-              setChecked(false);
-            }}
+            onChange={setTyped}
           >
             {open > 1 && (
-              <ChoiceGroup
-                look="words"
-                legend={t("part")}
-                hideLegend
-                value={
-                  amount === open
-                    ? "all"
-                    : amount === halfOf(open)
-                      ? "half"
-                      : ""
-                }
-                onChange={(part) =>
-                  setTyped(
-                    part === "all"
-                      ? null
-                      : format.plain(halfOf(open), currency),
-                  )
-                }
-                options={[
-                  { value: "all", label: t("all") },
-                  {
-                    value: "half",
-                    label: t("half", { amount: money(halfOf(open)) }),
-                  },
-                ]}
-              />
+              <AllOrHalf {...{ open, amount, currency }} onChange={setTyped} />
             )}
           </AmountInput>
           {wide && <div className="mt-4">{footnote}</div>}
         </div>
         <div className={wide ? "stack-4 row-span-2" : "stack-4"}>
-          {loading ? (
+          {isLoading ? (
             <div className="h-11 border-b" />
           ) : (
             <ChoiceGroup
@@ -459,14 +375,52 @@ function Settle({
               className={isMine ? "justify-between" : ""}
             />
           )}
-          {way}
+          <Way
+            {...{ ...parties, amount, method, wide, found }}
+            paypalLink={step === "ask" && openPaypal}
+            onLeave={leave}
+          />
         </div>
-        {wide && pays && !loading && data && amount !== null && (
-          <PayCode {...{ group, amount, method }} details={data} />
+        {wide && pays && !isLoading && details && amount !== null && (
+          <PayCode {...{ group, amount, method, details }} />
         )}
       </div>
       {!wide && <div className="mt-6">{footnote}</div>}
-      <StickyFoot page={!wide}>{actions}</StickyFoot>
+      <StickyFoot page={!wide}>
+        {step === "ask" ? (
+          <Ask
+            question={question!}
+            currency={currency}
+            name={payee.name}
+            onYes={(payment) =>
+              question!.about === "sent" ? saveOnce(payment) : save(payment)
+            }
+            onNo={dismiss}
+          />
+        ) : step === "openPaypal" ? (
+          <Foot
+            words={
+              <Button
+                variant="main"
+                onClick={submit}
+                className="min-h-14 w-full"
+              >
+                {t("markPaid")}
+              </Button>
+            }
+          >
+            {openPaypal}
+          </Foot>
+        ) : (
+          <MarkPaid
+            isEmpty={text.trim() === ""}
+            gets={gets}
+            onSave={submit}
+            remindButton={remindButton}
+            onRemind={open > 0 ? () => onRemind(amount ?? open) : undefined}
+          />
+        )}
+      </StickyFoot>
     </div>
   );
 }

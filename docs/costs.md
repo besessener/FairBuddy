@@ -22,11 +22,11 @@ Assumed per person and month: 200 requests to the API, 10 changes, 3 photos of 3
 | S3, storage after a year         | 10.8 GB                                                | 0.0245 per GB                        | 0.26       |                              |
 | S3, requests                     | 6,000 writes, 20,000 reads                             | 0.0054 per 1,000; 0.0043 per 10,000  | 0.04       |                              |
 | CloudWatch, logs                 | 0.24 GB                                                | 0.63 per GB                          | 0.15       | 5 GB                         |
-| CloudWatch, alarms               | 7 alarms, 1 metric                                     | 0.10 per alarm, 0.30 per metric      | 1.00       | 10 alarms, 10 metrics        |
+| CloudWatch, alarms               | 8 alarms, 1 metric                                     | 0.10 per alarm, 0.30 per metric      | 1.10       | 10 alarms, 10 metrics        |
 | SES, if set up                   | 2,000 emails                                           | 0.10 per 1,000                       | 0.20       |                              |
 | Data to the internet             | 2 GB                                                   | 0.09 per GB                          | 0.18       |                              |
 | EventBridge, budget, alarm mails | 8,760 sweeps                                           |                                      | 0.00       | 14 million; all; 1,000 mails |
-| **Sum**                          |                                                        |                                      | **3.35**   |                              |
+| **Sum**                          |                                                        |                                      | **3.45**   |                              |
 
 Free amounts count per account, not per stack. With them, the same use costs less than 2 dollars. GitHub Pages costs nothing, and neither do the push services of Google, Apple, Mozilla and Microsoft, the stream that Lambda reads, and what DynamoDB removes by itself.
 
@@ -45,22 +45,23 @@ A first visit loads at most about 0.6 MB, later ones nearly nothing. 1,000 peopl
 
 1. **People.** Above 10,000 active people a month each one costs 1.5 cents: 20,000 people are 150 dollars, and Cognito is then by far the largest item.
 1. **Photos.** They pile up. 10,000 people with these habits add about 9 GB a month, so the bill grows by 22 cents each month.
-1. **Long lists.** Opening a group for the first time reads up to 200 entries. Later visits read only what changed.
+1. **Long lists.** Opening a group for the first time reads all its entries, 200 per request. Later visits read only what changed.
 1. **Attacks.** See below.
 
 ## The worst day
 
-Whoever has an account can send requests that cost money. These limits hold, whatever they send:
+Whoever has an account can send requests that cost money, and anybody can load the site. These limits hold, whatever they send:
 
-| What                     | Limit                                                                               | US dollars a day at the limit |
-| ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------- |
-| DynamoDB, writing        | 1,000 units per second for the table, and 1,000 for its index                       | 132                           |
-| DynamoDB, reading        | 3,000 units per second for the table, and 3,000 for its index                       | 79                            |
-| Lambda                   | 50 requests per second; here with 1 second each, 10 seconds are possible            | 58                            |
-| Lambda for push messages | One run at a time for each shard of the stream, so probably four; here all day long | 2                             |
-| API Gateway and its log  | 50 requests per second                                                              | 6                             |
-| Data to the internet     | None of its own                                                                     | 90 per terabyte               |
-| Uploads to S3            | None: a signed form works again and again for 5 minutes, past the API               | 9 per terabyte                |
+| What                     | Limit                                                                               | US dollars a day at the limit                |
+| ------------------------ | ----------------------------------------------------------------------------------- | -------------------------------------------- |
+| DynamoDB, writing        | 1,000 units per second for the table, and 1,000 for its index                       | 132                                          |
+| DynamoDB, reading        | 3,000 units per second for the table, and 3,000 for its index                       | 79                                           |
+| Lambda                   | 50 requests per second; here with 1 second each, 10 seconds are possible            | 58                                           |
+| Lambda for push messages | One run at a time for each shard of the stream, so probably four; here all day long | 2                                            |
+| API Gateway and its log  | 50 requests per second                                                              | 6                                            |
+| Data to the internet     | None of its own                                                                     | 90 per terabyte                              |
+| Uploads to S3            | None: a signed form works again and again for 5 minutes, past the API               | 9 per terabyte                               |
+| CloudFront, with hosting | None, and nobody needs an account                                                   | 85 per terabyte after the first of the month |
 
 A day of writing at the limit also leaves about 90 GB behind, which cost about 35 dollars for each month they stay. Uploads that nobody attaches are gone after four days at the latest.
 
@@ -68,7 +69,7 @@ The runs for push messages count towards the [number of Lambdas](deployment.md#m
 
 DynamoDB calls its limits targets: for a short time it lets through more. AWS does not say whether requests without a valid token are billed. If they are, a whole month of them at the limit, 130 million, is 156 dollars, and 16 for the log.
 
-The alarms `writes`, `4xx` and `5xx` go off within minutes. The [runbook](runbook.md#find-and-lock-out-an-account) says how to find the account and lock it out. Do not wait for the budget: AWS works it out only up to three times a day.
+The alarms `requests`, `writes`, `4xx` and `5xx` go off within minutes. The [runbook](runbook.md#find-and-lock-out-an-account) says how to find the account and lock it out. Do not wait for the budget: AWS works it out only up to three times a day. Of downloads, from S3 or CloudFront, only the budget warns. An alarm for CloudFront would have to be in another region, with a topic and a confirmed address of its own, and come only some hours earlier.
 
 ## Keep an eye on it
 

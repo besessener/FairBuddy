@@ -95,6 +95,8 @@ export interface SaveOptions {
   andNew?: boolean;
   allFuture?: boolean;
 }
+/** Rejects when it did not work; then it can be tried again. */
+type Undo = () => Promise<unknown>;
 export type Outcome =
   | {
       kind: "saved";
@@ -103,7 +105,7 @@ export type Outcome =
       /** Set when it repeats. `isLater`: the first one is still to come. */
       repeat: { every: "week" | "month" | "year"; isLater: boolean } | null;
       result: { effect: Minor; share: Minor };
-      undo: (() => void) | null;
+      undo: Undo | null;
     }
   | { kind: "problem"; problem: Problem }
   | { kind: "offline" }
@@ -146,6 +148,13 @@ function isSameRule(
     rule.end === end &&
     sameEntry({ ...input, ...rule.template }, { ...input, ...template })
   );
+}
+
+/** Null: nothing can be taken back. What can wait for a connection has no answer to wait for. */
+function allOf(undos: ((() => unknown) | null)[]): Undo | null {
+  const steps = undos.filter((undo) => undo !== null);
+  if (steps.length === 0) return null;
+  return () => Promise.all(steps.map((undo) => undo()));
 }
 
 /** The expenses a rule has created since it was made to begin with `from`. */
@@ -449,10 +458,18 @@ export class Editor {
         code?: ApiErrorCode;
         fields?: FieldError[];
       };
+      // Only the server knows how long ago a rule may begin.
+      if (fields.some(({ path }) => path === "from"))
+        return this.refuse({ field: "date", code: "rules" });
       return { kind: "failed", code, fields };
     } finally {
       this.update({ isSaving: false });
     }
+  }
+
+  private refuse(problem: Problem): Outcome {
+    this.update({ problem });
+    return { kind: "problem", problem };
   }
 
   private async check({
@@ -463,20 +480,15 @@ export class Editor {
     const group = this.world.group;
     const { input, problems } = resolve(draft, group);
     const [problem] = problems;
-    if (problem || !input) {
-      const found = problem ?? { field: "amount", code: "required" };
-      this.update({ problem: found });
-      return { kind: "problem", problem: found };
-    }
+    if (problem || !input)
+      return this.refuse(problem ?? { field: "amount", code: "required" });
     const isAllowedOffline = !draft.stored && !draft.repeat;
     if (!isAllowedOffline && !this.world.isOnline) return { kind: "offline" };
 
     const saved = draft.stored
       ? await this.saveChanges(draft, draft.stored, input, allFuture)
       : await this.saveNew(draft, input);
-    const undos = [saved.undo, this.saveDefault(draft, group)].filter(
-      (undo) => undo !== null,
-    );
+    const undo = allOf([saved.undo, this.saveDefault(draft, group)]);
     this.afterwards(draft, andNew);
     return {
       kind: "saved",
@@ -484,7 +496,7 @@ export class Editor {
       repeat: null,
       ...saved,
       result: resultFor(group.me, saved.entryId, input),
-      undo: undos.length > 0 ? () => undos.forEach((undo) => undo()) : null,
+      undo,
     };
   }
 
@@ -568,7 +580,7 @@ export class Editor {
     const { actions } = this.ports;
     const { id: groupId } = this.world.group;
     const { every, end } = repeat!;
-    const { id, version } = await this.makeRule(
+    const rule = await this.makeRule(
       {
         every,
         end,
@@ -579,19 +591,20 @@ export class Editor {
       input,
     );
     const isLater = date > addDays(todayUtc(), 1);
+    const { id, version } = rule;
     const entryId = occurrenceId(id, 0, date);
     if (!from && !isLater && jpeg)
       actions.setEntryImage(groupId, entryId, jpeg);
     return {
       entryId,
       repeat: { every, isLater },
-      undo: () => {
-        void actions
-          .run((client) => client.deleteRule(groupId, id, version), groupId)
-          .then(() => {
-            if (!from && !isLater) actions.deleteEntries(groupId, [entryId]);
-          })
-          .catch(() => undefined);
+      undo: async () => {
+        await actions.run(
+          (client) => client.deleteRule(groupId, id, version),
+          groupId,
+        );
+        const made = madeBy(rule, from ?? date);
+        if (made.length > 0) actions.deleteEntries(groupId, made);
       },
     };
   }
@@ -604,15 +617,10 @@ export class Editor {
   ) {
     const { actions } = this.ports;
     const { id: groupId } = this.world.group;
-    const undos: (() => void)[] = [];
-    const keep = ({ undo }: { undo: (() => void) | null }) => {
-      if (undo) undos.push(undo);
-    };
+    const undos: ((() => unknown) | null)[] = [];
     const jpeg = await this.photoOf(draft);
-    if (allFuture && stored.ruleId) {
-      const undo = await this.changeRule(stored.ruleId, input);
-      if (undo) undos.push(undo);
-    }
+    if (allFuture && stored.ruleId)
+      undos.push(await this.changeRule(stored.ruleId, input));
     let repeat = null;
     if (draft.repeat) {
       const next = addDays(draft.date, 1);
@@ -628,23 +636,19 @@ export class Editor {
     }
     if (!sameEntry(input, stored)) {
       const { version } = stored;
-      keep(actions.updateEntry(groupId, stored.id, { ...input, version }));
+      const change = { ...input, version };
+      undos.push(actions.updateEntry(groupId, stored.id, change).undo);
     }
-    if (jpeg) keep(actions.setEntryImage(groupId, stored.id, jpeg));
-    else if (!draft.photo && stored.imageId)
-      keep(actions.setEntryImage(groupId, stored.id, null));
-    return {
-      entryId: stored.id,
-      repeat,
-      undo: undos.length > 0 ? () => undos.forEach((undo) => undo()) : null,
-    };
+    if (jpeg || (!draft.photo && stored.imageId))
+      undos.push(actions.setEntryImage(groupId, stored.id, jpeg).undo);
+    return { entryId: stored.id, repeat, undo: allOf(undos) };
   }
 
   /** The rule first, so that a failure leaves everything as it was. Null: there is no such rule any more. */
   private async changeRule(
     ruleId: string,
     input: EntryInput,
-  ): Promise<(() => void) | null> {
+  ): Promise<Undo | null> {
     const { actions } = this.ports;
     const { id: groupId } = this.world.group;
     const change = (template: Partial<RuleTemplate>) =>
@@ -666,6 +670,6 @@ export class Editor {
     // The note belongs to this one entry.
     const { title, category, amount, payers, split } = templateOf(input);
     const before = await change({ title, category, amount, payers, split });
-    return before && (() => void change(before).catch(() => undefined));
+    return before && (() => change(before));
   }
 }

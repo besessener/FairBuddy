@@ -8,7 +8,7 @@ import { useActions, useAppState } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useMedia } from "../../hooks/media";
 import { isTask, useGroupUrl, useLayout, useTitle } from "../../hooks/screen";
-import { common, kinds } from "../../lib/i18n/messages";
+import { common, kinds, views } from "../../lib/i18n/messages";
 import { getDesktop } from "../../lib/layouts";
 import { GroupScreen } from "../../mobile/group/GroupScreen";
 import { Column } from "../Column";
@@ -31,6 +31,7 @@ function useGroupTitle(): string {
   const t = useT(messages);
   const c = useT(common);
   const kind = useT(kinds);
+  const v = useT(views);
   const url = useGroupUrl();
   const group = useAppState((state) => (url ? state.groups[url.g] : undefined));
   const entry = useAppState((state) =>
@@ -38,7 +39,7 @@ function useGroupTitle(): string {
   );
   if (!url || !group) return t("home");
   const { view } = url;
-  let top = view && view !== "expenses" ? t(view) : null;
+  let top = view && view !== "expenses" ? v(view) : null;
   if (entry) top = entry.title || kind(entry.kind);
   if (entry && url.edit) top = `${c("edit")}: ${top}`;
   if (url.settle) top = t("settle");

@@ -47,9 +47,17 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           enable-cache: false
+          # The newest one that this action knows: somebody has seen its update, which was a week old by then.
+          version: latest-known
+          require-checksums: true
+
+      - name: Look up the version of Pulumi in uv.lock
+        run: ./buddy.sh pulumi version > "$RUNNER_TEMP/pulumi-version"
 
       - name: Install Pulumi
         uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551
+        with:
+          pulumi-version-file: ${{ runner.temp }}/pulumi-version
 
       - name: Install Python and the dependencies
         run: |
@@ -126,9 +134,17 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           enable-cache: false
+          # The newest one that this action knows: somebody has seen its update, which was a week old by then.
+          version: latest-known
+          require-checksums: true
+
+      - name: Look up the version of Pulumi in uv.lock
+        run: ./buddy.sh pulumi version > "$RUNNER_TEMP/pulumi-version"
 
       - name: Install Pulumi
         uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551
+        with:
+          pulumi-version-file: ${{ runner.temp }}/pulumi-version
 
       - name: Install Python and the dependencies
         run: |

@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { App } from "./support/app";
 import { demo } from "./support/demo";
 import { joinGroup, newGroup, newPerson } from "./support/people";
-import { expect, PHONE, settled, test } from "./support/test";
+import { DESKTOP, expect, PHONE, settled, test } from "./support/test";
 
 test.use({ viewport: PHONE, hasTouch: true });
 
@@ -210,6 +210,29 @@ test("whoever does not own the group can leave it", async ({
   await expect(guest.message).toContainText("You left Cabin.");
   await expect(row).toBeHidden();
   await expect(guest.dialog).toBeHidden();
+  expect((await ada.api.getGroup(id))!.group.members).toHaveLength(1);
+});
+
+test("on a desktop a button takes the place of the finger", async ({
+  browserName,
+  device,
+}) => {
+  test.skip(browserName !== "chromium", "One browser is enough for the server");
+  const ada = await newPerson("Ada");
+  const ben = await newPerson("Ben");
+  const { id } = await newGroup(ada, "Cabin");
+  await joinGroup(ben, ada, id);
+
+  const guest = await device({
+    storageState: ben.signedIn,
+    viewport: DESKTOP,
+    hasTouch: true,
+  });
+  await guest.open("groups/");
+  await guest.press("Leave Cabin").click();
+  await guest.press("Leave group", guest.dialog).click();
+  await expect(guest.message).toContainText("You left Cabin.");
+  await expect(guest.press("Leave Cabin")).toBeHidden();
   expect((await ada.api.getGroup(id))!.group.members).toHaveLength(1);
 });
 

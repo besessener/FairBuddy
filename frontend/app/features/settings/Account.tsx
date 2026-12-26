@@ -144,7 +144,12 @@ function SignedIn({ session }: { session: Session }) {
         hint={t("deleteAccountHint")}
       />
       {open === "email" && (
-        <EmailDialog session={session} onChanged={setEmail} onClose={close} />
+        <EmailDialog
+          session={session}
+          email={email}
+          onChanged={setEmail}
+          onClose={close}
+        />
       )}
       {open === "password" && (
         <PasswordDialog
@@ -174,7 +179,9 @@ function SignedIn({ session }: { session: Session }) {
           onClose={close}
         />
       )}
-      {open === "delete" && <DeleteAccountDialog onClose={close} />}
+      {open === "delete" && (
+        <DeleteAccountDialog session={session} email={email} onClose={close} />
+      )}
     </Section>
   );
 }

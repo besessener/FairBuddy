@@ -7,7 +7,7 @@ import { payersOf, receiverOf, whoPaid } from "./people";
 import { messages } from "./messages";
 
 /** What an entry is called and who paid it, in words. */
-export function useEntryWords(group: Group) {
+export function useEntryWords(group: Pick<Group, "me" | "members">) {
   const t = useT(messages);
   const c = useT(common);
   const category = useT(categories);

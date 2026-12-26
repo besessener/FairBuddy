@@ -20,7 +20,7 @@ import { useOnlineOnly } from "../../hooks/online";
 import { useSend } from "../../hooks/send";
 import type { ImageId } from "../../lib/client";
 import type { Crop } from "../../lib/crop";
-import { COLORS } from "../../lib/domain/limits";
+import { COLORS, LIMITS } from "../../lib/domain/limits";
 import { haptic } from "../../lib/haptics";
 import { MAX_INPUT_BYTES, measure, prepareImage } from "../../lib/image";
 import { common } from "../../lib/i18n/messages";
@@ -189,7 +189,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
                 name="name"
                 value={profile.name}
                 autoComplete="given-name"
-                maxLength={40}
+                maxLength={LIMITS.name}
                 error={error}
                 hint={stored ? t("hint") : undefined}
                 onChange={(name) => {

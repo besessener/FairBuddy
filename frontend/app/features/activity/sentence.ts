@@ -1,5 +1,5 @@
 import type { Activity, Group } from "../../lib/client";
-import type { messages } from "./messages";
+import { messages } from "./messages";
 
 type Key = keyof typeof messages.en;
 
@@ -31,7 +31,10 @@ function baseOf({ type, entry, actor, member }: Activity): string {
     entry?.kind === "payment" && OF_PAYMENTS.test(type)
       ? type.replace("entry", "payment")
       : type;
-  return told.replace(/\.(.)/, (_, first: string) => first.toUpperCase());
+  const key = told.replace(/\.(.)/, (_, first: string) => first.toUpperCase());
+  if (key in messages.en) return key;
+  // Recorded by a newer version of the app: this page can be days old.
+  return actor ? "somethingChanged" : "somethingHappened";
 }
 
 /** Who paid whom, which old records do not say. Null: there is only a sentence about "a payment". */

@@ -61,7 +61,7 @@ export NEXT_PUBLIC_PASSKEY_DOMAIN=localhost
 | `NEXT_PUBLIC_PUSH_KEY`            | Public key for push messages; without it nobody is offered any                                                                       |
 | `NEXT_PUBLIC_SUPPORT_URL`         | Target of the help link; default: the issues of this repository                                                                      |
 | `NEXT_PUBLIC_LEGAL_URL`           | Page that says who is responsible for the site (Impressum); without it there is no such link                                         |
-| `NEXT_PUBLIC_HOSTING`             | `aws` when the stack hosts the site; `publish-site` sets it. The privacy page then names Amazon, and "Stay signed in" is on at first |
+| `NEXT_PUBLIC_HOSTING`             | `aws` when the stack hosts this site; `publish-site` and `build local` set it. The privacy page names Amazon, "Stay signed in" is on |
 | `NEXT_PUBLIC_VERSION`             | Shown in Settings; `./buddy.sh frontend build` takes it from Git                                                                     |
 
 None of them is secret: all of them end up in the site.

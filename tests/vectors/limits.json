@@ -1,0 +1,52 @@
+{
+  "limits": {
+    "groupName": 60,
+    "name": 40,
+    "title": 80,
+    "itemName": 80,
+    "note": 500,
+    "amount": 100000000000,
+    "items": 60,
+    "units": 99,
+    "share": 99,
+    "payers": 50,
+    "activeMembers": 50,
+    "spots": 100,
+    "entries": 5000,
+    "rules": 50,
+    "groups": 100,
+    "hidden": 500,
+    "hiddenKey": 80,
+    "importBatch": 50,
+    "imageBytes": 1048576,
+    "receiptSide": 1600,
+    "groupSide": 512,
+    "faceBytes": 65536,
+    "faceSide": 256,
+    "faces": 100,
+    "daysAhead": 366,
+    "daysBack": 366
+  },
+  "colors": [
+    "marigold",
+    "coral",
+    "rose",
+    "lilac",
+    "sky",
+    "mint",
+    "lime",
+    "sand"
+  ],
+  "categories": [
+    "food",
+    "groceries",
+    "transport",
+    "lodging",
+    "activities",
+    "shopping",
+    "home",
+    "health",
+    "gifts",
+    "other"
+  ]
+}

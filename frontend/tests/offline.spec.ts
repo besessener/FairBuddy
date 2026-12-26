@@ -1,7 +1,7 @@
 import type { App } from "./support/app";
 import { groupPath, money } from "./support/demo";
 import { newExpense, newGroup, newPerson } from "./support/people";
-import { picture } from "./support/picture";
+import { picture, smallPhoto } from "./support/picture";
 import { expect, PHONE, test, TRIAL } from "./support/test";
 
 test.use({ worker: true, viewport: PHONE, storageState: TRIAL });
@@ -140,4 +140,46 @@ test("a photo seen once is there offline, but cannot be changed", async ({
   await expect(app.photos(app.dialog)).toHaveCount(1);
   await app.page.reload();
   await expect(app.photos()).toHaveCount(1);
+});
+
+test("the photo of a group is loaded once and is there offline", async ({
+  device,
+  watch,
+}) => {
+  watch.allow(OFFLINE);
+  const ada = await newPerson("Ada");
+  const { id } = await newGroup(ada, "Cabin");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  const { page } = app;
+  let loaded = 0;
+  page.on("request", (request) => {
+    if (request.method() === "GET" && /\/images\//.test(request.url()))
+      loaded++;
+  });
+  await app.open("groups/");
+  const jpeg = await smallPhoto(page);
+  await ada.api.setGroupImage(id, await ada.api.uploadImage(id, jpeg));
+  await page.reload();
+  const row = page.getByRole("link", { name: /^Cabin/ });
+  const photo = row.locator("img");
+  const isDrawn = () =>
+    photo.evaluate((image: HTMLImageElement) => image.naturalWidth);
+  await expect.poll(isDrawn).toBe(128);
+  expect(loaded).toBe(1);
+  await keptOffline(app);
+
+  // Each of these answers signs the photo anew.
+  await page.reload();
+  await expect.poll(isDrawn).toBe(128);
+  await app.loadedAhead();
+  expect(loaded).toBe(1);
+  await row.click();
+  await expect(app.heading).toHaveText("Cabin");
+  await app.loadedAhead();
+
+  await page.context().setOffline(true);
+  await app.open("groups/");
+  await expect(app.status).toContainText("You're offline.");
+  await expect.poll(isDrawn).toBe(128);
+  expect(loaded).toBe(1);
 });

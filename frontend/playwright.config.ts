@@ -1,8 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { SITE } from "./tests/support/site";
 import type { Options } from "./tests/support/test";
 
-/** One browser is enough: these are about the app and its server, or use tools of Chromium. */
+/**
+ * One browser is enough: these are about the app and its server, or use tools of Chromium. The WebKit of the tests runs
+ * on Linux, so what it says about offline, updates and push would not hold for an app installed on an iPhone.
+ */
 const CHROMIUM_ONLY =
   /(fullstack|passkeys|performance|push|offline|update)\.spec\.ts/;
 /** What also has to work with a finger, on the layout of a phone. The rest sets its own sizes. */
@@ -12,11 +16,11 @@ const ON_PHONES =
 const launchOptions = { executablePath: process.env.CHROMIUM_PATH };
 
 export default defineConfig<Options>({
-  // The built site as GitHub Pages serves it: run `./buddy.sh frontend build local` first.
+  // The built site as its host serves it: run `./buddy.sh frontend build local` first.
   webServer: [
     {
       command: "npm run serve",
-      url: "http://localhost:4173/FairBuddy/",
+      url: SITE.href,
       reuseExistingServer: !process.env.CI,
     },
     {
@@ -30,7 +34,9 @@ export default defineConfig<Options>({
   testDir: "./tests",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  // The second try is there for its trace: a race that shows only sometimes is a mistake, too.
+  retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: !!process.env.CI,
   workers: process.env.CI ? 2 : undefined,
   reporter: [
     ["list"],
@@ -38,7 +44,7 @@ export default defineConfig<Options>({
     ["html", { open: "never" }],
   ],
   use: {
-    baseURL: "http://localhost:4173/FairBuddy/",
+    baseURL: SITE.href,
     locale: "en-US",
     trace: "on-first-retry",
   },
@@ -61,6 +67,13 @@ export default defineConfig<Options>({
       name: "webkit",
       testIgnore: CHROMIUM_ONLY,
       use: { ...devices["Desktop Safari"] },
+    },
+    {
+      // The layout of a phone in the engine of an iPhone. Its keyboard and its installed apps are not in there.
+      name: "iphone",
+      testMatch: ON_PHONES,
+      testIgnore: CHROMIUM_ONLY,
+      use: { ...devices["iPhone 15"] },
     },
   ],
 });

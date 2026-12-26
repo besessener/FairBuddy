@@ -118,6 +118,9 @@ test("a suggestion costs one tap more and sets the title and the category", asyn
 
   await tap(app.newExpense);
   await app.typeAmount("12");
+  // Beside the number pad, a low screen has no room for them until somebody goes to the title.
+  const isLow = app.isPhone && page.viewportSize()!.height < 740;
+  if (isLow) await tap(app.title);
   const suggestions = page.getByRole("group", { name: "Suggestions" });
   await tap(suggestions.getByRole("button", { name: "Castle tickets" }));
   await expect(app.title).toHaveValue("Castle tickets");
@@ -130,7 +133,7 @@ test("a suggestion costs one tap more and sets the title and the category", asyn
   await tap(app.save);
 
   await expect(app.entry("Castle tickets")).toHaveCount(2);
-  expect(taps).toHaveLength(3);
+  expect(taps).toHaveLength(isLow ? 4 : 3);
 });
 
 test("the amount can be a calculation", async ({ app }) => {

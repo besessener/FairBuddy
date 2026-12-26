@@ -1,7 +1,7 @@
 import { type BrowserContextOptions, expect } from "@playwright/test";
 
 import type { App } from "./app";
-import { demo, DEMO_ENTRY, DEMO_FLAT, groupPath } from "./demo";
+import { demo, DEMO_ENTRY, DEMO_FLAT, entries, groupPath } from "./demo";
 import {
   CODE,
   joinGroup,
@@ -351,6 +351,21 @@ const ENTRY_SCREENS: Screen[] = [
     open: at(demo({ e: MISSING })),
   },
   {
+    name: "editor of an entry that is not there",
+    shows: "no longer here",
+    open: at(demo({ e: MISSING, edit: true })),
+  },
+  {
+    name: "editor of a payment",
+    shows: "no longer here",
+    open: at(
+      demo({
+        e: entries.find(({ kind }) => kind === "payment")!.id,
+        edit: true,
+      }),
+    ),
+  },
+  {
     name: "editor",
     shows: /= €54\.50|One cent more/,
     open: async (app) => {
@@ -365,6 +380,22 @@ const ENTRY_SCREENS: Screen[] = [
     open: async (app) => {
       await app.open(newEntry);
       await app.pressAnyway(app.save);
+    },
+  },
+  {
+    name: "repeating since too long ago",
+    shows: "at most one year ago",
+    only: "desktop",
+    open: async (app) => {
+      await app.open(newEntry);
+      await app.typeAmount("80");
+      await app.title.fill("Rent");
+      await app.choose(
+        "Monthly",
+        app.page.getByRole("group", { name: "Repeat" }),
+      );
+      await app.page.getByRole("textbox", { name: "Date" }).fill("2024-01-01");
+      await app.save.click();
     },
   },
   {
@@ -601,7 +632,9 @@ async function enterWithPushes(
   await joinGroup(ben, ada, id);
   await pretendPush(app.page, permission);
   await app.open("login/");
-  if (stays) await app.choose(/^Stay signed in/, app.page, "checkbox");
+  await app.page
+    .getByRole("checkbox", { name: /^Stay signed in/ })
+    .setChecked(stays);
   await signInWithPassword(app, ada.email);
   await app.page.waitForURL(/groups/);
   return id;
@@ -734,6 +767,20 @@ const EMPTY_SCREENS: Screen[] = [
     shows: "What are you sharing?",
     start: "trial",
     open: at("groups/"),
+  },
+  {
+    name: "home with several who owe me",
+    shows: "4 payments",
+    start: "trial",
+    open: async (app) => {
+      await app.startGroup({
+        name: "Cabin",
+        me: "Robin",
+        people: ["Kim", "Lee", "Mia", "Tom"],
+      });
+      await app.addExpense("100", "Firewood");
+      await app.go("Groups");
+    },
   },
   {
     name: "friends without friends",

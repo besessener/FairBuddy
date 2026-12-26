@@ -21,7 +21,6 @@ export const messages = defineMessages(
       other: "Show all {count} payments",
     },
     whoPays: "Who pays whom",
-    balances: "Balances",
   },
   {
     meBack: "bekommst",
@@ -43,6 +42,5 @@ export const messages = defineMessages(
       other: "Alle {count} Zahlungen zeigen",
     },
     whoPays: "Wer zahlt wem",
-    balances: "Salden",
   },
 );

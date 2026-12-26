@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Description: Apply .github/rulesets/main.json to the GitHub repository and allow auto-merge (admins only, never in CI).
+# Description: Apply .github/rulesets/main.json to the GitHub repository <owner/name> and allow auto-merge (admins only, never in CI).
 
 set -euo pipefail
 
@@ -7,7 +7,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 file=".github/rulesets/main.json"
 name="Protect main"
-repository="${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
+# No default: in a clone of a fork, gh may take the repository that the fork comes from.
+repository="${1:?Name the repository, such as octocat/FairBuddy}"
 
 read -rp "Apply $file to $repository and allow auto-merge there? [y/N] " answer
 [ "$answer" = "y" ] || exit 1

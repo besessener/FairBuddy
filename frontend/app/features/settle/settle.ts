@@ -15,7 +15,8 @@ import type {
 import { balanceOf, balancesOf } from "../../lib/balances";
 import { addDays } from "../../lib/domain/schedule";
 import { transfers } from "../../lib/domain/transfers";
-import { paypalAsks } from "../../lib/payments/paypal";
+import { paypalAsks, paypalUrl } from "../../lib/payments/paypal";
+import type { Sent } from "./sent";
 
 export interface Pair {
   payer: MemberId;
@@ -78,6 +79,64 @@ export function firstMethod(
   if (details?.paypal && paypalAsks(amount, currency) !== null) return "paypal";
   if (details?.bank) return "bank";
   return details?.other ? "other" : "cash";
+}
+
+/** What is said below the amount, as a key of the catalogue. Null: it settles exactly what is open. */
+export function noteOf({
+  open,
+  amount,
+  hasChanged,
+  gets,
+}: {
+  open: Minor;
+  /** Null: nothing usable is typed yet. */
+  amount: Minor | null;
+  /** Something else is open than when the page was opened. */
+  hasChanged: boolean;
+  /** The money comes to me. */
+  gets: boolean;
+}) {
+  if (hasChanged) return { key: "changedOpen", amount: open } as const;
+  if (open === 0) return { key: "nothingOpen", amount: 0 } as const;
+  const left = amount === null ? 0 : open - amount;
+  if (left === 0) return null;
+  if (left > 0) return { key: "leftOpen", amount: left } as const;
+  return { key: gets ? "tooMuchMe" : "tooMuch", amount: -left } as const;
+}
+
+/** What to ask about when somebody comes back from sending the money: what was entered, not all that is open. */
+export function sentOf(
+  { id }: Pick<Group, "id">,
+  { payer, payee }: Pair,
+  amount: Minor,
+  method: PaymentMethod,
+): Sent {
+  return { group: id, payer, payee, amount, method };
+}
+
+/** Where I can pay this amount by PayPal. Null: not with this method, person or amount. */
+export function paypalLinkOf(
+  { me, currency }: Pick<Group, "me" | "currency">,
+  { payer }: Pair,
+  details: PaymentDetails | null,
+  amount: Minor | null,
+  method: PaymentMethod,
+): string | null {
+  return payer === me &&
+    method === "paypal" &&
+    details?.paypal &&
+    amount !== null
+    ? paypalUrl(details.paypal.handle, amount, currency)
+    : null;
+}
+
+/** What the main button does. An open question comes first, or the same money would be sent twice. */
+export function nextStep(
+  isAsking: boolean,
+  paypalLink: string | null,
+): "ask" | "openPaypal" | "save" {
+  if (isAsking) return "ask";
+  return paypalLink ? "openPaypal" : "save";
 }
 
 const WARNING_DAYS = 7;

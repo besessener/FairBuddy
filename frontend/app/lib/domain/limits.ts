@@ -32,16 +32,30 @@ export const LIMITS = {
   itemName: 80,
   note: 500,
   amount: 100_000_000_000,
-  activeMembers: 50,
   items: 60,
   units: 99,
   share: 99,
+  payers: 50,
+  activeMembers: 50,
+  /** Everybody in a group, also those who have left. */
+  spots: 100,
   entries: 5000,
+  rules: 50,
+  groups: 100,
+  /** People that somebody does not want to see, and the length of the text that names one. */
+  hidden: 500,
+  hiddenKey: 80,
   importBatch: 50,
   imageBytes: 1_048_576,
+  /** Pixels of the longer side. */
+  receiptSide: 1600,
+  groupSide: 512,
   faceBytes: 65_536,
   faceSide: 256,
   faces: 100,
+  /** How far from today a date may be, and how far back a rule may begin. */
+  daysAhead: 366,
+  daysBack: 366,
 } as const;
 
 /** Colour of a new group or open spot: the sum of the character codes of its id modulo 8. */

@@ -14,7 +14,7 @@ import { useOnlineOnly } from "../../hooks/online";
 import { useGo } from "../../hooks/screen";
 import type { Color } from "../../lib/client";
 import { currencyOfLocales } from "../../lib/domain/regions";
-import { defaultColor } from "../../lib/domain/limits";
+import { defaultColor, LIMITS } from "../../lib/domain/limits";
 import { haptic } from "../../lib/haptics";
 import { common } from "../../lib/i18n/messages";
 import { closeOverlay } from "../../lib/navigate";
@@ -199,7 +199,7 @@ function Form({ preset, onClose }: Props) {
               value={name}
               placeholder={t("namePlaceholder")}
               autoComplete="off"
-              maxLength={60}
+              maxLength={LIMITS.groupName}
               error={errors.name}
               onChange={(value) => {
                 setName(value);
@@ -215,7 +215,7 @@ function Form({ preset, onClose }: Props) {
                 name="me"
                 value={myName}
                 autoComplete="given-name"
-                maxLength={40}
+                maxLength={LIMITS.name}
                 error={errors.me}
                 onChange={(value) => {
                   setMyName(value);

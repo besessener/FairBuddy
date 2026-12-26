@@ -16,6 +16,7 @@ type Key =
   | "noItems"
   | "leftGroup"
   | "dateRange"
+  | "ruleTooOld"
   | "noteLong";
 
 const CODES: Record<Problem["field"], Partial<Record<FieldCode, Key>>> = {
@@ -43,7 +44,8 @@ const CODES: Record<Problem["field"], Partial<Record<FieldCode, Key>>> = {
     archived_member: "leftGroup",
     unknown_member: "leftGroup",
   },
-  date: {},
+  // The day is fine, but not as the first one of a repeating expense.
+  date: { rules: "ruleTooOld" },
   note: { length: "noteLong" },
 };
 const OTHERWISE: Record<Problem["field"], Key> = {

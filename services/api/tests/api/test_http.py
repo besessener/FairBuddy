@@ -34,8 +34,7 @@ def test_no_answer_is_kept_or_taken_for_something_else(ada, path, status):
     }
 
 
-def test_a_body_in_base64(ada):
-    profile = {"name": "Zoë", "emoji": "🦊", "color": "sky", "currency": "EUR", "hidden": []}
+def send_base64(person, body):
     event = {
         "version": "2.0",
         "rawPath": "/me",
@@ -44,12 +43,24 @@ def test_a_body_in_base64(ada):
             "http": {"method": "PUT", "path": "/me"},
             "requestId": "1",
             "stage": "$default",
-            "authorizer": {"jwt": {"claims": {"sub": ada.user}}},
+            "authorizer": {"jwt": {"claims": {"sub": person.user}}},
         },
-        "body": base64.b64encode(json.dumps(profile).encode()).decode(),
+        "body": body,
         "isBase64Encoded": True,
     }
-    assert ada.receive(event).body == {**profile, "imageId": None}
+    return person.receive(event)
+
+
+def test_a_body_in_base64(ada):
+    profile = {"name": "Zoë", "emoji": "🦊", "color": "sky", "currency": "EUR", "hidden": []}
+    body = base64.b64encode(json.dumps(profile).encode()).decode()
+    assert send_base64(ada, body).body == {**profile, "imageId": None}
+
+
+@pytest.mark.parametrize("body", [base64.b64encode(b"\xff\xfe{").decode(), "a"])
+def test_a_body_that_is_no_text(ada, body):
+    answer = send_base64(ada, body)
+    assert (answer.status, answer.code) == (400, "bad_json")
 
 
 def test_a_body_that_is_too_large_is_not_even_parsed(ada, team):

@@ -246,14 +246,14 @@ class World:
         owner.post("/groups", {**wanted, **changes})
         return Team(self, owner, f"/groups/{group_id}", group_id, spots)
 
-    def upload(self, group_id: str, image_id: str, content: bytes = b"\xff\xd8\xff photo") -> str:
+    def upload(self, group_id: str, image_id: str, content: bytes = b"") -> str:
         """Put an image where the browser uploads it."""
-        cloud.s3.put_object(Bucket=BUCKET, Key=f"pending/{group_id}/{image_id}.jpg", Body=content)
+        cloud.s3.put_object(Bucket=BUCKET, Key=f"pending/{group_id}/{image_id}.jpg", Body=content or draw_jpeg())
         return image_id
 
     def upload_face(self, person: Person, image_id: str = "", content: bytes = b"") -> str:
         """Put a photo of somebody where the browser uploads it."""
-        return self.upload(images.face_folder(f"{person.user}"), image_id or self.id("FMAG"), content or draw_jpeg())
+        return self.upload(images.face_folder(f"{person.user}"), image_id or self.id("FMAG"), content)
 
     def images(self) -> list[str]:
         """Return the keys of all images."""

@@ -84,7 +84,10 @@ def _user() -> str:
 
 def _body[M: schemas.Model](model: type[M], most: int = _BODY_BYTES) -> M:
     """Read the body, but look at its size first."""
-    text = app.current_event.decoded_body or ""
+    try:
+        text = app.current_event.decoded_body or ""
+    except ValueError as error:  # Base64 of something that is no text.
+        raise ApiError(Refusal.BAD_JSON) from error
     body = text.encode("utf-8", "surrogatepass")
     if len(body) > most:
         raise ApiError(Refusal.TOO_LARGE)

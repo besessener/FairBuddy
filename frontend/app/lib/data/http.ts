@@ -2,7 +2,6 @@ import type {
   ApiClient,
   ApiErrorBody,
   ApiErrorCode,
-  Group,
   GroupView,
   ImageId,
   IsoTime,
@@ -11,7 +10,6 @@ import { ApiError, isTransient, withRetry } from "./retry";
 
 const TIMEOUT_MS = 10_000;
 const UPLOAD_TIMEOUT_MS = 60_000;
-const KEEP_URL_MS = 50 * 60_000;
 
 export interface HttpPorts {
   baseUrl: string;
@@ -85,8 +83,6 @@ export function createHttpApi({
   now,
   fetch: request = (...args) => fetch(...args),
 }: HttpPorts): ApiClient {
-  const imageUrls = new Map<ImageId, { url: string; at: number }>();
-
   /** Rejects with `ApiError` without an answer in time, or with the reason of `signal`. */
   async function call<R>(
     url: string,
@@ -164,35 +160,9 @@ export function createHttpApi({
     const url = urlOf(baseUrl, target, options.query);
     const run = () => sendOnce(method, url, options);
     const isRead = method === "GET";
-    return (isRead ? withRetry(run, isTransient, options.signal) : run()).then(
-      withKnownImage,
+    return (
+      isRead ? withRetry(run, isTransient, options.signal) : run()
     ) as Promise<R>;
-  }
-
-  /** Every answer signs a picture anew. The first address stays, so that the browser loads it once. */
-  function withKnownUrl(group: Group): Group {
-    const { imageId, imageUrl } = group;
-    if (!imageId || !imageUrl) return group;
-    const known = imageUrls.get(imageId);
-    if (known && now() - known.at < KEEP_URL_MS) {
-      return { ...group, imageUrl: known.url };
-    }
-    imageUrls.set(imageId, { url: imageUrl, at: now() });
-    return group;
-  }
-
-  function withKnownImage(answer: unknown): unknown {
-    if (answer === null || typeof answer !== "object") return answer;
-    if ("imageUrl" in answer) return withKnownUrl(answer as Group);
-    if ("group" in answer) {
-      const { group } = answer as { group: Group };
-      return { ...answer, group: withKnownUrl(group) };
-    }
-    if ("groups" in answer) {
-      const { groups } = answer as { groups: Group[] };
-      return { ...answer, groups: groups.map(withKnownUrl) };
-    }
-    return answer;
   }
 
   /** The storage answers 204 without a body; its errors are not ours. */

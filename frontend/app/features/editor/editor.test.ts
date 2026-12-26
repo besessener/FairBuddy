@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Entry, IsoDate, Rule } from "../../lib/client";
+import type { Entry, IsoDate, Rule, RuleInput } from "../../lib/client";
 import { setClock } from "../../lib/clock";
+import { nextDue } from "../../lib/data/recurring";
 import { occurrenceId } from "../../lib/domain/schedule";
 import { draftOf, type KeptDraft } from "../../lib/forms/draft";
 import {
@@ -20,6 +21,7 @@ import {
   type EditorPorts,
   type World,
 } from "./editor";
+import { sourceOf } from "./source";
 
 const NOON = Date.parse(`${TODAY}T12:00:00Z`);
 interface Rate {
@@ -59,9 +61,13 @@ function setUp(
     ...{ status: "active", template: { note: "Old note" } as never },
   };
   const client = {
-    createRule: vi.fn((_group: string, input: { id: string }) =>
-      Promise.resolve({ rule: { ...input, version: 1 } }),
-    ),
+    // Like the server, which makes at once what is due by tomorrow.
+    createRule: vi.fn((_group: string, input: RuleInput) => {
+      const { from = input.start } = input;
+      const later = from > "2026-06-17" ? from : "2026-06-17";
+      const next = nextDue(input, later)?.day ?? null;
+      return Promise.resolve({ rule: { ...input, version: 1, next } });
+    }),
     deleteRule: vi.fn(() => Promise.resolve()),
     listRules: vi.fn(() => Promise.resolve([rule])),
     updateRule: vi.fn(() => Promise.resolve()),
@@ -103,6 +109,22 @@ const kept = (closed: boolean, at = NOON): KeptDraft => ({
   draft: draft({ amount: "7", title: "Boat" }),
   closed,
   at,
+});
+
+describe("what an address wants to change", () => {
+  const held = [entry(), entry({ id: "p1", kind: "payment" })];
+  it.each([
+    ["nothing", {}, "ready", "ready"],
+    ["an entry that is only looked at", { e: "gone" }, "ready", "ready"],
+    ["an expense", { e: "e1", edit: true }, "ready", "ready"],
+    ["a payment", { e: "p1", edit: true }, "loading", "gone"],
+    ["what is not there", { e: "gone", edit: true }, "loading", "gone"],
+    ["the model of a copy", { copy: "e1" }, "ready", "ready"],
+    ["a model that is not there", { copy: "gone" }, "loading", "ready"],
+  ] as const)("%s", (_, url, before, after) => {
+    expect(sourceOf(url, held, false)).toBe(before);
+    expect(sourceOf(url, held, true)).toBe(after);
+  });
 });
 
 describe("opening", () => {
@@ -503,7 +525,7 @@ describe("saving a new expense", () => {
       currency: "EUR",
       at: NOON,
     });
-    if (outcome.kind === "saved") outcome.undo!();
+    if (outcome.kind === "saved") await outcome.undo!();
     expect(undo.create).toHaveBeenCalledTimes(1);
     editor.stop(true);
     await vi.advanceTimersByTimeAsync(1000);
@@ -631,7 +653,7 @@ describe("saving a new expense", () => {
         values: { [ADA]: 3, [BEN]: 1, [MIA]: 0 },
       },
     });
-    if (outcome.kind === "saved") outcome.undo!();
+    if (outcome.kind === "saved") await outcome.undo!();
     expect(undo.create).toHaveBeenCalled();
     expect(undo.group).toHaveBeenCalled();
     const plain = setUp();
@@ -684,10 +706,50 @@ describe("an expense that repeats", () => {
       first,
       expect.any(Blob),
     );
-    if (outcome.kind === "saved") outcome.undo!();
+    if (outcome.kind === "saved") await outcome.undo!();
     await settle();
     expect(client.deleteRule).toHaveBeenCalledWith(id, made.id, 1);
     expect(actions.deleteEntries).toHaveBeenCalledWith(id, [first]);
+  });
+
+  it.each([
+    [{ every: "month", end: null }, ["2026-04-01", "2026-05-01", "2026-06-01"]],
+    [{ every: "month", end: "2026-05-01" }, ["2026-04-01", "2026-05-01"]],
+  ] as const)("takes back all it has made since: %o", async (repeat, days) => {
+    const { editor, client, actions, id, state } = setUp();
+    editor.set({ amount: "9", repeat, date: "2026-04-01" });
+    const { ruleId } = state().draft;
+    const outcome = await editor.save();
+    if (outcome.kind === "saved") await outcome.undo!();
+    expect(client.deleteRule).toHaveBeenCalledWith(id, ruleId, 1);
+    expect(actions.deleteEntries).toHaveBeenCalledExactlyOnceWith(
+      id,
+      days.map((day, k) => occurrenceId(ruleId, k, day)),
+    );
+  });
+
+  it("says when it could not be taken back, and can try again", async () => {
+    const { editor, client, actions } = setUp();
+    editor.set({ amount: "9", repeat });
+    const outcome = await editor.save();
+    const undo = outcome.kind === "saved" ? outcome.undo! : null;
+    client.deleteRule.mockRejectedValueOnce({ code: "network" });
+    await expect(undo!()).rejects.toEqual({ code: "network" });
+    expect(actions.deleteEntries).not.toHaveBeenCalled();
+    await undo!();
+    expect(actions.deleteEntries).toHaveBeenCalledOnce();
+  });
+
+  it("names the day when it starts too long ago", async () => {
+    const { editor, client, state } = setUp();
+    editor.set({ amount: "9", repeat, date: "2025-05-11" });
+    client.createRule.mockRejectedValueOnce({
+      code: "invalid",
+      fields: [{ path: "from", code: "range" }],
+    });
+    const problem = { field: "date", code: "rules" };
+    expect(await editor.save()).toEqual({ kind: "problem", problem });
+    expect(state()).toMatchObject({ problem, isSaving: false });
   });
 
   /** The first try arrives, but its answer does not. */
@@ -707,7 +769,7 @@ describe("an expense that repeats", () => {
       },
       ...change,
     };
-    all.client.createRule.mockResolvedValueOnce({ rule: stored });
+    all.client.createRule.mockResolvedValueOnce({ rule: stored as never });
     return { ...all, ruleId };
   }
 
@@ -772,7 +834,7 @@ describe("an expense that repeats", () => {
     const outcome = await editor.save();
     expect(outcome).toMatchObject({ repeat: { isLater: true } });
     expect(actions.setEntryImage).not.toHaveBeenCalled();
-    if (outcome.kind === "saved") outcome.undo!();
+    if (outcome.kind === "saved") await outcome.undo!();
     await settle();
     expect(actions.deleteEntries).not.toHaveBeenCalled();
   });
@@ -798,7 +860,7 @@ describe("saving changes", () => {
     expect(actions.setEntryImage).not.toHaveBeenCalled();
     expect(actions.writeLast).not.toHaveBeenCalled();
     expect(actions.writeDraft).toHaveBeenLastCalledWith("e1", null);
-    if (outcome.kind === "saved") outcome.undo!();
+    if (outcome.kind === "saved") await outcome.undo!();
     expect(undo.update).toHaveBeenCalled();
   });
 
@@ -827,7 +889,7 @@ describe("saving changes", () => {
     expect(other.actions.setEntryImage.mock.calls).toEqual([
       [other.id, "e1", expect.any(Blob)],
     ]);
-    if (outcome.kind === "saved") outcome.undo!();
+    if (outcome.kind === "saved") await outcome.undo!();
     expect(other.undo.image).toHaveBeenCalled();
   });
 
@@ -840,7 +902,7 @@ describe("saving changes", () => {
       status: "active",
       template: expect.objectContaining({ title: "Rent", note: "Old note" }),
     });
-    if (outcome.kind === "saved") outcome.undo!();
+    if (outcome.kind === "saved") await outcome.undo!();
     await settle();
     expect(client.updateRule).toHaveBeenCalledTimes(2);
     expect(client.updateRule).toHaveBeenLastCalledWith(
@@ -879,9 +941,30 @@ describe("saving changes", () => {
     expect(outcome).toMatchObject({
       ...{ entryId: "e1", repeat: { every: "week", isLater: false } },
     });
-    if (outcome.kind === "saved") outcome.undo!();
+    if (outcome.kind === "saved") await outcome.undo!();
     await settle();
     expect(client.deleteRule).toHaveBeenCalled();
     expect(actions.deleteEntries).not.toHaveBeenCalled();
+  });
+
+  it("takes back what the rule has made today, but not the expense itself", async () => {
+    const { editor, actions, state, id } = open({ date: "2026-06-08" });
+    editor.set({ repeat: { every: "week", end: null } });
+    const { ruleId } = state().draft;
+    const outcome = await editor.save();
+    if (outcome.kind === "saved") await outcome.undo!();
+    expect(actions.deleteEntries).toHaveBeenCalledExactlyOnceWith(id, [
+      occurrenceId(ruleId, 1, TODAY),
+    ]);
+  });
+
+  it("says when the rule could not be changed back", async () => {
+    const { editor, client } = open({ ruleId: "r" });
+    editor.set({ title: "Rent" });
+    const outcome = await editor.save({ allFuture: true });
+    client.updateRule.mockRejectedValueOnce({ code: "network" });
+    await expect(
+      outcome.kind === "saved" && outcome.undo!(),
+    ).rejects.toMatchObject({ code: "network" });
   });
 });

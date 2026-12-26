@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pytest
+import yaml
 from pulumi import runtime
 from pulumi.runtime import mocks, rpc
 from pulumi.runtime.settings import ROOT
@@ -75,7 +76,8 @@ EzfCtEFA0D1vqf2/UF5oVdzTBlfpz85HrBOYHCc03L2bJycgNA3PmqLFCg==
 -----END PUBLIC KEY-----
 """
 POINT = "BNhSFO1XL39CrB_CkNjyW4gveqsLahM3wrRBQNA9b6n9v1BeaFXc0wZX6c_OR6wTmBwnNNy9mycnIDQNz5qixQo"
-EVERYTHING = {"hostSite": "true", "alertEmail": "alerts@example.com"}
+ALARMS = {"alertEmail": "alerts@example.com"}
+EVERYTHING = {"hostSite": "true", **ALARMS}
 AT_CLOUDFLARE = {**EVERYTHING, "domain": "fair.example.com", "cloudflareZone": "zone"}
 
 
@@ -401,10 +403,10 @@ def test_the_table_and_its_index_have_a_limit(stack):
     ("config", "expected"),
     [
         ({}, [SITE, LOCALHOST]),
-        ({"protect": "true"}, [SITE]),
+        ({**ALARMS, "protect": "true"}, [SITE]),
         ({"siteUrl": "https://ada.example.com/FairBuddy"}, ["https://ada.example.com", LOCALHOST]),
         ({"hostSite": "true"}, [SITE, LOCALHOST, CLOUDFRONT]),
-        ({"hostSite": "true", "protect": "true"}, [SITE, CLOUDFRONT]),
+        ({**EVERYTHING, "protect": "true"}, [SITE, CLOUDFRONT]),
     ],
 )
 def test_the_api_and_the_images_accept_exactly_the_site_origins(config, expected):
@@ -528,6 +530,9 @@ WITHOUT_NAMES = {
     "logs:ListLogDeliveries",
     "logs:PutResourcePolicy",
     "logs:DescribeResourcePolicies",
+    # AWS decides about these two without looking at the topic.
+    "sns:GetSubscriptionAttributes",
+    "sns:Unsubscribe",
 }
 BUCKETS = {"s3:ListBucket", "s3:ListTagsForResource", "s3:Get*Configuration", "s3:GetBucket*"}
 
@@ -816,6 +821,7 @@ def test_alarms():
         ("throttles", "AWS/Lambda", "Throttles", 1, 300),
         ("5xx", "AWS/ApiGateway", "5xx", 5, 300),
         ("4xx", "AWS/ApiGateway", "4xx", 500, 300),
+        ("requests", "AWS/ApiGateway", "Count", 5000, 300),
         ("writes", "AWS/DynamoDB", "ConsumedWriteCapacityUnits", 60_000, 300),
         ("balance-drift", "fairbuddy-test", "BalanceDrift", 1, 300),
     }
@@ -926,11 +932,25 @@ def test_the_stack_makes_the_dns_entries_at_cloudflare():
 
 @pytest.mark.parametrize(
     ("config", "missing"),
-    [({"domain": "fair.example.com"}, "hostSite"), ({**EVERYTHING, "cloudflareZone": "zone"}, "domain")],
+    [
+        ({"domain": "fair.example.com"}, "hostSite"),
+        ({**EVERYTHING, "cloudflareZone": "zone"}, "domain"),
+        ({"hostSite": "true", "protect": "true"}, "alertEmail"),
+    ],
 )
-def test_settings_of_a_domain_need_each_other(config, missing):
+def test_some_settings_need_another(config, missing):
     with pytest.raises(ValueError, match=f"set fairbuddy:{missing}"):
         build(**config)
+
+
+@pytest.mark.parametrize("path", INFRASTRUCTURE.glob("Pulumi.*.yaml"), ids=lambda path: path.stem)
+def test_the_address_for_alarms_is_there_and_never_readable(path):
+    """Found here and not by the deployment. The repository is public."""
+    settings = yaml.safe_load(path.read_text())["config"]
+    address = settings.get("fairbuddy:alertEmail")
+
+    assert address or settings.get("fairbuddy:protect") != "true"
+    assert address is None or set(address) == {"secure"}
 
 
 def test_only_our_distribution_reads_the_site_bucket():

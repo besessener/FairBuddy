@@ -45,10 +45,17 @@ function Incoming({
       "flex min-h-15 w-full items-center gap-3 border-b py-2 text-left focus-visible:-outline-offset-3 active:bg-wash",
     children: (
       <>
-        <FaceRow members={next.map(({ person }) => person)} max={3} size={36} />
-        <span className="min-w-0 flex-1 wrap-anywhere">
-          <span className="block font-medium">{title}</span>
-          <span className="block text-meta text-muted">{note}</span>
+        {/* With large text the words go below the faces, which do not give way. */}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+          <FaceRow
+            members={next.map(({ person }) => person)}
+            max={3}
+            size={36}
+          />
+          <span className="min-w-0 flex-[1_1_7rem] wrap-anywhere">
+            <span className="block font-medium">{title}</span>
+            <span className="block text-meta text-muted">{note}</span>
+          </span>
         </span>
         <Icon name="forward" size={16} />
       </>

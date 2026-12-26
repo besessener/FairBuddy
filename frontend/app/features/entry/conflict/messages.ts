@@ -46,6 +46,7 @@ export const messages = defineMessages(
     failedUpdate: "Changes to {title}",
     failedDelete: "Deleting {title}",
     failedOther: "A change in this group",
+    failedLost: "A change in a group",
   },
   {
     conflictTitle: "Zwei Fassungen",
@@ -91,5 +92,6 @@ export const messages = defineMessages(
     failedUpdate: "Änderungen an {title}",
     failedDelete: "Löschen von {title}",
     failedOther: "Eine Änderung in dieser Gruppe",
+    failedLost: "Eine Änderung in einer Gruppe",
   },
 );

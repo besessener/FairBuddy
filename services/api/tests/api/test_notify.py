@@ -455,7 +455,7 @@ def test_being_put_into_a_group(world, people, tell):
             "title": "FairBuddy",
             "body": "Ada added you to a group",
             "lang": "en",
-            "tag": other.id,
+            "tag": "added",
             "navigate": f"{SITE}/group/?g={other.id}",
             "icon": f"{SITE}/icon-192.png",
             "badge": f"{SITE}/badge.png",

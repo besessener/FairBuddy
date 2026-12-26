@@ -20,6 +20,7 @@ import { AvatarStrip } from "../../features/editor/AvatarStrip";
 import { DraftOffer } from "../../features/editor/DraftOffer";
 import { ExtraFields } from "../../features/editor/ExtraFields";
 import { messages } from "../../features/editor/messages";
+import { sourceOf } from "../../features/editor/source";
 import { Suggestions } from "../../features/editor/Suggestions";
 import {
   type DraftApi,
@@ -412,10 +413,9 @@ export function EditorScreen() {
   }, []);
   if (!group) return <EditorBones />;
   const id = url.edit ? url.e : url.copy;
-  const isThere =
-    !id || entries.some((entry) => entry.id === id && entry.kind !== "payment");
-  if (!isThere && !complete) return <EditorBones />;
-  if (!isThere && url.edit)
+  const source = sourceOf(url, entries, complete);
+  if (source === "loading") return <EditorBones />;
+  if (source === "gone")
     return (
       <EmptyState heading="h1" title={t("notThere")}>
         <Button

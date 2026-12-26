@@ -9,6 +9,7 @@ import type { Entry, Group } from "../lib/client";
 import { todayLocal } from "../lib/clock";
 import { transfers } from "../lib/domain/transfers";
 import { totals } from "../lib/find";
+import { views } from "../lib/i18n/messages";
 import { myEffect } from "../lib/ledger";
 import type { GroupUrl } from "../lib/urls";
 import { useFilterParts } from "./filterParts";
@@ -44,6 +45,7 @@ export function PrintSheet({
   url: GroupUrl;
 }) {
   const t = useT(messages);
+  const v = useT(views);
   const format = useFormat();
   const words = useEntryWords(group);
   const { rows, filters, sort } = useRows(group, entries, url);
@@ -71,7 +73,7 @@ export function PrintSheet({
         </p>
       </header>
       <div className="mb-8 grid grid-cols-2 gap-10">
-        <Section title={t("balances")}>
+        <Section title={v("balances")}>
           <table className="w-full">
             <tbody>
               {balanceRows(group).map(({ member }) => (

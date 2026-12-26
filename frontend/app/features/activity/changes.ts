@@ -8,6 +8,7 @@ import type {
   IsoDate,
   Minor,
 } from "../../lib/client";
+import { messages } from "./messages";
 
 /** How values are written in the language of the reader. */
 export interface Writer {
@@ -52,6 +53,8 @@ export function shownChanges(
       (change): change is ActivityChange & { field: Field } =>
         // Whether a payment arrived is told by the sentence.
         change.field !== "confirmed" &&
+        // A newer version of the app can have recorded more than this one knows.
+        change.field in messages.en &&
         (change.field !== "currency" || !hasAmount),
     )
     .map(({ field, from, to }) => {

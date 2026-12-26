@@ -1,4 +1,4 @@
-"""Limits shared with frontend/app/lib/domain/limits.ts."""
+"""Limits shared with frontend/app/lib/domain/limits.ts. `tests/vectors/limits.json` keeps both equal."""
 
 from datetime import date
 
@@ -22,10 +22,15 @@ SPOTS = 100
 ENTRIES = 5000
 RULES = 50
 GROUPS = 100
+# Groups that somebody was put into and has not opened yet.
+UNOPENED = 10
 HIDDEN = 500
 HIDDEN_KEY = 80
 IMPORT_BATCH = 50
 IMAGE_BYTES = 1_048_576
+# Pixels of the longer side.
+RECEIPT_SIDE = 1600
+GROUP_SIDE = 512
 FACE_BYTES = 65_536
 FACE_SIDE = 256
 FACES = 100

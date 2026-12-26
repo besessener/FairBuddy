@@ -3,14 +3,13 @@
 import { Menu } from "../../components/Menu";
 import { useT } from "../../hooks/i18n";
 import type { GroupId } from "../../lib/client";
-import { common } from "../../lib/i18n/messages";
+import { common, views } from "../../lib/i18n/messages";
 import { openOverlay } from "../../lib/navigate";
 import { type GroupViewName, groupUrl } from "../../lib/urls";
-import { messages } from "./messages";
 
 /** The other views of a group, which are tabs on a desktop. What can be done with the group is in its settings. */
 export function MoreMenu({ group }: { group: GroupId }) {
-  const t = useT(messages);
+  const t = useT(views);
   const c = useT(common);
   const show = (view: GroupViewName) => () =>
     openOverlay(groupUrl({ g: group, view }));

@@ -269,14 +269,15 @@ def create_rule(group_id: str, user: str, wanted: RuleInput) -> tuple[dict[str, 
 def _go_on(rule: Item, wanted: RuleUpdate, begin: str) -> date:
     """Return the first day on which a changed rule may create something.
 
-    It never repeats what it has created, and going on after a pause or after the end does not fill the gap.
+    It never repeats what it has created, and neither another schedule nor going on after a pause or after the end adds
+    days that are over.
     """
     data, today = rule["data"], clock.today()
     is_same_schedule = (data["every"], data["start"]) == (wanted.every, wanted.start)
     if is_same_schedule and "next" in rule:
         day = date.fromisoformat(rule["next"])
     elif data["last"]:
-        day = date.fromisoformat(data["last"]) + _ONE_DAY
+        day = max(date.fromisoformat(data["last"]) + _ONE_DAY, today)
     else:
         # Nothing was created yet. A start long ago must not create years of expenses.
         first = date.fromisoformat(max(begin, wanted.start))
