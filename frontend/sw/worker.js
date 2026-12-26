@@ -39,8 +39,9 @@ async function keep(files) {
 self.addEventListener("message", (event) => {
   // The page decides when, never while somebody is typing.
   if (event.data === "activate") event.waitUntil(self.skipWaiting());
-  // What a page loaded before this worker was in charge.
-  else event.waitUntil(keep(event.data.keep));
+  // What a page loaded before this worker was in charge. It still is not if the page began while it took over.
+  else
+    event.waitUntil(Promise.all([self.clients.claim(), keep(event.data.keep)]));
 });
 
 async function respond(request) {
