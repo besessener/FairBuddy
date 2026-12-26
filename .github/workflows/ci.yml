@@ -30,7 +30,7 @@ jobs:
           OPENGREP_VERSION: v2.2.0
           OPENGREP_COMMIT: 9978e7fc9109cad51f34b7ee1aa6e856e5e9f348
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/install.sh" "https://raw.githubusercontent.com/opengrep/opengrep/$OPENGREP_COMMIT/install.sh"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/install.sh" "https://raw.githubusercontent.com/opengrep/opengrep/$OPENGREP_COMMIT/install.sh"
           bash "$RUNNER_TEMP/install.sh" -v "$OPENGREP_VERSION"
           echo "$HOME/.opengrep/cli/latest" >> "$GITHUB_PATH"
 
@@ -61,7 +61,7 @@ jobs:
           CODEQL_VERSION: v2.27.7
           CODEQL_SHA256: 929faa2683c903257ba137f4433611ba7780993fa323286173211949cf6cf29e
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/codeql.tar.zst" "https://github.com/github/codeql-action/releases/download/codeql-bundle-${CODEQL_VERSION}/codeql-bundle-linux64.tar.zst"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/codeql.tar.zst" "https://github.com/github/codeql-action/releases/download/codeql-bundle-${CODEQL_VERSION}/codeql-bundle-linux64.tar.zst"
           echo "${CODEQL_SHA256}  $RUNNER_TEMP/codeql.tar.zst" | sha256sum --check --strict
           tar --zstd -xf "$RUNNER_TEMP/codeql.tar.zst" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/codeql" >> "$GITHUB_PATH"
@@ -89,7 +89,7 @@ jobs:
           GITLEAKS_VERSION: 8.30.1
           GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
           mkdir "$RUNNER_TEMP/bin"
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/bin" gitleaks
