@@ -75,6 +75,7 @@ jobs:
           HOST_SITE: ${{ vars.HOST_SITE }}
           PASSKEY_DOMAIN: ${{ vars.PASSKEY_DOMAIN }}
           NEXT_PUBLIC_SUPPORT_URL: ${{ github.server_url }}/${{ github.repository }}/issues
+          NEXT_PUBLIC_LEGAL_URL: ${{ vars.LEGAL_URL }}
         run: |
           case "$ACTION" in
             deploy)

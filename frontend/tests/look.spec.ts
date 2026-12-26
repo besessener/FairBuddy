@@ -111,3 +111,14 @@ for (const [theme, colorScheme] of [
     });
   });
 }
+
+test("the legal notice is one tap away, with and without an account", async ({
+  app,
+  page,
+}) => {
+  const legal = page.getByRole("link", { name: /^Legal notice/ });
+  for (const path of ["", "login/", "privacy/", "settings/?demo=1"]) {
+    await app.open(path);
+    await expect(legal).toHaveAttribute("href", "https://example.com/legal");
+  }
+});

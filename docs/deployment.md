@@ -78,7 +78,9 @@ prints five `gh variable set` commands. Run them in your fork, then start the wo
 | `IMAGES_URL`          | `images_url`          |
 | `PASSKEY_DOMAIN`      | `passkey_domain`      |
 
-They are addresses, not secrets. If a deployment replaces the API, the user pool client or the image bucket, set them again. Without `PASSKEY_DOMAIN` nobody can add a passkey or sign in with one on this site; Settings still lists and removes those that an account has.
+They are addresses, not secrets. If a deployment replaces the API, the user pool client or the image bucket, set them again. `LEGAL_URL` is optional and comes from you: a page of yours that says who is responsible for the site. The site then links to it as "Legal notice". In Germany, for example, a public site usually needs one.
+
+Without `PASSKEY_DOMAIN` nobody can add a passkey or sign in with one on this site; Settings still lists and removes those that an account has.
 
 ### 6. Check
 
@@ -99,7 +101,7 @@ HOST_SITE=true ./buddy.sh pulumi deploy
 ./buddy.sh pulumi publish-site
 ```
 
-The first command creates everything in one go and prints `site_url`, an address such as `https://d111111abcdef8.cloudfront.net`. The API and the image bucket accept it at once; for passkeys, [deploy once more](#passkeys) with this address. The second one builds the site for exactly this stack, uploads it and clears the cache. Repeat it for every new version; no repository variables are needed. Sign-in differs in one point: "Stay signed in" is [on at first](security.md#tokens-in-the-browser). The privacy page names Amazon instead of GitHub.
+The first command creates everything in one go and prints `site_url`, an address such as `https://d111111abcdef8.cloudfront.net`. The API and the image bucket accept it at once; for passkeys, [deploy once more](#passkeys) with this address. The second one builds the site for exactly this stack, uploads it and clears the cache. Repeat it for every new version; no repository variables are needed. With `NEXT_PUBLIC_LEGAL_URL` before the second one, the site links to your legal notice. Sign-in differs in one point: "Stay signed in" is [on at first](security.md#tokens-in-the-browser). The privacy page names Amazon instead of GitHub.
 
 - `HOST_SITE=true` belongs to every later deployment, too. The first one also writes the setting to `infrastructure/Pulumi.<stack>.yaml`; as long as you keep that file, you do not have to repeat it.
 - Do not set it to `false` later without a thought: the address is lost for good, and with it what people stored on their devices under it.
@@ -172,10 +174,10 @@ The workflow **Stack** deploys, publishes the site or destroys, without anything
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | An access key for this purpose only |
 | `PULUMI_CONFIG_PASSPHRASE`                                         | The passphrase of the stack         |
 
-| Variable                                  |                                                                         |
-| ----------------------------------------- | ----------------------------------------------------------------------- |
-| `PULUMI_BACKEND_URL`                      | `s3://<your state bucket>`; it also turns on the integration test in CI |
-| `SITE_URL`, `HOST_SITE`, `PASSKEY_DOMAIN` | As above                                                                |
+| Variable                                               |                                                                         |
+| ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `PULUMI_BACKEND_URL`                                   | `s3://<your state bucket>`; it also turns on the integration test in CI |
+| `SITE_URL`, `HOST_SITE`, `PASSKEY_DOMAIN`, `LEGAL_URL` | As above                                                                |
 
 GitHub does not keep the settings file of a stack. Commit `infrastructure/Pulumi.<stack>.yaml`, or use only the settings that are variables. Otherwise the next run deploys without them: without `HOST_SITE`, for example, it removes the site. The summary of the run shows the outputs and the commands for the repository variables.
 

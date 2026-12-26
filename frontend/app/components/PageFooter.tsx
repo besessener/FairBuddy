@@ -46,6 +46,11 @@ export function PageFooter({ privacy = true }: { privacy?: boolean }) {
           <Words en="Privacy" de="Datenschutz" />
         </a>
       )}
+      {process.env.NEXT_PUBLIC_LEGAL_URL && (
+        <a href={process.env.NEXT_PUBLIC_LEGAL_URL} className="word">
+          <Words en="Legal notice" de="Impressum" />
+        </a>
+      )}
     </footer>
   );
 }

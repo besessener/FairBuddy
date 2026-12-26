@@ -13,6 +13,7 @@ if [ "${1:-}" = "local" ]; then
   export NEXT_PUBLIC_USER_POOL_CLIENT_ID="local"
   export SOURCE_MAPS="true"
   export NEXT_PUBLIC_PASSKEY_DOMAIN="localhost"
+  export NEXT_PUBLIC_LEGAL_URL="https://example.com/legal"
 fi
 
 NEXT_PUBLIC_VERSION="${NEXT_PUBLIC_VERSION:-$(git describe --tags --always)}"

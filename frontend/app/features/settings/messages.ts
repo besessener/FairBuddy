@@ -103,6 +103,7 @@ export const messages = defineMessages(
     version: "Version",
     support: "Help and feedback",
     privacyPage: "Privacy",
+    legal: "Legal notice",
     newTab: "opens in a new tab",
   },
   {
@@ -207,6 +208,7 @@ export const messages = defineMessages(
     version: "Version",
     support: "Hilfe und Feedback",
     privacyPage: "Datenschutz",
+    legal: "Impressum",
     newTab: "öffnet einen neuen Tab",
   },
 );
