@@ -1,16 +1,22 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useLayoutEffect, useRef } from "react";
 
 import { hasNavigated } from "../hooks/screen";
 import { getHost } from "../lib/host";
 
-/** Moves the focus to the h1 as soon as the new page has one. */
+/** Moves the focus to the h1 as soon as the new page has one, unless somebody was faster and is in the page already. */
 function focusTitle(): () => void {
+  const main = document.getElementById("main")!;
+  const before = document.activeElement;
+  const isTaken = () => {
+    const { activeElement: now } = document;
+    return now !== before && now !== main && main.contains(now);
+  };
   const focus = () => {
-    if (getHost()) return true;
-    const title = document.querySelector<HTMLElement>("main h1");
+    if (getHost() || isTaken()) return true;
+    const title = main.querySelector<HTMLElement>("h1");
     if (!title) return false;
     title.tabIndex = -1;
     title.focus({ preventScroll: true });
@@ -20,10 +26,7 @@ function focusTitle(): () => void {
   const observer = new MutationObserver(() => {
     if (focus()) observer.disconnect();
   });
-  observer.observe(document.getElementById("main")!, {
-    childList: true,
-    subtree: true,
-  });
+  observer.observe(main, { childList: true, subtree: true });
   return () => observer.disconnect();
 }
 
@@ -31,7 +34,8 @@ function Watcher() {
   const place = `${usePathname()} ${useSearchParams().get("g") ?? ""}`;
   // A page that the browser has loaded keeps the focus where the browser puts it.
   const loaded = useRef(hasNavigated() ? null : place);
-  useEffect(() => {
+  // With the page itself: later, the focus would jump away from where a quick hand has put it.
+  useLayoutEffect(() => {
     if (loaded.current === place) return;
     loaded.current = null;
     return focusTitle();

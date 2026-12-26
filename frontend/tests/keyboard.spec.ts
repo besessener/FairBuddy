@@ -231,6 +231,33 @@ test("a key works as soon as the page is there", async ({ app, page }) => {
   await expect(page).toHaveURL(/settle=1/);
 });
 
+test("the heading of a new page takes the focus, but not from a quick hand", async ({
+  app,
+  page,
+}) => {
+  const places = page.getByRole("navigation", { name: "FairBuddy" });
+  await app.open(demo());
+  await places.getByRole("link", { name: "Activity" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Activity", level: 1 }),
+  ).toBeFocused();
+
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      const row = document.querySelector<HTMLElement>("main li a[href*='?g=']");
+      if (!location.pathname.endsWith("/groups/") || !row) return;
+      observer.disconnect();
+      row.focus();
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await places.getByRole("link", { name: "Groups" }).click();
+  const row = page.getByRole("main").getByRole("listitem").first();
+  await expect(row.getByRole("link")).toBeFocused();
+  // It would have been taken away by now.
+  await app.loadedAhead();
+  await expect(row.getByRole("link")).toBeFocused();
+});
+
 test("in a sheet of choices a tap is the end, arrow keys only move", async ({
   app,
   page,
