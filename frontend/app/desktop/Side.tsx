@@ -23,6 +23,7 @@ import { whoseTurn } from "../lib/turn";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { Panel } from "./Desk";
 import { messages } from "./messages";
+import { givePayer } from "./payer";
 import { loadActivity, loadEditor, loadEntry, loadMember } from "./preload";
 
 const loading = () => <SkeletonRows rows={4} />;
@@ -62,6 +63,7 @@ function Turn({ group, entries, url }: Props) {
     <AppLink
       href={groupUrl({ ...withoutOverlay(url), new: true, payer: member.id })}
       overlay={url.e || url.new ? "replace" : "push"}
+      onClick={url.new && !url.copy ? () => givePayer(member.id) : undefined}
       className="flex min-h-13 items-center gap-3 border-y py-1.5 hover:bg-wash focus-visible:-outline-offset-3"
     >
       <Avatar {...member} size={28} />

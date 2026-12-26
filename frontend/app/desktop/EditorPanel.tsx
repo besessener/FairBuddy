@@ -44,6 +44,7 @@ import { DraftPicture } from "./DraftPicture";
 import { takeKeys } from "./early";
 import { focusRow, stayHere } from "./focus";
 import { messages } from "./messages";
+import { takePayer } from "./payer";
 import { takePictures } from "./pictures";
 import { useCommands } from "./useCommands";
 
@@ -287,6 +288,12 @@ function Editor({
     // A copy makes room for an empty editor, which takes the focus by itself.
     new: isNew && !url.copy ? focusAmount : undefined,
   });
+
+  const onPayer = useEffectEvent((member: string) => {
+    api.set({ payers: { by: "one", member } });
+    focusAmount();
+  });
+  useEffect(() => takePayer((member) => onPayer(member)), []);
 
   /** The picture that was dropped or pasted, and how many others came with it. */
   const [given, setGiven] = useState<{ others: number } | null>(null);

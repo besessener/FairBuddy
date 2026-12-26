@@ -307,3 +307,28 @@ for (const [size, viewport] of [
     }
   });
 }
+
+test("who pays next is chosen for the expense that is open, too", async ({
+  app,
+  page,
+}) => {
+  // The balances stand beside the editor only here.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await app.open(demo({ new: true }));
+  const payer = page.locator("[name=payer]");
+  await expect(app.amount).toBeFocused();
+  await page.keyboard.type("20");
+  const next = page.getByRole("link", { name: /^Who pays next/ });
+  const name = (await next.innerText()).match(/next: (.+)/)![1]!;
+  await next.click();
+  await expect(app.amount).toBeFocused();
+  await expect(app.amount).toHaveValue("20");
+  const chosen = payer.locator("option:checked");
+  await expect(chosen).toHaveText(new RegExp(`^${name}$`, "i"));
+
+  // Again after another choice, although the address stays the same.
+  const [mine] = await payer.locator("option").allInnerTexts();
+  await payer.selectOption({ index: mine === name ? 1 : 0 });
+  await next.click();
+  await expect(chosen).toHaveText(new RegExp(`^${name}$`, "i"));
+});
