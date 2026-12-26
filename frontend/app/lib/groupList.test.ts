@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import type { Group } from "./client";
-import { groupForNewEntry, sortGroups } from "./groupList";
+import { groupForNewEntry, isOwner, sortGroups } from "./groupList";
 
 const group = (id: string, day: number, more: Partial<Group> = {}) =>
   ({
@@ -35,4 +35,14 @@ it("starts a new expense in the last used group", () => {
 it.each([null, "d", "x"])("else in the first one, not in %s", (last) => {
   expect(groupForNewEntry(groups, last)?.id).toBe("e");
   expect(groupForNewEntry([], last)).toBeNull();
+});
+
+it("knows whether the group is mine", () => {
+  const members = [
+    { id: "me", owner: false },
+    { id: "mia", owner: true },
+  ] as Group["members"];
+  expect(isOwner({ me: "me", members })).toBe(false);
+  expect(isOwner({ me: "mia", members })).toBe(true);
+  expect(isOwner({ me: "me", members: [] })).toBe(false);
 });

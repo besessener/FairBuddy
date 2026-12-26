@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { Button } from "../../components/Button";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { useActions } from "../../hooks/data";
+import { useActions, useHome } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useGo } from "../../hooks/screen";
 import type { ApiClient, Group } from "../../lib/client";
 import { ApiError } from "../../lib/data/retry";
 import { errorKey, errors } from "../../lib/i18n/errors";
+import { closeLayers } from "../../lib/navigate";
 import { showToast } from "../../lib/toast";
 import { groupsUrl } from "../../lib/urls";
 import { isLastAccount } from "./members";
@@ -27,13 +28,28 @@ async function whenGone(path: string): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 40));
 }
 
+/** Closes the dialog and shows the list of groups, where somebody may be already. */
+async function showList(go: (url: string) => Promise<void>): Promise<void> {
+  const path = location.pathname;
+  const list = groupsUrl();
+  if (path === new URL(list, location.href).pathname) return closeLayers();
+  await go(list);
+  await whenGone(path);
+}
+
 /** Ends something and goes to the list of groups. */
 function useEnd() {
   const e = useT(errors);
   const go = useGo();
   const { run } = useActions();
-  const [busy, setBusy] = useState(false);
+  const { retry } = useHome();
+  // The list of groups may be older than what the others have done, and what is asked here depends on it.
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string>();
+  const read = useEffectEvent(retry);
+  useEffect(() => {
+    void read().finally(() => setBusy(false));
+  }, []);
   return {
     busy,
     error,
@@ -43,22 +59,22 @@ function useEnd() {
         await run(async (client) => {
           await call(client);
           // Before the data is refreshed, or this page would say that the group is gone.
-          const path = location.pathname;
-          await go(groupsUrl());
-          await whenGone(path);
+          await showList(go);
         });
         done();
       } catch (reason) {
         setError(
           e(errorKey(reason instanceof ApiError ? reason.code : "internal")),
         );
+        // Somebody may have changed the group in this moment; the next try is for what it is now.
+        await retry();
         setBusy(false);
       }
     },
   };
 }
 
-export function LeaveDialog({ group, onClose }: Props) {
+function LeaveDialog({ group, onClose }: Props) {
   const t = useT(messages);
   const format = useFormat();
   const { busy, error, end } = useEnd();
@@ -103,7 +119,7 @@ export function LeaveDialog({ group, onClose }: Props) {
   );
 }
 
-export function DeleteDialog({ group, onClose }: Props) {
+function DeleteDialog({ group, onClose }: Props) {
   const t = useT(messages);
   const e = useT(errors);
   const { run } = useActions();
@@ -137,5 +153,17 @@ export function DeleteDialog({ group, onClose }: Props) {
       }
       onClose={onClose}
     />
+  );
+}
+
+/** One part for both, so that there is one file to load. */
+export function EndDialogs({
+  end,
+  ...props
+}: Props & { end: "leave" | "delete" }) {
+  return end === "delete" ? (
+    <DeleteDialog {...props} />
+  ) : (
+    <LeaveDialog {...props} />
   );
 }

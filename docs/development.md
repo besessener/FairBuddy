@@ -59,6 +59,7 @@ export NEXT_PUBLIC_PASSKEY_DOMAIN=localhost
 | `NEXT_PUBLIC_IMAGES_URL`          | Bucket with receipts and group photos                                                                                                |
 | `NEXT_PUBLIC_PASSKEY_DOMAIN`      | Domain of the passkeys, without `https://`; without it, or on another host, the site offers none                                     |
 | `NEXT_PUBLIC_SUPPORT_URL`         | Target of the help link; default: the issues of this repository                                                                      |
+| `NEXT_PUBLIC_LEGAL_URL`           | Page that says who is responsible for the site (Impressum); without it there is no such link                                         |
 | `NEXT_PUBLIC_HOSTING`             | `aws` when the stack hosts the site; `publish-site` sets it. The privacy page then names Amazon, and "Stay signed in" is on at first |
 | `NEXT_PUBLIC_VERSION`             | Shown in Settings; `./buddy.sh frontend build` takes it from Git                                                                     |
 

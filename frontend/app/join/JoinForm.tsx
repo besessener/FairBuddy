@@ -237,7 +237,7 @@ export function JoinForm({
         <ErrorBlock
           title={t("failed")}
           onRetry={() => {
-            home.retry();
+            void home.retry();
             reload();
           }}
         />

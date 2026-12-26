@@ -3,7 +3,7 @@
     "collect": {
       "startServerCommand": "npm run serve",
       "startServerReadyPattern": "http://localhost",
-      "numberOfRuns": 1,
+      "numberOfRuns": 3,
       "url": [
         "http://localhost:4173/FairBuddy/groups/?demo=1",
         "http://localhost:4173/FairBuddy/group/?g=01JGDEM0GR0VP0000000000000&demo=1",
@@ -14,6 +14,7 @@
       }
     },
     "assert": {
+      "aggregationMethod": "median",
       "assertions": {
         "categories:accessibility": [
           "error",

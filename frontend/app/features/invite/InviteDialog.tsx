@@ -15,6 +15,7 @@ import { useActions, useResource, useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { session } from "../../lib/auth/session";
 import type { Group, Invite, MemberId } from "../../lib/client";
+import { isOwner } from "../../lib/groupList";
 import { common } from "../../lib/i18n/messages";
 import { hasShareSheet, shareOrCopy } from "../../lib/share";
 import { showToast } from "../../lib/toast";
@@ -74,9 +75,6 @@ function Link({
   const t = useT(messages);
   const format = useFormat();
   const member = group.members.find(({ id }) => id === spot);
-  const isOwner = group.members.some(
-    ({ id, owner }) => owner && id === group.me,
-  );
   const url = inviteUrl(invite.code, spot);
 
   const share = async () => {
@@ -117,7 +115,7 @@ function Link({
           <p className="mt-1 text-meta wrap-anywhere text-muted select-all">
             {url}
           </p>
-          {isOwner && <Button onClick={onReset}>{t("reset")}</Button>}
+          {isOwner(group) && <Button onClick={onReset}>{t("reset")}</Button>}
         </div>
       </div>
       <StickyFoot

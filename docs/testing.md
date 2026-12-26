@@ -113,6 +113,7 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 | `journeys`                  | The main tasks in no more taps than planned, and that a reload right after saving loses nothing               |
 | `split`, `settle`, `views`  | Every way to split, every way to pay (QR codes are really read), every other screen                           |
 | `photo`                     | The profile photo: chosen, moved and zoomed with finger, mouse and keyboard, upright, removed; every way back |
+| `swipe`                     | A group pushed aside in the list of a phone: archived with undo, deleted or left only after a question        |
 | `fullstack`                 | Accounts, invitations and several people, against the local API                                               |
 | `passkeys`                  | Adding, using, leaving and removing passkeys, with the device played by the browser                           |
 | `offline`, `resilience`     | No connection, slow and failing answers, conflicts, nothing lost and nothing saved twice                      |
@@ -135,7 +136,7 @@ axe checks every screen in both languages and themes, on a phone and on a deskto
 
 ### Lighthouse and budgets
 
-`./buddy.sh frontend lighthouse` measures the built site with the three files `frontend/lighthouserc*.json`: the main pages three times, all others once, and once more as a desktop. Accessibility, best practices and SEO have to reach 100. The largest element of a page must be content, neither an error nor a sign that it is loading. Port 4173 has to be free. As root, for example in a container, add `--collect.settings.chromeFlags=--no-sandbox`. The build itself fails when a page gets too heavy.
+`./buddy.sh frontend lighthouse` measures the built site with the three files `frontend/lighthouserc*.json`: all pages as a phone, and the biggest ones once more as a desktop. Each page is measured three times: the best value counts for the main pages, the middle one for all others. A single measurement says little: on a slow processor the same page was blocked for 56 to 488 ms. Accessibility, best practices and SEO have to reach 100. The largest element of a page must be content, neither an error nor a sign that it is loading. Port 4173 has to be free. As root, for example in a container, add `--collect.settings.chromeFlags=--no-sandbox`. The build itself fails when a page gets too heavy.
 
 | Compressed size                                                    | Limit                                 |
 | ------------------------------------------------------------------ | ------------------------------------- |

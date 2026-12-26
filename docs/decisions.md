@@ -114,11 +114,13 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - **The amount is the interface.** White or nearly black ground, one typeface, lines instead of cards. No pills, no circles, no shadows, no gradients. Before: warm paper colours, cards, chips and outlined buttons. Reason: the owner found it dated and too round.
 - **The accent colour stands in one place per screen: the slab**, an area that reaches the edge and says the next step in words, such as "Settle up with Mia". The colour is always an area with black on it, never text, a line or an icon. Without a slab, the square plus of the tab bar has it.
 - What can be tapped shows it in one of five ways: the slab, an underlined word, a value with a small arrow, an icon of its own, or a row with an arrow or an amount. Grey text without one of these signs does nothing.
-- Owing money is black, not red. Green is only for money that comes to me and always has words beside it. Red is for errors and for what deletes.
+- Owing money is black, not red. Green is for money that comes to me and always has words beside it, and lies behind a row that is swiped into the archive. Red is for errors and for what deletes.
+- **What can be done with a group is in its settings, and nowhere else**: pin, archive, export, leave, delete. The menu of a phone holds only what is a tab on a desktop. Before: archive, pin and export were in both, leaving and deleting only in the settings. Swiping a row is a shortcut to two of them. It asks before it deletes, archiving can be undone, and somebody with a mouse, a keyboard or a screen reader misses nothing. The CSV of the rows on screen stays at the ledger of a desktop.
 - Nothing that touches an edge is rounded; what floats has corners of 4 pixels.
 - **One typeface, Special Gothic**, 32 kB for all weights, plus 1.3 kB of Archivo for the letters of the wordmark. Before: Archivo, Inter and Plex Mono. Reason: calmer, and a third of the bytes.
 - Six accents to choose from, marigold first, because the logo has it. Coral is gone; whoever had it gets marigold.
 - The money bag and the wordmark belong to the brand and stay as they are.
+- **On a phone no line with the brand stands above the pages of the app.** The amount or the title comes first, and the brand stands at the end of the settings. Before: 57 pixels on every page, always in sight, for a link that the tab bar has too.
 - **The start page adds what I owe and what I get back separately** and never takes one from the other. Before: only the difference. Reason: the two are settled with different people.
 
 ## Resilience

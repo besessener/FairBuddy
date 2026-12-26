@@ -18,3 +18,17 @@ export function useMedia(query: string): boolean {
 export function useIsTouch(): boolean {
   return useMedia("(pointer: coarse)");
 }
+
+function onZoom(listener: () => void): () => void {
+  visualViewport?.addEventListener("resize", listener);
+  return () => visualViewport?.removeEventListener("resize", listener);
+}
+
+/** With two fingers, so that one finger has to be free to move the page in every direction. */
+export function useIsZoomed(): boolean {
+  return useSyncExternalStore(
+    onZoom,
+    () => (visualViewport?.scale ?? 1) > 1.01,
+    () => false,
+  );
+}
