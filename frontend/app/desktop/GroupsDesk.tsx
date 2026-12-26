@@ -207,7 +207,7 @@ export function GroupsDesk() {
       <Desk
         side={
           isLoading && (
-            <div aria-hidden="true" className="h-dvh px-(--m)">
+            <div aria-hidden="true" className="px-(--m)">
               <SlabBone height="h-44" />
             </div>
           )
@@ -228,7 +228,7 @@ export function GroupsDesk() {
   return (
     <Desk
       side={
-        <div className="sticky top-0 h-dvh overflow-y-auto pb-12">
+        <div className="sticky top-0 max-h-dvh overflow-y-auto pb-12">
           <Lead>
             <HomeBalance groups={groups} />
             {several.length > 0 && (
