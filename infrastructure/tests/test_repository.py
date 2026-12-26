@@ -144,6 +144,31 @@ def test_only_what_ci_has_tested_changes_a_stack():
     assert callers == {"go-live.yml"}
 
 
+@pytest.mark.parametrize("failing", ["", "refresh"])
+def test_a_deployment_first_learns_what_is_there(tmp_path, failing):
+    """A change that AWS has refused can be in the state as done. Seen with the stream of the table."""
+    (tmp_path / "scripts/pulumi").mkdir(parents=True)
+    (tmp_path / "scripts/service").mkdir()
+    (tmp_path / "infrastructure").mkdir()
+    script = shutil.copy(ROOT / "scripts/pulumi/deploy.sh", tmp_path / "scripts/pulumi")
+    for path, does in {
+        "scripts/service/package.sh": "true",
+        "pulumi": f'echo "$*" >> "{tmp_path}/ran"; [ "$1" != "{failing}" ]',
+    }.items():
+        (tmp_path / path).write_text(f"#!/usr/bin/env bash\n{does}\n")
+        (tmp_path / path).chmod(0o755)
+
+    done = subprocess.run(  # noqa: S603, PLW1510
+        [script],
+        env={"PATH": f"{tmp_path}:{os.environ['PATH']}", "STACK": "test"},
+    )
+
+    _, refresh, *up = (tmp_path / "ran").read_text().splitlines()
+    assert refresh == "refresh --stack test --yes --skip-preview --exclude **cloudflare**"
+    assert up == ([] if failing else ["up --stack test"])
+    assert (done.returncode == 0) == (not failing)
+
+
 def test_updates_that_merge_themselves_cannot_reach_the_lambda():
     packages = {package["name"]: package for package in tomllib.loads((ROOT / "uv.lock").read_text())["package"]}
 
