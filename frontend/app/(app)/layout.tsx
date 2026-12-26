@@ -15,7 +15,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <a href="#main" className="skip-link print:hidden">
         <Words en={common.en.skip} de={common.de.skip} />
       </a>
-      <div className="flex min-h-dvh">
+      <div className="frame flex">
         <SideNav />
         <div className="flex min-w-0 flex-1 flex-col">
           {/* The clock and the battery of a phone stay readable above what scrolls. */}
@@ -26,7 +26,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <main
             id="main"
             tabIndex={-1}
-            className="flex-1 flex-col outline-none has-[>.task]:flex"
+            className="flex flex-1 flex-col outline-none"
           >
             <Gate>{children}</Gate>
           </main>

@@ -80,6 +80,20 @@ test("an entry opens beside the list, with the one before and after", async ({
   await expect(app.entry("Castle tickets")).toBeVisible();
 });
 
+test("the line between the columns reaches the bottom, and a short page does not scroll", async ({
+  app,
+  page,
+}) => {
+  await app.open("friends/?demo=1");
+  const side = page.locator("main .border-l").first();
+  await expect(side).toBeVisible();
+  const { bottom, below } = await side.evaluate((element) => ({
+    bottom: Math.round(element.getBoundingClientRect().bottom),
+    below: document.documentElement.scrollHeight - innerHeight,
+  }));
+  expect({ bottom, below }).toEqual({ bottom: DESKTOP.height, below: 0 });
+});
+
 test("several entries are counted, deleted and brought back together", async ({
   app,
   page,

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { demo, DEMO_ENTRY, money } from "./support/demo";
 import { screensFor, show } from "./support/screens";
-import { expect, PHONE, test } from "./support/test";
+import { type Device, expect, PHONE, test } from "./support/test";
 
 /** 1280 x 1024 at 400 %. */
 const ZOOMED = { width: 320, height: 256 };
@@ -130,6 +130,72 @@ for (const [name, path] of Object.entries({
         }, `${width} x ${height}`)
         .toPass({ timeout: 3000 });
     }
+  });
+}
+
+/**
+ * Installed on Android, Chrome counts the bars of the phone in dvh, although the page does not lie below them. No browser
+ * on a computer does, so here the styles are told the same.
+ */
+const asInstalledOnAndroid =
+  (device: Device): Device =>
+  async (options) => {
+    const app = await device(options);
+    await app.page.route(/\.css$/, async (route) => {
+      const response = await route.fetch();
+      const styles = (await response.text())
+        // Not in the name of a class.
+        .replace(/(?<!\\[(,])100dvh/g, "calc(100dvh + 56px)")
+        .replace(/\(display-mode:\s*standalone\)/g, "all");
+      await route.fulfill({ response, body: styles });
+    });
+    return app;
+  };
+
+/** How far the page scrolls although all of it is in view, and how far a dialog reaches out of the screen. */
+const inVain = () => {
+  const texts = document.createTreeWalker(
+    document.querySelector("main")!,
+    NodeFilter.SHOW_TEXT,
+  );
+  const range = document.createRange();
+  let end = 0;
+  while (texts.nextNode()) {
+    const { parentElement } = texts.currentNode;
+    if (!parentElement!.checkVisibility() || parentElement!.closest("dialog"))
+      continue;
+    range.selectNodeContents(texts.currentNode);
+    end = Math.max(end, range.getBoundingClientRect().bottom + scrollY);
+  }
+  const bar = document.querySelector("nav.fixed")?.clientHeight ?? 0;
+  const dialog = document.querySelector("dialog[open]");
+  const { top, bottom } = dialog?.getBoundingClientRect() ?? {
+    top: 0,
+    bottom: 0,
+  };
+  return {
+    page:
+      end > innerHeight - bar
+        ? 0
+        : document.documentElement.scrollHeight - innerHeight,
+    dialog: Math.max(0, -top, bottom - innerHeight),
+  };
+};
+
+for (const screen of screensFor("phone")) {
+  test(`${screen.name} scrolls only if it has to, also installed on Android`, async ({
+    browserName,
+    device,
+    watch,
+  }) => {
+    test.skip(browserName !== "chromium", "It is about Chrome");
+    watch.allow(/status of 404/);
+    const { page } = await show(screen, asInstalledOnAndroid(device), {
+      viewport: { width: 360, height: 780 },
+    });
+    await expect
+      .poll(() => page.evaluate(inVain))
+      .toEqual({ page: 0, dialog: 0 });
   });
 }
 

@@ -16,7 +16,7 @@ export function Skeleton({
       <div className="lg:hidden">
         <Column>{phone}</Column>
       </div>
-      <div className="hidden min-h-dvh lg:flex">{desk}</div>
+      <div className="hidden flex-1 lg:flex">{desk}</div>
     </>
   );
 }

@@ -20,8 +20,8 @@ const SIZES = {
   /** For a question or a field or two: as high as its content. */
   ask: "raised sheet ask w-full max-w-none md:max-w-120",
   // Only its lower edge moves when the content changes, so what is pressed stays under the mouse.
-  wide: "raised sheet w-full max-w-none md:mt-[min(12vh,6rem)] md:max-h-[calc(100dvh-min(12vh,6rem)-1rem)] md:max-w-3xl",
-  full: "h-dvh max-h-none w-full max-w-none bg-ground text-ink",
+  wide: "raised sheet w-full max-w-none md:mt-[min(12vh,6rem)] md:max-h-[calc(100%-min(12vh,6rem)-1rem)] md:max-w-3xl",
+  full: "h-full max-h-none w-full max-w-none bg-ground text-ink",
 };
 
 const CONTROLS =

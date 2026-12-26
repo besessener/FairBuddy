@@ -138,6 +138,10 @@ The example group forgets its changes when the page is loaded again, so tests mo
 
 axe checks every screen in both languages and themes, on a phone and on a desktop. Other tests walk the main journeys with the keyboard only, at 320 pixels, at 400 % zoom, with 200 % text, on a phone on its side with the camera at one edge, with reduced motion and with forced colours. A unit test computes the contrast of every colour pair.
 
+### Scrolling on a phone
+
+A page scrolls only if it has to. Installed on Android, Chrome counts the bars of the phone in `dvh`, which no browser on a computer does. So `reflow` opens every phone screen with styles whose `100dvh` is 56 pixels too high. On a phone, take the height from the content, from `.frame` or in percent.
+
 ### Lighthouse and budgets
 
 `./buddy.sh frontend lighthouse` measures the built site with the three files `frontend/lighthouserc*.json`: all pages as a phone, and the biggest ones once more as a desktop. Each page is measured three times: the best value counts for the main pages, the middle one for all others. A single measurement says little: on a slow processor the same page was blocked for 56 to 488 ms. Accessibility, best practices and SEO have to reach 100. The largest element of a page must be content, neither an error nor a sign that it is loading. Port 4173 has to be free. As root, for example in a container, add `--collect.settings.chromeFlags=--no-sandbox`. The build itself fails when a page gets too heavy.

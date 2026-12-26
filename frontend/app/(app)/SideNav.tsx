@@ -124,7 +124,7 @@ export function SideNav() {
   return (
     <nav
       aria-label="FairBuddy"
-      className="sticky top-0 hidden h-dvh w-(--nav) flex-none flex-col border-r bg-ground md:flex print:hidden @container/nav"
+      className="sticky top-0 hidden max-h-dvh w-(--nav) flex-none flex-col border-r bg-ground md:flex print:hidden @container/nav"
     >
       <div className="flex flex-none flex-col items-center nav-full:items-stretch">
         <div className="flex h-14 items-center justify-between nav-full:pr-2 nav-full:pl-5">

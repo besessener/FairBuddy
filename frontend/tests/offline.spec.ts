@@ -183,6 +183,25 @@ test("the photo of a group is loaded once and is there offline", async ({
   expect(loaded).toBe(1);
 });
 
+test("the worker takes over a page that has begun without it", async ({
+  app,
+  page,
+}) => {
+  await app.open("groups/");
+  await keptOffline(app);
+  // The same happens to a page that is opened in the few milliseconds in which the worker takes over the others.
+  const session = await page.context().newCDPSession(page);
+  await Promise.all([
+    page.waitForEvent("load"),
+    session.send("Page.reload", { ignoreCache: true }),
+  ]);
+  await expect
+    .poll(() =>
+      page.evaluate(() => Boolean(navigator.serviceWorker.controller)),
+    )
+    .toBe(true);
+});
+
 test("a script that is on its way when the worker takes over is kept, too", async ({
   device,
 }) => {

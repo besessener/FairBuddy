@@ -23,7 +23,7 @@ export function Desk({
   extra?: ReactNode;
 }) {
   return (
-    <div className="flex print:block print:[[data-printing]~&]:hidden">
+    <div className="flex flex-1 print:block print:[[data-printing]~&]:hidden">
       {side && (
         <div className="order-2 grid w-84 flex-none border-l 3xl:w-100 print:hidden">
           {side}
@@ -93,7 +93,7 @@ export function Panel({
     <Whole {...(!lead && name)} className="contents">
       <div
         data-panel
-        className={`sticky top-0 h-dvh overflow-y-auto overscroll-contain [grid-area:1/1] ${footer ? "pb-28" : "pb-12"}`}
+        className={`sticky top-0 max-h-dvh overflow-y-auto overscroll-contain [grid-area:1/1] ${footer ? "pb-28" : "pb-12"}`}
       >
         {lead && <Lead>{lead}</Lead>}
         <Part {...(lead && name)}>

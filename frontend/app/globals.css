@@ -3,7 +3,7 @@
 /* Class names are in .tsx files only. Elsewhere Tailwind would take ordinary words for them. */
 @import "tailwindcss/utilities" layer(utilities) source(none);
 @source "./**/*.tsx";
-@source not inline("filter transform transition resize ring");
+@source not inline("filter transform transition resize ring ease-out static grow");
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 /* A small phone: what matters has to fit above the fold. */
@@ -258,8 +258,24 @@
     background: var(--behind);
   }
 
-  body {
+  /* The app fills the screen, so that a task has its foot at the bottom. */
+  .frame {
     min-height: 100dvh;
+  }
+  /* Installed on Android, Chrome counts the bars of the phone in dvh, and every page would scroll by their height. */
+  @supports not (-webkit-touch-callout: none) {
+    @media (display-mode: standalone) {
+      html,
+      body {
+        height: 100%;
+      }
+      .frame {
+        min-height: 100%;
+      }
+    }
+  }
+
+  body {
     /* On its side a phone has the camera at one edge. */
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     background: var(--ground);
@@ -746,7 +762,7 @@
   }
   .sheet {
     margin: auto auto 0;
-    max-height: calc(100dvh - 24px - env(safe-area-inset-top));
+    max-height: calc(100% - 24px - env(safe-area-inset-top));
     /* Also as a child of a list with lines between its rows. */
     border-width: 1px 0 0 !important;
     border-radius: 0;
@@ -754,7 +770,7 @@
   }
   @media (width < 48rem) {
     .sheet:not(.ask) {
-      height: 100dvh;
+      height: 100%;
       max-height: none;
       border: 0 !important;
       --raised: var(--ground);
@@ -774,7 +790,7 @@
   @media (width >= 48rem) {
     .sheet {
       margin: auto;
-      max-height: calc(100dvh - 4rem);
+      max-height: calc(100% - 4rem);
       border-width: 1px !important;
       border-radius: 4px;
       animation-name: dialog-in;
