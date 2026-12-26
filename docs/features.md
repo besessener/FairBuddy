@@ -22,6 +22,7 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 - **Friends** are the people from your groups, with what is open between you over all groups. Add them to the next group with one tap, or hide them.
 - **Your photo**, if you like: choose or take one, move and zoom it in a square, and everybody in your groups sees it. Your emoji or initials stay underneath and are back when you remove it. A photo that was seen once is there offline too; changing it needs a connection.
 - Name, emoji, colour or photo per group; pin and archive for yourself.
+- **Swipe a group** in the list on a phone: to the right it goes into the archive, to the left you delete it, or leave it if it is not yours. Both are in its settings too.
 - The owner can delete a group and restore it for 30 days. Leaving is always possible; an open balance stays with the spot.
 
 ### Settling up
@@ -107,7 +108,7 @@ Sign up with email and password, change both, reset the password, sign out here 
 | 79  | Use Infracost                            | It does not support Pulumi: [costs](costs.md) and a budget instead                                                        |
 | 110 | Simple start page                        | The landing page                                                                                                          |
 | 112 | CI should only use the buddy script      | Yes, and [a test keeps it so](testing.md#layers)                                                                          |
-| 157 | Wordmark with a ruled and accent split   | In the header and on the start page                                                                                       |
+| 157 | Wordmark with a ruled and accent split   | On the start page and, on a desktop, in the sidebar                                                                       |
 
 ## The wishlist of ticket 1
 

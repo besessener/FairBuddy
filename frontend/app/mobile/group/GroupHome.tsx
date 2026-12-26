@@ -266,7 +266,7 @@ function Main({
             onClick={onSearch}
           />
         )}
-        <MoreMenu group={group} entries={entries} />
+        <MoreMenu group={group.id} />
       </Bar>
       <Head group={group} onInvite={() => void ask("invite")} />
       {isEmpty ? (

@@ -38,24 +38,37 @@ for (const viewport of [PHONE, DESKTOP]) {
     for (const family of families)
       expect(await isThere(`700 16px ${family}`)).toBe(true);
   });
-
-  test(`the wordmark in the app at ${viewport.width} pixels leads home`, async ({
-    app,
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await app.open("friends/?demo=1");
-    const wordmark = page.getByRole("link", { name: "FairBuddy", exact: true });
-    await expect(wordmark).toBeInViewport({ ratio: 1 });
-    // Both halves have to fit, whatever the letters weigh.
-    const isCut = await wordmark.evaluate(
-      (element) => element.scrollWidth > element.clientWidth,
-    );
-    expect(isCut).toBe(false);
-    await wordmark.click();
-    await expect(page).toHaveURL(/\/groups\//);
-  });
 }
+
+test("on a desktop the wordmark is always there and leads home", async ({
+  app,
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await app.open("friends/?demo=1");
+  const wordmark = page.getByRole("link", { name: "FairBuddy", exact: true });
+  await expect(wordmark).toBeInViewport({ ratio: 1 });
+  // Both halves have to fit, whatever the letters weigh.
+  const isCut = await wordmark.evaluate(
+    (element) => element.scrollWidth > element.clientWidth,
+  );
+  expect(isCut).toBe(false);
+  await wordmark.click();
+  await expect(page).toHaveURL(/\/groups\//);
+});
+
+test("on a phone a page starts with its title, without a line for the brand", async ({
+  app,
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await app.open("friends/?demo=1");
+  await expect(page.getByRole("banner")).toHaveCount(0);
+  const status = (await app.status.boundingBox())!;
+  expect(status.y).toBe(0);
+  const title = (await app.heading.boundingBox())!;
+  expect(title.y - status.height).toBeLessThan(24);
+});
 
 for (const [theme, colorScheme] of [
   ["dark", "light"],

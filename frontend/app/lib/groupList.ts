@@ -24,3 +24,8 @@ export function groupForNewEntry(
   const { active } = sortGroups(groups);
   return active.find((group) => group.id === last) ?? active[0] ?? null;
 }
+
+/** Only the owner can delete a group; everybody else can leave it. */
+export function isOwner({ me, members }: Pick<Group, "me" | "members">) {
+  return members.some(({ id, owner }) => owner && id === me);
+}

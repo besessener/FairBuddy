@@ -775,9 +775,10 @@ export class App {
     };
   }
 
-  retryHome = (): void => {
+  /** Resolves when the answer is there, or why there is none is known. */
+  retryHome = async (): Promise<void> => {
     if (this.isBroken) this.startAgain();
-    else void this.engine?.reader.home(true);
+    else await this.engine?.reader.home(true);
   };
   retryGroup = (id: GroupId): void => {
     if (this.isBroken) this.startAgain();

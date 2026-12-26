@@ -12,9 +12,11 @@ import { useActions, useAppState, useGroup } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import type { Group } from "../../lib/client";
+import { isOwner } from "../../lib/groupList";
 import { showToast } from "../../lib/toast";
 import { currencyOptions, likelyCurrencies } from "../newGroup/currencies";
 import { Card } from "./Card";
+import { EndDialog } from "./EndDialog";
 import { messages } from "./messages";
 import { People } from "./People";
 import { SavedField } from "./SavedField";
@@ -26,14 +28,6 @@ const LookDialog = dynamic(
 );
 const SplitDialog = dynamic(
   () => import("./SplitDialog").then((module) => module.SplitDialog),
-  { ssr: false },
-);
-const LeaveDialog = dynamic(
-  () => import("./EndDialogs").then((module) => module.LeaveDialog),
-  { ssr: false },
-);
-const DeleteDialog = dynamic(
-  () => import("./EndDialogs").then((module) => module.DeleteDialog),
   { ssr: false },
 );
 const SPLITS = {
@@ -198,9 +192,6 @@ function End({ group }: { group: Group }) {
   const t = useT(messages);
   const { blocked, guard } = useOnlineOnly();
   const [open, setOpen] = useState<"leave" | "delete" | null>(null);
-  const isOwner = group.members.some(
-    ({ id, owner }) => owner && id === group.me,
-  );
   return (
     <Card id="end" title={t("end")}>
       <ActionRow
@@ -209,7 +200,7 @@ function End({ group }: { group: Group }) {
         aria-disabled={blocked}
         onClick={() => guard(() => setOpen("leave"))}
       />
-      {isOwner && (
+      {isOwner(group) && (
         <ActionRow
           danger
           title={t("delete")}
@@ -218,11 +209,8 @@ function End({ group }: { group: Group }) {
           onClick={() => guard(() => setOpen("delete"))}
         />
       )}
-      {open === "leave" && (
-        <LeaveDialog group={group} onClose={() => setOpen(null)} />
-      )}
-      {open === "delete" && (
-        <DeleteDialog group={group} onClose={() => setOpen(null)} />
+      {open && (
+        <EndDialog group={group} end={open} onClose={() => setOpen(null)} />
       )}
     </Card>
   );

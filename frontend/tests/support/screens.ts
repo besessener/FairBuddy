@@ -174,7 +174,7 @@ const GROUP_SCREENS: Screen[] = [
   },
   {
     name: "group menu",
-    shows: "Archive",
+    shows: "Insights",
     only: "phone",
     open: at(demo(), "More"),
   },

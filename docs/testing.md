@@ -113,6 +113,7 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 | `journeys`                  | The main tasks in no more taps than planned, and that a reload right after saving loses nothing               |
 | `split`, `settle`, `views`  | Every way to split, every way to pay (QR codes are really read), every other screen                           |
 | `photo`                     | The profile photo: chosen, moved and zoomed with finger, mouse and keyboard, upright, removed; every way back |
+| `swipe`                     | A group pushed aside in the list of a phone: archived with undo, deleted or left only after a question        |
 | `fullstack`                 | Accounts, invitations and several people, against the local API                                               |
 | `passkeys`                  | Adding, using, leaving and removing passkeys, with the device played by the browser                           |
 | `offline`, `resilience`     | No connection, slow and failing answers, conflicts, nothing lost and nothing saved twice                      |

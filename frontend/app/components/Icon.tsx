@@ -32,6 +32,7 @@ export type IconName =
   | "clock"
   | "pin"
   | "archive"
+  | "leave"
   | "download"
   | "upload"
   | "eye"
@@ -85,6 +86,7 @@ const PATHS: Record<IconName, string> = {
     "M9.5 6.2A6 6 0 0 1 18 10.6a4 4 0 0 1 2.3 6M17 18.5H7A5 5 0 0 1 6.6 8.6M4 3.5l16.5 17",
   clock: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 7.5V12l3 2",
   pin: "M8.5 4h7M9.5 4v6L6.5 13.5h11L14.5 10V4M12 13.5V20.5",
+  leave: "M13 4H5v16h8M10 12h10M16 8l4 4-4 4",
   archive: "M4 4.5h16v4.5H4ZM5.5 9v10.5h13V9M10 13h4",
   download: "M12 4v11.5M7.5 11l4.5 4.5 4.5-4.5M5 20h14",
   upload: "M12 15.5V4M7.5 8.5 12 4l4.5 4.5M5 20h14",

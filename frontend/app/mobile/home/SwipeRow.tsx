@@ -1,0 +1,157 @@
+"use client";
+
+import {
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { AppLink } from "../../components/AppLink";
+import { Icon, type IconName } from "../../components/Icon";
+import { useIsZoomed } from "../../hooks/media";
+import { haptic } from "../../lib/haptics";
+import { type Point, type Side, Swipe } from "./swipe";
+
+const MOVE_MS = 200;
+
+const pointOf = (event: Pick<PointerEvent, "clientX" | "clientY">): Point => ({
+  x: event.clientX,
+  y: event.clientY,
+});
+
+interface Action {
+  icon: IconName;
+  act: () => void;
+}
+
+/**
+ * A row that leads somewhere, and that a finger can push aside: to the right for what is harmless, to the left for what
+ * ends something. Only a shortcut: both have to be somewhere else too, for a mouse, a keyboard and a screen reader.
+ */
+export function SwipeRow({
+  href,
+  right,
+  left,
+  children,
+}: {
+  href: string;
+  right: Action;
+  /** Asks first, so the row comes back. */
+  left: Action;
+  children: ReactNode;
+}) {
+  const row = useRef<HTMLAnchorElement>(null);
+  const gesture = useRef<AbortController>(null);
+  const wasSwiped = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const isZoomed = useIsZoomed();
+  const [side, setSide] = useState<Side | null>(null);
+  const [isFar, setIsFar] = useState(false);
+
+  const place = (translate: string, isSliding: boolean) => {
+    if (!row.current) return;
+    const { style } = row.current;
+    style.transition = isSliding ? `translate ${MOVE_MS}ms ease-out` : "none";
+    style.translate = translate;
+  };
+  const putBack = () => {
+    place("0", true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setSide(null);
+      // A browser that makes a click of the swipe has done so by now.
+      wasSwiped.current = false;
+    }, MOVE_MS);
+  };
+  useEffect(
+    () => () => {
+      gesture.current?.abort();
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const onDown = (event: ReactPointerEvent) => {
+    // A mouse drags links.
+    if (!event.isPrimary || event.pointerType === "mouse" || isZoomed) return;
+    const swipe = new Swipe(pointOf(event), row.current!.offsetWidth);
+    let wasFar = false;
+    wasSwiped.current = false;
+
+    const onMove = (event: PointerEvent) => {
+      const by = event.isPrimary ? swipe.move(pointOf(event)) : null;
+      if (by === null) return;
+      clearTimeout(timer.current);
+      wasSwiped.current = true;
+      place(`${by}px`, false);
+      setSide(by > 0 ? "right" : "left");
+      // Felt and seen: from here on letting go does it.
+      const isFar = swipe.end !== null;
+      if (isFar && !wasFar) haptic("tap");
+      wasFar = isFar;
+      setIsFar(isFar);
+    };
+    const onCancel = () => {
+      gesture.current?.abort();
+      if (wasSwiped.current) putBack();
+    };
+    const onUp = () => {
+      const { end } = swipe;
+      if (!end) return onCancel();
+      gesture.current?.abort();
+      if (end === "left") {
+        putBack();
+        return left.act();
+      }
+      place("100%", true);
+      // Not cleared when the row goes: what somebody has done, happens.
+      setTimeout(() => {
+        right.act();
+        // It is still here if that was not possible.
+        putBack();
+      }, MOVE_MS);
+    };
+
+    gesture.current?.abort();
+    gesture.current = new AbortController();
+    const { signal } = gesture.current;
+    // Not on the row: when the list changes its order, the browser forgets that the finger began there.
+    addEventListener("pointermove", onMove, { signal });
+    addEventListener("pointerup", onUp, { signal });
+    addEventListener("pointercancel", onCancel, { signal });
+    // A second finger is there to zoom.
+    addEventListener("pointerdown", (event) => event.isPrimary || onCancel(), {
+      signal,
+    });
+  };
+
+  return (
+    <li className="relative">
+      {side && (
+        <span
+          aria-hidden="true"
+          className={`absolute inset-0 bleed flex items-center px-(--m) text-ground ${side === "right" ? "bg-plus" : "justify-end bg-error"}`}
+        >
+          <span
+            style={{ transition: "scale 150ms", scale: isFar ? "1.3" : "1" }}
+          >
+            <Icon name={side === "right" ? right.icon : left.icon} size={24} />
+          </span>
+        </span>
+      )}
+      <AppLink
+        ref={row}
+        href={href}
+        onPointerDown={onDown}
+        onClick={(event) => {
+          if (wasSwiped.current) event.preventDefault();
+        }}
+        className={`relative bleed flex min-h-17 ${isZoomed ? "" : "[touch-action:pan-y_pinch-zoom]"} items-center gap-3.5 bg-ground px-(--m) py-2.5 focus-visible:-outline-offset-3 active:bg-wash`}
+      >
+        {children}
+      </AppLink>
+    </li>
+  );
+}

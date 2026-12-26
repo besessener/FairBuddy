@@ -1327,8 +1327,7 @@ describe("what is shown", () => {
     session.signInAs("ada");
     await vi.waitFor(() => expect(app.getHome().status).toBe("failed"));
     server.isDown = false;
-    app.retryHome();
-    await settle();
+    await app.retryHome();
     expect(app.getHome().status).toBe("ready");
   });
 

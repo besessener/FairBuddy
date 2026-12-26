@@ -83,9 +83,9 @@ function useSteps<S extends { status: string }>(now: S, loading: S): S {
   return useDeferredValue(now.status !== "loading") ? now : loading;
 }
 
-export function useHome(): HomeStatus & { retry: () => void } {
+export function useHome(): HomeStatus & { retry: () => Promise<void> } {
   const { status } = useSteps(useApp(app?.getHome, SERVER_HOME), SERVER_HOME);
-  return { status, retry: () => app?.retryHome() };
+  return { status, retry: async () => app?.retryHome() };
 }
 
 /** What this device has of a group, without loading it. */
