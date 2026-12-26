@@ -102,6 +102,8 @@ If only the name below the same domain changes, for example from `app.example.co
 
 ## Go back to an earlier version
 
+If [GitHub deploys](deployment.md#after-every-merge), revert the change on `main`. That takes as long as CI. If it is urgent, do the following, and revert it on `main` afterwards; until then every merge brings the fault back.
+
 ```bash
 git switch --detach v1.2.3
 ./buddy.sh pulumi deploy
@@ -201,13 +203,14 @@ A table that you replaced after a restore stays: it is no longer part of the sta
 
 ## A deployment fails
 
-| Message                                          | Do                                                                                                                                                   |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `the stack is currently locked`                  | Another deployment is running. If none is: `pulumi cancel --stack "$STACK"` in `infrastructure`                                                      |
-| `incorrect passphrase`                           | The passphrase does not fit the stack; see [Deployment](deployment.md#3-choose-a-name-and-a-passphrase)                                              |
-| `ResourceAlreadyExistsException` for a log group | A log group of an earlier stack with the same name is left. Delete `/aws/lambda/fairbuddy-<stack>-api` or `/aws/vendedlogs/fairbuddy-<stack>-access` |
-| `cannot be deleted because it is protected`      | Pulumi wants to replace something that holds data. Stop and find out why                                                                             |
-| `Your account must be verified` for CloudFront   | Write to AWS support, and deploy without `HOST_SITE` until they answer                                                                               |
+| Message                                          | Do                                                                                                                                                                |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `the stack is currently locked`                  | Another deployment is running. If none is: `pulumi cancel --stack "$STACK"` in `infrastructure`                                                                   |
+| `AccessDenied` in the workflow **Go live**       | It may not change what holds data, nor create new kinds of things: [deploy it yourself](deployment.md#after-every-merge)                                          |
+| `incorrect passphrase`                           | The passphrase does not fit the stack; see [Deployment](deployment.md#3-choose-a-name-and-a-passphrase), or [the random one](deployment.md#the-random-passphrase) |
+| `ResourceAlreadyExistsException` for a log group | A log group of an earlier stack with the same name is left. Delete `/aws/lambda/fairbuddy-<stack>-api` or `/aws/vendedlogs/fairbuddy-<stack>-access`              |
+| `cannot be deleted because it is protected`      | Pulumi wants to replace something that holds data. Stop and find out why                                                                                          |
+| `Your account must be verified` for CloudFront   | Write to AWS support, and deploy without `HOST_SITE` until they answer                                                                                            |
 
 ## After the first deployment
 

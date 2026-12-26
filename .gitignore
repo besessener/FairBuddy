@@ -9,5 +9,6 @@
 **/reports/
 .secrets
 build/
+infrastructure/*.before
 opengrep-results.sarif
 code-coverage-results.md

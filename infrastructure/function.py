@@ -8,7 +8,14 @@ from buckets import policy_document
 from cognito import auth_url
 from dynamodb import INDEX, table
 from images import bucket
-from settings import prefix
+from settings import config, prefix
+
+# The most a role of this stack may ever do. GitHub deploys, and may make no role without it: see github/deploy.json.
+boundary = (
+    f"arn:aws:iam::{aws.get_caller_identity().account_id}:policy/{prefix}-boundary"
+    if config.get_bool("boundary")
+    else None
+)
 
 role = aws.iam.Role(
     f"{prefix}-lambda",
@@ -20,6 +27,7 @@ role = aws.iam.Role(
             ],
         },
     ),
+    permissions_boundary=boundary,
 )
 
 LOG_DAYS = 14

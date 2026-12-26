@@ -4,6 +4,8 @@ import json
 import os
 import re
 import shlex
+import shutil
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -151,8 +153,74 @@ def test_the_ruleset_requires_checks_that_exist_and_signatures():
         "required_status_checks",
     }
     assert rules["pull_request"]["allowed_merge_methods"] == ["squash"]
-    # The other two need AWS or main, so a pull request from a fork never has them.
-    assert contexts == set(job_names(WORKFLOWS["ci.yml"]["jobs"])) - {"integration-tests", "pages-deploy"}
+    # The others need AWS or main, so a pull request from a fork never has them.
+    assert contexts == set(job_names(WORKFLOWS["ci.yml"]["jobs"])) - {
+        "integration-tests",
+        "tested",
+        "pages-deploy",
+        "go-live",
+    }
+
+
+def test_the_site_is_built_where_nobody_can_sign_in_to_aws():
+    jobs = WORKFLOWS["go-live.yml"]["jobs"]
+    may_sign_in = {name for name, job in jobs.items() if "id-token" in job.get("permissions", {})}
+    runs_npm = {name for name, job in jobs.items() if any("frontend" in step.get("run", "") for step in job["steps"])}
+
+    assert (may_sign_in, runs_npm) == ({"deploy", "publish"}, {"build"})
+
+
+def test_nothing_runs_from_inside_the_site_when_it_is_published(tmp_path):
+    """Whatever the packages of the build put there, uv must not take it for its project."""
+    shutil.copytree(ROOT / "scripts/pulumi", tmp_path / "scripts/pulumi")
+    site = tmp_path / "frontend/out"
+    (site / "_next/static").mkdir(parents=True)
+    for name in ("index.html", "404.html", "pyproject.toml"):
+        (site / name).touch()
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for name, script in {"uv": f'echo "$PWD $*" >> {tmp_path}/calls', "pulumi": "echo value"}.items():
+        (tools / name).write_text(f"#!/bin/sh\n{script}\n")
+        (tools / name).chmod(0o755)
+
+    subprocess.run(  # noqa: S603
+        [tmp_path / "scripts/pulumi/publish-site.sh", "built"],
+        env={"PATH": f"{tools}:{os.environ['PATH']}", "STACK": "test"},
+        check=True,
+        capture_output=True,
+    )
+
+    calls = [line.split() for line in (tmp_path / "calls").read_text().splitlines()]
+    copies = [words for words in calls if "sync" in words]
+    assert {words[0] for words in calls} == {str(tmp_path)}
+    assert copies
+    assert all("--no-follow-symlinks" in words for words in copies)
+
+
+def test_tools_that_update_themselves_stay_away_from_the_deployment():
+    environment = WORKFLOWS["go-live.yml"]["env"]
+    installs = [script for name, script in run_blocks() if name == "go-live.yml" and "uv sync" in script]
+    groups = tomllib.loads((ROOT / "pyproject.toml").read_text())["dependency-groups"]
+    deployed = {re.split(r"[<>=]", name)[0] for name in groups["deploy"]}
+    updates = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())["updates"]
+    [tools] = [update["groups"]["tools"]["patterns"] for update in updates if update["package-ecosystem"] == "uv"]
+
+    assert (environment["UV_NO_DEFAULT_GROUPS"], environment["UV_NO_SYNC"]) == ("true", "true")
+    assert installs
+    assert all("uv sync --all-packages --group deploy" in script for script in installs)
+    assert deployed == {"awscli"}
+    assert deployed & set(tools) == set()
+
+
+def test_only_what_passed_every_job_goes_live():
+    jobs = WORKFLOWS["ci.yml"]["jobs"]
+    after = {"tested", "pages-deploy", "go-live"}
+
+    assert set(jobs["tested"]["needs"]) == set(jobs) - after
+    assert "contains(needs.*.result, 'cancelled')" in jobs["tested"]["if"]
+    for name in after - {"tested"}:
+        assert jobs[name]["needs"] == ["tested"]
+        assert "needs.tested.result == 'success'" in jobs[name]["if"]
 
 
 def test_every_part_of_a_mutation_test_has_a_job():

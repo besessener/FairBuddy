@@ -6,6 +6,7 @@ import re
 import runpy
 import subprocess
 import sys
+from fnmatch import fnmatchcase as fnmatch
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple
@@ -84,6 +85,8 @@ class Stack(NamedTuple):
 
 class Aws(mocks.Mocks):
     def call(self, args):
+        if args.token == "aws:index/getCallerIdentity:getCallerIdentity":  # noqa: S105
+            return {"accountId": "123456789012"}
         raise NotImplementedError(args.token)
 
     def new_resource(self, args):
@@ -419,6 +422,123 @@ def test_the_role_may_do_exactly_this(stack):
         ),
         ("s3:ListBucket", images),
     }
+
+
+def test_github_can_only_make_roles_that_stay_within_the_boundary():
+    boundary = "arn:aws:iam::123456789012:policy/fairbuddy-test-boundary"
+
+    roles = build(boundary="true", **EVERYTHING).all("aws:iam/role:Role")
+
+    assert roles
+    assert {role.inputs.get("permissionsBoundary") for role in roles} == {boundary}
+    assert {role.inputs.get("permissionsBoundary") for role in build().all("aws:iam/role:Role")} == {None}
+
+
+def github_policy(name: str) -> list[dict]:
+    text = (INFRASTRUCTURE / f"github/{name}.json").read_text()
+    for placeholder, value in {"stack": "test", "account": "123456789012", "region": "eu-central-1"}.items():
+        text = text.replace(f"{{{placeholder}}}", value)
+    return json.loads(text)["Statement"]
+
+
+def as_set(value: str | list[str]) -> set[str]:
+    return {value} if isinstance(value, str) else set(value)
+
+
+def test_the_boundary_allows_what_the_roles_need(stack):
+    limits = [
+        (action, statement["Sid"]) for statement in github_policy("boundary") for action in as_set(statement["Action"])
+    ]
+
+    def service(resource: str) -> str:
+        return "Logs" if "logGroup" in resource else "Images" if ":s3:" in resource else "Table"
+
+    needed = {
+        (action, service(resource))
+        for policy in stack.all("aws:iam/rolePolicy:RolePolicy")
+        for statement in statements(stack, policy.type, policy.name)
+        for action in as_set(statement["Action"])
+        for resource in as_set(statement["Resource"])
+    }
+
+    assert {need for need in needed if not any(fnmatch(need[0], a) and need[1] == sid for a, sid in limits)} == set()
+
+
+DATA = {
+    "dynamodb:DescribeTable",
+    "dynamodb:DescribeTimeToLive",
+    "dynamodb:DescribeContinuousBackups",
+    "dynamodb:ListTagsOfResource",
+    "cognito-idp:DescribeUserPool",
+    "cognito-idp:DescribeUserPoolClient",
+    "cognito-idp:GetUserPoolMfaConfig",
+    "cognito-idp:ListTagsForResource",
+}
+BUCKETS = {"s3:ListBucket", "s3:ListTagsForResource", "s3:Get*Configuration", "s3:GetBucket*"}
+
+
+def test_github_only_looks_at_the_settings_of_what_holds_data():
+    images = "arn:aws:s3:::fairbuddy-test-images-1"
+    allowed = {
+        action
+        for statement in github_policy("deploy")
+        for action in as_set(statement["Action"])
+        for resource in as_set(statement["Resource"])
+        if action.startswith(("dynamodb:", "cognito-idp:", "*"))
+        or (action.startswith("s3:") and any(fnmatch(name, resource) for name in (images, f"{images}/photo")))
+    }
+
+    assert allowed == DATA | BUCKETS
+
+
+def test_github_cannot_widen_its_own_rights():
+    iam = [s for s in github_policy("deploy") if any(a.startswith(("iam:", "*")) for a in as_set(s["Action"]))]
+    roles = "arn:aws:iam::123456789012:role/fairbuddy-test-*"
+    boundary = "arn:aws:iam::123456789012:policy/fairbuddy-test-boundary"
+    rights = {
+        (action, json.dumps(statement.get("Condition"))) for statement in iam for action in as_set(statement["Action"])
+    }
+    within = json.dumps({"StringEquals": {"iam:PermissionsBoundary": boundary}})
+    for_lambda = json.dumps({"StringEquals": {"iam:PassedToService": "lambda.amazonaws.com"}})
+    harmless = [
+        "GetRole",
+        "GetRolePolicy",
+        "ListRolePolicies",
+        "ListAttachedRolePolicies",
+        "ListInstanceProfilesForRole",
+        "ListRoleTags",
+        "TagRole",
+        "UntagRole",
+        "UpdateRole",
+        "DeleteRole",
+    ]
+    limited = ["CreateRole", "PutRolePolicy", "DeleteRolePolicy", "PutRolePermissionsBoundary"]
+
+    assert {resource for statement in iam for resource in as_set(statement["Resource"])} == {roles}
+    assert rights == (
+        {(f"iam:{name}", "null") for name in harmless}
+        | {(f"iam:{name}", within) for name in limited}
+        | {("iam:PassRole", for_lambda)}
+    )
+
+
+def test_github_changes_the_function_but_never_calls_it():
+    actions = {
+        action for s in github_policy("deploy") for action in as_set(s["Action"]) if action.startswith("lambda:")
+    }
+
+    assert "lambda:UpdateFunctionCode" in actions
+    assert not [action for action in actions if "*" in action or "Invoke" in action or "Url" in action]
+
+
+def test_only_the_main_branch_of_one_repository_becomes_the_deployer():
+    [statement] = github_policy("trust")
+    claims = {key.rpartition(":")[2]: value for key, value in statement["Condition"]["StringEquals"].items()}
+
+    assert set(statement["Condition"]) == {"StringEquals"}
+    assert claims["aud"] == "sts.amazonaws.com"
+    assert claims["repository_id"] == "{repository-id}"
+    assert all(subject.endswith(":ref:refs/heads/main") and "*" not in subject for subject in claims["sub"])
 
 
 def test_no_policy_opens_anything_to_everybody(stack):

@@ -1,0 +1,137 @@
+name: Go live
+
+# To repeat it, run the job again in the run of CI: only there everything was tested.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-live
+  cancel-in-progress: false
+
+env:
+  STACK: ${{ vars.DEPLOY_STACK }}
+  DEPLOY_ROLE: ${{ vars.DEPLOY_ROLE }}
+  PULUMI_BACKEND_URL: ${{ vars.DEPLOY_STATE }}
+  PULUMI_SKIP_CONFIRMATIONS: "true"
+  # The tools for developers stay away from the key, also where Pulumi calls uv: some of them update themselves.
+  UV_NO_DEFAULT_GROUPS: "true"
+  UV_NO_SYNC: "true"
+
+jobs:
+  # Only this job and the last one may sign in to AWS. There is no stored key.
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    permissions:
+      contents: read
+      id-token: write
+
+    outputs:
+      site: ${{ steps.deploy.outputs.site }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          # To see whether a newer commit is live.
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+
+      - name: Install Pulumi
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551
+
+      - name: Install Python and the dependencies
+        run: |
+          uv python install
+          uv sync --all-packages --group deploy
+
+      - name: Deploy
+        id: deploy
+        run: ./buddy.sh pulumi go-live deploy
+
+  # Runs the code of hundreds of packages, so it gets no right to anything.
+  build:
+    needs: deploy
+    # Empty if something newer is live. `!cancelled()` because GitHub would otherwise skip this and the next job, too,
+    # when the integration tests before them were skipped.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.site != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          # The version in Settings comes from the latest tag.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.x'
+
+      - run: ./buddy.sh frontend install
+
+      - name: Build the site for the stack
+        env:
+          SITE: ${{ needs.deploy.outputs.site }}
+          NEXT_PUBLIC_SUPPORT_URL: ${{ github.server_url }}/${{ github.repository }}/issues
+          NEXT_PUBLIC_LEGAL_URL: ${{ vars.LEGAL_URL }}
+        run: |
+          while IFS= read -r setting; do export "${setting?}"; done <<< "$SITE"
+          ./buddy.sh frontend build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: site
+          path: frontend/out
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    needs:
+      - deploy
+      - build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          # To see whether a newer commit is live.
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+
+      - name: Install Pulumi
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551
+
+      - name: Install Python and the dependencies
+        run: |
+          uv python install
+          uv sync --all-packages --group deploy
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: site
+          path: frontend/out
+
+      - name: Publish and check
+        run: ./buddy.sh pulumi go-live publish

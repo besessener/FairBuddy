@@ -151,12 +151,18 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 ## Environments
 
-- Separate AWS accounts for dev and prod, one Pulumi stack each, KMS secrets provider, OIDC deploy roles.
+- Separate AWS accounts for dev and prod, one Pulumi stack each, KMS secrets provider.
 - Until those accounts exist, everything runs as the `dev` stack in the current account.
 - All names start with `fairbuddy-<stack>`, so stacks can also share an account and a state bucket. A stack name has at most 30 lower-case letters, digits and hyphens, because it becomes part of bucket names; the program refuses others.
 - Stack config: `fairbuddy:protect` (prod: `true`) turns on deletion protection and drops the localhost origin.
 - The scripts act on `$STACK` (default `dev`). The region is `eu-central-1`, pinned in the project config; a stack can override it.
 - The state bucket is `fairbuddy-pulumi-state`; `PULUMI_BACKEND_URL` names another one.
+- **Everything that is merged goes live**, once CI on `main` is green: the workflow `Go live` deploys the stack that the repository variable `DEPLOY_STACK` names. Without `DEPLOY_ROLE` nothing happens. Before: only by hand. Reason: what is merged and what people use should not drift apart.
+    - AWS trusts GitHub by OpenID Connect, only for `main` of this one repository. Reason: a stored key works for whoever finds it, and until somebody deletes it.
+    - The role may only look at what holds data, and gives roles only what the policy `boundary` allows. This does not make a merge harmless, because the app itself works with the data. It keeps a mistake from deleting everything.
+    - The site is built in a job without any right, because hundreds of packages run there. The jobs with the right to deploy install only Pulumi, the AWS CLI and the API, because some of our tools update themselves.
+    - It cannot be started by hand, only repeated in a run of CI. Reason: that is the only place where everything was tested. The state of the stack remembers which commit is live, so that repeating an old run does not bring back old code.
+    - The passphrase is random and in the Parameter Store, where only this role and the administrator can read it. Before: chosen by a person and stored in GitHub. A key in KMS would do the same for a dollar a month.
 - The `Stack` workflow deploys, publishes the site or destroys on GitHub. It is started by hand and shows the outputs in its summary. After a deploy that creates the stack anew, the repository variables below need the new outputs.
 - The Pages build reads the repository variables `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID`, `IMAGES_URL` and `PASSKEY_DOMAIN` (stack outputs, not secrets). `./buddy.sh pulumi publish-outputs` prints the commands. Before: `LOGIN_URL`, which went with the hosted page.
 
