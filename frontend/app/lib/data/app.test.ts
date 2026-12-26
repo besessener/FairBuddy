@@ -3,8 +3,9 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Session, SessionState } from "../auth/session";
+import { lostItems } from "../../features/entry/lost";
 import { changePhoto } from "../../features/settings/photo";
-import type { ApiClient, Entry } from "../client";
+import type { ApiClient, Entry, Group, GroupView, Home } from "../client";
 import { setClock, todayUtc } from "../clock";
 import { DEMO_FLAT, DEMO_GROUP } from "../demo";
 import { faceUrl, wantFace } from "../faces";
@@ -127,6 +128,7 @@ class Device {
   now = Date.parse("2026-06-15T10:00:00Z");
   isOnline = true;
   persisted = 0;
+  reloads = 0;
   downloads: string[] = [];
   /** What was still stored each time the notifications were ended. */
   pushesEnded: string[][] = [];
@@ -135,6 +137,17 @@ class Device {
   };
   /** So many downloads fail. */
   lost = 0;
+  /** Every answer signs the photos of the groups anew. */
+  private signed = 0;
+  private sign<R>(answer: R): R {
+    const one = (group: Group) =>
+      group.imageUrl
+        ? { ...group, imageUrl: `signed ${(this.signed += 1)}` }
+        : group;
+    const { group, groups } = (answer ?? {}) as Partial<Home & GroupView>;
+    if (group) return { ...answer, group: one(group) };
+    return groups ? { ...answer, groups: groups.map(one) } : answer;
+  }
   /** Tokens the servers do not accept any more. */
   refused = new Set<string>();
   private lock: Promise<unknown> = Promise.resolve();
@@ -165,7 +178,7 @@ class Device {
           try {
             const result = await method(...args);
             onReach(true);
-            return result;
+            return this.sign(result);
           } catch (error) {
             onReach(error instanceof ApiError && error.status !== 0);
             throw error;
@@ -208,6 +221,7 @@ class Device {
       },
       channel,
       persist: () => (this.persisted += 1),
+      reload: () => (this.reloads += 1),
       download: async (url) => {
         this.downloads.push(url);
         if (this.lost-- > 0) throw new Error("picture: 503");
@@ -281,6 +295,11 @@ async function onDisk(name: string): Promise<string> {
   );
   database.close();
   return all;
+}
+
+/** What a tab with the next version of the app does. */
+async function openNewer(name: string): Promise<void> {
+  (await openDatabase(name, undefined, 2)).close();
 }
 
 async function openTrial(): Promise<OpenTab> {
@@ -799,6 +818,41 @@ describe("actions", () => {
     expect(await server.titles()).toEqual([]);
   });
 
+  it("still lists what was refused because the group is gone", async () => {
+    const { app, server } = await openCloud();
+    const lost = () => lostItems(app.getSync().queue, app.getState().groups);
+    server.isDown = true;
+    app.createEntry(G, entry({ title: "Firewood" }));
+    await settle();
+    await server.api.deleteGroup(G, 1);
+    server.isDown = false;
+    await app.refresh();
+    await settle();
+    expect(app.getState().groups).toEqual({});
+    expect(lost()).toMatchObject([
+      { kind: "entry.create", error: "not_found", state: "failed" },
+    ]);
+    // It is back: now the group itself lists it, and it can be sent.
+    await app.run((client) => client.restoreGroup(G));
+    await app.refresh();
+    await settle();
+    expect(app.getState().groups).toHaveProperty(G);
+    expect(lost()).toEqual([]);
+    app.retry(app.getSync().queue[0]!.id);
+    await settle();
+    expect(await server.titles()).toEqual(["Firewood"]);
+
+    server.faults = [new ApiError(404, "not_found")];
+    app.createEntry(G, entry({ title: "Lamp oil" }));
+    await settle();
+    const { version } = app.getState().groups[G]!;
+    await app.run((client) => client.deleteGroup(G, version), G);
+    expect(lost()).toHaveLength(1);
+    app.discard(lost()[0]!.id);
+    await settle();
+    expect(app.getSync().queue).toEqual([]);
+  });
+
   it("asks when somebody else was faster, and can insist", async () => {
     const { app, server } = await openCloud();
     const pizza = entry({ title: "Pizza" });
@@ -926,6 +980,107 @@ describe("photos", () => {
     await settle();
     expect(second.app.getSync().queue).toEqual([]);
     expect((await first.server.api.getGroup(G))?.group.imageId).not.toBeNull();
+  });
+});
+
+describe("photos of groups", () => {
+  const photoOf = (app: App) => app.getState().groups[G]?.imageUrl;
+  async function givePhoto(server = device.server("ada")) {
+    if (!(await server.api.getHome()).profile) await server.fill();
+    await server.api.setGroupImage(G, await server.api.uploadImage(G, JPEG));
+  }
+
+  it("are loaded once and are there without a connection later", async () => {
+    await givePhoto();
+    const first = await openCloud({ stays: true });
+    expect(photoOf(first.app)).toMatch(/^blob:/);
+    expect(device.downloads).toHaveLength(1);
+    device.close(first);
+
+    // Longer than pictures stay that nobody needs.
+    device.now += 40 * 86_400_000;
+    first.server.isDown = true;
+    let seen: string | null | undefined;
+    const opening = device.open();
+    const { app } = device.tabs.at(-1)!;
+    app.subscribe(() => {
+      if (G in app.getState().groups) seen ??= photoOf(app) ?? "emoji";
+    });
+    await opening;
+    expect(seen).toMatch(/^blob:/);
+    first.server.isDown = false;
+    await app.refresh();
+    app.retryGroup(G);
+    await settle();
+    expect(app.getSync().online).toBe(true);
+    expect(photoOf(app)).toBe(seen);
+    expect(device.downloads).toHaveLength(1);
+
+    // That start has removed from the disk what nobody needs.
+    device.close(device.tabs[0]!);
+    const later = await device.open();
+    await settle();
+    expect(photoOf(later.app)).toMatch(/^blob:/);
+    expect(device.downloads).toHaveLength(1);
+  });
+
+  it("follow when somebody else chooses another one, or none", async () => {
+    await givePhoto();
+    const { app, server } = await openCloud();
+    const before = photoOf(app);
+    await givePhoto();
+    app.retryGroup(G);
+    await settle();
+    expect(photoOf(app)).toMatch(/^blob:/);
+    expect(photoOf(app)).not.toBe(before);
+    expect(device.downloads).toHaveLength(2);
+    await server.api.deleteGroupImage(G);
+    app.retryGroup(G);
+    await settle();
+    expect(photoOf(app)).toBeNull();
+  });
+
+  it("are asked for twice at most until the server is asked again", async () => {
+    await givePhoto();
+    device.lost = 2;
+    const server = device.server("ada");
+    const opened = await device.open();
+    opened.session.signInAs("ada");
+    await settle();
+    const { app } = opened;
+    app.createEntry(G, entry({ title: "Pizza" }));
+    expect(photoOf(app)).toBeNull();
+    expect(device.downloads).toHaveLength(2);
+    server.isDown = true;
+    await app.refresh();
+    await settle();
+    expect(device.downloads).toHaveLength(2);
+    server.isDown = false;
+    await app.refresh();
+    await settle();
+    expect(photoOf(app)).toMatch(/^blob:/);
+    expect(device.downloads).toHaveLength(3);
+  });
+
+  it("do not make a group look changed that is not", async () => {
+    await givePhoto();
+    const { app } = await openCloud();
+    const before = app.getState().groups[G];
+    app.createGroup(groupInput({ id: OTHER_GROUP, name: "Flat" }));
+    expect(app.getState().groups).toHaveProperty(OTHER_GROUP);
+    expect(app.getState().groups[G]).toBe(before);
+  });
+
+  it("are there in a trial without a download", async () => {
+    const { app } = await openTrial();
+    app.setGroupImage(G, JPEG);
+    await settle();
+    expect(app.getSync().queue).toEqual([]);
+    expect(photoOf(app)).toMatch(/^blob:/);
+    device.close(device.tabs[0]!);
+    const again = await device.open();
+    expect(photoOf(again.app)).toMatch(/^blob:/);
+    expect(device.downloads).toEqual([]);
   });
 });
 
@@ -1309,6 +1464,24 @@ describe("calls that wait for their answer", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it("says that it is offline when not even the session can be renewed", async () => {
+    const { app, session, server } = await openCloud({ stays: true });
+    expect(app.getSync().online).toBe(true);
+    // Such as the login page of a hotel: the device itself believes that it is online.
+    session.isOffline = true;
+    app.createEntry(G, entry({ title: "Pizza" }));
+    await settle();
+    expect(app.getSync()).toMatchObject({
+      online: false,
+      queue: [{ state: "waiting" }],
+    });
+    session.isOffline = false;
+    await app.refresh();
+    await settle();
+    expect(app.getSync()).toMatchObject({ online: true, queue: [] });
+    expect(await server.titles()).toEqual(["Pizza"]);
+  });
+
   it("exports all groups or only some", async () => {
     const { app } = await openCloud();
     app.createEntry(G, entry({ title: "Pizza" }));
@@ -1598,5 +1771,23 @@ describe("two tabs of one account", () => {
     first.app.createEntry(G, entry({ title: "Pizza" }));
     await settle(60);
     expect(titles(second.app)).toEqual(["Pizza"]);
+  });
+
+  it("reload when one has a newer version of the app, and lose nothing", async () => {
+    const old = await openCloud({ stays: true });
+    old.server.isDown = true;
+    old.app.createEntry(G, entry({ title: "Pizza" }));
+    await settle();
+    await openNewer("fairbuddy.cloud");
+    await settle();
+    expect(device.reloads).toBe(1);
+    expect(old.app.getMode()).toBe("cloud");
+    // The reload can take a second.
+    old.app.createEntry(G, entry({ title: "Taxi" }));
+    await settle();
+    expect(titles(old.app)).toEqual(["Pizza", "Taxi"]);
+    const left = [...device.local.items.values()].join();
+    expect(left).toContain("Pizza");
+    expect(left).toContain("Taxi");
   });
 });

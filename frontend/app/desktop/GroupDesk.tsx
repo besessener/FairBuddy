@@ -24,7 +24,7 @@ import { useT } from "../hooks/i18n";
 import { useOnlineOnly } from "../hooks/online";
 import { useGroupUrl } from "../hooks/screen";
 import type { Entry, EntryId, Group, GroupId } from "../lib/client";
-import { common } from "../lib/i18n/messages";
+import { common, views } from "../lib/i18n/messages";
 import { getSaved } from "../lib/forms/saved";
 import { closeOverlay, moveOverlay, openOverlay } from "../lib/navigate";
 import {
@@ -160,6 +160,7 @@ function Title({
 
 function ViewLinks({ url }: { url: GroupUrl }) {
   const t = useT(messages);
+  const v = useT(views);
   const current = mainView(url);
   return (
     <nav aria-label={t("views")} className="mt-[17px] border-b print:hidden">
@@ -175,7 +176,7 @@ function ViewLinks({ url }: { url: GroupUrl }) {
                   : "text-muted hover:text-ink"
               }`}
             >
-              {t(view)}
+              {v(view)}
             </AppLink>
           </li>
         ))}

@@ -75,6 +75,10 @@ export const messages = defineMessages(
     ruleDeleted: "{actor} stopped repeating {title}",
     ruleDeletedByMe: "You stopped repeating {title}",
     rulePaused: "{title} is paused, because somebody left",
+    // For what a newer version of the app has added.
+    somethingChanged: "{actor} changed something",
+    somethingChangedByMe: "You changed something",
+    somethingHappened: "Something was changed",
 
     name: "Name",
     emoji: "Emoji",
@@ -177,6 +181,9 @@ export const messages = defineMessages(
     ruleDeleted: "{actor} hat die Wiederholung von {title} beendet",
     ruleDeletedByMe: "Du hast die Wiederholung von {title} beendet",
     rulePaused: "{title} macht Pause, weil jemand gegangen ist",
+    somethingChanged: "{actor} hat etwas geändert",
+    somethingChangedByMe: "Du hast etwas geändert",
+    somethingHappened: "Etwas wurde geändert",
 
     name: "Name",
     emoji: "Emoji",

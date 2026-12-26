@@ -21,8 +21,8 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 - **Invite** with a link or QR code. Whoever joins can take over the spot that already has their name, with all its entries.
 - **Friends** are the people from your groups, with what is open between you over all groups. Add them to the next group with one tap, or hide them.
 - **Your photo**, if you like: choose or take one, move and zoom it in a square, and everybody in your groups sees it. Your emoji or initials stay underneath and are back when you remove it. A photo that was seen once is there offline too; changing it needs a connection.
-- Name, emoji, colour or photo per group; pin, mute and archive for yourself.
-- **Swipe a group** in the list on a phone: to the right it goes into the archive, to the left you delete it, or leave it if it is not yours. Both are in its settings too.
+- Name, emoji, colour or photo per group, the photo offline too; pin, mute and archive for yourself.
+- **Swipe a group** in the list on a phone: to the right it goes into the archive, to the left you delete it, or leave it if it is not yours. On a desktop each row has two buttons for that. Both are in its settings too.
 - The owner can delete a group and restore it for 30 days. Leaving is always possible; an open balance stays with the spot.
 
 ### Settling up
@@ -50,7 +50,7 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 ### Safety net
 
 - **Undo** after every change, deleted entries can be restored for 30 days, and each entry has its history with "Bring back".
-- **Offline**: read everything, add expenses; they are sent when you are back.
+- **Offline**: read everything, add expenses; they are sent when you are back. What cannot be saved then is listed in its group, or above your groups if you are no longer in it.
 - **Your data**: CSV export, JSON backup and restore.
 
 ### Everywhere

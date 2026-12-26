@@ -1,4 +1,5 @@
 import type { Category, Color, EntryKind } from "../client";
+import type { GroupViewName } from "../urls";
 import { defineMessages } from "./core";
 
 export const common = defineMessages(
@@ -82,6 +83,26 @@ export const common = defineMessages(
     skip: "Zum Inhalt",
     new: "Neu",
     addExpense: "Ausgabe hinzufügen",
+  },
+);
+
+/** The views of a group: on a phone, as tabs on a desktop, and in the title of the page. */
+export const views = defineMessages(
+  {
+    expenses: "Expenses",
+    balances: "Balances",
+    insights: "Insights",
+    recurring: "Repeating",
+    activity: "Activity",
+    settings: "Settings",
+  } satisfies Record<GroupViewName, string>,
+  {
+    expenses: "Ausgaben",
+    balances: "Salden",
+    insights: "Auswertung",
+    recurring: "Wiederkehrend",
+    activity: "Aktivitäten",
+    settings: "Einstellungen",
   },
 );
 

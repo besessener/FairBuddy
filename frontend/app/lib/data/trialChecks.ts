@@ -19,9 +19,6 @@ import { checkPaymentField, type PaymentField } from "../payments/details";
 import { ApiError } from "./retry";
 import { knownMember, without } from "./rules";
 
-const MAX_HIDDEN = 500;
-const MAX_KEY = 80;
-
 export function fail(status: number, code: ApiError["code"]): ApiError {
   return new ApiError(status, code);
 }
@@ -171,8 +168,8 @@ export function checkProfile(input: Profile): Profile {
   checker.color("color", input.color);
   checker.currency("currency", input.currency);
   const isTooMuch =
-    input.hidden.length > MAX_HIDDEN ||
-    input.hidden.some((key) => Array.from(key).length > MAX_KEY);
+    input.hidden.length > LIMITS.hidden ||
+    input.hidden.some((key) => Array.from(key).length > LIMITS.hiddenKey);
   checker.add("hidden", isTooMuch ? "length" : null);
   checker.done();
   return profile;

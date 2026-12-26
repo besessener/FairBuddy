@@ -4,7 +4,6 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import playwright from "eslint-plugin-playwright";
 
-/** Folders of `app/` from the bottom layer to the top. */
 const REACT = [
   "react",
   "react-dom",
@@ -13,7 +12,6 @@ const REACT = [
   "next",
   "next/*",
 ];
-const SCREENS = ["**/mobile/**", "**/desktop", "**/desktop/**"];
 const INTERACTIONS = [
   "onClick",
   "onMouseDown",
@@ -22,17 +20,15 @@ const INTERACTIONS = [
   "onKeyDown",
   "onKeyUp",
 ];
-const ROUTES = ["**/(app)/**", "**/login/**", "**/join/**"];
 
-function layer(files, forbidden, ignores = ["**/*.test.ts"]) {
-  return {
-    files,
-    ignores,
-    rules: {
-      "no-restricted-imports": ["error", { patterns: [{ group: forbidden }] }],
-    },
-  };
-}
+const SHARED = ["lib", "hooks", "components", "features"];
+
+/** What the files in some folders of `app/` may use of it, also with `import()`. */
+const layer = (folders, used) => ({
+  target: folders.map((folder) => `./app/${folder}`),
+  from: "./app",
+  except: used.map((path) => `./${path}`),
+});
 
 export default defineConfig([
   js.configs.recommended,
@@ -60,6 +56,7 @@ export default defineConfig([
   },
   {
     rules: {
+      complexity: ["error", 30],
       // A fixture of Playwright that needs no other one says so with `{}`.
       "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }],
     },
@@ -103,30 +100,43 @@ export default defineConfig([
       "playwright/no-skipped-test": ["error", { allowConditional: true }],
     },
   },
-  layer(
-    ["app/lib/**"],
-    [
-      ...REACT,
-      "**/hooks/**",
-      "**/components/**",
-      "**/features/**",
-      ...SCREENS,
-      ...ROUTES,
-    ],
-    ["**/*.test.ts", "app/lib/layouts.ts"],
-  ),
-  layer(
-    ["app/hooks/**"],
-    ["**/components/**", "**/features/**", ...SCREENS, ...ROUTES],
-  ),
-  layer(["app/components/**"], ["**/features/**", ...SCREENS, ...ROUTES]),
-  layer(["app/features/**"], [...SCREENS, ...ROUTES]),
-  layer(["app/mobile/**"], ["**/desktop", "**/desktop/**", ...ROUTES]),
-  layer(["app/desktop/**"], ["**/mobile/**", ...ROUTES]),
-  layer(
-    ["app/(app)/**", "app/login/**", "app/join/**"],
-    ["**/desktop", "**/desktop/**"],
-  ),
+  {
+    files: ["app/**"],
+    // This one place says how the two layouts are loaded.
+    ignores: ["**/*.test.ts", "app/lib/layouts.ts"],
+    rules: {
+      "import/no-restricted-paths": [
+        "error",
+        {
+          zones: [
+            layer(
+              ["lib/domain", "lib/payments"],
+              ["lib/domain", "lib/payments", "lib/client.ts"],
+            ),
+            // From the bottom layer to the top.
+            layer(["lib"], ["lib"]),
+            layer(["hooks"], ["lib", "hooks"]),
+            layer(["components"], ["lib", "hooks", "components"]),
+            layer(["features"], SHARED),
+            layer(["mobile"], [...SHARED, "mobile"]),
+            layer(["desktop"], [...SHARED, "desktop"]),
+            // The pages get the desktop part through `lib/layouts.ts`, or phones would load it.
+            {
+              target: ["(app)", "login", "join"].map((page) => `./app/${page}`),
+              from: "./app/desktop",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["app/lib/**"],
+    ignores: ["**/*.test.ts", "app/lib/layouts.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{ group: REACT }] }],
+    },
+  },
   globalIgnores([
     ".next/**",
     ".stryker-tmp/**",

@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import MCR from "monocart-coverage-reports";
 
 /** What the tests of `./buddy.sh frontend coverage` have to run at least, in percent. */
-const LEAST = { statements: 80, branches: 68, functions: 78, lines: 85 };
+const LEAST = { statements: 83, branches: 71, functions: 81, lines: 88 };
 
 const report = MCR({
   name: "Browser tests",

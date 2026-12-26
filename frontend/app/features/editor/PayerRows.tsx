@@ -14,6 +14,7 @@ import { PartField } from "./PartField";
 import { SplitStatus, statusId } from "./SplitStatus";
 import { usePeopleSearch } from "./usePeopleSearch";
 import { type DraftApi, focusField } from "./useEntryDraft";
+import { useTap } from "./useTap";
 
 /** One tap for one person, or an amount for each of several. */
 export function PayerRows({
@@ -32,6 +33,7 @@ export function PayerRows({
   const c = useT(common);
   const format = useFormat();
   const name = useId();
+  const { keys, isTap } = useTap();
   const { draft, resolved } = api;
   const { payers } = draft;
   const all = peopleOf(draft, group);
@@ -47,7 +49,7 @@ export function PayerRows({
     return (
       <>
         {search}
-        <fieldset>
+        <fieldset {...keys}>
           <legend className="sr-only">
             {t(draft.kind === "refund" ? "whoGot" : "whoPaid")}
           </legend>
@@ -73,7 +75,7 @@ export function PayerRows({
                     api.set({ payers: { by: "one", member: member.id } })
                   }
                   // Choosing the one that is chosen already is a choice too. Arrow keys only move.
-                  onClick={(event) => event.detail > 0 && pick(member.id)}
+                  onClick={() => isTap() && pick(member.id)}
                   className="sr-only"
                 />
                 {member.id === payers.member && <Icon name="check" />}

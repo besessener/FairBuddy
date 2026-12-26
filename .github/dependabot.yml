@@ -64,13 +64,19 @@ updates:
     groups:
       tools:
         dependency-type: "development"
-        # They shape the built site, or belong to Next.js.
+        # They shape the built site, belong to Next.js, or share packages with one of these two. A test in the same file computes it.
         exclude-patterns:
           - "@jridgewell/*"
+          - "@lhci/cli"
+          - "@stryker-mutator/*"
           - "@tailwindcss/*"
+          - "@vitest/*"
           - "eslint-config-next"
+          - "knip"
+          - "monocart-coverage-reports"
           - "tailwindcss"
           - "typescript"
+          - "vitest"
         update-types:
           - "minor"
           - "patch"

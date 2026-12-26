@@ -27,6 +27,7 @@ it.each<[Parameters<typeof problemKey>[0]["field"], FieldCode, string]>([
   ["split", "unknown_member", "leftGroup"],
   ["split", "required", "noPeople"],
   ["date", "range", "dateRange"],
+  ["date", "rules", "ruleTooOld"],
   ["note", "length", "noteLong"],
   ["note", "characters", "unreadable"],
 ])("%s with %s says %s", (field, code, key) => {

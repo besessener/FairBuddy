@@ -14,7 +14,7 @@ import { useT } from "../../hooks/i18n";
 import { balancesOf } from "../../lib/balances";
 import type { Entry, Group, MemberId } from "../../lib/client";
 import { transfers } from "../../lib/domain/transfers";
-import { common } from "../../lib/i18n/messages";
+import { common, views } from "../../lib/i18n/messages";
 import { whoseTurn } from "../../lib/turn";
 import { groupUrl } from "../../lib/urls";
 import { messages } from "./messages";
@@ -79,6 +79,7 @@ export function Balances({
 }) {
   const t = useT(messages);
   const c = useT(common);
+  const v = useT(views);
   const [audited, setAudited] = useState<MemberId | null>(null);
   const [isSharing, setIsSharing] = useState(false);
   const shown = useEffectEvent(onShown);
@@ -88,7 +89,7 @@ export function Balances({
 
   return (
     <div className="stack-8 pt-2">
-      <section aria-label={t("balances")}>
+      <section aria-label={v("balances")}>
         <BalanceLine group={group} onSelect={setAudited} />
       </section>
       {payments.length === 0 && (

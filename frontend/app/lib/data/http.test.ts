@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ApiClient, Group } from "../client";
+import type { ApiClient } from "../client";
 import { G, groupInput, input, JPEG, PROFILE } from "./fixtures.mjs";
 import { createHttpApi } from "./http";
 import { ApiError } from "./retry";
@@ -509,41 +509,6 @@ describe("tokens", () => {
     });
     answers = [start, () => new Response("<Error/>", { status: 500 })];
     expect((await failure(api.uploadImage(G, JPEG))).code).toBe("internal");
-  });
-});
-
-describe("addresses of group pictures", () => {
-  const group = (url: string | null, imageId: string | null = I) =>
-    ({ id: G, imageId, imageUrl: url }) as Group;
-  const read = async (answer: unknown) => {
-    answers = [json(answer)];
-    return api.getHome();
-  };
-
-  it("stay the same for fifty minutes, wherever they come from", async () => {
-    expect(await read({ groups: [group("a")] })).toEqual({
-      groups: [group("a")],
-    });
-    now += 50 * 60_000 - 1;
-    expect(await read({ groups: [group("b")] })).toEqual({
-      groups: [group("a")],
-    });
-    answers = [json({ group: group("c"), rule: 1 })];
-    expect(await api.getGroup(G)).toEqual({ group: group("a"), rule: 1 });
-    answers = [json(group("d"))];
-    expect(await api.restoreGroup(G)).toEqual(group("a"));
-    now += 1;
-    expect(await read({ groups: [group("e")] })).toEqual({
-      groups: [group("e")],
-    });
-  });
-
-  it("belong to one picture", async () => {
-    await read({ groups: [group("a")] });
-    const other = group("b", "01JG1MAGE00000000000000002");
-    expect(await read({ groups: [other] })).toEqual({ groups: [other] });
-    const none = group(null, null);
-    expect(await read({ groups: [none] })).toEqual({ groups: [none] });
   });
 });
 

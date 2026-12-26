@@ -7,6 +7,7 @@ import shlex
 import shutil
 import subprocess
 import tomllib
+from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
@@ -108,14 +109,64 @@ def test_actions_are_pinned_by_hash():
     assert [name for name in uses if not re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", name)] == []
 
 
-def job_names(jobs):
-    for name, job in jobs.items():
-        matrix = job.get("strategy", {}).get("matrix")
-        if matrix:
-            ((_, values),) = matrix.items()
-            yield from (f"{name} ({value})" for value in values)
-        else:
-            yield name
+def test_the_deployment_takes_tools_whose_version_somebody_has_seen():
+    def options(action: str, *workflows: str) -> list[dict]:
+        jobs = [job for name in workflows for job in WORKFLOWS[name]["jobs"].values()]
+        steps = [step for job in jobs for step in job.get("steps", [])]
+        return [step.get("with", {}) for step in steps if step.get("uses", "").startswith(f"{action}@")]
+
+    uv, pulumi = options("astral-sh/setup-uv", "go-live.yml"), options("pulumi/actions", *WORKFLOWS)
+
+    assert uv
+    assert pulumi
+    assert {(step.get("version"), step.get("require-checksums")) for step in uv} == {("latest-known", True)}
+    assert all(step.get("pulumi-version-file") for step in pulumi)
+
+
+def test_pulumi_has_the_version_of_its_package():
+    packages = tomllib.loads((ROOT / "uv.lock").read_text())["package"]
+    [locked] = [package["version"] for package in packages if package["name"] == "pulumi"]
+
+    printed = subprocess.run([ROOT / "scripts/pulumi/version.sh"], check=True, capture_output=True, text=True)  # noqa: S603
+
+    assert printed.stdout == f"{locked}\n"
+
+
+def test_only_what_ci_has_tested_changes_a_stack():
+    changing = {"deploy", "destroy", "go-live", "publish-site"}
+    callers = {
+        name
+        for name, script in run_blocks()
+        for words in commands(script)
+        if words[:2] == ["./buddy.sh", "pulumi"] and changing & set(words[2:])
+    }
+
+    assert callers == {"go-live.yml"}
+
+
+@pytest.mark.parametrize("failing", ["", "refresh"])
+def test_a_deployment_first_learns_what_is_there(tmp_path, failing):
+    """A change that AWS has refused can be in the state as done. Seen with the stream of the table."""
+    (tmp_path / "scripts/pulumi").mkdir(parents=True)
+    (tmp_path / "scripts/service").mkdir()
+    (tmp_path / "infrastructure").mkdir()
+    script = shutil.copy(ROOT / "scripts/pulumi/deploy.sh", tmp_path / "scripts/pulumi")
+    for path, does in {
+        "scripts/service/package.sh": "true",
+        "pulumi": f'echo "$*" >> "{tmp_path}/ran"; [ "$1" != "{failing}" ]',
+    }.items():
+        (tmp_path / path).write_text(f"#!/usr/bin/env bash\n{does}\n")
+        (tmp_path / path).chmod(0o755)
+
+    done = subprocess.run(  # noqa: S603, PLW1510
+        [script],
+        env={"PATH": f"{tmp_path}:{os.environ['PATH']}", "STACK": "test"},
+    )
+
+    _, refresh, *up = (tmp_path / "ran").read_text().splitlines()
+    assert refresh == "refresh --stack test --yes --skip-preview --exclude **cloudflare**"
+    assert up == ([] if failing else ["up --stack test"])
+    assert (done.returncode == 0) == (not failing)
 
 
 def test_updates_that_merge_themselves_cannot_reach_the_lambda():
@@ -142,6 +193,53 @@ def test_updates_that_merge_themselves_cannot_reach_the_lambda():
     assert {tool: needs(tool) & in_the_lambda for tool in tools if needs(tool) & in_the_lambda} == {}
 
 
+def test_updates_that_merge_themselves_cannot_reach_the_site():
+    packages = json.loads((ROOT / "frontend/package-lock.json").read_text())["packages"]
+
+    def find(name: str, parent: str) -> str | None:
+        """Return the copy that Node takes: the nearest one on the way up."""
+        while True:
+            path = f"{parent}/node_modules/{name}".lstrip("/")
+            if path in packages:
+                return path
+            if not parent:
+                return None
+            parent = parent.rpartition("node_modules/")[0].rstrip("/")
+
+    def needs(name: str) -> set[str]:
+        found: set[str] = set()
+        waiting = [find(name, "")]
+        while waiting:
+            # What only other systems need is not there.
+            if (path := waiting.pop()) and path not in found:
+                found.add(path)
+                package = packages[path]
+                optional = {name for name, meta in package.get("peerDependenciesMeta", {}).items() if meta["optional"]}
+                peers = set(package.get("peerDependencies", {})) - optional
+                needed = {**package.get("dependencies", {}), **package.get("optionalDependencies", {})}
+                waiting += [find(other, path) for other in {*needed, *peers}]
+        return found
+
+    updates = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())["updates"]
+    [tools] = [update["groups"]["tools"] for update in updates if update["package-ecosystem"] == "npm"]
+    waits = {
+        name for name in packages[""]["devDependencies"] for one in tools["exclude-patterns"] if fnmatch(name, one)
+    }
+    builds = {"@jridgewell/trace-mapping", "@tailwindcss/postcss", "tailwindcss", "typescript"}
+    in_the_build = set().union(*(needs(name) for name in {*packages[""]["dependencies"], *builds}))
+
+    assert builds <= waits
+    assert "node_modules/lightningcss" in in_the_build
+    assert {
+        tool: shared for tool in set(packages[""]["devDependencies"]) - waits if (shared := needs(tool) & in_the_build)
+    } == {}
+
+
+def test_no_package_of_the_site_runs_while_it_is_installed():
+    """Such a script could change any other package, also those that make the site."""
+    assert "npm ci --ignore-scripts" in (ROOT / "scripts/frontend/install.sh").read_text().splitlines()
+
+
 def test_the_ruleset_requires_checks_that_exist_and_signatures():
     ruleset = json.loads((ROOT / ".github/rulesets/main.json").read_text())
     rules = {rule["type"]: rule.get("parameters") for rule in ruleset["rules"]}
@@ -157,13 +255,46 @@ def test_the_ruleset_requires_checks_that_exist_and_signatures():
         "required_status_checks",
     }
     assert rules["pull_request"]["allowed_merge_methods"] == ["squash"]
+    assert contexts == {"all-checks"}
+
+
+def test_one_check_stands_for_all_and_is_never_skipped(tmp_path):
+    jobs = WORKFLOWS["ci.yml"]["jobs"]
+    check = jobs["all-checks"]
+    [step] = check["steps"]
+
+    def passes(results: str) -> bool:
+        return subprocess.run(["bash", "-ec", step["run"]], env={"RESULTS": results}, cwd=tmp_path).returncode == 0  # noqa: S603, S607, PLW1510
+
     # The others need AWS or main, so a pull request from a fork never has them.
-    assert contexts == set(job_names(WORKFLOWS["ci.yml"]["jobs"])) - {
-        "integration-tests",
-        "tested",
-        "pages-deploy",
-        "go-live",
-    }
+    assert set(check["needs"]) == set(jobs) - {"all-checks", "integration-tests", "tested", "pages-deploy", "go-live"}
+    assert (check["if"], step["env"]) == ("${{ always() }}", {"RESULTS": "${{ join(needs.*.result, ' ') }}"})
+    assert passes("success success success")
+    assert not any(passes(f"success {result} success") for result in ("failure", "cancelled", "skipped"))
+    assert not passes("")
+
+
+@pytest.mark.parametrize(("arguments", "fails"), [([], True), (["octocat/FairBuddy"], False)])
+def test_the_rules_for_main_go_only_to_a_repository_that_is_named(tmp_path, arguments, fails):
+    """In the clone of a fork, `gh` may take the repository that the fork comes from."""
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\necho "$*" >> {tmp_path}/calls\n')
+    gh.chmod(0o755)
+    calls = tmp_path / "calls"
+    calls.touch()
+
+    done = subprocess.run(  # noqa: S603, PLW1510
+        [ROOT / "scripts/repo/ruleset.sh", *arguments],
+        env={"PATH": f"{tmp_path}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "somebody/else"},
+        input="y\n",
+        text=True,
+        capture_output=True,
+    )
+
+    assert (done.returncode != 0) == fails
+    lines = calls.read_text().splitlines()
+    assert bool(lines) != fails
+    assert all("repos/octocat/FairBuddy" in line for line in lines)
 
 
 def test_the_site_is_built_where_nobody_can_sign_in_to_aws():
@@ -194,11 +325,67 @@ def test_nothing_runs_from_inside_the_site_when_it_is_published(tmp_path):
         capture_output=True,
     )
 
-    calls = [line.split() for line in (tmp_path / "calls").read_text().splitlines()]
-    copies = [words for words in calls if "sync" in words]
-    assert {words[0] for words in calls} == {str(tmp_path)}
-    assert copies
-    assert all("--no-follow-symlinks" in words for words in copies)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    copies = [line for line in calls if " s3 sync " in line]
+    assert {line.split()[0] for line in calls} == {str(tmp_path)}
+    assert all("--no-follow-symlinks" in line for line in copies)
+    # Browsers keep what has a hash in its name for good, and ask again for everything else.
+    first, rest, last = copies
+    for hashed in (first, last):
+        assert " frontend/out/_next/static " in hashed
+        assert "immutable" in hashed
+    assert " frontend/out s3:" in rest
+    assert "--exclude _next/static/* " in rest
+    assert "must-revalidate" in rest
+    assert ["--delete" in line for line in copies] == [False, True, True]
+
+
+def test_every_list_of_what_the_site_knows_about_its_stack_is_the_same():
+    """A name that is missing in one of them turns a feature off, and nothing says so."""
+
+    def names(*paths: Path) -> set[str]:
+        return {name for path in paths for name in re.findall(r"NEXT_PUBLIC_\w+", path.read_text())}
+
+    code = [path for path in (ROOT / "frontend/app").rglob("*.ts*") if ".test." not in path.name]
+    # The build makes these up itself, or they come from the person who runs it.
+    others = {f"NEXT_PUBLIC_{name}" for name in ("BASE_PATH", "HOSTING", "LEGAL_URL", "SUPPORT_URL", "VERSION")}
+    # Only the content security policy names the bucket.
+    used = names(*code, ROOT / "frontend/scripts/build-csp.mjs") - others
+
+    assert "NEXT_PUBLIC_PASSKEY_DOMAIN" in used
+    assert names(ROOT / "scripts/pulumi/site-settings.sh") - others == used
+    assert names(ROOT / ".github/workflows/pages-deploy.yml") - others == used
+
+
+def test_a_deployment_forgets_what_the_shell_says_about_another_stack():
+    settings = set(re.findall(r"--config \"fairbuddy:\w+=\$(\w+)", (ROOT / "scripts/pulumi/deploy.sh").read_text()))
+    [forgotten] = re.findall(r"^unset (.+)$", (ROOT / "scripts/pulumi/go-live.sh").read_text(), re.MULTILINE)
+
+    assert settings
+    assert settings - set(forgotten.split()) == set()
+
+
+@pytest.mark.parametrize("status", [0, 1])
+def test_code_scanning_hears_only_of_what_nobody_has_suppressed(tmp_path, status):
+    """GitHub opens an alert for every result, whatever `suppressions` says."""
+    shutil.copytree(ROOT / "scripts/security", tmp_path / "scripts/security")
+    results = [{"ruleId": "open"}, {"ruleId": "none", "suppressions": []}, {"suppressions": [{"kind": "inSource"}]}]
+    found = {"version": "2.1.0", "runs": [{"tool": {}, "results": results}]}
+    opengrep = tmp_path / "opengrep"
+    opengrep.write_text(f"#!/bin/sh\necho '{json.dumps(found)}' > opengrep-results.sarif\nexit {status}\n")
+    opengrep.chmod(0o755)
+
+    ran = subprocess.run(  # noqa: S603
+        [tmp_path / "scripts/security/opengrep.sh"],
+        env={"PATH": f"{tmp_path}:{os.environ['PATH']}"},
+        check=False,
+    )
+
+    assert ran.returncode == status
+    assert json.loads((tmp_path / "opengrep-results.sarif").read_text()) == {
+        "version": "2.1.0",
+        "runs": [{"tool": {}, "results": results[:2]}],
+    }
 
 
 def test_tools_that_update_themselves_stay_away_from_the_deployment():
@@ -220,8 +407,14 @@ def test_only_what_passed_every_job_goes_live():
     jobs = WORKFLOWS["ci.yml"]["jobs"]
     after = {"tested", "pages-deploy", "go-live"}
 
-    assert set(jobs["tested"]["needs"]) == set(jobs) - after
-    assert "contains(needs.*.result, 'cancelled')" in jobs["tested"]["if"]
+    assert set(jobs["tested"]["needs"]) | set(jobs["all-checks"]["needs"]) == set(jobs) - after
+    for condition in (
+        "!failure()",
+        "needs.all-checks.result == 'success'",
+        "needs.integration-tests.result != 'cancelled'",
+        "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+    ):
+        assert condition in jobs["tested"]["if"]
     for name in after - {"tested"}:
         assert jobs[name]["needs"] == ["tested"]
         assert "needs.tested.result == 'success'" in jobs[name]["if"]
@@ -270,6 +463,30 @@ def test_every_page_is_in_the_index():
     assert [
         path.name for path in (ROOT / "docs").glob("*.md") if path.name != "README.md" and f"({path.name})" not in index
     ] == []
+
+
+def test_every_module_of_the_api_is_on_the_map():
+    architecture = (ROOT / "docs/architecture.md").read_text()
+    modules = {path.name for path in (ROOT / "services/api/src/fairbuddy_api").glob("*.py")} - {"__init__.py"}
+
+    assert modules
+    assert {name for name in modules if f"`{name}`" not in architecture} == set()
+
+
+def test_pages_that_the_code_names_exist():
+    listed = subprocess.run(
+        ["git", "ls-files", "*.py", "*.ts", "*.tsx"],  # noqa: S607
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    code = [path for name in listed.stdout.splitlines() if (path := ROOT / name).is_file()]
+    named = {(path.name, page) for path in code for page in re.findall(r"[\w./-]+\.md\b", path.read_text())}
+
+    assert ("alarms.py", "docs/runbook.md") in named
+    # `next dev` would write that one.
+    assert {(name, page) for name, page in named if page != "AGENTS.md" and not (ROOT / page).is_file()} == set()
 
 
 def test_the_readme_stays_short():

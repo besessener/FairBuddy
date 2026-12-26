@@ -44,6 +44,27 @@ it("finds the catalogues", () => {
   expect(catalogues.map(({ name }) => name)).toContain("./errors.ts errors");
 });
 
+/** In German these are two things. */
+const TWO_MEANINGS = [
+  ...["Add", "All", "Anyone", "Back to", "Dinner", "Equally", "Other"],
+  ...["Paid by", "Search", "Share", "Split", "To", "you"],
+];
+
+it("calls the same thing by the same name everywhere", () => {
+  const names = new Map<string, Set<string>>();
+  for (const { catalogue } of catalogues) {
+    for (const [key, english] of Object.entries(catalogue.en)) {
+      const isName =
+        typeof english === "string" && /^[^\s{]+( [^\s{]+)?$/.test(english);
+      if (!isName) continue;
+      const german = names.get(english) ?? new Set();
+      names.set(english, german.add(String(catalogue.de[key])));
+    }
+  }
+  const several = [...names].filter(([, german]) => german.size > 1);
+  expect(several.map(([english]) => english).sort()).toEqual(TWO_MEANINGS);
+});
+
 it.each(catalogues)(
   "$name says the same in both languages",
   ({ catalogue }) => {

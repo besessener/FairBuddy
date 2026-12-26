@@ -260,6 +260,8 @@
 
   body {
     min-height: 100dvh;
+    /* On its side a phone has the camera at one edge. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     background: var(--ground);
     color: var(--ink);
     line-height: 1.35;

@@ -21,11 +21,12 @@ if TYPE_CHECKING:  # pragma: no mutate
 
 _BUCKET = os.environ["IMAGES_BUCKET"]
 _TYPE = "image/jpeg"
-_FIRST_BYTES = b"\xff\xd8\xff"
 _UPLOAD_SECONDS = 300
 _VIEW_SECONDS = 3600
-# Who the photo of a person belongs to. In a group it is "group" or the id of an entry.
+# Whose a picture is. That of a receipt belongs to the id of its entry.
 FACE = "face"
+GROUP = "group"
+_SIDES = {FACE: limits.FACE_SIDE, GROUP: limits.GROUP_SIDE}
 
 
 @cache
@@ -94,16 +95,16 @@ def _read(key: str, most: int) -> tuple[bytes, dict[str, Any]] | None:
         raise
 
 
-def _is_small(jpeg: bytes) -> bool:
+def _is_small(jpeg: bytes, most: int) -> bool:
     size = read_size(jpeg)
-    return size is not None and all(1 <= side <= limits.FACE_SIDE for side in size)
+    return size is not None and all(1 <= side <= most for side in size)
 
 
 def keep(folder: str, image_id: str, owner: str) -> None:
     """Check an upload and copy it to where it stays. Repeating this does no harm.
 
-    Only one thing can show an image, because the image goes when that thing gets another one. A face is on every page
-    of many people, so it has to be small: 64 kB can hold a picture that needs gigabytes of memory.
+    Only one thing can show an image, because the image goes when that thing gets another one. Its sides are limited
+    because 64 kB can hold a picture that needs gigabytes of memory, on the start page of everybody in the group.
     """
     if kept := _read(_kept(folder, image_id), 1):
         _, about = kept
@@ -114,7 +115,7 @@ def keep(folder: str, image_id: str, owner: str) -> None:
     if upload is None:
         raise ApiError(Refusal.IMAGE_MISSING)
     start, about = upload
-    if not start.startswith(_FIRST_BYTES) or (owner == FACE and not _is_small(start)):
+    if not _is_small(start, _SIDES.get(owner, limits.RECEIPT_SIDE)):
         raise ApiError(Refusal.INVALID, [Problem("imageId", Code.FORMAT)])
     client().copy_object(
         Bucket=_BUCKET,

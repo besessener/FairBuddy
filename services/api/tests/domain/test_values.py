@@ -1,6 +1,8 @@
 """Limits and value rules that the vectors do not reach."""
 
 import contextlib
+import json
+import re
 import time
 from functools import partial
 
@@ -9,6 +11,8 @@ from fairbuddy_api.domain import limits
 from fairbuddy_api.domain.payment_details import check_detail, needs_bic
 from fairbuddy_api.domain.problems import InvalidValueError
 from fairbuddy_api.domain.text import WHITE_SPACE, check_text
+
+from .test_golden_vectors import VECTORS
 
 SECONDS = 2
 IBAN_LENGTHS = {
@@ -83,38 +87,17 @@ def test_half_a_surrogate_pair_is_refused(field):
 
 
 def test_limits_are_those_of_the_contract():
+    """`limits.test.ts` compares those of the site with the same file."""
+    contract = json.loads((VECTORS / "limits.json").read_text())
+    shared = {re.sub("([A-Z])", r"_\1", name).upper(): value for name, value in contract["limits"].items()}
     assert {name: value for name, value in vars(limits).items() if isinstance(value, int)} == {
-        "GROUP_NAME": 60,
-        "NAME": 40,
-        "TITLE": 80,
-        "ITEM_NAME": 80,
-        "NOTE": 500,
+        **shared,
         "EMOJI": 16,
-        "AMOUNT": 100000000000,
-        "ITEMS": 60,
-        "UNITS": 99,
-        "SHARE": 99,
         "PERCENT": 10000,
-        "PAYERS": 50,
-        "ACTIVE_MEMBERS": 50,
-        "SPOTS": 100,
-        "ENTRIES": 5000,
-        "RULES": 50,
-        "GROUPS": 100,
-        "HIDDEN": 500,
-        "HIDDEN_KEY": 80,
-        "IMPORT_BATCH": 50,
-        "IMAGE_BYTES": 1048576,
-        "FACE_BYTES": 65536,
-        "FACE_SIDE": 256,
-        "FACES": 100,
-        "DAYS_AHEAD": 366,
-        "DAYS_BACK": 366,
+        "UNOPENED": 10,
     }
-    assert " ".join(limits.CATEGORIES) == (
-        "food groceries transport lodging activities shopping home health gifts other"
-    )
-    assert " ".join(limits.COLORS) == "marigold coral rose lilac sky mint lime sand"
+    assert contract["categories"] == [*limits.CATEGORIES]
+    assert contract["colors"] == [*limits.COLORS]
 
 
 @pytest.mark.parametrize("text", ["a" + " " * 200_000 + "b", " " * 200_000 + "a\n", "\u200b" * 200_000])

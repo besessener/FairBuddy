@@ -15,14 +15,18 @@ import type { Session } from "../../lib/auth/session";
 import { showToast } from "../../lib/toast";
 import { messages } from "./account/messages";
 import { useAuthCall } from "../../hooks/authCall";
+import { CurrentPassword } from "./CurrentPassword";
 
 /** The new address counts once the code that was sent to it is entered. */
 export function EmailDialog({
   session,
+  email: old,
   onChanged,
   onClose,
 }: {
   session: Session;
+  /** The address of now. */
+  email: string;
   onChanged: (email: string) => void;
   onClose: () => void;
 }) {
@@ -30,10 +34,12 @@ export function EmailDialog({
   const form = useId();
   const { call, isBusy, error, clear } = useAuthCall();
   const [email, setEmail] = useState("");
-  const [isBad, setIsBad] = useState(false);
+  const [password, setPassword] = useState("");
+  const [wasSent, setWasSent] = useState(false);
   const [isSent, setIsSent] = useState(false);
   const [code, setCode] = useState("");
   const address = email.trim();
+  const isBad = wasSent && !isEmail(address);
 
   const send = () => call(() => session.changeEmail(address));
   const confirm = async (entered: string) => {
@@ -46,11 +52,16 @@ export function EmailDialog({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSent) return isWholeCode(code) ? confirm(code) : undefined;
-    if (!isEmail(address)) {
-      setIsBad(true);
+    setWasSent(true);
+    if (!isEmail(address) || !password) {
       return focusInvalid(event.currentTarget);
     }
-    if (await send()) setIsSent(true);
+    // Whoever has the mailbox can set a new password, so the address is worth as much as that.
+    const change = async () => {
+      await session.renew(password);
+      await session.changeEmail(address);
+    };
+    if (await call(change)) setIsSent(true);
   };
 
   return (
@@ -93,20 +104,25 @@ export function EmailDialog({
             />
           </>
         ) : (
-          <TextField
-            label={t("newEmail")}
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            value={email}
-            hint={t("keepsOld")}
-            error={isBad ? t("emailBad") : undefined}
-            onChange={(value) => {
-              setEmail(value);
-              setIsBad(false);
-            }}
-          />
+          <>
+            <TextField
+              label={t("newEmail")}
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              hint={t("keepsOld")}
+              error={isBad ? t("emailBad") : undefined}
+              onChange={setEmail}
+            />
+            <CurrentPassword
+              email={old}
+              value={password}
+              onChange={setPassword}
+              wasSent={wasSent}
+            />
+          </>
         )}
         <FormAlert text={error} />
       </form>

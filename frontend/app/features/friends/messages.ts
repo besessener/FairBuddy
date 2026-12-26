@@ -51,6 +51,6 @@ export const messages = defineMessages(
     hidden: "{name} ist ausgeblendet, siehe Einstellungen.",
     hiddenNow:
       "Bei deinen Freunden ausgeblendet. Die Gruppen bleiben, wie sie sind.",
-    show: "Wieder anzeigen",
+    show: "Wieder zeigen",
   },
 );

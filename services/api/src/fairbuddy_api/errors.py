@@ -94,6 +94,6 @@ def check(problems: Sequence[Problem]) -> None:
         raise ApiError(Refusal.INVALID, problems)
 
 
-def limit_reached(what: Code) -> ApiError:
-    """Return the error for a full group, account or list."""
-    return ApiError(Refusal.LIMIT_REACHED, [Problem("", what)])
+def limit_reached(what: Code, path: str = "") -> ApiError:
+    """Return the error for a full group, account or list, or for the account of the person at the path."""
+    return ApiError(Refusal.LIMIT_REACHED, [Problem(path, what)])

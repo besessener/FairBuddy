@@ -1,13 +1,10 @@
 import type { App } from "./support/app";
 import { groupPath, money } from "./support/demo";
 import { newExpense, newGroup, newPerson } from "./support/people";
-import { picture } from "./support/picture";
-import { expect, PHONE, test, TRIAL } from "./support/test";
+import { picture, smallPhoto } from "./support/picture";
+import { expect, PHONE, test, TRIAL, UNANSWERED } from "./support/test";
 
 test.use({ worker: true, viewport: PHONE, storageState: TRIAL });
-
-/** The browser reports what cannot be loaded, also files that are only fetched ahead of time. */
-const OFFLINE = /ERR_(INTERNET_DISCONNECTED|FAILED)/;
 
 /** On the first visit the worker comes after the page and then keeps what the page has loaded. */
 async function keptOffline({ page }: App): Promise<void> {
@@ -27,7 +24,7 @@ test("what is added without a connection survives a reload and is sent once", as
   device,
   watch,
 }) => {
-  watch.allow(OFFLINE);
+  watch.allow(UNANSWERED);
   const ada = await newPerson("Ada");
   const { id } = await newGroup(ada, "Cabin", ["Ben"]);
   await newExpense(ada, id, 9000, "Firewood");
@@ -64,7 +61,7 @@ test("without an account everything works offline, from the first visit on", asy
   page,
   watch,
 }) => {
-  watch.allow(OFFLINE);
+  watch.allow(UNANSWERED);
   // From the start page, which must not keep other files than the group asks for after a reload.
   await app.startGroup({ name: "Oslo", me: "Robin", people: ["Kim"] });
   await app.loadedAhead();
@@ -97,7 +94,7 @@ test("without an account everything works offline, from the first visit on", asy
 });
 
 test("inviting needs a connection and says so", async ({ device, watch }) => {
-  watch.allow(OFFLINE);
+  watch.allow(UNANSWERED);
   const ada = await newPerson("Ada");
   const { id } = await newGroup(ada, "Cabin");
   const app = await device({ storageState: ada.signedIn, viewport: PHONE });
@@ -114,7 +111,7 @@ test("a photo seen once is there offline, but cannot be changed", async ({
   device,
   watch,
 }) => {
-  watch.allow(OFFLINE);
+  watch.allow(UNANSWERED);
   const ada = await newPerson("Ada");
   const app = await device({ storageState: ada.signedIn, viewport: PHONE });
   await app.open("settings/");
@@ -140,4 +137,75 @@ test("a photo seen once is there offline, but cannot be changed", async ({
   await expect(app.photos(app.dialog)).toHaveCount(1);
   await app.page.reload();
   await expect(app.photos()).toHaveCount(1);
+});
+
+test("the photo of a group is loaded once and is there offline", async ({
+  device,
+  watch,
+}) => {
+  watch.allow(UNANSWERED);
+  const ada = await newPerson("Ada");
+  const { id } = await newGroup(ada, "Cabin");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  const { page } = app;
+  let loaded = 0;
+  page.on("request", (request) => {
+    if (request.method() === "GET" && /\/images\//.test(request.url()))
+      loaded++;
+  });
+  await app.open("groups/");
+  const jpeg = await smallPhoto(page);
+  await ada.api.setGroupImage(id, await ada.api.uploadImage(id, jpeg));
+  await page.reload();
+  const row = page.getByRole("link", { name: /^Cabin/ });
+  const photo = row.locator("img");
+  const isDrawn = () =>
+    photo.evaluate((image: HTMLImageElement) => image.naturalWidth);
+  await expect.poll(isDrawn).toBe(128);
+  expect(loaded).toBe(1);
+  await keptOffline(app);
+
+  // Each of these answers signs the photo anew.
+  await page.reload();
+  await expect.poll(isDrawn).toBe(128);
+  await app.loadedAhead();
+  expect(loaded).toBe(1);
+  await row.click();
+  await expect(app.heading).toHaveText("Cabin");
+  await app.loadedAhead();
+
+  await page.context().setOffline(true);
+  await app.open("groups/");
+  await expect(app.status).toContainText("You're offline.");
+  await expect.poll(isDrawn).toBe(128);
+  expect(loaded).toBe(1);
+});
+
+test("a script that is on its way when the worker takes over is kept, too", async ({
+  device,
+}) => {
+  const ada = await newPerson("Ada");
+  await newGroup(ada, "Cabin");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  const { page } = app;
+  const isInCharge = () =>
+    page.waitForFunction(() => navigator.serviceWorker.controller);
+  const ahead = await (await page.request.get("sw.js")).text();
+  let late = "";
+  await page.context().route(/_next\/static\/chunks\//, async (route) => {
+    const request = route.request();
+    const name = request.url().split("/").at(-1)!;
+    // Only what the page itself asks for, and the worker does not fetch by itself.
+    if (!late && !request.serviceWorker() && !ahead.includes(name)) {
+      late = request.url();
+      await isInCharge();
+    }
+    await route.continue();
+  });
+  await app.open("groups/");
+  await isInCharge();
+  expect(late).not.toBe("");
+  await expect
+    .poll(() => page.evaluate(async (url) => !!(await caches.match(url)), late))
+    .toBe(true);
 });

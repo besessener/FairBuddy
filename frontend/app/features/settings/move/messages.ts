@@ -28,7 +28,7 @@ export const messages = defineMessages(
     body: "Auf diesem Gerät angelegt, bevor du ein Konto hattest. Im Konto findest du alles auf allen Geräten und kannst Freunde einladen.",
     entries: "Alle Einträge kommen mit.",
     move: "Übernehmen",
-    later: "Nicht jetzt",
+    later: "Jetzt nicht",
     progress: "Wird übernommen",
     stay: "Bitte lass diese Seite offen.",
     failed:

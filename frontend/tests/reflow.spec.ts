@@ -20,6 +20,42 @@ const tooWide = (page: Page) =>
       .map((box) => `${box.tagName}: ${box.scrollWidth} > ${box.clientWidth}`);
   });
 
+interface Text {
+  text: string;
+  words: number;
+  lines: number;
+  left: number;
+  right: number;
+}
+
+/** Every text that is on the screen, with the place that it takes. */
+const texts = (page: Page) =>
+  page.evaluate(() => {
+    const found: Text[] = [];
+    const nodes = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    while (nodes.nextNode()) {
+      const text = nodes.currentNode.textContent!.trim();
+      const parent = nodes.currentNode.parentElement!;
+      if (!text || !parent.checkVisibility() || parent.closest(".sr-only"))
+        continue;
+      const range = document.createRange();
+      range.selectNodeContents(nodes.currentNode);
+      const tops = [...range.getClientRects()].map(({ top }) => top);
+      const { left, right, top, bottom } = range.getBoundingClientRect();
+      if (bottom <= 0 || top >= innerHeight) continue;
+      const words = text.split(/\s+/).length;
+      found.push({ text, words, lines: new Set(tops).size, left, right });
+    }
+    return found;
+  });
+
+/** Broken in the middle of its words, letter by letter: its place has become too narrow. */
+const isShredded = ({ text, words, lines }: Text) =>
+  lines > words + 1 && text.length / lines < 3;
+
 const largeText = (page: Page) =>
   page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
@@ -48,6 +84,8 @@ for (const screen of screensFor("phone")) {
     await page.setViewportSize(PHONE);
     await largeText(page);
     expect.soft(await tooWide(page), "text at 200 %").toEqual([]);
+    const shredded = (await texts(page)).filter(isShredded);
+    expect.soft(shredded, "words at 200 %").toEqual([]);
   });
 }
 
@@ -92,6 +130,31 @@ for (const [name, path] of Object.entries({
         }, `${width} x ${height}`)
         .toPass({ timeout: 3000 });
     }
+  });
+}
+
+for (const screen of screensFor("phone").filter(({ name }) =>
+  ["landing", "home", "group with a message", "editor"].includes(name),
+)) {
+  test(`${screen.name} keeps clear of the camera when the phone lies on its side`, async ({
+    browserName,
+    device,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "Only Chromium lets a test place the camera",
+    );
+    const { page } = await show(screen, device, {
+      viewport: { width: 844, height: 390 },
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { top: 0, bottom: 21, left: 59, right: 59 },
+    });
+    const covered = (await texts(page)).filter(
+      ({ left, right }) => left < 59 || right > 844 - 59,
+    );
+    expect(covered).toEqual([]);
   });
 }
 

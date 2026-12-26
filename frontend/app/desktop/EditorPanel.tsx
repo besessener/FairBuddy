@@ -7,6 +7,7 @@ import { Icon } from "../components/Icon";
 import { Slab } from "../components/Slab";
 import { Value } from "../components/Value";
 import { Dialog } from "../components/Dialog";
+import { EmptyState } from "../components/EmptyState";
 import { fitNumber } from "../components/fit";
 import { FieldError, FieldFrame } from "../components/FieldFrame";
 import { SelectField } from "../components/SelectField";
@@ -20,6 +21,7 @@ import { messages as editorMessages } from "../features/editor/messages";
 import { PayerRows } from "../features/editor/PayerRows";
 import { RateLine } from "../features/editor/RateLine";
 import { SplitRows } from "../features/editor/SplitRows";
+import { sourceOf } from "../features/editor/source";
 import { Suggestions } from "../features/editor/Suggestions";
 import {
   type DraftApi,
@@ -27,7 +29,7 @@ import {
   focusField,
   useEntryDraft,
 } from "../features/editor/useEntryDraft";
-import { useAppState, useSync } from "../hooks/data";
+import { useHeldGroup, useSync } from "../hooks/data";
 import { useFormat, useLanguage, useT } from "../hooks/i18n";
 import type { Category, Group } from "../lib/client";
 import { CATEGORIES, LIMITS } from "../lib/domain/limits";
@@ -184,7 +186,7 @@ function WhatAndWho({ group, api }: { group: Group; api: DraftApi }) {
         </div>
         <Suggestions group={group} api={api} />
       </div>
-      <div className="values grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 gap-y-3">
+      <div className="values grid grid-cols-2 items-start gap-x-4 gap-y-3">
         <DatePart api={api} />
         <SelectField
           label={d(draft.kind === "refund" ? "receiver" : "payer")}
@@ -433,14 +435,16 @@ export function EditorPanel(props: {
 }) {
   const t = useT(editorMessages);
   const { group, url, onClose } = props;
-  const needed = url.edit ? url.e : url.copy;
-  const isThere = useAppState(
-    (state) => !needed || Boolean(state.entries[group.id]?.[needed]),
-  );
-  if (isThere) return <Editor {...props} />;
+  const { entries, complete } = useHeldGroup(group.id);
+  const source = sourceOf(url, entries, complete);
+  if (source === "ready") return <Editor {...props} />;
   return (
     <Panel title={t(url.edit ? "editTitle" : "new")} onClose={onClose}>
-      <SkeletonRows rows={5} />
+      {source === "gone" ? (
+        <EmptyState title={t("notThere")} />
+      ) : (
+        <SkeletonRows rows={5} />
+      )}
     </Panel>
   );
 }

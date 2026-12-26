@@ -15,6 +15,7 @@ import { countPasskeys } from "../passkeys/count";
 import { PasswordChanged } from "../passkeys/PasswordChanged";
 import { messages } from "./account/messages";
 import { useAuthCall } from "../../hooks/authCall";
+import { CurrentPassword } from "./CurrentPassword";
 
 export function PasswordDialog({
   session,
@@ -77,24 +78,12 @@ export function PasswordDialog({
       }
     >
       <form id={form} noValidate onSubmit={submit} className="stack-5">
-        {/* Tells password managers whose password it is. */}
-        <input
-          type="text"
-          name="username"
-          autoComplete="username"
-          value={email}
-          readOnly
-          hidden
-        />
-        <TextField
-          data-focus-first=""
-          label={t("current")}
-          name="current-password"
-          type="password"
-          autoComplete="current-password"
+        <CurrentPassword
+          email={email}
           value={current}
-          error={wasSent && !current ? t("currentMissing") : undefined}
           onChange={setCurrent}
+          wasSent={wasSent}
+          isFirst
         />
         <TextField
           label={t("next")}

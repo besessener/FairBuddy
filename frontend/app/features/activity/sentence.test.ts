@@ -61,6 +61,17 @@ describe("sentenceOf", () => {
     expect(messages.en).toHaveProperty(mine!);
   });
 
+  it("only says that there was something when a newer version has written it", () => {
+    const type = "entry.commented" as ActivityType;
+    const keys = [BEN, ME, null].map((actor) => say({ type, actor }).key);
+    expect(keys).toEqual([
+      "somethingChanged",
+      "somethingChangedByMe",
+      "somethingHappened",
+    ]);
+    for (const key of keys) expect(messages.en).toHaveProperty(key);
+  });
+
   it("speaks of payments as payments", () => {
     const payment = entry("payment", "");
     const keys = (["created", "deleted", "restored", "updated"] as const).map(

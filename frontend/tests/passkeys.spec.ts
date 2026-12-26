@@ -48,7 +48,9 @@ async function onOperation(
   return goOn;
 }
 
-const stay = (app: App) => app.choose(/^Stay signed in/, app.page, "checkbox");
+/** On from the start, as on the live site. */
+const stay = ({ page }: App) =>
+  page.getByRole("checkbox", { name: /^Stay signed in/ });
 
 /** "Forgot password?" up to the new one. */
 async function resetPassword(app: App, email: string): Promise<void> {
@@ -158,7 +160,7 @@ test("staying signed in works with a passkey too", async ({ app, page }) => {
   await signOut(app);
 
   await app.open("login/");
-  await stay(app);
+  await expect(stay(app)).toBeChecked();
   await app.press("Sign in with passkey").click();
   await expect(main(app).getByRole("link", { name: /^Cabin/ })).toBeVisible();
   await page.reload();
@@ -338,7 +340,6 @@ test("a passkey is offered once after a password", async ({ app, page }) => {
   const device = await Authenticator.plugInto(page);
   const ada = await newPerson("Ada");
   await app.open("login/");
-  await stay(app);
   await signInWithPassword(app, ada.email);
   // First the group, then the rest.
   await expect(app.press("Trip")).toBeVisible();
@@ -364,7 +365,6 @@ test("the offer adds a passkey", async ({ app, page }) => {
   const ada = await newPerson("Ada");
   await newGroup(ada, "Cabin");
   await app.open("login/");
-  await stay(app);
   await signInWithPassword(app, ada.email);
   await app.press("Add passkey").click();
   await expect(app.message).toContainText("Passkey added.");
@@ -378,6 +378,7 @@ test("a device that is not one's own gets no offer", async ({ app, page }) => {
   const ada = await newPerson("Ada");
   await newGroup(ada, "Cabin");
   await app.open("login/");
+  await stay(app).setChecked(false);
   await signInWithPassword(app, ada.email);
   await expect(main(app).getByRole("link", { name: /^Cabin/ })).toBeVisible();
   await expect(page.getByText(OFFER)).toHaveCount(0);
@@ -390,7 +391,6 @@ test("a payment to confirm comes before the offer", async ({ app, page }) => {
   await joinGroup(ben, ada, id);
   await newPayment(ben, id, "Ada", 500);
   await app.open("login/");
-  await stay(app);
   await signInWithPassword(app, ada.email);
   await expect(main(app).getByText("1 payment to confirm")).toBeVisible();
   await expect(page.getByText(OFFER)).toHaveCount(0);
@@ -490,18 +490,37 @@ test("a new password mentions passkeys also when nobody can count them", async (
   );
 });
 
-test("a changed address is the one that is remembered", async ({
+test("a changed address needs the password, and is the one that is remembered", async ({
   app,
   page,
+  watch,
 }) => {
+  watch.allow(/status of 400/);
   await Authenticator.plugInto(page);
   const ada = await newPerson("Ada");
   await addPasskey(app, ada);
   await app.press("Close", app.dialog).click();
   await app.press("Change: Email").click();
   const next = `new-${ada.email}`;
+  const asked: (string | undefined)[] = [];
+  page.on("request", (request) =>
+    asked.push(request.headers()["x-amz-target"]?.split(".").at(-1)),
+  );
+  const password = app.dialog.getByLabel("Current password");
+  const send = app.press("Send code", app.dialog);
   await app.dialog.getByLabel("New email").fill(next);
-  await app.press("Send code", app.dialog).click();
+  await send.click();
+  await expect(password).toHaveAccessibleDescription(
+    "Enter your current password.",
+  );
+  await password.fill("not the right password");
+  await send.click();
+  await expect(app.dialog).toContainText("Your current password is not right.");
+  expect(asked).toContain("InitiateAuth");
+  expect(asked).not.toContain("UpdateUserAttributes");
+  expect(await ada.cognito.getEmail(ada.accessToken)).toBe(ada.email);
+  await password.fill(PASSWORD);
+  await send.click();
   await app.dialog.getByLabel("Code from the email").fill(CODE);
   await expect(app.message).toContainText(next);
   await signOut(app);
@@ -512,7 +531,15 @@ test("a changed address is the one that is remembered", async ({
   await app.go("Settings");
   await app.press("Delete account").click();
   await app.choose(/^I understand/, app.dialog, "checkbox");
-  await app.press("Delete account", app.dialog).click();
+  const erase = app.press("Delete account", app.dialog);
+  await erase.click();
+  await expect(password).toBeFocused();
+  await password.fill("not the right password");
+  await erase.click();
+  await expect(app.dialog).toContainText("Your current password is not right.");
+  await expect(page).toHaveURL(/settings/);
+  await password.fill(PASSWORD);
+  await erase.click();
   await expect(page).not.toHaveURL(/settings/);
   expect(await known(app)).toBeNull();
 });

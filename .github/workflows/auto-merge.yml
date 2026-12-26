@@ -37,7 +37,7 @@ jobs:
           # Without required checks GitHub would merge at once.
           required="$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" --jq '[.[] | select(.type == "required_status_checks")] | length')"
           if [ "$required" -eq 0 ]; then
-            echo "::error::main has no required checks. An admin has to run ./buddy.sh repo ruleset first."
+            echo "::error::main has no required checks. An admin has to run ./buddy.sh repo ruleset $GITHUB_REPOSITORY first."
             exit 1
           fi
           gh pr merge --auto --squash "$PULL_REQUEST"

@@ -66,7 +66,7 @@ function PersonRow({
   if (split.mode === "equal") {
     const isIn = split.members.includes(id);
     return (
-      <label className="flex min-h-14 cursor-pointer select-none items-center gap-3">
+      <label className="flex min-h-14 cursor-pointer select-none flex-wrap items-center justify-end gap-3 py-1">
         <input
           type="checkbox"
           data-field={field}
@@ -76,7 +76,7 @@ function PersonRow({
         />
         <Avatar {...member} />
         <span
-          className={`min-w-0 flex-1 font-medium wrap-anywhere ${isIn ? "" : "text-muted"}`}
+          className={`min-w-0 flex-[1_1_3.5rem] font-medium wrap-anywhere ${isIn ? "" : "text-muted"}`}
         >
           {name}
         </span>

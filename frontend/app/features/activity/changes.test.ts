@@ -50,3 +50,11 @@ it("puts each amount in the currency it had", () => {
 it("leaves to the sentence whether a payment arrived", () => {
   expect(show([{ field: "confirmed", from: false, to: null }])).toEqual([]);
 });
+
+it("leaves out what only a newer version has a text for", () => {
+  const field = "tags" as ActivityChange["field"];
+  const title = { field: "title", from: "Diner", to: "Dinner" } as const;
+  expect(show([{ field, from: "a", to: "b" }, title])).toEqual([
+    { field: "title", values: { from: "Diner", to: "Dinner" } },
+  ]);
+});

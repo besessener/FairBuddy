@@ -19,7 +19,7 @@ export function GroupMark({
   group: Pick<Group, "emoji" | "color" | "imageUrl">;
   size?: keyof typeof SIZES;
 }) {
-  // Signed addresses expire; then the emoji is there.
+  // What cannot be drawn leaves the emoji.
   const [broken, setBroken] = useState<string | null>(null);
   const image = group.imageUrl !== broken ? group.imageUrl : null;
   return (

@@ -180,7 +180,7 @@ export const messages = defineMessages(
     notBackup: "Diese Datei ist keine Sicherung von FairBuddy.",
     deleted: "Gelöschte Gruppen",
     deletedUntil: "Endgültig weg am {date}",
-    bringBack: "Zurückholen",
+    bringBack: "Wiederherstellen",
     broughtBack: "{name} ist wieder da.",
     hidden: "Ausgeblendete Personen",
     hiddenHint: "Sie fehlen bei deinen Freunden und Vorschlägen.",

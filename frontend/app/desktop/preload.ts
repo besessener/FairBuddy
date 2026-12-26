@@ -8,6 +8,7 @@ export const loadDraftNote = () => import("./DraftNote");
 export const loadFailed = () => import("../features/entry/FailedItems");
 export const loadPending = () => import("../features/home/PendingPayments");
 export const loadSettleNext = () => import("../features/home/SettleNext");
+export const loadGroupActions = () => import("./GroupActions");
 export const loadNewGroup = () => import("../features/newGroup/NewGroupDialog");
 export const loadPalette = () => import("./palette/Palette");
 export const loadShortcuts = () => import("./Shortcuts");

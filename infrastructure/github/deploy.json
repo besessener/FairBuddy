@@ -309,7 +309,9 @@
         "logs:DeleteLogDelivery",
         "logs:ListLogDeliveries",
         "logs:PutResourcePolicy",
-        "logs:DescribeResourcePolicies"
+        "logs:DescribeResourcePolicies",
+        "sns:GetSubscriptionAttributes",
+        "sns:Unsubscribe"
       ],
       "Resource": "*"
     }

@@ -2,7 +2,6 @@ import { defineMessages } from "../../lib/i18n/core";
 
 export const messages = defineMessages(
   {
-    balances: "Balances",
     whoPays: "Who pays whom",
     whoPaysHint: "The fewest payments that settle everything.",
     otherPayment: "Record another payment",
@@ -14,7 +13,6 @@ export const messages = defineMessages(
     settledBody: "Nobody owes anybody.",
   },
   {
-    balances: "Salden",
     whoPays: "Wer zahlt wem",
     whoPaysHint: "So sind es am wenigsten Zahlungen.",
     otherPayment: "Andere Zahlung eintragen",

@@ -215,6 +215,30 @@ test("settling up by keyboard, arrow keys for the choices included", async ({
   );
 });
 
+test("in a sheet of choices a tap is the end, arrow keys only move", async ({
+  app,
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await app.open(demo({ new: true }));
+  for (const [button, choice, next] of [
+    ["Paid by You", "Mia", "Paid by Mia"],
+    ["Category: Other", "Transport", "Category: Transport"],
+  ] as const) {
+    await app.press(button).click();
+    await app.dialog.getByRole("radio").first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(app.dialog.getByRole("radio").nth(1)).toBeChecked();
+    await expect(app.dialog).toBeVisible();
+    // The click that Safari makes of a tap on the label, which knows of no finger.
+    await app.dialog
+      .getByRole("radio", { name: choice })
+      .evaluate((radio: HTMLInputElement) => radio.click());
+    await expect(app.dialog).toBeHidden();
+    await expect(app.press(next)).toBeVisible();
+  }
+});
+
 test("the places of the app and the list of all keys", async ({
   app,
   page,

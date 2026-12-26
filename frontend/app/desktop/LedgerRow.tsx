@@ -12,7 +12,7 @@ import { common } from "../lib/i18n/messages";
 import { myEffect } from "../lib/ledger";
 import { moveOverlay, openOverlay } from "../lib/navigate";
 import { focusHeading } from "./focus";
-import { EFFECT, PAYER, QUIET, SMALL_ICON, SPLIT } from "./looks";
+import { EFFECT, PAYER, QUIET_ROW, SMALL_ICON, SPLIT } from "./looks";
 import { messages } from "./messages";
 import { whoPaid } from "../features/entry/words/people";
 import { useEntryWords } from "../features/entry/words/useEntryWords";
@@ -197,7 +197,7 @@ export function LedgerRow({
           onChange={(event) =>
             onPick(entry.id, (event.nativeEvent as MouseEvent).shiftKey)
           }
-          className={`check mx-auto size-5 ${QUIET} group-focus-within/row:opacity-100 group-hover/row:opacity-100`}
+          className={`check mx-auto size-5 ${QUIET_ROW}`}
         />
       </td>
       <td
@@ -299,7 +299,7 @@ export function LedgerRow({
       </td>
       <td>
         <span
-          className={`grid place-items-center ${QUIET} group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-aria-expanded:opacity-100 [&>.icon-button]:-outline-offset-3 pointer-fine:[&>.icon-button]:size-8`}
+          className={`grid place-items-center ${QUIET_ROW} has-aria-expanded:opacity-100 [&>.icon-button]:-outline-offset-3 pointer-fine:[&>.icon-button]:size-8`}
         >
           <Menu
             label={t("moreFor", { title })}

@@ -129,7 +129,7 @@ export const messages = defineMessages(
     gone: "Diese Ausgabe wurde gelöscht.",
     goneBy: "Gelöscht von {name}",
     goneByYou: "Gelöscht von dir",
-    goneBody: "Du kannst sie 30 Tage lang zurückholen.",
+    goneBody: "Du kannst sie 30 Tage lang wiederherstellen.",
     unknown: "Diesen Eintrag gibt es nicht mehr",
     unknownBody:
       "Er wurde vor einiger Zeit gelöscht, oder der Link stimmt nicht.",

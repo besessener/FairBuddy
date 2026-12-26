@@ -17,6 +17,10 @@ const KNOWN_HOSTS = ["localhost", "api.frankfurter.dev"];
 /** One rate for every pair and day, so that converted amounts can be computed. */
 const RATE = 0.8;
 
+/** A request without an answer: the connection is off or cut. Each engine has words of its own. */
+export const UNANSWERED =
+  /ERR_(INTERNET_DISCONNECTED|FAILED|CONNECTION_RESET)|CORS request did not succeed|WebKit encountered an internal error/;
+
 /** Everything a browser complains about fails the test, unless the test has said what it expects. */
 class Watch {
   private readonly problems: string[] = [];

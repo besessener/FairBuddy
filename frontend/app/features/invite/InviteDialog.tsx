@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 
 import { AppLink } from "../../components/AppLink";
 import { Button } from "../../components/Button";
@@ -153,8 +154,9 @@ function ResetDialog({
     setStatus("busy");
     try {
       await run((client) => client.getInvite(group.id, true));
+      // The dialog with the link first: one that opens after the message would hide it.
+      flushSync(onClose);
       showToast({ text: t("resetDone") });
-      onClose();
     } catch {
       setStatus("failed");
     }

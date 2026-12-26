@@ -152,18 +152,18 @@ Data on a device does not move from one address to another. Anyone who used Fair
 
 Set them with `pulumi config set fairbuddy:<name> <value> --stack "$STACK"` in the folder `infrastructure`, then deploy.
 
-| Setting                         | Default                              | Meaning                                                                                                                                                    |
-| ------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `siteUrl`                       | `https://nobuddy.org/FairBuddy`      | Where the site is; its origin may use the API. `SITE_URL` sets it                                                                                          |
-| `hostSite`                      | `false`                              | Host the site with CloudFront. `HOST_SITE` sets it                                                                                                         |
-| `domain`                        | none                                 | With `hostSite`: [a domain of your own](#a-domain-of-your-own) for the site                                                                                |
-| `cloudflareZone`                | none                                 | With `domain`: ID of the zone at Cloudflare in which the stack makes the DNS entries                                                                       |
-| `passkeyDomain`                 | `domain`, else the host of `siteUrl` | Where [passkeys](#passkeys) work. `PASSKEY_DOMAIN` sets it                                                                                                 |
-| `boundary`                      | `false`                              | `true` limits every role of the stack, so that [GitHub can deploy it](#after-every-merge) and not give itself more. `init-github` sets it                  |
-| `protect`                       | `false`                              | `true` for real data: [nothing important can be deleted](infrastructure.md#what-must-never-be-lost), and `http://localhost:3000` may no longer use the API |
-| `alertEmail`                    | none                                 | Where alarms and budget warnings go. Set it with `--secret`; AWS sends a mail that you have to confirm                                                     |
-| `monthlyBudgetUsd`              | `10`                                 | Limit for the budget warning                                                                                                                               |
-| `emailIdentityArn`, `emailFrom` | none                                 | Send code emails through your own SES sender                                                                                                               |
+| Setting                         | Default                              | Meaning                                                                                                                                                                                                                                                  |
+| ------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `siteUrl`                       | `https://nobuddy.org/FairBuddy`      | Where the site is; its origin may use the API. `SITE_URL` sets it                                                                                                                                                                                        |
+| `hostSite`                      | `false`                              | Host the site with CloudFront. `HOST_SITE` sets it                                                                                                                                                                                                       |
+| `domain`                        | none                                 | With `hostSite`: [a domain of your own](#a-domain-of-your-own) for the site                                                                                                                                                                              |
+| `cloudflareZone`                | none                                 | With `domain`: ID of the zone at Cloudflare in which the stack makes the DNS entries                                                                                                                                                                     |
+| `passkeyDomain`                 | `domain`, else the host of `siteUrl` | Where [passkeys](#passkeys) work. `PASSKEY_DOMAIN` sets it                                                                                                                                                                                               |
+| `boundary`                      | `false`                              | `true` limits every role of the stack, so that [GitHub can deploy it](#after-every-merge) and not give itself more. `init-github` sets it                                                                                                                |
+| `protect`                       | `false`                              | `true` for real data: [nothing important can be deleted](infrastructure.md#what-must-never-be-lost), and `http://localhost:3000` may no longer use the API. Needs `alertEmail`. On a stack that exists, [deploy it alone](runbook.md#a-deployment-fails) |
+| `alertEmail`                    | none                                 | Where alarms and budget warnings go. Set it with `--secret`; AWS sends a mail that you have to confirm                                                                                                                                                   |
+| `monthlyBudgetUsd`              | `10`                                 | Limit for the budget warning                                                                                                                                                                                                                             |
+| `emailIdentityArn`, `emailFrom` | none                                 | Send code emails through your own SES sender                                                                                                                                                                                                             |
 
 The region is `aws:region`, `eu-central-1` if you do not set it. It cannot be changed later without starting anew.
 
@@ -214,7 +214,7 @@ The workflow **Go live** runs when everything on `main` is green. It deploys, pu
 
 To repeat a deployment that failed, open the run of **CI** on `main` and choose **Re-run failed jobs**. After a change of a variable, run the job `go-live / deploy` there again. An older run does nothing once the deployment of a newer one has begun.
 
-**Whoever can change `main` can then change the app, and the app works with everything that people have entered.** So protect the branch first, with `./buddy.sh repo ruleset` ([what it does](releasing.md#rules-for-main)).
+**Whoever can change `main` can then change the app, and the app works with everything that people have entered.** So protect the branch first, with `./buddy.sh repo ruleset <owner>/FairBuddy` ([what it does](releasing.md#rules-for-main)).
 
 The stack must exist and [host the site itself](#an-address-of-its-own). Set it up once, with your own login and the current passphrase. You also need `gh`, signed in to GitHub:
 
@@ -251,23 +251,6 @@ Only AWS keeps it, in the Parameter Store. `go-live` reads it there. For all oth
 export PULUMI_CONFIG_PASSPHRASE="$(uv run aws ssm get-parameter --name "/fairbuddy/$STACK/passphrase" \
   --with-decryption --query Parameter.Value --output text)"
 ```
-
-### By hand
-
-The workflow **Stack** deploys, publishes the site or destroys, without anything on your machine. It uses the GitHub environment `ci`:
-
-| Secret                                                             |                                                                                           |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | An access key for this purpose only                                                       |
-| `PULUMI_CONFIG_PASSPHRASE`                                         | The passphrase of the stack, after `init-github` the [random one](#the-random-passphrase) |
-| `CLOUDFLARE_DNS`                                                   | Only with a [domain at Cloudflare](#a-domain-of-your-own)                                 |
-
-| Variable                                               |                                                                         |
-| ------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `PULUMI_BACKEND_URL`                                   | `s3://<your state bucket>`; it also turns on the integration test in CI |
-| `SITE_URL`, `HOST_SITE`, `PASSKEY_DOMAIN`, `LEGAL_URL` | As above                                                                |
-
-GitHub does not keep the settings file of a stack. Commit `infrastructure/Pulumi.<stack>.yaml`, or use only the settings that are variables. Otherwise the next run deploys without them: without `HOST_SITE`, for example, it removes the site. The summary of the run shows the outputs and the commands for the repository variables.
 
 ## Several stacks
 

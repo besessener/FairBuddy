@@ -18,13 +18,14 @@ import { GroupBalance } from "../../components/GroupBalance";
 import { GroupMark } from "../../components/GroupMark";
 import { IconButton } from "../../components/IconButton";
 import { SkeletonRows } from "../../components/SkeletonRows";
+import { loadFailed } from "../../features/entry/loadFailed";
 import { pendingPayments } from "../../features/home/payments";
 import { useSync } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useGo } from "../../hooks/screen";
 import { balanceOf } from "../../lib/balances";
 import type { Entry, Group } from "../../lib/client";
-import { common } from "../../lib/i18n/messages";
+import { common, views } from "../../lib/i18n/messages";
 import { closeOverlay, moveOverlay, openOverlay } from "../../lib/navigate";
 import { showToast } from "../../lib/toast";
 import {
@@ -54,10 +55,7 @@ const Balances = dynamic(
   { ssr: false, loading: wait },
 );
 const FailedItems = dynamic(
-  () =>
-    import("../../features/entry/FailedItems").then(
-      (module) => module.FailedItems,
-    ),
+  () => loadFailed().then((module) => module.FailedItems),
   { ssr: false },
 );
 const PendingPayments = dynamic(
@@ -159,6 +157,7 @@ function Main({
   const go = useGo();
   const { online, queue } = useSync();
   const c = useT(common);
+  const v = useT(views);
   const payments = usePayments(group);
   const [isPast, setIsPast] = useState(false);
   // Loaded as soon as there is a slab, so the bar never takes its colour without its words.
@@ -296,8 +295,8 @@ function Main({
                 )
               }
               options={[
-                { value: "expenses", label: t("expenses") },
-                { value: "balances", label: t("balances") },
+                { value: "expenses", label: v("expenses") },
+                { value: "balances", label: v("balances") },
               ]}
             />
           </div>

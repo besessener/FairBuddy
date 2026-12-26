@@ -2,6 +2,7 @@
 # ruff: noqa: PLR2004
 
 from fairbuddy_api import ledger, store
+from fairbuddy_api.domain.ids import is_id, new_id
 
 
 def read(person, path, **query):
@@ -33,6 +34,15 @@ def test_records_sort_even_within_a_millisecond(team):
         team.add()
     records = team.owner.get(f"{team.path}/activity")["items"]
     assert [record["type"] for record in records] == ["entry.created"] * 5 + ["group.created"]
+
+
+def test_the_id_of_a_group_does_not_date_what_happens_in_it(world, ada):
+    """It comes from the client. One from the end of time would keep a group above everything else."""
+    world.group(ada, id="7" + "Z" * 25)
+    last = ada.get("/home")["groups"][0]["lastActivityId"]
+    assert is_id(last)
+    assert last[:10] == new_id(world.ms)[:10]
+    assert ada.get(f"/groups/{'7' + 'Z' * 25}", since=last)["changes"] == {"entries": [], "removed": []}
 
 
 def test_pages_of_all_groups(world, team):

@@ -70,6 +70,7 @@ test("copying the IBAN gives the digits only, and the way back asks what happene
   );
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await openMyPayment(app);
+  await app.choose(`Half ${money(half)}`);
   await app.press("Copy: IBAN").click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     MIA_ACCOUNT.iban,
@@ -80,11 +81,21 @@ test("copying the IBAN gives the digits only, and the way back asks what happene
     document.dispatchEvent(new Event("visibilitychange")),
   );
   const question = page.getByRole("group", {
-    name: `Did you send ${money(myPayment.amount)} to Mia?`,
+    name: `Did you send ${money(half)} to Mia?`,
   });
   await question.getByRole("button", { name: "Yes, mark as paid" }).click();
-  await expect(app.message).toContainText("Marked as paid");
+  const left = money(myPayment.amount - half);
+  await expect(app.message).toContainText(`${money(half)} paid, ${left} left.`);
   await expect(app.entry("You paid Mia")).toContainText("waiting for Mia");
+  await app.openEntry("You paid Mia");
+  await expect(app.details("You paid Mia")).toContainText(money(half));
+  await expect(app.details("You paid Mia")).toContainText(/bank transfer/i);
+
+  // It is answered, so the rest does not ask again.
+  await app.open(demo());
+  await app.press(/Settle up/).click();
+  await expect(app.press("Mark as paid")).toBeVisible();
+  await expect(question).toBeHidden();
 });
 
 test("paying a part leaves the rest open, and Undo takes it back", async ({
@@ -92,6 +103,9 @@ test("paying a part leaves the rest open, and Undo takes it back", async ({
 }) => {
   await openMyPayment(app);
   await app.choose(`Half ${money(half)}`);
+  await expect(app.page.getByRole("main").or(app.dialog).last()).toContainText(
+    `${money(myPayment.amount - half)} stays open.`,
+  );
   await app.press("Mark as paid").click();
   await expect(app.message).toContainText(
     `${money(half)} paid, ${money(myPayment.amount - half)} left.`,

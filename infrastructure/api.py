@@ -13,6 +13,7 @@ from settings import prefix
 
 METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 INVITE_PREVIEW = "GET /public/invites/{code}"
+REQUESTS_PER_SECOND = 50
 
 api = aws.apigatewayv2.Api(
     prefix,
@@ -88,7 +89,7 @@ stage = aws.apigatewayv2.Stage(
         format=json.dumps(LOGGED),
     ),
     default_route_settings=aws.apigatewayv2.StageDefaultRouteSettingsArgs(
-        throttling_rate_limit=50,
+        throttling_rate_limit=REQUESTS_PER_SECOND,
         throttling_burst_limit=100,
     ),
     route_settings=[

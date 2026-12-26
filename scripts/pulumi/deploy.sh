@@ -21,4 +21,7 @@ fi
 if [ -n "${PASSKEY_DOMAIN:-}" ]; then
   config+=(--config "fairbuddy:passkeyDomain=$PASSKEY_DOMAIN")
 fi
+# After a deployment that failed, the state can say that something is done which AWS has refused, and nobody would do it
+# again. So it first learns what is there. Not from Cloudflare: that needs its key, also when nothing changes there.
+pulumi refresh --stack "$stack" --yes --skip-preview --exclude '**cloudflare**'
 pulumi up --stack "$stack" ${config[@]+"${config[@]}"}

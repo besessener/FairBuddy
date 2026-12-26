@@ -21,9 +21,9 @@ export const messages = defineMessages(
         "{count} changes have not been sent yet and would be lost. Connect to the internet first to keep them.",
     },
     signOutFailed: {
-      one: "{count} change could not be saved and would be lost. You find it in its group.",
+      one: "{count} change could not be saved and would be lost. You find it in its group or on the page with your groups.",
       other:
-        "{count} changes could not be saved and would be lost. You find them in their groups.",
+        "{count} changes could not be saved and would be lost. You find them in their groups or on the page with your groups.",
     },
     signOutNow: "Sign out",
   },
@@ -47,9 +47,9 @@ export const messages = defineMessages(
         "{count} Änderungen sind noch nicht gesendet und gingen verloren. Geh erst online, um sie zu behalten.",
     },
     signOutFailed: {
-      one: "{count} Änderung konnte nicht gespeichert werden und ginge verloren. Du findest sie in ihrer Gruppe.",
+      one: "{count} Änderung konnte nicht gespeichert werden und ginge verloren. Du findest sie in ihrer Gruppe oder auf der Seite mit deinen Gruppen.",
       other:
-        "{count} Änderungen konnten nicht gespeichert werden und gingen verloren. Du findest sie in ihren Gruppen.",
+        "{count} Änderungen konnten nicht gespeichert werden und gingen verloren. Du findest sie in ihren Gruppen oder auf der Seite mit deinen Gruppen.",
     },
     signOutNow: "Abmelden",
   },

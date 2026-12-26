@@ -43,7 +43,7 @@ hide "$PULUMI_CONFIG_PASSPHRASE"
 export PULUMI_CONFIG_PASSPHRASE
 
 # The stack says where everything is, not what is left in this shell from another one.
-unset SITE_URL API_URL AUTH_URL USER_POOL_CLIENT_ID IMAGES_URL PUSH_KEY
+unset SITE_URL HOST_SITE PASSKEY_DOMAIN API_URL AUTH_URL USER_POOL_CLIENT_ID IMAGES_URL PUSH_KEY
 
 # The state remembers which commit was deployed last, also if that failed. Without this, repeating an old run would bring back old code.
 where=(--cwd infrastructure --stack "$stack")

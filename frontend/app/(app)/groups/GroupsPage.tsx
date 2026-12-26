@@ -6,10 +6,13 @@ import { use, useEffect, useEffectEvent, useState } from "react";
 import { browser } from "react-dom";
 
 import { EditorBones } from "../../components/SkeletonRows";
+import { loadFailed } from "../../features/entry/loadFailed";
+import { lostItems } from "../../features/entry/lost";
 import {
   useActions,
   useAppState,
   useHome,
+  useSync,
   useTrialGroups,
 } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
@@ -30,6 +33,24 @@ const MoveTrialDialog = dynamic(
     ),
   { ssr: false },
 );
+
+const FailedItems = dynamic(
+  () => loadFailed().then((module) => module.FailedItems),
+  { ssr: false },
+);
+
+/** What was not saved is listed in its group. When that is gone it is here. */
+function Lost() {
+  const { status } = useHome();
+  const { queue } = useSync();
+  const groups = useAppState((state) => state.groups);
+  if (status !== "ready" || lostItems(queue, groups).length === 0) return null;
+  return (
+    <div className="pt-5 lg:px-8">
+      <FailedItems />
+    </div>
+  );
+}
 
 /** Hardly anybody has groups of the trial. It stays to the end, also when they have all been moved. */
 function MoveTrial() {
@@ -80,6 +101,7 @@ export function GroupsPage() {
     const { GroupsDesk } = getDesktop();
     return (
       <>
+        <Lost />
         <GroupsDesk />
         <MoveTrial />
       </>
@@ -87,6 +109,7 @@ export function GroupsPage() {
   }
   return (
     <Column>
+      <Lost />
       <HomeScreen />
       <MoveTrial />
     </Column>

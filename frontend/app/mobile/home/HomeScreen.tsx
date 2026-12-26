@@ -12,8 +12,9 @@ import { Icon } from "../../components/Icon";
 import { HomeBones } from "../../components/SkeletonRows";
 import { EndDialog } from "../../features/groupSettings/EndDialog";
 import { HomeBalance } from "../../features/home/HomeBalance";
+import { useArchive } from "../../features/home/useArchive";
 import { PasskeyOffer } from "../../features/passkeys/PasskeyOffer";
-import { useActions, useAppState, useHome } from "../../hooks/data";
+import { useAppState, useHome } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import { balanceOf } from "../../lib/balances";
@@ -22,7 +23,6 @@ import { isOwner, sortGroups } from "../../lib/groupList";
 import { common } from "../../lib/i18n/messages";
 import { closeOverlay } from "../../lib/navigate";
 import { preloadLater } from "../../lib/preload";
-import { showToast } from "../../lib/toast";
 import { groupsUrl, groupUrl, routeOf } from "../../lib/urls";
 import { loadEditor, loadSheet } from "../loadEditor";
 import { messages } from "./messages";
@@ -40,21 +40,6 @@ const IDEAS = [
   { word: "dinner", emoji: "🍝" },
   { word: "couple", emoji: "💑" },
 ] as const;
-
-/** Into the archive or out of it, with a way back. */
-function useArchive(): (group: Group) => void {
-  const t = useT(messages);
-  const { linkGroup } = useActions();
-  const { guard } = useOnlineOnly();
-  return ({ id, name, archived }) =>
-    guard(() => {
-      linkGroup(id, { archived: !archived });
-      showToast({
-        text: t(archived ? "unarchivedNow" : "archivedNow", { name }),
-        undo: () => linkGroup(id, { archived }),
-      });
-    });
-}
 
 type OnEnd = (group: Group) => void;
 

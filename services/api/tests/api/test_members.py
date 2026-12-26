@@ -81,6 +81,25 @@ def test_nobody_can_add_strangers(world, team):
     assert world.dump() == before
 
 
+def test_nobody_is_put_into_ever_more_groups(world, team):
+    """Otherwise one person could fill up the account of another, who then could not make or join any group."""
+    ben = team.join("Ben")
+    known = {"groupId": team.id, "memberId": team.spots["Ben"]}
+
+    def add_ben(group):
+        member = {"id": world.id("MEMB"), "name": "Ben", "known": known}
+        return team.owner.call("POST", f"{group.path}/members", member)
+
+    groups = [world.group(team.owner) for _ in range(12)]
+    assert [add_ben(group).status for group in groups[:10]] == [201] * 10
+    answer = add_ben(groups[10])
+    assert (answer.status, answer.body["error"]["fields"]) == (409, [{"path": "known", "code": "groups"}])
+    world.group(ben)
+    ben.patch(f"{groups[0].path}/me", {"seen": 1}, 204)
+    assert add_ben(groups[10]).status == 201
+    assert add_ben(groups[11]).code == "limit_reached"
+
+
 def test_people_of_a_deleted_group_are_not_known(world, team):
     team.join("Ben")
     other = world.group(team.owner)

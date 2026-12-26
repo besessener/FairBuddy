@@ -279,3 +279,94 @@ test("without the desktop part the phone layout takes over", async ({
   ).toBeVisible();
   await expect(page.getByTestId("ledger-root")).toHaveCount(0);
 });
+
+test.describe("in the list of groups", () => {
+  const NAME = "Weekend in Lisbon";
+  const at = (page: Page) =>
+    page
+      .getByRole("main")
+      .getByRole("listitem")
+      .filter({
+        has: page.getByRole("link", { name: new RegExp(`^${NAME}`) }),
+      });
+
+  test.beforeEach(async ({ app, page }) => {
+    await app.open(demo());
+    await page
+      .getByRole("navigation")
+      .getByRole("link", { name: "Groups" })
+      .click();
+  });
+
+  test("a row can be archived and brought back", async ({ app, page }) => {
+    const row = at(page);
+    const button = app.press(`Archive ${NAME}`, row);
+    const link = row.getByRole("link");
+    const before = await link.boundingBox();
+    // Out of the way until the mouse is there, and nothing moves then.
+    await expect(button.locator("..")).toHaveCSS("opacity", "0");
+    await row.hover();
+    await expect(button.locator("..")).toHaveCSS("opacity", "1");
+    expect(await link.boundingBox()).toEqual(before);
+
+    await button.click();
+    await expect(app.message).toContainText(`“${NAME}” is in the archive.`);
+    await expect(page).toHaveURL(/\/groups\/$/);
+    await expect(row).toBeHidden();
+    await app.press("Undo", app.message).click();
+    await expect(row).toBeVisible();
+
+    await row.hover();
+    await button.click();
+    await page.getByText("Archived (1)").click();
+    await row.hover();
+    await app.press(`Take ${NAME} out of the archive`, row).click();
+    await expect(app.message).toContainText("is back among your groups.");
+    await expect(page.getByText("Archived (1)")).toBeHidden();
+  });
+
+  test("a row is deleted with the keyboard, but only after a question", async ({
+    app,
+    page,
+  }) => {
+    const row = at(page);
+    const button = app.press(`Delete ${NAME}`, row);
+    await row.getByRole("link").focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(button).toBeFocused();
+    await expect(button.locator("..")).toHaveCSS("opacity", "1");
+    await page.keyboard.press("Enter");
+    await expect(app.dialog).toContainText(`Delete ${NAME}?`);
+    await app.press("Cancel", app.dialog).click();
+    await expect(app.dialog).toBeHidden();
+    await expect(button).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await app.press("Delete group", app.dialog).click();
+    await expect(app.message).toContainText(`${NAME} deleted`);
+    await expect(app.dialog).toBeHidden();
+    await expect(row).toBeHidden();
+    await app.press("Undo", app.message).click();
+    await expect(row).toBeVisible();
+  });
+});
+
+test.describe("in the settings", () => {
+  test.use({ storageState: TRIAL });
+
+  test("the list beside the settings has their headings, in the language of now", async ({
+    app,
+    page,
+  }) => {
+    await app.open("settings/");
+    const list = page.getByRole("navigation", { name: /Sections|Abschnitte/ });
+    const headings = () =>
+      page.getByRole("main").locator("section[id] > h2").allTextContents();
+    await expect(list.getByRole("link").first()).toHaveText("Profile");
+    await expect(list.getByRole("link")).toHaveText(await headings());
+    await app.choose("Deutsch");
+    await expect(list.getByRole("link").first()).toHaveText("Profil");
+    await expect(list.getByRole("link")).toHaveText(await headings());
+  });
+});

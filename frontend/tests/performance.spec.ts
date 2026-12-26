@@ -5,8 +5,10 @@ import { demo } from "./support/demo";
 import { complete, DESKTOP, expect, PHONE, test, TRIAL } from "./support/test";
 
 const ENTRIES = 1000;
-/** `UI.md` section 15. */
+/** Up to here browsers call the answer to a tap good. */
 const SLOWEST_ANSWER_MS = 200;
+/** The way back to a long list: a second and more when the browser lays out every row again. */
+const LONGEST_TASK_MS = 700;
 const LARGEST_SHIFT = 0.02;
 /** A cheap phone is about that much slower than the machine that runs the tests. */
 const SLOWER = 4;
@@ -14,13 +16,15 @@ const SLOWER = 4;
 interface Measured {
   doing: string;
   slow: string[];
+  /** The longest time in which nothing else could happen. */
+  longest: number;
   shift: number;
 }
 
 /** Starts to measure how long the page takes to answer, and how far things jump on their own. */
 const measure = (page: Page) =>
   page.evaluate(async (limit) => {
-    const measured: Measured = { doing: "", slow: [], shift: 0 };
+    const measured: Measured = { doing: "", slow: [], longest: 0, shift: 0 };
     Object.assign(window, { measured });
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
@@ -31,6 +35,10 @@ const measure = (page: Page) =>
         measured.slow.push(`${measured.doing}: ${name} ${duration} ms`);
       }
     }).observe({ type: "event" });
+    new PerformanceObserver((list) => {
+      const tasks = list.getEntries().map(({ duration }) => duration);
+      measured.longest = Math.max(measured.longest, ...tasks);
+    }).observe({ type: "longtask" });
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         const shift = entry as PerformanceEntry & {
@@ -63,6 +71,15 @@ async function doing(
         requestAnimationFrame(() => setTimeout(resolve, 100));
       }),
   );
+}
+
+/** The list grows while somebody scrolls. */
+async function showAll(page: Page): Promise<void> {
+  const rows = page.getByRole("main").locator("[data-entry]");
+  await expect(async () => {
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    expect(await rows.count()).toBeGreaterThan(ENTRIES);
+  }).toPass({ intervals: [50], timeout: 60_000 });
 }
 
 test.describe("a group with a thousand entries", () => {
@@ -130,6 +147,23 @@ test.describe("a group with a thousand entries", () => {
 
       const { slow } = await result(page);
       expect(slow).toEqual([]);
+
+      if (!isPhone) return;
+      await showAll(page);
+      const ways: number[] = [];
+      for (let k = 0; k < 3; k++) {
+        await app.openEntry("Pizza 996");
+        await page.evaluate(() => {
+          (window as unknown as { measured: Measured }).measured.longest = 0;
+        });
+        await doing(page, "back to all of them", async () => {
+          await app.press("Back").click();
+          await expect(app.entry("Pizza 996")).toBeInViewport();
+        });
+        ways.push((await result(page)).longest);
+      }
+      // What else runs on the machine only makes it slower.
+      expect(Math.min(...ways), ways.join(" ")).toBeLessThan(LONGEST_TASK_MS);
     });
   }
 });

@@ -1,0 +1,389 @@
+{
+  "trial": {
+    "kv": [
+      [
+        "profile",
+        {
+          "name": "Ada",
+          "emoji": "🦊",
+          "color": "sky",
+          "imageId": null,
+          "currency": "EUR",
+          "hidden": []
+        }
+      ]
+    ],
+    "groups": [
+      [
+        "01JGGR0VP00000000000000001",
+        {
+          "group": {
+            "id": "01JGGR0VP00000000000000001",
+            "name": "Lisbon",
+            "emoji": "🏖️",
+            "color": "coral",
+            "imageId": null,
+            "imageUrl": null,
+            "currency": "EUR",
+            "defaultSplit": {
+              "mode": "equal"
+            },
+            "me": "01JGMEMBER000000000000ADA0",
+            "members": [
+              {
+                "id": "01JGMEMBER000000000000ADA0",
+                "name": "Ada",
+                "emoji": "🦊",
+                "color": "sky",
+                "imageId": null,
+                "account": true,
+                "owner": true,
+                "archived": false,
+                "personId": null,
+                "balance": 2000,
+                "used": true
+              },
+              {
+                "id": "01JGMEMBER000000000000BEN0",
+                "name": "Ben",
+                "emoji": null,
+                "color": "sand",
+                "imageId": null,
+                "account": false,
+                "owner": false,
+                "archived": false,
+                "personId": null,
+                "balance": -1000,
+                "used": true
+              },
+              {
+                "id": "01JGMEMBER000000000000M1A0",
+                "name": "Mia",
+                "emoji": null,
+                "color": "coral",
+                "imageId": null,
+                "account": false,
+                "owner": false,
+                "archived": false,
+                "personId": null,
+                "balance": -1000,
+                "used": true
+              }
+            ],
+            "entryCount": 1,
+            "ruleCount": 0,
+            "version": 1,
+            "revision": 2,
+            "activityCount": 2,
+            "lastActivityAt": "2026-12-20T10:00:00Z",
+            "lastActivityId": "01MA9E9N80VHTR9SATGTS60BRD",
+            "unread": 0,
+            "toConfirm": 0,
+            "pinned": false,
+            "archived": false,
+            "muted": false,
+            "createdAt": "2026-12-20T10:00:00Z"
+          },
+          "uses": {
+            "01JGMEMBER000000000000ADA0": 1,
+            "01JGMEMBER000000000000BEN0": 1,
+            "01JGMEMBER000000000000M1A0": 1
+          }
+        }
+      ]
+    ],
+    "entries": [
+      [
+        ["01JGGR0VP00000000000000001", "01JGENTRY0000000000PZZA001"],
+        {
+          "kind": "expense",
+          "title": "Pizza",
+          "category": "food",
+          "note": "",
+          "date": "2026-06-10",
+          "amount": 3000,
+          "currency": "EUR",
+          "rate": null,
+          "baseAmount": 3000,
+          "payers": {
+            "01JGMEMBER000000000000ADA0": 3000
+          },
+          "split": {
+            "mode": "equal",
+            "members": [
+              "01JGMEMBER000000000000ADA0",
+              "01JGMEMBER000000000000BEN0",
+              "01JGMEMBER000000000000M1A0"
+            ]
+          },
+          "method": null,
+          "id": "01JGENTRY0000000000PZZA001",
+          "version": 1,
+          "baseCurrency": "EUR",
+          "paid": {
+            "01JGMEMBER000000000000ADA0": 3000
+          },
+          "shares": {
+            "01JGMEMBER000000000000ADA0": 1000,
+            "01JGMEMBER000000000000BEN0": 1000,
+            "01JGMEMBER000000000000M1A0": 1000
+          },
+          "confirmed": null,
+          "ruleId": null,
+          "imageId": null,
+          "createdBy": {
+            "id": "01JGMEMBER000000000000ADA0",
+            "name": "Ada"
+          },
+          "createdAt": "2026-12-20T10:00:00Z",
+          "updatedBy": null,
+          "updatedAt": "2026-12-20T10:00:00Z",
+          "deletedAt": null
+        }
+      ]
+    ],
+    "activity": [
+      [
+        ["01JGGR0VP00000000000000001", "01MA9E9N80DCGXRR20D0HTF4JB"],
+        {
+          "id": "01MA9E9N80DCGXRR20D0HTF4JB",
+          "at": "2026-12-20T10:00:00Z",
+          "groupId": "01JGGR0VP00000000000000001",
+          "type": "group.created",
+          "actor": {
+            "id": "01JGMEMBER000000000000ADA0",
+            "name": "Ada"
+          },
+          "entry": null,
+          "member": null,
+          "rule": null,
+          "changes": [],
+          "count": null,
+          "before": null
+        }
+      ],
+      [
+        ["01JGGR0VP00000000000000001", "01MA9E9N80VHTR9SATGTS60BRD"],
+        {
+          "id": "01MA9E9N80VHTR9SATGTS60BRD",
+          "at": "2026-12-20T10:00:00Z",
+          "groupId": "01JGGR0VP00000000000000001",
+          "type": "entry.created",
+          "actor": {
+            "id": "01JGMEMBER000000000000ADA0",
+            "name": "Ada"
+          },
+          "entry": {
+            "id": "01JGENTRY0000000000PZZA001",
+            "kind": "expense",
+            "title": "Pizza",
+            "category": "food",
+            "amount": 3000,
+            "currency": "EUR",
+            "payer": null,
+            "payee": null
+          },
+          "member": null,
+          "rule": null,
+          "changes": [],
+          "count": null,
+          "before": null
+        }
+      ]
+    ]
+  },
+  "cloud": {
+    "kv": [
+      [
+        "home",
+        {
+          "generation": 6,
+          "profile": {
+            "name": "Ada",
+            "emoji": "🦊",
+            "color": "sky",
+            "imageId": null,
+            "currency": "EUR",
+            "hidden": []
+          },
+          "deletedGroups": [],
+          "hasHome": true,
+          "syncedAt": "2026-12-20T10:00:00Z"
+        }
+      ]
+    ],
+    "groups": [
+      [
+        "01JGGR0VP00000000000000001",
+        {
+          "group": {
+            "id": "01JGGR0VP00000000000000001",
+            "name": "Lisbon",
+            "emoji": "🏖️",
+            "color": "coral",
+            "imageId": null,
+            "imageUrl": null,
+            "currency": "EUR",
+            "defaultSplit": {
+              "mode": "equal"
+            },
+            "me": "01JGMEMBER000000000000ADA0",
+            "members": [
+              {
+                "id": "01JGMEMBER000000000000ADA0",
+                "name": "Ada",
+                "emoji": "🦊",
+                "color": "sky",
+                "imageId": null,
+                "account": true,
+                "owner": true,
+                "archived": false,
+                "personId": null,
+                "balance": 2000,
+                "used": true
+              },
+              {
+                "id": "01JGMEMBER000000000000BEN0",
+                "name": "Ben",
+                "emoji": null,
+                "color": "sand",
+                "imageId": null,
+                "account": false,
+                "owner": false,
+                "archived": false,
+                "personId": null,
+                "balance": -1000,
+                "used": true
+              },
+              {
+                "id": "01JGMEMBER000000000000M1A0",
+                "name": "Mia",
+                "emoji": null,
+                "color": "coral",
+                "imageId": null,
+                "account": false,
+                "owner": false,
+                "archived": false,
+                "personId": null,
+                "balance": -1000,
+                "used": true
+              }
+            ],
+            "entryCount": 1,
+            "ruleCount": 0,
+            "version": 1,
+            "revision": 2,
+            "activityCount": 2,
+            "lastActivityAt": "2026-12-20T10:00:00Z",
+            "lastActivityId": "01MA9E9N80YQ6WK54WYVJ9MWG2",
+            "unread": 0,
+            "toConfirm": 0,
+            "pinned": false,
+            "archived": false,
+            "muted": false,
+            "createdAt": "2026-12-20T10:00:00Z"
+          },
+          "cursor": {
+            "known": 2,
+            "since": "01MA9E9N80YQ6WK54WYVJ9MWG2"
+          },
+          "written": []
+        }
+      ]
+    ],
+    "entries": [
+      [
+        ["01JGGR0VP00000000000000001", "01JGENTRY0000000000PZZA001"],
+        {
+          "kind": "expense",
+          "title": "Pizza",
+          "category": "food",
+          "note": "",
+          "date": "2026-06-10",
+          "amount": 3000,
+          "currency": "EUR",
+          "rate": null,
+          "baseAmount": 3000,
+          "payers": {
+            "01JGMEMBER000000000000ADA0": 3000
+          },
+          "split": {
+            "mode": "equal",
+            "members": [
+              "01JGMEMBER000000000000ADA0",
+              "01JGMEMBER000000000000BEN0",
+              "01JGMEMBER000000000000M1A0"
+            ]
+          },
+          "method": null,
+          "id": "01JGENTRY0000000000PZZA001",
+          "version": 1,
+          "baseCurrency": "EUR",
+          "paid": {
+            "01JGMEMBER000000000000ADA0": 3000
+          },
+          "shares": {
+            "01JGMEMBER000000000000ADA0": 1000,
+            "01JGMEMBER000000000000BEN0": 1000,
+            "01JGMEMBER000000000000M1A0": 1000
+          },
+          "confirmed": null,
+          "ruleId": null,
+          "imageId": null,
+          "createdBy": {
+            "id": "01JGMEMBER000000000000ADA0",
+            "name": "Ada"
+          },
+          "createdAt": "2026-12-20T10:00:00Z",
+          "updatedBy": null,
+          "updatedAt": "2026-12-20T10:00:00Z",
+          "deletedAt": null
+        }
+      ]
+    ],
+    "queue": [
+      [
+        "01MA9E9N80YQ6WK54WYVJ9MWG3",
+        {
+          "id": "01MA9E9N80YQ6WK54WYVJ9MWG3",
+          "position": 1,
+          "mutation": {
+            "kind": "entry.create",
+            "groupId": "01JGGR0VP00000000000000001",
+            "entry": {
+              "kind": "expense",
+              "title": "Taxi",
+              "category": "food",
+              "note": "",
+              "date": "2026-06-10",
+              "amount": 3000,
+              "currency": "EUR",
+              "rate": null,
+              "baseAmount": 3000,
+              "payers": {
+                "01JGMEMBER000000000000ADA0": 3000
+              },
+              "split": {
+                "mode": "equal",
+                "members": [
+                  "01JGMEMBER000000000000ADA0",
+                  "01JGMEMBER000000000000BEN0",
+                  "01JGMEMBER000000000000M1A0"
+                ]
+              },
+              "method": null,
+              "id": "01JGENTRY0000000000TAX1001"
+            },
+            "id": "01MA9E9N80YQ6WK54WYVJ9MWG3",
+            "scope": "01JGGR0VP00000000000000001"
+          },
+          "attempts": 1,
+          "error": null,
+          "current": null,
+          "merged": false,
+          "notBefore": 0
+        }
+      ]
+    ]
+  }
+}

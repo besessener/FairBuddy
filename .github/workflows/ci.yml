@@ -179,7 +179,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [domain, api 1/3, api 2/3, api 3/3]
+        part: [domain, api 1/10, api 2/10, api 3/10, api 4/10, api 5/10, api 6/10, api 7/10, api 8/10, api 9/10, api 10/10]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -382,6 +382,7 @@ jobs:
         run: |
           case "$BROWSER" in
             chromium) ./buddy.sh frontend coverage ;;
+            webkit) ./buddy.sh frontend e2e --project=webkit --project=iphone ;;
             *) ./buddy.sh frontend e2e --project="$BROWSER" ;;
           esac
 
@@ -410,6 +411,15 @@ jobs:
           check_name: "Playwright UI Tests (${{ matrix.browser }})"
           comment_mode: off
           files: ./frontend/results/junit.xml
+
+      # The live site has a domain of its own. Last, because it takes the place of the build and the results above.
+      - name: Run some tests again on a site without a base path
+        if: ${{ !cancelled() && matrix.browser == 'chromium' }}
+        env:
+          PAGES_BASE_URL: http://localhost:4173
+        run: |
+          ./buddy.sh frontend build local
+          ./buddy.sh frontend e2e --project=chromium --reporter=list journeys offline update
 
   lighthouse:
     runs-on: ubuntu-latest
@@ -505,9 +515,14 @@ jobs:
         with:
           enable-cache: true
 
+      - name: Look up the version of Pulumi in uv.lock
+        run: ./buddy.sh pulumi version > "$RUNNER_TEMP/pulumi-version"
+
       - name: Install Pulumi
         uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551
         if: ${{ !env.ACT }}
+        with:
+          pulumi-version-file: ${{ runner.temp }}/pulumi-version
 
       - name: Run integration tests
         if: ${{ !env.ACT }}
@@ -519,10 +534,10 @@ jobs:
           PULUMI_BACKEND_URL: ${{ vars.PULUMI_BACKEND_URL }}
         run: ./buddy.sh test integration
 
-  # A job that runs out of time counts as cancelled, not as failed, and the ones after it as skipped. So this looks at
-  # every job itself. Only the integration tests may be missing.
-  tested:
-    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  # The one check that the rules for `main` ask for. It always runs, because GitHub takes a skipped check for a passed one.
+  # A job that runs out of time counts as cancelled, not as failed, and the ones after it as skipped.
+  all-checks:
+    if: ${{ always() }}
     needs:
       - static-analysis
       - codeql
@@ -535,6 +550,22 @@ jobs:
       - frontend-e2e
       - lighthouse
       - zap
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Everything has passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [[ "$RESULTS" =~ ^success(\ success)*$ ]]
+
+  # Only the integration tests may be missing.
+  tested:
+    if: ${{ !cancelled() && !failure() && needs.all-checks.result == 'success' && needs.integration-tests.result != 'cancelled' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs:
+      - all-checks
       - integration-tests
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Description: Run mutation testing with a minimum kill rate (default 80) for all of the API, or "domain" or "api", or a part of it such as "api 1/3".
+# Description: Run mutation testing with a minimum kill rate (default 80) for all of the API, or "domain" or "api", or a part of it such as "api 1/10".
 
 set -euo pipefail
 

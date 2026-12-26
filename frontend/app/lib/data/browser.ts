@@ -1,5 +1,6 @@
 import { session } from "../auth/session";
 import { subscribePrefs } from "../prefs";
+import { applyUpdate } from "../update";
 import { App } from "./app";
 import { exclusiveIn, openChannel } from "./tabs";
 
@@ -47,6 +48,7 @@ function startApp(): App {
     exclusive: exclusiveIn("fairbuddy.queue"),
     channel: openChannel("fairbuddy.data"),
     persist: () => void navigator.storage?.persist?.().catch(() => undefined),
+    reload: applyUpdate,
     download,
     endPush: async () => (await import("../push")).endPush(),
   });

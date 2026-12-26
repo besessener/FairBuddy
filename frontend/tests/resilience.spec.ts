@@ -2,8 +2,15 @@ import type { Route } from "@playwright/test";
 
 import type { App } from "./support/app";
 import { groupPath, money } from "./support/demo";
-import { newGroup, newPerson, type Person } from "./support/people";
-import { type Device, expect, stored, test, TRIAL } from "./support/test";
+import { joinGroup, newGroup, newPerson, type Person } from "./support/people";
+import {
+  type Device,
+  expect,
+  stored,
+  test,
+  TRIAL,
+  UNANSWERED,
+} from "./support/test";
 
 const ENTRIES = /:4174\/.*\/entries$/;
 
@@ -59,12 +66,7 @@ for (const [what, answers] of [
     viewport,
     watch,
   }) => {
-    watch.allow(
-      /status of (503|429)/,
-      // A lost answer, in the words of Chromium and Firefox.
-      /ERR_CONNECTION_RESET/,
-      /CORS request did not succeed/,
-    );
+    watch.allow(/status of (503|429)/, UNANSWERED);
     const { app, ada, id } = await openGroup(device, viewport);
     await answerWith(app, ...answers);
 
@@ -104,6 +106,38 @@ test("an expense that the service refuses is shown and can be sent again", async
   await failed.getByRole("button", { name: "Try again" }).click();
   await expect(failed).toBeHidden();
   await expect(app.entry("Firewood")).toBeVisible();
+});
+
+test("an expense for a group that I was removed from is not lost without a word", async ({
+  device,
+  viewport,
+  watch,
+}) => {
+  watch.allow(/status of 404/, UNANSWERED);
+  const [ada, ben] = [await newPerson("Ada"), await newPerson("Ben")];
+  const { id } = await newGroup(ada, "Cabin");
+  await joinGroup(ben, ada, id);
+  const app = await device({ storageState: ben.signedIn, viewport });
+  await app.open(groupPath({ g: id }));
+  await app.page.route(/:4174\//, (route) => route.abort());
+  await app.addExpense("30", "Firewood");
+  await expect(app.entry("Firewood")).toContainText("Waiting to send");
+
+  const { group } = (await ada.api.getGroup(id))!;
+  const spot = group.members.find(({ name }) => name === "Ben")!;
+  await ada.api.removeMember(id, spot.id);
+  await app.page.unroute(/:4174\//);
+  await app.open("groups/");
+  const failed = app.page.getByRole("region", {
+    name: "1 change was not saved",
+  });
+  await expect(failed).toContainText("New: Firewood");
+  await expect(failed).toContainText("You are not in this group");
+  await failed.getByRole("button", { name: "Discard" }).click();
+  await expect(failed).toBeHidden();
+  await app.page.reload();
+  await expect(app.heading).toBeAttached();
+  await expect(failed).toBeHidden();
 });
 
 test("a double tap saves one entry", async ({ device, viewport }) => {

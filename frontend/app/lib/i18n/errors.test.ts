@@ -26,6 +26,12 @@ it("says why an entry does not fit the group any more", () => {
   ]);
 });
 
+it("says when it is the other person who has no room", () => {
+  expect(errorKey("limit_reached", [{ path: "known", code: "groups" }])).toBe(
+    "personFull",
+  );
+});
+
 it("says that the group is full when members reach the limit", () => {
   const field = (code: "members" | "entries") => [{ path: "", code }];
 

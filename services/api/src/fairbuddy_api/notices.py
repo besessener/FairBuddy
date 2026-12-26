@@ -174,13 +174,16 @@ def _tell_changes(header: Item, me: str, entries: Mapping[str, Sequence[Item]]) 
 
 
 def _tell_added(header: Item, me: str, records: Sequence[Item]) -> Message | None:
-    """Tell somebody who was put into a group. Its name is left out: strangers could write anything there."""
+    """Tell somebody who was put into a group. Its name is left out: strangers could write anything there.
+
+    All of these have one tag, so a new one takes the place of the last, however often somebody is put in.
+    """
     found = [record for record in records if me in record["data"].get("added", ())]
     if not found:
         return None
     user, group_id, record = header["data"]["members"][me]["user"], store.id_of_group(header), found[-1]
     bodies = {language: _TEXTS[language]["added"].format(actor=record["data"]["actor"]) for language in LANGUAGES}
-    return Message(user, group_id, store.id_of(record), "FairBuddy", bodies, group_id, is_added=True)
+    return Message(user, group_id, store.id_of(record), "FairBuddy", bodies, "added", is_added=True)
 
 
 def messages(header: Item, records: Sequence[Item]) -> list[Message]:

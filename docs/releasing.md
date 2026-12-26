@@ -34,22 +34,22 @@ There is no pull request for a release and no committed changelog, because `main
 `.github/rulesets/main.json` describes them. Files cannot enforce rules, so an admin of the repository has to apply them, once and after each change:
 
 ```bash
-./buddy.sh repo ruleset
+./buddy.sh repo ruleset <owner>/FairBuddy
 ```
 
-It asks before it does anything. It never runs in CI.
+The repository has no default: in the clone of a fork, `gh` may take the one that the fork comes from. The script asks before it does anything. It never runs in CI.
 
 | Rule                            | Effect                                                                                  |
 | ------------------------------- | --------------------------------------------------------------------------------------- |
 | Signed commits                  | GitHub refuses commits without a verified signature. Squash merges are signed by GitHub |
 | Pull requests only, squash only | One commit per change, with the title of the pull request as its message                |
-| Required checks                 | All jobs of CI that run in a fork, too                                                  |
+| Required checks                 | `all-checks`, which is green only if every job of CI that runs in a fork, too, is green |
 | No force push, no deletion      | The history stays                                                                       |
 | No exceptions                   | Also for admins                                                                         |
 
 A pull request with unsigned commits can be blocked although the merge itself would be signed. [How to sign them](../CONTRIBUTING.md#signed-commits).
 
-If a job in `ci.yml` gets another name, change it in the ruleset as well: a test compares the two, and after the merge somebody has to apply it again.
+The rules name only `all-checks`, so other jobs can come, go and change their names without anybody applying the rules again. A test makes sure that `all-checks` waits for each of them. The job always runs: GitHub [takes a skipped check for a passed one](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks).
 
 ## Updates from Dependabot
 
@@ -57,8 +57,8 @@ Dependabot opens pull requests once a week, for versions that are at least a wee
 
 Everything else waits for a person:
 
-- whatever ends up in the app, builds the site or shares a package with the Lambda. A test computes the last from `uv.lock`
+- whatever ends up in the app, builds the site or shares a package with one of the two. Tests compute that from `uv.lock` and `package-lock.json`
 - GitHub Actions, because some of them run with the right to deploy
 - major versions and security updates
 
-It works only after `./buddy.sh repo ruleset`, which also allows auto-merge in the repository. Without required checks GitHub would merge at once, so the workflow then stops with an error. Such a merge starts no run on `main`; its checks ran in the pull request, and the site does not change.
+It works only after `./buddy.sh repo ruleset <owner>/FairBuddy`, which also allows auto-merge in the repository. Without required checks GitHub would merge at once, so the workflow then stops with an error. Such a merge starts no run on `main`; its checks ran in the pull request, and the site does not change.

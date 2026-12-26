@@ -142,6 +142,7 @@ export const messages = defineMessages(
     intervalYear: "year",
     changed: "Saved.",
     notSaved: "Not saved. Your entry is still here.",
+    notUndone: "Not undone. Please try again.",
 
     noAmount: "Enter an amount first.",
     amountUnreadable: "This amount can't be read.",
@@ -157,6 +158,8 @@ export const messages = defineMessages(
     itemUnpriced: "Every item needs a price.",
     leftGroup: "Someone in here has left the group.",
     dateRange: "Choose a day from 2000 on, at most one year ahead.",
+    ruleTooOld:
+      "A repeating expense can start at most one year ago. Choose a later day.",
     noteLong: "Use at most 500 characters.",
 
     draft: "Continue with {amount}?",
@@ -298,7 +301,7 @@ export const messages = defineMessages(
     repeatNotBack: "Geld zurück lässt sich nicht wiederholen.",
     photoType: "Diese Datei ist kein Bild.",
     photoSize: "Dieses Bild ist größer als 25 MB.",
-    photoFailed: "Dieses Bild konnte nicht gelesen werden.",
+    photoFailed: "Dieses Bild lässt sich nicht lesen.",
     notePlaceholder: "Was die anderen wissen sollten",
 
     currency: "Währung",
@@ -332,6 +335,7 @@ export const messages = defineMessages(
     intervalYear: "jedes Jahr",
     changed: "Gespeichert.",
     notSaved: "Nicht gespeichert. Deine Eingabe ist noch da.",
+    notUndone: "Nicht rückgängig gemacht. Bitte versuch es noch einmal.",
 
     noAmount: "Gib zuerst einen Betrag ein.",
     amountUnreadable: "Diesen Betrag können wir nicht lesen.",
@@ -347,6 +351,8 @@ export const messages = defineMessages(
     itemUnpriced: "Jeder Posten braucht einen Preis.",
     leftGroup: "Jemand davon ist nicht mehr in der Gruppe.",
     dateRange: "Wähle einen Tag ab 2000, höchstens ein Jahr im Voraus.",
+    ruleTooOld:
+      "Eine Ausgabe, die sich wiederholt, kann höchstens vor einem Jahr beginnen. Wähle einen späteren Tag.",
     noteLong: "Höchstens 500 Zeichen, bitte.",
 
     draft: "Mit {amount} weitermachen?",

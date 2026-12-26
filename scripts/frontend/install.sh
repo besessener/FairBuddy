@@ -5,4 +5,5 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../frontend"
 
-npm ci
+# A script of any package could change all others, and with them the site.
+npm ci --ignore-scripts

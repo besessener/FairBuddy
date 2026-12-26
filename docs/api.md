@@ -65,7 +65,7 @@ JSON over HTTPS, on one HTTP API in front of one Lambda. A second one [tells peo
 | `deleteProfileImage` | `DELETE /me/image`                     | `Profile`               | Emoji and colour show again. Can be repeated: it deletes every file there is of my photo                      |
 | `getFaces`           | `GET /faces?ids=`                      | `Faces`                 | 1 to 100 image ids with commas in between. Signed for 1 hour; ids of people in none of my groups are left out |
 
-Only JPEG, at most 1 MiB. An upload that is never attached disappears after a day or two. One picture belongs to one entry or group; attached to a second one, the answer is `image_missing`.
+Only JPEG, at most 1 MiB, with at most 512 pixels on each side for a group and 1600 for a receipt; a larger one is `invalid`. An upload that is never attached disappears after a day or two. One picture belongs to one entry or group; attached to a second one, the answer is `image_missing`.
 
 A photo of a person is a JPEG of at most 64 kB and 256 pixels on each side; a larger one is `invalid`. Everybody sets only their own, so an open spot never has one. Groups and `Home` name just the `imageId` of each member. The picture behind an id never changes, so the site keeps it and asks `getFaces` only for those it does not have.
 
@@ -123,7 +123,7 @@ A new entry may name the `baseCurrency` that its `baseAmount` was worked out in.
 | ------------------- | ---------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `listRules`         | `GET /groups/{g}/rules`                        | `{"items": Rule[]}` |                                                                                                                 |
 | `createRule`        | `POST /groups/{g}/rules`                       | 201 `RuleResult`    | Expenses in the main currency only. What is due is created at once, by me; later entries have `createdBy: null` |
-| `updateRule`        | `PUT /groups/{g}/rules/{r}`                    | `RuleResult`        | Entries of the past never change                                                                                |
+| `updateRule`        | `PUT /groups/{g}/rules/{r}`                    | `RuleResult`        | Entries of the past never change, and another schedule adds none before today                                   |
 | `deleteRule`        | `DELETE /groups/{g}/rules/{r}?version=`        | `Group`             |                                                                                                                 |
 | `listGroupActivity` | `GET /groups/{g}/activity?before&limit=1..100` | Page of `Activity`  | Default 30                                                                                                      |
 | `listActivity`      | `GET /activity?before&limit=1..100`            | Page of `Activity`  | All my groups                                                                                                   |
@@ -149,6 +149,7 @@ After somebody else has changed my balance, or has put me into a group, each of 
 
 - The second line is what the change does to my balance, in the main currency of the group.
 - Several changes in one group become one message, "Mia made 4 changes". Then `tag` is the id of the group, and `navigate` leads to its activity.
+- When somebody has put me into a group, `tag` is always `added`, so there is only one such message at a time.
 - `endpoint` has to be an `https` address of `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com` or `*.notify.windows.com`; anything else is `invalid` with the field code `format`. `language` is `en` or `de`.
 - A device is forgotten 90 days after the sign-in with which it was saved, when its push service says that it is gone, or when ten newer ones have been saved.
 - There is no route to remove one browser or to list them. A browser ends its subscription by itself, and the next message then finds that out.
@@ -238,23 +239,26 @@ The reference is `services/api/src/fairbuddy_api/domain/`; `tests/vectors/` has 
 
 ## Limits
 
-| What                                                                | Limit                                           |
-| ------------------------------------------------------------------- | ----------------------------------------------- |
-| Group name 60, names of people 40, title and item name 80, note 500 | Characters after trimming                       |
-| Amount                                                              | 1 to 100000000000                               |
-| Active members 50; all spots 100                                    | Per group                                       |
-| Entries 5000; rules 50                                              | Per group                                       |
-| Groups                                                              | 100 per account                                 |
-| Browsers with push messages                                         | 10 per account; the oldest goes                 |
-| Items                                                               | 60 per entry, 1 to 99 units                     |
-| Shares                                                              | 0 to 99                                         |
-| Date                                                                | 2000-01-01 to 366 days from today               |
-| Body                                                                | 128 KB; import 512 KB                           |
-| Picture                                                             | JPEG, 1 MiB                                     |
-| Photo of a person                                                   | JPEG, 64 kB, 256 × 256 pixels                   |
-| Requests                                                            | 50 per second, bursts of 100, for the whole API |
+| What                                                                | Limit                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------- |
+| Group name 60, names of people 40, title and item name 80, note 500 | Characters after trimming                               |
+| Amount                                                              | 1 to 100000000000                                       |
+| Active members 50; all spots 100                                    | Per group                                               |
+| Entries 5000; rules 50                                              | Per group                                               |
+| Groups                                                              | 100 per account                                         |
+| Groups that others have put me into and I have not opened           | 10; then `limit_reached` at `known` for whoever adds me |
+| Browsers with push messages                                         | 10 per account; the oldest goes                         |
+| Items                                                               | 60 per entry, 1 to 99 units                             |
+| Shares                                                              | 0 to 99                                                 |
+| Date                                                                | 2000-01-01 to 366 days from today                       |
+| Body                                                                | 128 KB; import 512 KB                                   |
+| Picture of a receipt; of a group                                    | JPEG, 1 MiB, 1600 × 1600; 512 × 512 pixels              |
+| Photo of a person                                                   | JPEG, 64 kB, 256 × 256 pixels                           |
+| Requests                                                            | 50 per second, bursts of 100, for the whole API         |
 
 A backup or a trial group is restored with everybody in it, also those who have left. With more than 50 people that is refused, because they count as active until the end.
+
+Limits, categories and colours that the site knows, too, are in `tests/vectors/limits.json`.
 
 **Categories**: `food groceries transport lodging activities shopping home health gifts other`.
 **Colours**: `marigold coral rose lilac sky mint lime sand`.

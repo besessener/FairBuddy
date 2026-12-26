@@ -6,6 +6,8 @@ export const errors = defineMessages(
     failed: "That didn't work. Please try again.",
     ownerOnly: "Only the owner can do this.",
     groupFull: "This group is full.",
+    personFull:
+      "This person can't be added to another group right now. Send an invite link instead.",
     limit: "The limit is reached. Nothing more fits here.",
     currencyLocked: "The currency is fixed once there are expenses.",
     currencyChanged: "The group uses another currency now.",
@@ -16,6 +18,8 @@ export const errors = defineMessages(
     failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
     ownerOnly: "Das kann nur die Person, der die Gruppe gehört.",
     groupFull: "Diese Gruppe ist voll.",
+    personFull:
+      "Diese Person kann gerade in keine weitere Gruppe aufgenommen werden. Schick ihr stattdessen einen Einladungslink.",
     limit: "Das Limit ist erreicht. Hier passt nichts mehr hinein.",
     currencyLocked: "Die Währung steht fest, sobald es Ausgaben gibt.",
     currencyChanged: "Die Gruppe hat jetzt eine andere Währung.",
@@ -35,6 +39,7 @@ export function errorKey(
     case "owner_only":
       return "ownerOnly";
     case "limit_reached":
+      if (fields.some(({ path }) => path === "known")) return "personFull";
       return fields.some((field) => field.code === "members")
         ? "groupFull"
         : "limit";

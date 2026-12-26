@@ -26,8 +26,14 @@ import { closeOverlay } from "../lib/navigate";
 import { groupsUrl, groupUrl } from "../lib/urls";
 import { Desk, Lead } from "./Desk";
 import { messages } from "./messages";
+import { QUIET_ROW, SMALL_ICON } from "./looks";
 import { onDemand } from "./onDemand";
-import { loadActivity, loadNewGroup, loadSettleNext } from "./preload";
+import {
+  loadActivity,
+  loadGroupActions,
+  loadNewGroup,
+  loadSettleNext,
+} from "./preload";
 
 const SettleNext = onDemand(
   () => loadSettleNext().then((module) => module.SettleNext),
@@ -39,6 +45,16 @@ const SettleNext = onDemand(
 const ActivityFeed = dynamic(
   () => loadActivity().then((module) => module.ActivityFeed),
   { ssr: false, loading: () => <SkeletonRows rows={5} /> },
+);
+const GroupActions = onDemand(
+  () => loadGroupActions().then((module) => module.GroupActions),
+  // The room for both, or the amounts would jump.
+  () => (
+    <>
+      <span className={SMALL_ICON} />
+      <span className={SMALL_ICON} />
+    </>
+  ),
 );
 const NewGroupDialog = onDemand(() =>
   loadNewGroup().then((module) => module.NewGroupDialog),
@@ -55,10 +71,10 @@ function GroupRow({ group }: { group: Group }) {
     />
   );
   return (
-    <li>
+    <li className="group/row bleed flex items-center hover:bg-wash">
       <AppLink
         href={groupUrl({ g: group.id })}
-        className="bleed flex min-h-15 items-center gap-3.5 px-(--m) py-2 hover:bg-wash focus-visible:-outline-offset-3 @min-[44rem]/main:grid @min-[44rem]/main:grid-cols-[2.25rem_minmax(0,1fr)_7.5rem_11rem] compact:min-h-13 compact:py-1"
+        className="flex min-h-15 min-w-0 flex-1 items-center gap-3.5 px-(--m) py-2 focus-visible:-outline-offset-3 @min-[44rem]/main:grid @min-[44rem]/main:grid-cols-[2.25rem_minmax(0,1fr)_7.5rem_11rem] compact:min-h-13 compact:py-1"
       >
         <GroupMark group={group} size={36} />
         <span className="min-w-0 flex-1">
@@ -100,6 +116,9 @@ function GroupRow({ group }: { group: Group }) {
           />
         </span>
       </AppLink>
+      <span className={`flex ${QUIET_ROW}`}>
+        <GroupActions group={group} />
+      </span>
     </li>
   );
 }

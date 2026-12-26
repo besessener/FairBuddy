@@ -41,8 +41,11 @@ export interface Visit {
  * Runs in a page beside the app: opens it, lets a new version arrive, closes it and opens it again. Several times,
  * because the old version does not always hang on.
  */
-export async function closeAndReturn(rounds: number): Promise<void> {
-  const APP = "/FairBuddy/groups/";
+export async function closeAndReturn(
+  rounds: number,
+  site: string,
+): Promise<void> {
+  const APP = `${site}groups/`;
   const wait = (ms: number) =>
     new Promise((resolve) => setTimeout(resolve, ms));
   const until = async (isTrue: () => unknown, patience = 10_000) => {
@@ -58,7 +61,7 @@ export async function closeAndReturn(rounds: number): Promise<void> {
     return false;
   };
   const workers = navigator.serviceWorker;
-  const known = () => workers.getRegistration("/FairBuddy/");
+  const known = () => workers.getRegistration(site);
   const open = async () => {
     const app = window.open(APP, "", "width=400,height=800")!;
     // Before the app itself is there, the window must not be asked for its worker.
@@ -68,6 +71,8 @@ export async function closeAndReturn(rounds: number): Promise<void> {
     return { app, isThere };
   };
 
+  // Without a base path this page is inside the app, whose worker would never be without a page. This one keeps it out.
+  await workers.register("sw.js");
   localStorage.setItem("fairbuddy.mode", "trial");
   const visits: Visit[] = [];
   for (let round = 0; round < rounds; round += 1) {

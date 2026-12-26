@@ -12,10 +12,11 @@ import {
   useSync,
 } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
-import type { Group } from "../../lib/client";
+import type { Entry, Group } from "../../lib/client";
 import { errorKey, errors } from "../../lib/i18n/errors";
-import { common } from "../../lib/i18n/messages";
+import { common, kinds } from "../../lib/i18n/messages";
 import { loadConflict } from "./loadConflict";
+import { lostItems } from "./lost";
 import { messages } from "./conflict/messages";
 import { useEntryWords } from "./words/useEntryWords";
 
@@ -23,24 +24,37 @@ const ConflictDialog = dynamic(loadConflict, { ssr: false });
 
 const CONFLICTS = ["version_conflict", "entry_deleted"];
 
-function useTitle(group: Group) {
+/** With the group nobody knows any more who its people were. */
+const NOBODY = { me: "", members: [] };
+
+function useTitle(group: Group | undefined) {
   const t = useT(messages);
-  const words = useEntryWords(group);
-  const entries = useAppState((state) => state.entries[group.id]);
+  const k = useT(kinds);
+  const words = useEntryWords(group ?? NOBODY);
+  const entries = useAppState((state) => state.entries[group?.id ?? ""]);
+  const titleOf = (
+    entry: Pick<Entry, "kind" | "title" | "category" | "payers">,
+  ) => (group || entry.kind !== "payment" ? words.title(entry) : k("payment"));
   return ({ mutation, entryId, current }: QueueItem) => {
+    if (mutation.kind === "group.create")
+      return t("failedCreate", { title: mutation.group.name });
     if (mutation.kind === "entry.create")
-      return t("failedCreate", { title: words.title(mutation.entry) });
-    const entry = entries?.[entryId ?? ""] ?? current;
-    if (!entry) return t("failedOther");
-    const title = words.title(entry);
+      return t("failedCreate", { title: titleOf(mutation.entry) });
+    const mine = mutation.kind === "entry.update" ? mutation.update : null;
+    const entry = entries?.[entryId ?? ""] ?? current ?? mine;
+    if (!entry) return t(group ? "failedOther" : "failedLost");
+    const title = titleOf(entry);
     return mutation.kind === "entry.delete"
       ? t("failedDelete", { title })
       : t("failedUpdate", { title });
   };
 }
 
-/** What the server did not take, with a way out for each. Renders nothing while all is well. */
-export function FailedItems({ group }: { group: Group }) {
+/**
+ * What the server did not take, with a way out for each. Without a group: what belongs to none that is here. Renders
+ * nothing while all is well.
+ */
+export function FailedItems({ group }: { group?: Group }) {
   const t = useT(messages);
   const c = useT(common);
   const e = useT(errors);
@@ -48,9 +62,12 @@ export function FailedItems({ group }: { group: Group }) {
   const { queue } = useSync();
   const { retry, discard } = useActions();
   const [reviewed, setReviewed] = useState<string | null>(null);
-  const failed = queue.filter(
-    ({ state, groupId }) => state === "failed" && groupId === group.id,
-  );
+  const groups = useAppState((state) => state.groups);
+  const failed = group
+    ? queue.filter(
+        ({ state, groupId }) => state === "failed" && groupId === group.id,
+      )
+    : lostItems(queue, groups);
   if (failed.length === 0) return null;
 
   return (
@@ -60,7 +77,7 @@ export function FailedItems({ group }: { group: Group }) {
     >
       <ul className="divide-y">
         {failed.map((item) => {
-          const isConflict = CONFLICTS.includes(item.error ?? "");
+          const isConflict = group && CONFLICTS.includes(item.error ?? "");
           const reason = e(errorKey(item.error ?? "internal", [], item.kind));
           return (
             <li key={item.id} className="py-3">

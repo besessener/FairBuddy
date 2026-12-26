@@ -86,9 +86,6 @@ import {
   withoutGoneIn,
 } from "./trialRules";
 
-const MAX_GROUPS = 100;
-const MAX_SPOTS = 100;
-const MAX_RULES = 50;
 const MAX_CHANGES = 100;
 const MAX_HISTORY = 50;
 const OVERLAP_MS = 10_000;
@@ -549,7 +546,7 @@ export function createTrialApi(
         const groups = await groupsByIds(transaction, input.members);
         const checked = checkGroup(input, groups);
         const count = (await transaction.all("groups")).length;
-        if (count >= MAX_GROUPS) throw limitReached("groups");
+        if (count >= LIMITS.groups) throw limitReached("groups");
 
         const id = ulid();
         const { groups: made } = apply(
@@ -680,7 +677,7 @@ export function createTrialApi(
         const checked = checkSpot(checker, member, "", groups);
         checker.done();
         const isFull =
-          members.length >= MAX_SPOTS ||
+          members.length >= LIMITS.spots ||
           members.filter(isActive).length >= LIMITS.activeMembers;
         if (isFull) throw limitReached("members");
         const change = { ...mutation("member.add", id), member: checked };
@@ -982,7 +979,7 @@ export function createTrialApi(
         if (known) return () => ({ rule: known.rule, group: open.group });
         checkId(input.id);
         const template = checkRule(input, open.group, null);
-        if (rows.length >= MAX_RULES) throw limitReached("rules");
+        if (rows.length >= LIMITS.rules) throw limitReached("rules");
         let row = newRule(id, { ...input, template });
         countRule(open, 1);
         open.tell(ulid(), "rule.created", me(open.group), { rule: row.rule });

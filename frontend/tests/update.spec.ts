@@ -4,9 +4,9 @@ import { json } from "node:stream/consumers";
 
 import type { App } from "./support/app";
 import { closeAndReturn, openPlain, type Visit } from "./support/plain";
+import { SITE } from "./support/site";
 import { expect, PHONE, stored, test as base } from "./support/test";
 
-const SITE = "http://localhost:4173";
 const ROUNDS = 4;
 
 /** The same site at an address of its own, where a new version can be put online. */
@@ -17,10 +17,14 @@ class Host {
     this.tell = resolve;
   });
   private readonly server: Server = createServer((request, response) => {
-    if (request.url === "/visitor") {
+    if (request.url === "/visitor/sw.js") {
+      response.writeHead(200, { "content-type": "text/javascript" });
+      return response.end();
+    }
+    if (request.url === "/visitor/") {
       response.writeHead(200, { "content-type": "text/html" });
       return response.end(
-        `<script>(${closeAndReturn.toString()})(${ROUNDS})</script>`,
+        `<script>(${closeAndReturn.toString()})(${ROUNDS}, "${SITE.pathname}")</script>`,
       );
     }
     if (request.url?.startsWith("/version")) {
@@ -31,7 +35,7 @@ class Host {
       void json(request).then((visits) => this.tell(visits as Visit[]));
       return response.end();
     }
-    void fetch(SITE + request.url).then(async (answer) => {
+    void fetch(SITE.origin + request.url).then(async (answer) => {
       let body = Buffer.from(await answer.arrayBuffer());
       if (this.isNew && request.url?.endsWith("/sw.js")) {
         const next = body
@@ -75,7 +79,7 @@ const test = base.extend<{ host: Host; visitor: App }>({
     const origin = await host.start();
     await provide(
       await device({
-        baseURL: `${origin}/FairBuddy/`,
+        baseURL: origin + SITE.pathname,
         viewport: PHONE,
         storageState: stored({ "fairbuddy.mode": "trial" }, origin),
       }),
@@ -108,7 +112,10 @@ test("a new version is offered, never forced on somebody who is typing", async (
   await expect(app.entry("Ferry")).toBeVisible();
 
   await app.press("Reload", app.status).click();
-  await expect(app.status).not.toContainText("A new version is ready.");
+  // When the browser holds on to the old version, the app itself needs more than five seconds, see `takeOver`.
+  await expect(app.status).not.toContainText("A new version is ready.", {
+    timeout: 10_000,
+  });
   await expect(app.entry("Ferry")).toBeVisible();
   await expect.poll(() => isUpToDate(app)).toBe(true);
 });
@@ -118,7 +125,7 @@ test("whoever closes the app has the new version the next time", async ({
 }, info) => {
   test.slow();
   const origin = await host.start();
-  const close = openPlain(`${origin}/visitor`, info.outputPath("profile"));
+  const close = openPlain(`${origin}/visitor/`, info.outputPath("profile"));
   const visits = await host.visits.finally(close);
   expect(visits).toHaveLength(ROUNDS);
   for (const { isNew, text } of visits) {
