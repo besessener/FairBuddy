@@ -2,8 +2,12 @@
 name = "fairbuddy-api"
 version = "0.1.0"
 requires-python = ">=3.14"
-dependencies = ["aws-lambda-powertools"]
+dependencies = ["aws-lambda-powertools", "pydantic>=2.12"]
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.deptry.per_rule_ignores]
+# Lambda brings it along; in the package it would only take up space.
+DEP003 = ["botocore"]

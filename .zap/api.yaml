@@ -1,0 +1,49 @@
+# What ZAP does with the local API, see docs/testing.md. It attacks every request of a recorded story: a real API
+# would suffer, the local one forgets everything.
+env:
+  contexts:
+    - name: api
+      urls: ["http://localhost:4174"]
+      # The stand-in for Cognito is never deployed.
+      excludePaths: ["http://localhost:4174/auth.*"]
+      technology:
+        include: [Python, Linux]
+  parameters:
+    failOnError: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+    rules:
+      - id: 10036 # Server header: names Python's own server, which only exists here. API Gateway sends none.
+        threshold: "Off"
+  - type: alertFilter
+    alertFilters:
+      - ruleId: 40014 # A name may be "<script>": it comes back as JSON with "nosniff", and React escapes it.
+        newRisk: False Positive
+  - type: import
+    parameters:
+      type: har
+      fileName: ../reports/zap/story.har
+  - type: passiveScan-wait
+  - type: activeScan
+    parameters:
+      context: api
+    policyDefinition:
+      rules:
+        - id: 6 # Path traversal: at medium it reports every text field that accepts the last word of the path.
+          threshold: High
+        - id: 10106 # No HTTPS: it means the local API. The real ones answer to nothing else.
+          threshold: "Off"
+        - id: 40026 # Script injection into a page: needs a browser and a page, the API has none.
+          threshold: "Off"
+  - type: passiveScan-wait
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: ../reports/zap
+      reportFile: api.md
+  - type: exitStatus
+    parameters:
+      errorLevel: Low

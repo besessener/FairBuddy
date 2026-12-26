@@ -20,3 +20,7 @@ uv pip install \
   --quiet \
   --refresh-package fairbuddy-api \
   -r build/lambda/requirements.txt
+
+# Lambda cannot write bytecode, so without this every cold start compiles everything again.
+# Unchecked hashes: the package never changes, and the same sources give the same archive.
+uv run --no-sync python -m compileall -q --invalidation-mode unchecked-hash "$out"

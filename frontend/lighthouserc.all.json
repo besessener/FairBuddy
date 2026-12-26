@@ -1,0 +1,109 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "npm run serve",
+      "startServerReadyPattern": "http://localhost",
+      "numberOfRuns": 1,
+      "url": [
+        "http://localhost:4173/FairBuddy/login/",
+        "http://localhost:4173/FairBuddy/join/",
+        "http://localhost:4173/FairBuddy/privacy/",
+        "http://localhost:4173/FairBuddy/activity/?demo=1",
+        "http://localhost:4173/FairBuddy/friends/?demo=1",
+        "http://localhost:4173/FairBuddy/settings/?demo=1",
+        "http://localhost:4173/FairBuddy/group/?g=01JGDEM0GR0VP0000000000000&view=balances&demo=1",
+        "http://localhost:4173/FairBuddy/group/?g=01JGDEM0GR0VP0000000000000&view=insights&demo=1",
+        "http://localhost:4173/FairBuddy/group/?g=01JGDEM0GR0VP0000000000000&view=recurring&demo=1",
+        "http://localhost:4173/FairBuddy/group/?g=01JGDEM0GR0VP0000000000000&view=activity&demo=1",
+        "http://localhost:4173/FairBuddy/group/?g=01JGDEM0GR0VP0000000000000&view=settings&demo=1",
+        "http://localhost:4173/FairBuddy/group/?g=01JGDEM0GR0VP0000000000000&e=01JGDEM0E00000000000000001&demo=1",
+        "http://localhost:4173/FairBuddy/group/?g=01JGDEM0GR0VP0000000000000&settle=1&demo=1"
+      ]
+    },
+    "assert": {
+      "assertMatrix": [
+        {
+          "matchingUrlPattern": ".*",
+          "assertions": {
+            "categories:accessibility": [
+              "error",
+              {
+                "minScore": 1
+              }
+            ],
+            "categories:best-practices": [
+              "error",
+              {
+                "minScore": 1
+              }
+            ],
+            "categories:seo": [
+              "error",
+              {
+                "minScore": 1
+              }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "/privacy/",
+          "assertions": {
+            "categories:performance": [
+              "error",
+              {
+                "minScore": 0.95
+              }
+            ],
+            "largest-contentful-paint": [
+              "error",
+              {
+                "maxNumericValue": 1800
+              }
+            ],
+            "total-blocking-time": [
+              "error",
+              {
+                "maxNumericValue": 200
+              }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              {
+                "maxNumericValue": 0.02
+              }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "FairBuddy/(?!privacy)",
+          "assertions": {
+            "categories:performance": [
+              "error",
+              {
+                "minScore": 0.85
+              }
+            ],
+            "largest-contentful-paint": [
+              "error",
+              {
+                "maxNumericValue": 3800
+              }
+            ],
+            "total-blocking-time": [
+              "error",
+              {
+                "maxNumericValue": 300
+              }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              {
+                "maxNumericValue": 0.02
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

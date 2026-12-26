@@ -1,0 +1,96 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
+
+import { PageBar } from "../components/PageBar";
+import { SkeletonRows } from "../components/SkeletonRows";
+import { SECTIONS, type Section } from "../features/settings/sections";
+import { useT } from "../hooks/i18n";
+import { Desk } from "./Desk";
+import { messages } from "./messages";
+
+const SettingsSections = dynamic(
+  () =>
+    import("../features/settings/SettingsSections").then(
+      (module) => module.SettingsSections,
+    ),
+  { ssr: false, loading: () => <SkeletonRows rows={5} /> },
+);
+
+/** Sections that are there: without an account some are missing. */
+function useSections(): { shown: Section[]; current: Section | undefined } {
+  const [state, setState] = useState<{ shown: Section[]; current?: Section }>({
+    shown: [],
+  });
+  useEffect(() => {
+    const main = document.getElementById("main")!;
+    const find = (id: string) => document.getElementById(id);
+    const update = () => {
+      const shown = SECTIONS.filter((id) => find(id));
+      // The last heading that has reached the upper part; at the very end the last section.
+      const atEnd =
+        scrollY > 0 &&
+        innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      const current = atEnd
+        ? shown.at(-1)
+        : (scrollY > 0 &&
+            shown.findLast(
+              (id) => find(id)!.getBoundingClientRect().top < innerHeight / 4,
+            )) ||
+          shown[0];
+      setState((before) =>
+        before.current === current && before.shown.join() === shown.join()
+          ? before
+          : { shown, current },
+      );
+    };
+    const observer = new MutationObserver(update);
+    observer.observe(main, { childList: true, subtree: true });
+    addEventListener("scroll", update, { passive: true });
+    update();
+    return () => {
+      observer.disconnect();
+      removeEventListener("scroll", update);
+    };
+  }, []);
+  return { shown: state.shown, current: state.current };
+}
+
+export function SettingsDesk() {
+  const t = useT(messages);
+  const { shown, current } = useSections();
+  return (
+    <Desk>
+      <PageBar title={t("settings")} />
+      <div className="flex gap-12">
+        <nav aria-label={t("sections")} className="w-52 flex-none">
+          <ul className="sticky top-4 -ml-3.75">
+            {shown.map((id) => (
+              <li key={id}>
+                <a
+                  href={`#${id}`}
+                  aria-current={id === current ? "true" : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    const section = document.getElementById(id);
+                    section?.scrollIntoView({ block: "start" });
+                    const heading = section?.querySelector("h2");
+                    if (heading) heading.tabIndex = -1;
+                    heading?.focus({ preventScroll: true });
+                  }}
+                  className={`flex min-h-9 items-center border-l-3 px-3 hover:bg-wash pointer-coarse:min-h-11 ${id === current ? "border-ink font-bold" : "border-transparent"}`}
+                >
+                  {t(`section_${id}`)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="max-w-176 min-w-0 flex-1 [&_section]:scroll-mt-6">
+          <SettingsSections />
+        </div>
+      </div>
+    </Desk>
+  );
+}

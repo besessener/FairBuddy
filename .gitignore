@@ -9,3 +9,5 @@
 **/reports/
 .secrets
 build/
+opengrep-results.sarif
+code-coverage-results.md

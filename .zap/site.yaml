@@ -1,0 +1,37 @@
+# What ZAP does with the built site, see docs/testing.md: it reads every file and attacks nothing, because there is no
+# server behind it.
+env:
+  contexts:
+    - name: site
+      urls: ["http://localhost:4173"]
+  parameters:
+    failOnError: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+  # GitHub Pages sends no headers of ours. The headers of CloudFront are checked in infrastructure/tests/test_stack.py.
+  - type: alertFilter
+    alertFilters:
+      - ruleId: 10020 # No header against frames
+        newRisk: False Positive
+      - ruleId: 10021 # No "nosniff"
+        newRisk: False Positive
+      - ruleId: 10055-13 # No "frame-ancestors": a policy inside the page may not contain it.
+        newRisk: False Positive
+      - ruleId: 10055-6 # Inline styles are allowed, see docs/security.md. Scripts are not.
+        newRisk: False Positive
+  - type: import
+    parameters:
+      type: url
+      fileName: ../reports/zap/site.txt
+  - type: passiveScan-wait
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: ../reports/zap
+      reportFile: site.md
+  - type: exitStatus
+    parameters:
+      errorLevel: Low

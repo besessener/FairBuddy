@@ -1,0 +1,518 @@
+import type { App } from "./support/app";
+import {
+  Authenticator,
+  givePasskey,
+  signInWithPassword,
+  withoutPasskeys,
+} from "./support/passkeys";
+import {
+  CODE,
+  joinGroup,
+  newGroup,
+  newPayment,
+  newPerson,
+  PASSWORD,
+  type Person,
+} from "./support/people";
+import { complete, expect, test } from "./support/test";
+
+const OFFER = "Sign in faster next time";
+const main = (app: App) => app.page.getByRole("main");
+/** In the dialog, and not the copy for screen readers. */
+const noted = (app: App, hasText: string) =>
+  app.dialog.getByRole("paragraph").filter({ hasText });
+const known = (app: App) =>
+  app.page.evaluate(() => localStorage.getItem("fairbuddy.passkey"));
+
+/** Holds back what Cognito says to one operation, or refuses it. */
+async function onOperation(
+  app: App,
+  operation: string,
+  act: "refuse" | "wait",
+): Promise<() => void> {
+  let goOn = (): void => undefined;
+  const gate = new Promise<void>((resolve) => (goOn = resolve));
+  await app.page.route("**/auth/", async (route) => {
+    const target = route.request().headers()["x-amz-target"];
+    if (!target?.endsWith(`.${operation}`)) return route.fallback();
+    if (act === "wait") {
+      await gate;
+      return route.fallback();
+    }
+    return route.fulfill({
+      status: 400,
+      headers: { "access-control-allow-origin": "*" },
+      json: { __type: "TooManyRequestsException" },
+    });
+  });
+  return goOn;
+}
+
+const stay = (app: App) => app.choose(/^Stay signed in/, app.page, "checkbox");
+
+/** "Forgot password?" up to the new one. */
+async function resetPassword(app: App, email: string): Promise<void> {
+  const { page } = app;
+  await app.open("login/?mode=forgot");
+  await page.getByLabel("Email").fill(email);
+  await app.press("Send code").click();
+  await page.getByLabel("Code from the email").fill(CODE);
+  await page.getByLabel("New password").fill(`${PASSWORD} 2`);
+  await app.press("Set new password").click();
+}
+
+async function signOut(app: App): Promise<void> {
+  await app.go("Settings");
+  await app.press("Sign out").click();
+  await app.press("Sign out", app.dialog).click();
+  await expect(app.page).not.toHaveURL(/settings/);
+}
+
+/** Signed in with a password, in the settings with the list of passkeys open. */
+async function openPasskeys(app: App, { email }: Person): Promise<void> {
+  await app.open("login/");
+  await signInWithPassword(app, email);
+  await expect(app.page).toHaveURL(/\/groups\//);
+  await app.go("Settings");
+  await app.press("Passkeys").click();
+}
+async function addPasskey(app: App, person: Person): Promise<void> {
+  await openPasskeys(app, person);
+  await app.press("Add passkey", app.dialog).click();
+  await expect(noted(app, "Passkey added.")).toBeVisible();
+  await expect(app.dialog.getByText("This device")).toBeVisible();
+}
+
+test("a passkey is added, signs in with one tap, and is removed again", async ({
+  app,
+  page,
+}) => {
+  const device = await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await newGroup(ada, "Cabin");
+  await addPasskey(app, ada);
+  expect(await device.stored()).toBe(1);
+
+  // One device needs only one.
+  await app.press("Add passkey", app.dialog).click();
+  await expect(noted(app, "already has a passkey")).toBeVisible();
+  // Nothing lies on the list.
+  await expect(app.message).toHaveCount(0);
+  await app.press("Close", app.dialog).click();
+  await expect(app.press("Passkeys")).toBeFocused();
+  await expect(app.press("Passkeys")).toHaveAccessibleDescription("1 passkey");
+  await signOut(app);
+
+  await app.open("login/");
+  await expect(main(app).getByText(ada.email)).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveCount(0);
+  await app.press("Sign in with passkey").click();
+  await expect(main(app).getByRole("link", { name: /^Cabin/ })).toBeVisible();
+  // Whoever has one is not offered another.
+  await expect(page.getByText(OFFER)).toHaveCount(0);
+
+  await app.go("Settings");
+  await app.press("Passkeys").click();
+  await app.press(/^Remove: /, app.dialog).click();
+  await app.press("Cancel", app.dialog).click();
+  await expect(app.press(/^Remove: /, app.dialog)).toBeFocused();
+  await app.press(/^Remove: /, app.dialog).click();
+  await expect(app.dialog).toContainText("Your password stays.");
+  await app.press("Remove", app.dialog).click();
+  await expect(app.dialog.getByText("No passkeys yet")).toBeVisible();
+  await expect(app.dialog).toContainText("signed in stay signed in");
+  // The password manager forgets it too, and the page for signing in the address.
+  await expect.poll(() => device.stored()).toBe(0);
+  expect(await known(app)).toBeNull();
+  await app.press("Sign out everywhere", app.dialog).click();
+  await expect(app.dialog).toContainText("within 30 minutes");
+  await expect(app.dialog).not.toContainText("passkey");
+});
+
+test("whoever comes back finds the passkey behind the big button", async ({
+  app,
+  page,
+}) => {
+  await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await addPasskey(app, ada);
+  await app.press("Close", app.dialog).click();
+  await signOut(app);
+  await app.press("Continue with email").click();
+  await expect(app.heading).toHaveText("Sign in");
+  await expect(app.press("Sign in with passkey")).toBeVisible();
+  await app.press("Create account").click();
+  await expect(app.heading).toHaveText("Create account");
+  await expect(page.getByLabel("Email")).toHaveValue("");
+  await app.press("Sign in", main(app)).click();
+  await app.press("Sign in with passkey").click();
+  await expect(page).toHaveURL(/\/groups\//);
+});
+
+test("staying signed in works with a passkey too", async ({ app, page }) => {
+  await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await newGroup(ada, "Cabin");
+  await addPasskey(app, ada);
+  await app.press("Close", app.dialog).click();
+  await signOut(app);
+
+  await app.open("login/");
+  await stay(app);
+  await app.press("Sign in with passkey").click();
+  await expect(main(app).getByRole("link", { name: /^Cabin/ })).toBeVisible();
+  await page.reload();
+  await expect(main(app).getByRole("link", { name: /^Cabin/ })).toBeVisible();
+});
+
+test("whoever changes their mind loses nothing", async ({ app, page }) => {
+  const device = await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await device.recognises(false);
+  await openPasskeys(app, ada);
+  const add = app.press("Add passkey", app.dialog);
+  await add.click();
+  await expect(add).not.toHaveAttribute("aria-busy");
+  await expect(app.dialog.getByRole("alert")).toHaveText(["", ""]);
+  await expect(app.dialog.getByText("No passkeys yet")).toBeVisible();
+  await device.recognises(true);
+  await add.click();
+  await expect(app.dialog.getByText("This device")).toBeVisible();
+  await app.press("Close", app.dialog).click();
+  await signOut(app);
+
+  await app.open("login/");
+  await device.recognises(false);
+  const enter = app.press("Sign in with passkey");
+  await enter.click();
+  await expect(enter).not.toHaveAttribute("aria-busy");
+  await expect(main(app).getByRole("alert")).toHaveText("");
+  await expect(main(app).getByRole("status")).toContainText("Not signed in.");
+
+  // The password is one tap away.
+  await app.press("Use password").click();
+  await expect(page.getByLabel("Email")).toHaveValue(ada.email);
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
+  await page.reload();
+  await app.press("Another account").click();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await expect(page.getByLabel("Email")).toHaveValue("");
+  await page.reload();
+  await expect(page.getByLabel("Email")).toBeVisible();
+});
+
+test("nobody comes in with a passkey they have left", async ({ app, page }) => {
+  await Authenticator.plugInto(page);
+  const [ada, ben] = await Promise.all([newPerson("Ada"), newPerson("Ben")]);
+  await newGroup(ben, "Harbour");
+  await addPasskey(app, ada);
+  await app.press("Close", app.dialog).click();
+  await signOut(app);
+
+  await app.open("login/");
+  const answer = await onOperation(app, "InitiateAuth", "wait");
+  await app.press("Sign in with passkey").click();
+  await app.press("Another account").click();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  answer();
+  await complete(page);
+  await expect(page).toHaveURL(/login/);
+  expect(await known(app)).toBeNull();
+  await signInWithPassword(app, ben.email);
+  await expect(main(app).getByRole("link", { name: /^Harbour/ })).toBeVisible();
+});
+
+test("the password wins over a passkey that takes long", async ({
+  app,
+  page,
+}) => {
+  const device = await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await addPasskey(app, ada);
+  await app.press("Close", app.dialog).click();
+  await signOut(app);
+  await device.answers(false);
+  await app.open("login/");
+  await app.press("Sign in with passkey").click();
+  await app.press("Use password").click();
+  // The first question has ended, or the browser would refuse this one.
+  await app.press("Sign in with a passkey").click();
+  await complete(page);
+  await expect(main(app).getByRole("alert")).toHaveText("");
+  await signInWithPassword(app, ada.email);
+  await expect(page).toHaveURL(/\/groups\//);
+});
+
+test("a second question takes the place of the first", async ({
+  app,
+  page,
+}) => {
+  const device = await Authenticator.plugInto(page);
+  await device.answers(false);
+  const ada = await newPerson("Ada");
+  await openPasskeys(app, ada);
+  const ask = () => app.press("Add passkey", app.dialog).click();
+  const isAsking = app.dialog.locator("[aria-busy]");
+  for (let count = 0; count < 2; count += 1) {
+    await ask();
+    await complete(page);
+    await expect(isAsking).toBeVisible();
+    await expect(app.dialog.getByRole("alert")).toHaveText(["", ""]);
+    await app.press("Close", app.dialog).click();
+    await app.press("Passkeys").click();
+  }
+  await device.answers(true);
+  await ask();
+  await expect(noted(app, "Passkey added.")).toBeVisible();
+  expect(await device.stored()).toBe(1);
+});
+
+test("a passkey that was removed elsewhere leads to the password", async ({
+  app,
+  page,
+}) => {
+  await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await addPasskey(app, ada);
+  await app.press("Close", app.dialog).click();
+  await signOut(app);
+  const [passkey] = await ada.cognito.listPasskeys(ada.accessToken);
+  await ada.cognito.removePasskey(ada.accessToken, passkey!.id);
+  await app.open("login/");
+  await app.press("Sign in with passkey").click();
+  await expect(main(app)).toContainText("No passkey for this address");
+  await expect(page.getByLabel("Email")).toHaveValue(ada.email);
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
+  await signInWithPassword(app, ada.email);
+  await expect(page).toHaveURL(/\/groups\//);
+});
+
+test("a borrowed device needs the password for a new passkey", async ({
+  app,
+  page,
+  watch,
+}) => {
+  watch.allow(/status of 400/);
+  const device = await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await openPasskeys(app, ada);
+  await page.clock.setSystemTime(Date.now() + 15 * 60_000);
+  await app.press("Add passkey", app.dialog).click();
+  const password = app.dialog.getByLabel("Password", { exact: true });
+  await expect(password).toBeFocused();
+  const go = app.press("Add passkey", app.dialog);
+  await go.click();
+  await expect(app.dialog).toContainText("Enter your password.");
+  await password.fill("not the right password");
+  await go.click();
+  await expect(app.dialog.getByRole("alert").first()).toContainText(
+    "Your current password is not right.",
+  );
+  expect(await device.stored()).toBe(0);
+  await password.fill(PASSWORD);
+  await go.click();
+  await expect(noted(app, "Passkey added.")).toBeVisible();
+  expect(await device.stored()).toBe(1);
+});
+
+test("an address without a passkey is told so", async ({ app, page }) => {
+  await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await app.open("login/");
+  const ask = app.press("Sign in with a passkey");
+  await ask.click();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await expect(main(app)).toContainText("Enter an email address");
+  await expect(main(app)).not.toContainText("Enter your password.");
+
+  await page.getByLabel("Email").fill(ada.email);
+  await ask.click();
+  await expect(main(app).getByRole("alert").last()).toContainText(
+    "No passkey for this address on this device.",
+  );
+  await signInWithPassword(app, ada.email);
+  await expect(page).toHaveURL(/\/groups\//);
+});
+
+test("a passkey is offered once after a password", async ({ app, page }) => {
+  const device = await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await app.open("login/");
+  await stay(app);
+  await signInWithPassword(app, ada.email);
+  // First the group, then the rest.
+  await expect(app.press("Trip")).toBeVisible();
+  await expect(page.getByText(OFFER)).toHaveCount(0);
+  await app.press("Trip").click();
+  await app.createGroup({ name: "Oslo" });
+  await app.go("Groups");
+  await expect(page.getByText(OFFER)).toBeVisible();
+  await app.press("Not now").click();
+  await expect(page.getByText(OFFER)).toHaveCount(0);
+  await expect(app.heading).toBeFocused();
+  await signOut(app);
+
+  await app.open("login/");
+  await signInWithPassword(app, ada.email);
+  await expect(main(app).getByRole("link", { name: /^Oslo/ })).toBeVisible();
+  await expect(page.getByText(OFFER)).toHaveCount(0);
+  expect(await device.stored()).toBe(0);
+});
+
+test("the offer adds a passkey", async ({ app, page }) => {
+  const device = await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await newGroup(ada, "Cabin");
+  await app.open("login/");
+  await stay(app);
+  await signInWithPassword(app, ada.email);
+  await app.press("Add passkey").click();
+  await expect(app.message).toContainText("Passkey added.");
+  await expect(page.getByText(OFFER)).toHaveCount(0);
+  expect(await device.stored()).toBe(1);
+  expect(await known(app)).toContain(ada.email);
+});
+
+test("a device that is not one's own gets no offer", async ({ app, page }) => {
+  await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await newGroup(ada, "Cabin");
+  await app.open("login/");
+  await signInWithPassword(app, ada.email);
+  await expect(main(app).getByRole("link", { name: /^Cabin/ })).toBeVisible();
+  await expect(page.getByText(OFFER)).toHaveCount(0);
+});
+
+test("a payment to confirm comes before the offer", async ({ app, page }) => {
+  await Authenticator.plugInto(page);
+  const [ada, ben] = await Promise.all([newPerson("Ada"), newPerson("Ben")]);
+  const { id } = await newGroup(ada, "Cabin");
+  await joinGroup(ben, ada, id);
+  await newPayment(ben, id, "Ada", 500);
+  await app.open("login/");
+  await stay(app);
+  await signInWithPassword(app, ada.email);
+  await expect(main(app).getByText("1 payment to confirm")).toBeVisible();
+  await expect(page.getByText(OFFER)).toHaveCount(0);
+});
+
+test("a new password tells about the passkeys", async ({ app, page }) => {
+  const ada = await newPerson("Ada");
+  await givePasskey(ada, "one");
+  await givePasskey(ada, "two");
+  await resetPassword(app, ada.email);
+  await expect(app.dialog).toContainText("You also have 2 passkeys");
+  // Somebody with one of them is faster.
+  const thief = await ada.cognito.signIn(ada.email, `${PASSWORD} 2`);
+  await app.press("Show passkeys", app.dialog).click();
+  await app
+    .press(/^Remove: /, app.dialog)
+    .first()
+    .click();
+  await app.press("Remove", app.dialog).click();
+  await expect(app.press(/^Remove: /, app.dialog)).toBeVisible();
+  await expect(app.dialog).toContainText("Your other devices are signed out");
+  await expect(ada.cognito.refresh(thief.refreshToken)).rejects.toMatchObject({
+    code: "sessionEnded",
+  });
+  await app.press("Close", app.dialog).click();
+  await expect(page).toHaveURL(/\/groups\//);
+
+  await app.go("Settings");
+  await app.press("Change: Password").click();
+  await app.dialog.getByLabel("Current password").fill(`${PASSWORD} 2`);
+  await app.dialog.getByLabel("New password").fill(`${PASSWORD} 3`);
+  await app.press("Change password", app.dialog).click();
+  await expect(app.dialog).toContainText("You also have 1 passkey.");
+  await app.press("Continue", app.dialog).click();
+  await expect(app.dialog).toBeHidden();
+  await expect(app.press("Change: Password")).toBeFocused();
+});
+
+test("signing out everywhere tells about the passkeys", async ({
+  app,
+  page,
+}) => {
+  const ada = await newPerson("Ada");
+  await app.open("login/");
+  await signInWithPassword(app, ada.email);
+  await app.go("Settings");
+  await expect(app.press("Passkeys")).toHaveAccessibleDescription(/^None yet/);
+  // Added after this page has counted them.
+  await givePasskey(ada, "one");
+  await app.press("Sign out everywhere").click();
+  await expect(app.dialog).toContainText("You have 1 passkey.");
+  await app.press("Show passkeys", app.dialog).click();
+  await app.press(/^Remove: /, app.dialog).click();
+  await app.press("Remove", app.dialog).click();
+  await app.press("Sign out everywhere", app.dialog).click();
+  await app.press("Sign out", app.dialog).click();
+  await expect(page).not.toHaveURL(/settings/);
+});
+
+test("where passkeys do not work they are still told and removed", async ({
+  app,
+  page,
+}) => {
+  await withoutPasskeys(page);
+  const ada = await newPerson("Ada");
+  await givePasskey(ada, "one");
+  await resetPassword(app, ada.email);
+  await expect(app.dialog).toContainText("You also have 1 passkey.");
+  await app.press("Continue", app.dialog).click();
+  await expect(page).toHaveURL(/\/groups\//);
+  await app.go("Settings");
+  await app.press("Passkeys").click();
+  await expect(app.dialog).toContainText("Passkeys do not work in this");
+  await expect(app.press("Add passkey", app.dialog)).toHaveCount(0);
+  await app.press(/^Remove: /, app.dialog).click();
+  await app.press("Remove", app.dialog).click();
+  await expect(app.dialog.getByText("No passkeys yet")).toBeVisible();
+  await app.press("Close", app.dialog).click();
+  await expect(app.press("Passkeys")).toHaveCount(0);
+});
+
+test("a new password mentions passkeys also when nobody can count them", async ({
+  app,
+  page,
+  watch,
+}) => {
+  watch.allow(/status of 400/);
+  const ada = await newPerson("Ada");
+  await onOperation(app, "ListWebAuthnCredentials", "refuse");
+  await resetPassword(app, ada.email);
+  await expect(app.dialog).toContainText("If you have passkeys");
+  await app.press("Continue", app.dialog).click();
+  await expect(page).toHaveURL(/\/groups\//);
+  await app.go("Settings");
+  await expect(app.press("Passkeys")).toHaveAccessibleDescription(
+    "Face, finger or device code",
+  );
+});
+
+test("a changed address is the one that is remembered", async ({
+  app,
+  page,
+}) => {
+  await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await addPasskey(app, ada);
+  await app.press("Close", app.dialog).click();
+  await app.press("Change: Email").click();
+  const next = `new-${ada.email}`;
+  await app.dialog.getByLabel("New email").fill(next);
+  await app.press("Send code", app.dialog).click();
+  await app.dialog.getByLabel("Code from the email").fill(CODE);
+  await expect(app.message).toContainText(next);
+  await signOut(app);
+  await app.open("login/");
+  await app.press("Sign in with passkey").click();
+  await expect(page).toHaveURL(/\/groups\//);
+
+  await app.go("Settings");
+  await app.press("Delete account").click();
+  await app.choose(/^I understand/, app.dialog, "checkbox");
+  await app.press("Delete account", app.dialog).click();
+  await expect(page).not.toHaveURL(/settings/);
+  expect(await known(app)).toBeNull();
+});

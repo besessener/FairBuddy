@@ -1,24 +1,994 @@
-@import "tailwindcss";
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme" layer(theme);
+/* Class names are in .tsx files only. Elsewhere Tailwind would take ordinary words for them. */
+@import "tailwindcss/utilities" layer(utilities) source(none);
+@source "./**/*.tsx";
+@source not inline("filter transform transition resize ring");
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* A small phone: what matters has to fit above the fold. */
+@custom-variant short (@media (height < 44rem) and (width < 64rem));
+/* A phone with room to spare. */
+@custom-variant tall (@media (height >= 46.25rem));
+/* The editor with large keys and gaps fits without scrolling. */
+@custom-variant roomy (@media (height >= 60rem));
+@custom-variant compact (&:where([data-density="compact"] *));
+/* Shares side by side, as soon as their place is wide enough for what stands in them; see `stripOf`. */
+@custom-variant tiles {
+  @container (width >= 20rem) {
+    .strip-narrow & {
+      @slot;
+    }
+  }
+  @container (width >= 22.5rem) {
+    .strip-wide & {
+      @slot;
+    }
+  }
+}
+/* An activity in one line. */
+@custom-variant feed (@container feed (width >= 44rem));
+/* Inside the sidebar, when it shows its words. Its width is `--nav`. */
+@custom-variant nav-full (@container nav (width > 10rem));
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --ground: #ffffff;
+  /* Sheets, dialogs, menus and toasts. In light an edge sets them off, in dark a lighter ground. */
+  --raised: #ffffff;
+  --frame: #84848c;
+  --ink: #0a0a0b;
+  --muted: #62626a;
+  /* Decoration only. Whatever identifies a control uses --edge. */
+  --line: #e3e3e6;
+  --edge: #84848c;
+  --wash: #f3f3f5;
+  --plus: #00774a;
+  --error: #c8102e;
+  --backdrop: rgb(10 10 11 / 0.56);
+  /* The ground seen through it. */
+  --behind: #767676;
+  /* Always an area with --on on it, never a text, a line or an icon. */
+  --accent: #ffb300;
+  --on: #0a0a0b;
+  /* "Buddy" in the wordmark and nothing else, readable on the ground. */
+  --wordmark: #a85a00;
+  /* The sidebar: a rail, or in full from 80rem on, or when that is chosen from 64rem on. */
+  --nav: 4.5rem;
+  /* The margin of a page, and how far a slab reaches out to touch the edge. */
+  --m: 20px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+[data-accent="lime"] {
+  --accent: #d2ff1e;
+}
+[data-accent="rose"] {
+  --accent: #ff7ad5;
+}
+[data-accent="mint"] {
+  --accent: #2fe9e0;
+}
+[data-accent="marigold"] {
+  --accent: #ffb300;
+}
+[data-accent="sky"] {
+  --accent: #74b9ff;
+}
+[data-accent="lilac"] {
+  --accent: #b79cff;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Paper is always light, so the dark tokens exist on screens only. */
+@media screen {
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --ground: #0a0a0b;
+    --raised: #141417;
+    --frame: #3a3a40;
+    --ink: #f7f7f8;
+    --muted: #a0a0a9;
+    --line: #27272b;
+    --edge: #74747e;
+    --wash: #18181b;
+    --plus: #45df9b;
+    --wordmark: #ffb300;
+    --error: #ff6b7d;
+    --backdrop: rgb(0 0 0 / 0.72);
+    --behind: #030303;
+  }
+  [data-theme="dark"][data-accent="lime"],
+  [data-theme="dark"] [data-accent="lime"] {
+    --accent: #c4f000;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (width < 22.5rem) {
+  :root {
+    --m: 16px;
+  }
+}
+@media (width >= 64rem) {
+  :root[data-nav="full"] {
+    --nav: 15.5rem;
+  }
+}
+@media (width >= 80rem) {
+  :root:not([data-nav="rail"]) {
+    --nav: 15.5rem;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="light"] {
+    --muted: #3a3a40;
+    --line: var(--edge);
+  }
+  [data-theme="dark"] {
+    --muted: #d6d6dc;
+  }
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-raised: var(--raised);
+  --color-frame: var(--frame);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-wash: var(--wash);
+  --color-plus: var(--plus);
+  --color-error: var(--error);
+  --color-accent: var(--accent);
+  --color-on: var(--on);
+  --color-wordmark: var(--wordmark);
+  /* Of a person or a group, set by a class from `tiles.tsx`. */
+  --color-face: var(--face);
+  --color-tint: color-mix(in srgb, var(--face) var(--tint, 30%), var(--ground));
+
+  --font-sans: var(--font-signs), var(--font-text);
+}
+
+@theme {
+  --breakpoint-3xl: 112rem;
+  --ease-sheet: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  /* What this app needs of the reset of Tailwind, whose file is twice as large. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--line);
+  }
+  h1,
+  h2,
+  h3,
+  button,
+  input,
+  select,
+  textarea,
+  kbd {
+    font: inherit;
+  }
+  a,
+  button,
+  input,
+  select,
+  textarea {
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    letter-spacing: inherit;
+    text-decoration: inherit;
+  }
+  /* Safari on phones needs it for the corners. */
+  button {
+    appearance: button;
+  }
+  ol,
+  ul {
+    list-style: none;
+  }
+  table {
+    border-collapse: collapse;
+  }
+  img,
+  svg {
+    display: block;
+    vertical-align: middle;
+  }
+  textarea {
+    resize: vertical;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  /* A date in Safari: as high as other fields, also while it is empty. */
+  ::-webkit-date-and-time-value {
+    min-height: 1lh;
+    text-align: inherit;
+  }
+  ::-webkit-datetime-edit {
+    display: inline-flex;
+  }
+  /* The red glow of Firefox. */
+  :-moz-ui-invalid {
+    box-shadow: none;
+  }
+
+  html {
+    font-family: var(--font-signs), var(--font-text);
+    scrollbar-gutter: stable;
+    /* What takes the focus stays clear of the bar at the top, and of the tab bar or the slab. */
+    scroll-padding-block: 4rem calc(5.5rem + env(safe-area-inset-bottom));
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-block: 1rem;
+      /* Always there, so the page fills the window up to it and nothing jumps. */
+      overflow-y: scroll;
+      scrollbar-gutter: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--edge) var(--ground);
+    }
+    /* Toolbar and head of the table. */
+    [data-testid="ledger-root"] :is(a, button, input) {
+      scroll-margin-top: 7rem;
+    }
+    /* Its own head and footer. */
+    [data-panel] {
+      scroll-padding-block: 4rem 6rem;
+    }
+  }
+
+  /* No backdrop reaches the empty place of the scrollbar, so it takes the same colour. */
+  html:has(dialog:modal) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+    background: var(--behind);
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--ground);
+    color: var(--ink);
+    line-height: 1.35;
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    /* Only a long word that has no line for itself. */
+    hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+  }
+
+  button,
+  select,
+  summary,
+  [type="checkbox"],
+  [type="radio"] {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  /* Focus lands on headings and on main after navigation; only controls show a ring. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on);
+  }
+
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    appearance: none;
+  }
+
+  ::placeholder {
+    color: var(--muted);
+    font-weight: 400;
+    opacity: 1;
+  }
+}
+
+/* Spans, not boxes: a screen reader would make two words of boxes. */
+@utility wordmark {
+  font-family: var(--font-wordmark);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+@utility wordmark-ruled {
+  border-color: currentColor;
+  padding-bottom: 1px;
+}
+/* The number of a screen. Its size comes from `fitNumber`. */
+@utility text-number {
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  /* Its first sign stands in line with the text around it; see `fitNumber`. */
+  margin-left: var(--lead, -0.04em);
+}
+@utility text-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+}
+@utility text-head {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+}
+@utility text-go {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+@utility text-body {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+@utility text-meta {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+/* The colour of a face or a group; `bg-face` fills with it, `bg-tint` is a light mix for a row. */
+@utility face-marigold {
+  --face: #ffb020;
+}
+@utility face-coral {
+  --face: #ff9d85;
+}
+@utility face-rose {
+  --face: #ff9fdc;
+}
+@utility face-lilac {
+  --face: #cdb5ff;
+}
+@utility face-sky {
+  --face: #8ccbff;
+}
+@utility face-mint {
+  --face: #74e0b4;
+}
+@utility face-lime {
+  --face: #c9ee3c;
+}
+@utility face-sand {
+  --face: #ffd34d;
+}
+
+/* Room between what stands below each other. */
+@utility stack-* {
+  :where(& > :not(:last-child)) {
+    margin-block-end: --spacing(--value(number));
+  }
+}
+/* Out to the edges of the page or the dialog, against its margin. */
+@utility bleed {
+  margin-inline: calc(var(--m) * -1);
+}
+/* One line that runs off both edges and moves sideways. */
+@utility run-off {
+  /* Holds the hidden texts in it, which would widen the page. */
+  position: relative;
+  margin-inline: calc(var(--m) * -1);
+  padding-inline: var(--m);
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+
+  & > * {
+    flex: none;
+  }
+}
+/* Fields that offer a choice, without their boxes: a quiet label over the value. */
+@utility values {
+  & label {
+    margin-bottom: 0;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  & .field {
+    width: auto;
+    max-width: 100%;
+    min-height: 2.25rem;
+    padding: 0;
+    border: 0;
+    font-weight: 500;
+    field-sizing: content;
+  }
+  & .field:focus-visible {
+    outline-offset: 2px;
+  }
+  & :has(> select) {
+    width: fit-content;
+    max-width: 100%;
+  }
+  & select.field {
+    padding-right: 1.5rem;
+  }
+  & select + span {
+    right: 0;
+  }
+  @media (pointer: coarse) {
+    & .field {
+      min-height: 2.75rem;
+    }
+  }
+}
+/* A label with a hidden radio button or tick inside shows its focus. */
+@utility focus-box {
+  &:has(:focus-visible) {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Digits of the same width, for amounts in a column. */
+@utility figures {
+  font-variant-numeric: tabular-nums;
+}
+/* The bar at what is chosen. */
+@utility mark-left {
+  box-shadow: inset 3px 0 var(--ink);
+}
+@utility mark-below {
+  box-shadow: inset 0 -3px var(--ink);
+}
+
+/* Placeholder shapes: no words, no shimmer. */
+@utility bone {
+  background-color: var(--wash);
+  border-radius: 4px;
+}
+
+@layer components {
+  /* The next step in words, at most one on a screen. */
+  .slab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0.5rem var(--m);
+    background: var(--accent);
+    color: var(--on);
+    text-align: left;
+    @apply text-go;
+  }
+  /* With an amount in it, above what happens next. */
+  .slab-sum {
+    display: block;
+    padding-block: 0.625rem 0;
+  }
+  .slab:not([aria-disabled="true"]):active {
+    background-image: linear-gradient(rgb(10 10 11 / 0.12) 0 0);
+  }
+  .slab[aria-disabled="true"] {
+    background: var(--wash);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+  .slab:focus-visible,
+  .plus:focus-visible {
+    outline-color: currentColor;
+    outline-offset: -6px;
+  }
+
+  /* The square in the corner of the thumb. Ink while a slab says what is next, else the accent. */
+  .plus {
+    display: grid;
+    flex: none;
+    place-items: center;
+    background: var(--accent);
+    color: var(--on);
+  }
+  :root:has(main .slab:not([style*="display: none"] *)) .plus {
+    background: var(--ink);
+    color: var(--ground);
+  }
+  [data-theme="dark"]:has(main .slab:not([style*="display: none"] *)) .plus {
+    border: 1px solid var(--edge);
+    background: var(--line);
+    color: #ffffff;
+  }
+
+  /* A word that does something. The main or chosen one has the thicker line. */
+  .word {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 2.75rem;
+    max-width: 100%;
+    min-height: 2.75rem;
+    text-align: left;
+    text-decoration: underline 1px var(--edge);
+    text-decoration-skip-ink: none;
+    text-underline-offset: 5px;
+  }
+  .word-main {
+    font-weight: 500;
+    text-decoration: underline 2px;
+    text-decoration-skip-ink: none;
+  }
+  .word-danger {
+    color: var(--error);
+    text-decoration-color: currentColor;
+  }
+  /* The icon says that it can be tapped. */
+  .word-icon {
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .word[aria-disabled="true"],
+  .icon-button[aria-disabled="true"] {
+    color: var(--muted);
+    text-decoration: none;
+    cursor: not-allowed;
+  }
+  .icon-button {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 4px;
+  }
+  .word:active,
+  .icon-button:active {
+    color: var(--muted);
+  }
+  @media (hover: hover) {
+    .slab:not([aria-disabled="true"]):hover {
+      background-image: linear-gradient(rgb(10 10 11 / 0.06) 0 0);
+    }
+    .word:not([aria-disabled="true"], .word-icon):hover {
+      text-decoration-color: currentColor;
+    }
+    .word-icon:not([aria-disabled="true"]):hover {
+      text-decoration: underline 1px;
+    }
+    .icon-button:hover {
+      background: var(--wash);
+    }
+  }
+
+  /* Headings in a row, of which one is open. */
+  .tabs {
+    display: flex;
+    gap: 1.375rem;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+  .tab {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-block: 0.375rem;
+    color: var(--muted);
+    white-space: nowrap;
+    cursor: pointer;
+    @apply text-head;
+  }
+  .tabs-small {
+    gap: 1rem;
+  }
+  .tabs-small .tab {
+    font-size: 1.0625rem;
+  }
+  .tab:is(:has(> :checked), [aria-current]) {
+    color: var(--ink);
+    box-shadow: inset 0 -3px var(--ink);
+  }
+  .tab:has(> :focus-visible),
+  .tab:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: -3px;
+  }
+
+  .field {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: transparent;
+    @apply text-body;
+  }
+  /* The only field of a form: a line below is enough. */
+  .field-line {
+    padding-inline: 0;
+    border-width: 0 0 2px;
+    border-color: var(--ink);
+    border-radius: 0;
+    @apply text-head;
+  }
+  .field:focus-visible {
+    outline-offset: -1px;
+  }
+  /* The outline is seen where forced colours take the shadow away. */
+  .field-line:focus-visible {
+    outline: 3px solid transparent;
+    outline-offset: -3px;
+    box-shadow: 0 2px var(--ink);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--error);
+    box-shadow: inset 0 0 0 1px var(--error);
+  }
+  .field-line[aria-invalid="true"] {
+    box-shadow: 0 1px var(--error);
+  }
+
+  .check {
+    appearance: none;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 2px solid var(--edge);
+    border-radius: 4px;
+  }
+  /* `data-on`: only the picture of a tick, in a button that says the rest. */
+  .check:is(:checked, [data-on]) {
+    border-color: var(--ink);
+    background: var(--ink);
+  }
+  /* Always there: then many ticks at once only change their colour, without a new layout. */
+  .check:not(:indeterminate)::before {
+    content: "";
+    width: 0.8125rem;
+    height: 0.6875rem;
+    clip-path: polygon(14% 44%, 0 60%, 38% 100%, 100% 18%, 85% 0, 37% 66%);
+  }
+  .check:is(:checked, [data-on])::before {
+    background: var(--ground);
+  }
+  .switch {
+    appearance: none;
+    flex: none;
+    width: 2.875rem;
+    height: 1.625rem;
+    padding: 3px;
+    border: 2px solid var(--edge);
+    border-radius: 4px;
+    transition: background-color 120ms;
+  }
+  .switch::before {
+    content: "";
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 1px;
+    background: var(--edge);
+    transition: transform 120ms;
+  }
+  .switch:checked {
+    border-color: var(--ink);
+    background: var(--ink);
+  }
+  .switch:checked::before {
+    background: var(--ground);
+    transform: translateX(1.25rem);
+  }
+
+  .skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 30;
+    translate: 0 -5rem;
+    border-radius: 4px;
+    background: var(--ink);
+    color: var(--ground);
+    padding: 0.75rem 1rem;
+    font-weight: 500;
+  }
+  .skip-link:focus-visible {
+    translate: none;
+  }
+
+  /* Prerendered pages carry both languages; `<html lang>` is set before the first paint. */
+  :root[lang="de"] [data-words="en"],
+  :root:not([lang="de"]) [data-words="de"] {
+    display: none;
+  }
+
+  /* What floats above the page: no shadow, an edge. */
+  .raised {
+    border: 1px solid var(--frame);
+    border-radius: 4px;
+    background: var(--raised);
+    color: var(--ink);
+  }
+  .sheet {
+    margin: auto auto 0;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top));
+    /* Also as a child of a list with lines between its rows. */
+    border-width: 1px 0 0 !important;
+    border-radius: 0;
+    animation: sheet-in 240ms var(--ease-sheet);
+  }
+  @media (width < 48rem) {
+    .sheet:not(.ask) {
+      height: 100dvh;
+      max-height: none;
+      border: 0 !important;
+      --raised: var(--ground);
+      padding-top: env(safe-area-inset-top);
+    }
+  }
+  .sheet::backdrop {
+    background: var(--backdrop);
+    animation: fade-in 240ms ease-out;
+  }
+  .sheet[data-closing] {
+    animation: sheet-out 160ms ease-in forwards;
+  }
+  .sheet[data-closing]::backdrop {
+    animation: fade-out 160ms ease-in forwards;
+  }
+  @media (width >= 48rem) {
+    .sheet {
+      margin: auto;
+      max-height: calc(100dvh - 4rem);
+      border-width: 1px !important;
+      border-radius: 4px;
+      animation-name: dialog-in;
+    }
+    .sheet[data-closing] {
+      animation-name: dialog-out;
+    }
+  }
+  /* The slab at the foot of a sheet or a page holds the safe area, so its colour reaches the edge. */
+  .foot > .slab:last-child {
+    min-height: calc(3.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+  @media (width >= 64rem) {
+    .foot > .slab:last-child {
+      min-height: 3rem;
+    }
+  }
+
+  /* The shares of an entry: rows, or tiles as wide as the share. */
+  .share-strip {
+    padding-inline: var(--m);
+    & > li {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 3rem;
+    }
+    & > li > :nth-child(2) {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    & > li + li {
+      border-top: 1px solid var(--line);
+    }
+    @variant tiles {
+      display: flex;
+      gap: 2px;
+      padding: 0;
+      & > li {
+        flex-basis: 0;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+        min-width: max-content;
+        padding: 0.625rem 0.5rem;
+        border: 0;
+        background: var(--face);
+        color: var(--on);
+        font-size: 0.875rem;
+      }
+      & > :first-child {
+        padding-left: var(--m);
+      }
+      /* The face, free in the colour of its person, then the name, which must not make the tile wider. */
+      & > li > :first-child {
+        width: auto !important;
+        height: 2rem !important;
+        justify-items: start;
+        font-size: 1.5rem !important;
+      }
+      & > li > :nth-child(2) {
+        flex: none;
+        width: 0;
+        min-width: 100%;
+        margin-top: 0.25rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  }
+
+  .toast {
+    animation: toast-in 160ms ease-out;
+  }
+
+  .row-new {
+    animation: row-new 1200ms ease-out;
+  }
+
+  /* A square that goes to and fro. */
+  .spinner {
+    flex: none;
+    width: 1.25rem;
+    height: 0.375rem;
+  }
+  .spinner::before {
+    content: "";
+    display: block;
+    width: 0.375rem;
+    height: 0.375rem;
+    background: currentColor;
+    animation: spinner 500ms ease-in-out infinite alternate;
+  }
+
+  /* The two dots of the ÷ come to rest when a group is settled. */
+  .settle-dot {
+    animation: settle 480ms var(--ease-sheet) backwards;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+@keyframes row-new {
+  from {
+    background-color: var(--line);
+  }
+}
+@keyframes spinner {
+  to {
+    transform: translateX(0.875rem);
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(var(--settle-from));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  /* The only sign that something is still running, so it stays, but slowly. */
+  .spinner::before {
+    animation: spinner 2s linear infinite alternate !important;
+  }
+}
+
+@media (forced-colors: active) {
+  /* The browser's own box and tick: colours are all that tells ours apart. */
+  input.check,
+  .switch {
+    appearance: auto;
+    border: revert;
+    background: none;
+  }
+  input.check::before,
+  .switch::before {
+    content: none !important;
+  }
+  /* The picture of a tick has nothing of the browser. */
+  span.check {
+    border-color: CanvasText;
+  }
+  .bar,
+  span.check[data-on]::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .slab,
+  .plus,
+  .edged,
+  .icon-button {
+    border: 1px solid ButtonBorder;
+  }
+  /* What is chosen; the focus has a ring of its own. Selects and visible ticks show it themselves. */
+  :is([aria-current], [aria-pressed="true"], :has(> .sr-only:checked)):not(
+    :focus-visible,
+    :has(:focus-visible)
+  ) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .keep-colors,
+  img {
+    forced-color-adjust: none;
+  }
+}
+
+@media print {
+  body {
+    background: none;
+  }
 }

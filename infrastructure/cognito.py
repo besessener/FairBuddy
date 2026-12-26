@@ -1,59 +1,92 @@
-"""Defines the Cognito user pool and the public web client (authorization code flow with PKCE)."""
+"""Defines the Cognito user pool and the public web client: email with a password or a passkey, from our own form."""
 
-import hashlib
-
-import pulumi
 import pulumi_aws as aws
-from settings import app_urls, prefix, protect
+from settings import config, passkey_domain, prefix, protect, stateful
 
-CLASSIC_HOSTED_UI = 1
+CODE_MAIL = """\
+<p>Your FairBuddy code / Dein FairBuddy-Code:</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:4px">{####}</p>
+<p>Enter it in FairBuddy to go on. If you did not ask for it, ignore this email.</p>
+<p>Gib ihn in FairBuddy in, um weiterzumachen. Wenn du ihn nicht angefordert hast, ignoriere diese E-Mail.</p>
+"""
+
+
+def ses_sender() -> aws.cognito.UserPoolEmailConfigurationArgs | None:
+    """Return the SES sender, or None for Cognito's built-in one (50 emails a day per account)."""
+    identity, sender = config.get("emailIdentityArn"), config.get("emailFrom")
+    if not identity and not sender:
+        return None
+    if not identity or not sender:
+        msg = "Set both fairbuddy:emailIdentityArn and fairbuddy:emailFrom, or neither."
+        raise ValueError(msg)
+    return aws.cognito.UserPoolEmailConfigurationArgs(
+        email_sending_account="DEVELOPER",
+        source_arn=identity,
+        from_email_address=sender,
+    )
+
 
 pool = aws.cognito.UserPool(
     prefix,
+    user_pool_tier="ESSENTIALS",
     username_attributes=["email"],
+    username_configuration=aws.cognito.UserPoolUsernameConfigurationArgs(case_sensitive=False),
     auto_verified_attributes=["email"],
+    user_attribute_update_settings=aws.cognito.UserPoolUserAttributeUpdateSettingsArgs(
+        attributes_require_verification_before_updates=["email"],
+    ),
     password_policy=aws.cognito.UserPoolPasswordPolicyArgs(
         minimum_length=12,
-        require_lowercase=True,
-        require_uppercase=True,
-        require_numbers=True,
+        require_lowercase=False,
+        require_uppercase=False,
+        require_numbers=False,
         require_symbols=False,
+        temporary_password_validity_days=7,
+    ),
+    sign_in_policy=aws.cognito.UserPoolSignInPolicyArgs(allowed_first_auth_factors=["PASSWORD", "WEB_AUTHN"]),
+    # A finger, a face or the code of the device every time: with that a passkey is two factors in one.
+    web_authn_configuration=aws.cognito.UserPoolWebAuthnConfigurationArgs(
+        relying_party_id=passkey_domain,
+        user_verification="required",
+    ),
+    verification_message_template=aws.cognito.UserPoolVerificationMessageTemplateArgs(
+        default_email_option="CONFIRM_WITH_CODE",
+        email_subject="Your FairBuddy code / Dein FairBuddy-Code",
+        email_message=CODE_MAIL,
     ),
     account_recovery_setting=aws.cognito.UserPoolAccountRecoverySettingArgs(
         recovery_mechanisms=[
             aws.cognito.UserPoolAccountRecoverySettingRecoveryMechanismArgs(name="verified_email", priority=1),
         ],
     ),
+    email_configuration=ses_sender(),
     deletion_protection="ACTIVE" if protect else "INACTIVE",
-    opts=pulumi.ResourceOptions(protect=protect),
+    opts=stateful,
 )
 
 client = aws.cognito.UserPoolClient(
     f"{prefix}-web",
     user_pool_id=pool.id,
     generate_secret=False,
-    allowed_oauth_flows_user_pool_client=True,
-    allowed_oauth_flows=["code"],
-    allowed_oauth_scopes=["openid", "email", "profile"],
-    supported_identity_providers=["COGNITO"],
-    callback_urls=[f"{url}/auth/callback" for url in app_urls],
-    logout_urls=[f"{url}/" for url in app_urls],
-    explicit_auth_flows=["ALLOW_REFRESH_TOKEN_AUTH"],
+    # Rotation excludes ALLOW_REFRESH_TOKEN_AUTH: the client refreshes with GetTokensFromRefreshToken.
+    explicit_auth_flows=["ALLOW_USER_AUTH", "ALLOW_USER_PASSWORD_AUTH"],
+    refresh_token_rotation=aws.cognito.UserPoolClientRefreshTokenRotationArgs(
+        feature="ENABLED",
+        retry_grace_period_seconds=30,
+    ),
+    enable_token_revocation=True,
+    access_token_validity=30,
+    id_token_validity=30,
+    refresh_token_validity=90,
+    token_validity_units=aws.cognito.UserPoolClientTokenValidityUnitsArgs(
+        access_token="minutes",  # noqa: S106
+        id_token="minutes",  # noqa: S106
+        refresh_token="days",  # noqa: S106
+    ),
+    read_attributes=["email", "email_verified"],
+    write_attributes=["email"],
     prevent_user_existence_errors="ENABLED",
 )
 
-domain = aws.cognito.UserPoolDomain(
-    prefix,
-    domain=aws.get_caller_identity_output().account_id.apply(
-        lambda account: f"{prefix}-{hashlib.sha256(account.encode()).hexdigest()[:8]}",
-    ),
-    user_pool_id=pool.id,
-    managed_login_version=CLASSIC_HOSTED_UI,
-)
-
 issuer = pool.endpoint.apply(lambda endpoint: f"https://{endpoint}")
-login_url = pulumi.Output.format(
-    "https://{0}.auth.{1}.amazoncognito.com",
-    domain.domain,
-    aws.get_region_output().region,
-)
+auth_url = pool.endpoint.apply(lambda endpoint: f"https://{endpoint.partition('/')[0]}")

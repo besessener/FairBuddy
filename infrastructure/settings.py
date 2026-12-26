@@ -1,14 +1,26 @@
 """Settings shared by all infrastructure modules."""
 
+import re
 from urllib.parse import urlsplit
 
 import pulumi
 
-SITE_URL = "https://nobuddy.org/FairBuddy"
 LOCAL_URL = "http://localhost:3000"
 
+config = pulumi.Config("fairbuddy")
+
 stack = pulumi.get_stack()
+if not re.fullmatch("[a-z0-9][a-z0-9-]{0,29}", stack):
+    msg = f"Stack name {stack!r} ends up in bucket names: use 1 to 30 lower-case letters, digits and hyphens."
+    raise ValueError(msg)
 prefix = f"fairbuddy-{stack}"
-protect = pulumi.Config("fairbuddy").get_bool("protect") or False
-app_urls = [SITE_URL] if protect else [SITE_URL, LOCAL_URL]
-app_origins = [f"{url.scheme}://{url.netloc}" for url in map(urlsplit, app_urls)]
+
+protect = config.get_bool("protect") or False
+stateful = pulumi.ResourceOptions(protect=protect)
+
+site_url = config.get("siteUrl") or "https://nobuddy.org/FairBuddy"
+# Passkeys belong to this host name for good: after a change everybody has to add theirs again.
+passkey_domain = config.get("passkeyDomain") or urlsplit(site_url).hostname
+app_origins = [
+    f"{url.scheme}://{url.netloc}" for url in map(urlsplit, [site_url] if protect else [site_url, LOCAL_URL])
+]

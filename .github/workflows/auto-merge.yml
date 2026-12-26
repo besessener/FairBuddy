@@ -1,0 +1,43 @@
+name: Auto-merge
+
+on:
+  pull_request:
+    branches: ["main"]
+
+permissions: {}
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tools:
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      # Fails if somebody else has added a commit.
+      - name: Read what Dependabot updates
+        id: update
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98
+
+      - name: Merge small updates of tools when all checks are green
+        if: >-
+          ${{ steps.update.outputs.dependency-group == 'tools' &&
+          contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.update.outputs.update-type) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.html_url }}
+        run: |
+          # Without required checks GitHub would merge at once.
+          required="$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" --jq '[.[] | select(.type == "required_status_checks")] | length')"
+          if [ "$required" -eq 0 ]; then
+            echo "::error::main has no required checks. An admin has to run ./buddy.sh repo ruleset first."
+            exit 1
+          fi
+          gh pr merge --auto --squash "$PULL_REQUEST"

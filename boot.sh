@@ -23,11 +23,12 @@ steps=(
   "Install/Upgrade homebrew tools?|brew bundle check --file=.brewfile || brew bundle install --file=.brewfile"
   "Install opengrep static code analysis?|/bin/bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh)\""
   "Install pinned Python version with uv?|uv python install"
-  "Install Python dependencies?|uv sync"
-  "Install NodeJS dependencies?|cd frontend && npm install --include=dev"
-  "Install Browsers for Frontend Testing?|cd frontend && npx playwright install"
+  "Install Python dependencies?|uv sync --all-packages"
+  "Install NodeJS dependencies?|./buddy.sh frontend install"
+  "Install Browsers for Frontend Testing?|./buddy.sh frontend browsers"
   "Run aws configure now?|uv run aws configure"
-  "Install pre-commit hooks?|uv run prek install && uv run prek install --hook-type commit-msg"
+  "Install pre-commit hooks?|uv run prek install"
+  "Sign the commits of this clone with your SSH key?|./buddy.sh repo signing"
 )
 
 for step in "${steps[@]}"; do

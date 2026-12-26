@@ -1,0 +1,38 @@
+import { expect, it } from "vitest";
+
+import type { Group } from "./client";
+import { groupForNewEntry, sortGroups } from "./groupList";
+
+const group = (id: string, day: number, more: Partial<Group> = {}) =>
+  ({
+    id,
+    lastActivityAt: `2026-06-${String(day).padStart(2, "0")}T00:00:00Z`,
+    pinned: false,
+    archived: false,
+    ...more,
+  }) as Group;
+const ids = (groups: Group[]) => groups.map(({ id }) => id).join("");
+
+const groups = [
+  group("a", 1),
+  group("b", 9),
+  group("c", 2, { pinned: true }),
+  group("d", 5, { archived: true }),
+  group("e", 3, { pinned: true }),
+];
+
+it("puts pinned groups first and archived ones aside", () => {
+  const { active, archived } = sortGroups(groups);
+  expect(ids(active)).toBe("ecba");
+  expect(ids(archived)).toBe("d");
+  expect(ids(groups)).toBe("abcde");
+});
+
+it("starts a new expense in the last used group", () => {
+  expect(groupForNewEntry(groups, "a")?.id).toBe("a");
+});
+
+it.each([null, "d", "x"])("else in the first one, not in %s", (last) => {
+  expect(groupForNewEntry(groups, last)?.id).toBe("e");
+  expect(groupForNewEntry([], last)).toBeNull();
+});

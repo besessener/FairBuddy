@@ -1,0 +1,140 @@
+"""The local API over real HTTP, as a browser uses it."""
+# ruff: noqa: PLR2004, S106
+
+import json
+from http.client import HTTPConnection
+from threading import Thread
+from urllib.parse import urlsplit
+
+import pytest
+
+from services.api.local import ORIGIN
+from services.api.local.server import Cloud, Handler, Server
+
+from .conftest import draw_jpeg
+
+SITE = {"origin": "http://localhost:4173"}
+PROFILE = {"name": "Ada", "emoji": "🦊", "color": "sky", "currency": "EUR", "hidden": []}
+
+
+@pytest.fixture(scope="module")
+def port():
+    Handler.cloud = Cloud()
+    with Server(("127.0.0.1", 0), Handler) as server:
+        Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+        yield server.server_port
+        server.shutdown()
+
+
+@pytest.fixture
+def send(world, port, monkeypatch):  # noqa: ARG001
+    """Return a function that sends one request."""
+    monkeypatch.setenv("AUTH_URL", f"http://localhost:{port}/auth")
+
+    def request(method, path, body=None, **headers):
+        connection = HTTPConnection("127.0.0.1", port, timeout=5)
+        sent = body if isinstance(body, bytes) or body is None else json.dumps(body).encode()
+        connection.request(method, path, sent, {name.replace("_", "-"): text for name, text in headers.items()})
+        answer = connection.getresponse()
+        content = answer.read()
+        connection.close()
+        is_json = answer.headers.get("Content-Type") == "application/json"
+        return answer.status, json.loads(content) if is_json else content, answer.headers
+
+    return request
+
+
+@pytest.fixture
+def token(send, world):
+    """Sign somebody up and in."""
+    email = f"ada.{id(world)}@example.com"
+
+    def call(operation, **request):
+        target = f"AWSCognitoIdentityProviderService.{operation}"
+        return send("POST", "/auth/", request, x_amz_target=target)[1]
+
+    call("SignUp", ClientId="local", Username=email, Password="correct horse battery")
+    call("ConfirmSignUp", ClientId="local", Username=email, ConfirmationCode="123456")
+    given = {"USERNAME": email, "PASSWORD": "correct horse battery"}
+    result = call("InitiateAuth", AuthFlow="USER_PASSWORD_AUTH", ClientId="local", AuthParameters=given)
+    yield f"Bearer {result['AuthenticationResult']['AccessToken']}"
+    call("DeleteUser", AccessToken=result["AuthenticationResult"]["AccessToken"])
+
+
+def multipart(fields, content):
+    parts = [
+        f'--xyz\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n' for name, value in fields.items()
+    ]
+    head = '--xyz\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'
+    return "".join(parts).encode() + head.encode() + content + b"\r\n--xyz--\r\n"
+
+
+def test_errors_of_the_sign_in(send):
+    status, body, headers = send("POST", "/auth/", {}, x_amz_target="X.GetUser", **SITE)
+    assert (status, body["__type"]) == (400, "InvalidParameterException")
+    assert headers["Access-Control-Allow-Origin"] == SITE["origin"]
+
+
+def test_the_browser_may_ask(send):
+    asked = {**SITE, "access_control_request_method": "PUT"}
+    for path in ("/me", "/auth/", "/images/"):
+        status, _, headers = send("OPTIONS", path, **asked)
+        assert status == 204
+        assert headers["Access-Control-Allow-Methods"] == "GET, POST, PUT, PATCH, DELETE"
+        assert headers["Access-Control-Allow-Headers"] == "authorization, content-type, x-amz-target"
+    assert "Access-Control-Allow-Origin" not in send("OPTIONS", "/me", origin="https://example.com")[2]
+
+
+def test_only_with_a_token(send, token):
+    for headers in ({}, {"authorization": "Bearer x"}):
+        assert send("GET", "/home", **headers)[:2] == (401, {"message": "Unauthorized"})
+    assert send("GET", "/public/invites/" + "x" * 22)[1]["error"]["code"] == "invite_invalid"
+    status, body, headers = send("PUT", "/me", PROFILE, authorization=token, accept_encoding="gzip", **SITE)
+    assert (status, body) == (200, {**PROFILE, "imageId": None})
+    assert headers["Access-Control-Expose-Headers"] == "retry-after"
+    assert send("GET", "/activity?limit=0", authorization=token)[1]["error"]["fields"][0]["path"] == "limit"
+
+
+def test_photos_and_the_end_of_an_account(world, send, token):
+    send("PUT", "/me", PROFILE, authorization=token)
+    group = {**PROFILE, "id": world.id("GRQP"), "me": {"id": world.id("MEMB"), "name": "Ada"}, "members": []}
+    del group["hidden"]
+    path = f"/groups/{group['id']}"
+    assert send("POST", "/groups", group, authorization=token)[0] == 201
+
+    _, wanted, _ = send("POST", f"{path}/images", authorization=token)
+    upload = wanted["upload"]
+    assert upload["url"].startswith(f"{ORIGIN}/images/")
+    form = {"content_type": "multipart/form-data; boundary=xyz"}
+    photo = b"\xff\xd8\xff\r\n--photo\r\n\x00"
+
+    def put(fields, content):
+        return send("POST", urlsplit(upload["url"]).path, multipart(fields, content), **form)[0]
+
+    assert put(upload["fields"], b"x" * 1_048_577) == 400
+    assert put({**upload["fields"], "Content-Type": "text/html"}, photo) == 403
+    assert put({**upload["fields"], "key": "images/other.jpg"}, photo) == 403
+    assert put(upload["fields"], photo) == 204
+    status, shown, _ = send("PUT", f"{path}/image", {"imageId": wanted["imageId"]}, authorization=token)
+    assert status == 200
+    url = urlsplit(shown["imageUrl"])
+    status, content, headers = send("GET", f"{url.path}?{url.query}")
+    assert (status, content, headers["Content-Type"]) == (200, photo, "image/jpeg")
+    assert send("GET", url.path)[0] == 403
+    assert send("GET", f"/images/nothing.jpg?{url.query}")[0] == 404
+
+    _, wanted, _ = send("POST", "/me/images", authorization=token)
+    upload = wanted["upload"]
+    face = draw_jpeg()
+    assert put(upload["fields"], b"x" * 65_537) == 400
+    assert put(upload["fields"], face) == 204
+    status, mine, _ = send("PUT", "/me/image", {"imageId": wanted["imageId"]}, authorization=token)
+    assert (status, mine["imageId"]) == (200, wanted["imageId"])
+    found = send("GET", f"/faces?ids={mine['imageId']}", authorization=token)[1]
+    url = urlsplit(found["urls"][mine["imageId"]])
+    status, content, headers = send("GET", f"{url.path}?{url.query}", **SITE)
+    assert (status, content, headers["Access-Control-Allow-Origin"]) == (200, face, SITE["origin"])
+
+    assert send("DELETE", "/me", authorization=token)[0] == 204
+    assert send("GET", f"{url.path}?{url.query}")[0] == 404
+    assert send("GET", "/home", authorization=token)[1]["error"]["code"] == "account_deleted"

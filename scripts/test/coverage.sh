@@ -9,6 +9,8 @@ uv run pytest \
   -m "not integration" \
   --junitxml=reports/test-results.xml \
   --cov=services \
+  --cov=infrastructure \
+  --cov-branch \
   --cov-report=term-missing \
   --cov-report=xml:reports/coverage.xml \
-  --cov-fail-under=80
+  --cov-fail-under=95

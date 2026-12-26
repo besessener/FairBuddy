@@ -1,0 +1,143 @@
+import type { App } from "./support/app";
+import { groupPath, money } from "./support/demo";
+import { newExpense, newGroup, newPerson } from "./support/people";
+import { picture } from "./support/picture";
+import { expect, PHONE, test, TRIAL } from "./support/test";
+
+test.use({ worker: true, viewport: PHONE, storageState: TRIAL });
+
+/** The browser reports what cannot be loaded, also files that are only fetched ahead of time. */
+const OFFLINE = /ERR_(INTERNET_DISCONNECTED|FAILED)/;
+
+/** On the first visit the worker comes after the page and then keeps what the page has loaded. */
+async function keptOffline({ page }: App): Promise<void> {
+  const isKept = () =>
+    page.evaluate(async () => {
+      const loaded = performance
+        .getEntriesByType("resource")
+        .filter(({ name }) => name.includes("/_next/static/"))
+        .map(({ name }) => caches.match(name));
+      const kept = await Promise.all(loaded);
+      return !!navigator.serviceWorker.controller && kept.every(Boolean);
+    });
+  await expect.poll(isKept, { timeout: 15_000 }).toBe(true);
+}
+
+test("what is added without a connection survives a reload and is sent once", async ({
+  device,
+  watch,
+}) => {
+  watch.allow(OFFLINE);
+  const ada = await newPerson("Ada");
+  const { id } = await newGroup(ada, "Cabin", ["Ben"]);
+  await newExpense(ada, id, 9000, "Firewood");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  const { page } = app;
+  await app.open(groupPath({ g: id }));
+  await expect(app.entry("Firewood")).toBeVisible();
+  await keptOffline(app);
+
+  await page.context().setOffline(true);
+  await expect(app.status).toContainText("You're offline.");
+  await app.addExpense("30", "Lamp oil");
+  await expect(app.entry("Lamp oil")).toContainText("Waiting to send");
+
+  await page.reload();
+  await expect(app.entry("Lamp oil")).toContainText(money(3000));
+  await expect(app.entry("Lamp oil")).toContainText("Waiting to send");
+  expect((await ada.api.listEntries(id, {})).items).toHaveLength(1);
+
+  await page.context().setOffline(false);
+  await expect(app.entry("Lamp oil")).not.toContainText("Waiting to send");
+  await expect(app.status).not.toContainText("You're offline.");
+  await expect
+    .poll(async () => {
+      const { items } = await ada.api.listEntries(id, {});
+      return items.map(({ title }) => title).sort();
+    })
+    .toEqual(["Firewood", "Lamp oil"]);
+  await expect(app.entry("Lamp oil")).toHaveCount(1);
+});
+
+test("without an account everything works offline, from the first visit on", async ({
+  app,
+  page,
+  watch,
+}) => {
+  watch.allow(OFFLINE);
+  // From the start page, which must not keep other files than the group asks for after a reload.
+  await app.startGroup({ name: "Oslo", me: "Robin", people: ["Kim"] });
+  await app.loadedAhead();
+  await keptOffline(app);
+  await page.context().setOffline(true);
+
+  await app.addExpense("30", "Ferry");
+  await expect(app.entry("Ferry")).toBeVisible();
+  const group = page.url();
+  for (const [path, heading] of [
+    ["groups/", "Your groups"],
+    ["activity/", "Activity"],
+    ["friends/", "Friends"],
+    ["settings/", "Settings"],
+  ] as const) {
+    await app.open(path);
+    await expect(app.heading).toHaveText(heading);
+  }
+  await app.open(group);
+  await app.openEntry("Ferry");
+  await app.open(`${group}&view=insights`);
+  await expect(app.heading).toHaveText("Insights");
+  await expect(page.getByText("Too early to tell")).toBeVisible();
+  await app.open(group);
+  await app
+    .press(/Got the money|Settle up/)
+    .first()
+    .click();
+  await expect(app.press("Got the money")).toBeVisible();
+});
+
+test("inviting needs a connection and says so", async ({ device, watch }) => {
+  watch.allow(OFFLINE);
+  const ada = await newPerson("Ada");
+  const { id } = await newGroup(ada, "Cabin");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  await app.open(groupPath({ g: id }));
+  await keptOffline(app);
+  await app.page.context().setOffline(true);
+  await expect(app.status).toContainText("You're offline.");
+  await app.press("Invite").click();
+  await expect(app.message).toContainText(/needs a connection/i);
+  await expect(app.heading).toHaveText("Cabin");
+});
+
+test("a photo seen once is there offline, but cannot be changed", async ({
+  device,
+  watch,
+}) => {
+  watch.allow(OFFLINE);
+  const ada = await newPerson("Ada");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  await app.open("settings/");
+  await app.press(/^Change: Profile/).click();
+  await app.givePhoto(picture());
+  await app.press("Use photo").click();
+  await app.press("Save", app.dialog).click();
+  await expect(app.message).toContainText("Profile saved");
+  await keptOffline(app);
+
+  await app.press(/^Change: Profile/).click();
+  await app.page.context().setOffline(true);
+  await expect(app.status).toContainText("You're offline.");
+  let isAsked = false;
+  app.page.on("filechooser", () => (isAsked = true));
+  for (const what of [/^Change photo$/, /^Remove photo$/]) {
+    const button = app.dialog.getByLabel(what).or(app.press(what, app.dialog));
+    await expect(button).toBeDisabled();
+    await button.press("Space");
+    await expect(app.message).toContainText(/needs a connection/i);
+  }
+  expect(isAsked).toBe(false);
+  await expect(app.photos(app.dialog)).toHaveCount(1);
+  await app.page.reload();
+  await expect(app.photos()).toHaveCount(1);
+});

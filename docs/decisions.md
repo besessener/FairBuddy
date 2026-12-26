@@ -1,56 +1,172 @@
 # Decisions
 
+This page is binding. Whoever changes a decision changes this page in the same pull request and says why. "Before" names what an earlier version of this page said.
+
 ## Hosting
 
 - The frontend is a static Next.js export on GitHub Pages at `https://nobuddy.org/FairBuddy`, like the other nobuddy projects.
-- The base path comes from the Pages site URL at deploy time, so a custom domain needs no code change.
-- The API runs on API Gateway's own URL, so it is a separate origin from the site. It allows CORS from `https://nobuddy.org` (plus `http://localhost:3000` on dev stacks).
-- All Pages sites of the org share the `nobuddy.org` origin. Tokens are therefore kept in memory, not in `localStorage`.
+- The base path comes from the address of the site at build time (`PAGES_BASE_URL`), so another address needs no code change.
+- The API runs on API Gateway's own URL, so it is a separate origin from the site. It allows CORS from the origin of `fairbuddy:siteUrl`, plus `http://localhost:3000` on stacks without protection.
+- A stack can host the site itself on CloudFront (`fairbuddy:hostSite`, off by default). Reason: forks should not depend on GitHub Pages, and an origin of its own is the only real cure for the shared one.
+    - The distribution depends on nothing from the API. The API and the image bucket take their CORS origins from it. So one deployment is enough, and the content security policy with the API's address stays in the HTML.
+    - There is no own domain in the program: it would need a certificate in `us-east-1` and control over DNS, which differs for everybody.
+    - The module is called `hosting.py`, because Python has a module `site` of its own that is always loaded first.
 
 ## Data model
 
-- One DynamoDB table with generic keys `pk`/`sk` and one index `gsi1` (`gsi1pk`/`gsi1sk`) for inverted lookups.
+- One DynamoDB table with generic keys `pk`/`sk` and one index `gsi1` (`gsi1pk`/`gsi1sk`).
 
-    | Item       | `pk`         | `sk`            | `gsi1pk`      | `gsi1sk`     |
-    | ---------- | ------------ | --------------- | ------------- | ------------ |
-    | Group      | `GROUP#<id>` | `META`          |               |              |
-    | Membership | `GROUP#<id>` | `MEMBER#<user>` | `USER#<user>` | `GROUP#<id>` |
-    | Expense    | `GROUP#<id>` | `EXP#<ulid>`    |               |              |
+    | Item            | `pk`            | `sk`          | `gsi1pk`                                | `gsi1sk`                                            |
+    | --------------- | --------------- | ------------- | --------------------------------------- | --------------------------------------------------- |
+    | Group header    | `GROUP#<id>`    | `META`        | `DUE` once deleted                      | `<purge date>#GROUP#<id>`                           |
+    | Entry           | `GROUP#<id>`    | `EXP#<ulid>`  | `GROUP#<id>`; `DUE` once deleted        | `EXP#<date>#<ulid>`; `<purge date>#EXP#<id>#<ulid>` |
+    | Rule            | `GROUP#<id>`    | `RULE#<ulid>` |                                         |                                                     |
+    | Activity        | `GROUP#<id>`    | `ACT#<ulid>`  | `ENTRY#<id>#<entry>` if it is about one | `ACT#<ulid>`                                        |
+    | Profile         | `USER#<sub>`    | `PROFILE`     | `DUE` once deleted                      | `<purge date>#USER#<sub>`                           |
+    | Payment details | `USER#<sub>`    | `PAYMENT`     |                                         |                                                     |
+    | Link to a group | `USER#<sub>`    | `GROUP#<id>`  |                                         |                                                     |
+    | Invitation      | `INVITE#<code>` | `META`        |                                         |                                                     |
 
-- IDs are ULIDs, so expenses sort by time.
+- **Members and balances live in the group header.** Before: one item `MEMBER#<user>` per membership. Reasons: members do not need an account, so there is no user to put into a key; every request needs all names and balances, and gets them with one read; one condition on the header protects all of them.
 
-- Money is an integer amount in minor units plus an ISO 4217 currency code per expense. No floats.
+- **`gsi1` finds entries by date, the history of an entry, and what has to be purged.** Before: the groups of a user; the link item does that now, and consistently, which an index cannot.
 
-- Splits are stored per expense and always add up to the total. Leftover cents are assigned by the largest remainder, deterministically.
+- **Ids are ULIDs made by the client.** Before: made by the server. Reason: a request whose answer got lost can be sent again and changes nothing twice, also hours later from the offline queue. No `Idempotency-Key` is needed.
 
-- Balances are computed per currency from a group query. There is no currency conversion.
+- Money is an integer amount in minor units plus an ISO 4217 currency code. No floats.
+
+- Splits are stored per entry and always add up to the total. Leftover cents go to the largest remainder, deterministically; among equal ones the id of the entry decides, so it is not always the same person.
+
+- **Each group has one main currency, and an entry in another one keeps the rate of its day.** Before: balances per currency, no conversion. Reason: people want to know one amount per person. Frozen rates keep old balances from moving.
+
+- Balances are stored and change in the same transaction as the entry. Every read checks that they add up to 0, and they can be [worked out again](runbook.md#work-out-the-balances-of-a-group-again).
+
+- **Payments count from the moment they are recorded.** The confirmation of the receiver changes no balance. Reason: otherwise both sides see different balances, and people pay twice.
+
+- Deleted entries and groups can be restored for 30 days, then the sweep purges them.
+
+- Recurring entries are created when somebody reads the group, not by a schedule. Reason: nothing to pay for and nothing to repair while nobody looks.
 
 - Point-in-time recovery is always on. Deletion protection follows `fairbuddy:protect`.
 
+- **The table takes at most 1,000 write and 3,000 read units per second, and its index the same.** Before: no limit. Reason: one account that writes the largest entries at the limit of the API could cost about 2,000 dollars a day; now writing and reading cost [about 210](costs.md#the-worst-day) at most. People stay far below. There is no limit per account: counting would cost a write for each request.
+
 ## API
 
-- API Gateway HTTP API with a Cognito JWT authorizer on `ANY /{proxy+}`.
-- `OPTIONS /{proxy+}` has no authorizer, so browser preflights are not rejected. The Lambda answers them with 204, and API Gateway adds the CORS headers.
-- One Lambda (Python 3.14, arm64, 512 MB, 10 s) in `services/api`, routed with Powertools. Domain logic (money, splits, balances) stays free of AWS code; data access goes through a repository.
-- The Lambda gets the table name as `TABLE_NAME`. Its role allows only item operations on the table and its indexes.
-- Logs are kept 14 days. The stage throttles at 10 requests per second (burst 20).
+- API Gateway HTTP API with a Cognito JWT authorizer on `GET`, `POST`, `PUT`, `PATCH` and `DELETE /{proxy+}`. It asks for the scope `aws.cognito.signin.user.admin`, which only access tokens have.
+- **API Gateway answers preflights itself.** Before: a route `OPTIONS /{proxy+}` to the Lambda. Reason: without an `ANY` or `OPTIONS` route it does so for nothing, and faster.
+- `GET /public/invites/{code}` is the only route without sign-in, with a limit of its own.
+- One Lambda (Python 3.14, arm64, 10 s) in `services/api`, routed with Powertools. Domain logic (money, splits, balances) stays free of AWS code; data access goes through one module, `store.py`.
+- **1024 MB.** Before: 512 MB. Reason: more memory is more CPU, which shortens cold starts, and at our size the price is a few cents.
+- **50 requests per second, bursts of 100.** Before: 10 and 20. Reason: one page load makes several requests, and our own load test sends more than 10 per second.
+- The role of the Lambda lists each action and resource, without a managed policy.
+- Logs are kept 14 days.
+- **API Gateway writes one line per request: account, route, status, duration and size.** Before: only errors were logged, and without the account. Reason: nobody could find out which account causes load or cost, and so nobody could stop it. The path is left out because it can hold the code of an invitation, the address because nobody needs it.
+- One rule calls the Lambda every five minutes. It purges, and as a side effect the first visitor rarely meets a cold start.
+- Everybody without a spot in a group gets 404, never 403.
 
 ## Identity
 
-- Cognito user pool with email sign-in and self sign-up.
-- Public web client without a secret: authorization code flow with PKCE, classic hosted UI. Managed login would need a branding style per app client first.
-- The Cognito `sub` is the user ID. With `fairbuddy:protect` the pool has deletion protection, because a new pool means new IDs.
+- Cognito user pool with email sign-in and self sign-up. The Cognito `sub` is the user id. With `fairbuddy:protect` the pool has deletion protection, because a new pool means new ids.
+- **Our own form talks to Cognito directly, with email and password.** Before: authorization code flow with PKCE and the hosted page. Reasons: the hosted page looks foreign, and leaving the site can lose an invitation on the way. There is no other provider that would need redirects. It also needs a domain name that is unique in the whole region, which gets in the way of several stacks. The password goes over HTTPS to Cognito only and is never stored.
+- **Essentials tier.** It has the rotation of refresh tokens and the same free amount as Lite.
+- **Passkeys, and no MFA.** Before: only a password. A passkey needs the device and, every time, a face, a finger or the device code (`user_verification` is `required`), so it is two factors in one step, and a fake site cannot ask for it. A code after the password would cost more taps every time and an email or an app.
+    - The password stays. Cognito adds a passkey only to somebody who is signed in, and with the password and a code by email people get back in when all their devices are gone. So a passkey makes signing in faster and safer for whoever uses it, but it does not close the way with the password: that alone still opens the account.
+    - MFA for passwords can come later without giving up passkeys: Cognito then needs `MULTI_FACTOR_WITH_USER_VERIFICATION` as the `FactorConfiguration` of WebAuthn, and another way than the same mailbox for the second factor, such as an app for codes.
+    - Nobody has to have one. The site offers it once after a sign-in with a password and "Stay signed in", and in Settings. Without that option the device may belong to somebody else, who could then open the account.
+    - Cognito needs the address before it asks for a passkey. The browser remembers the address after the first time, so signing in is one tap; with "Stay signed in" off only if the passkey is on this device.
+    - **A passkey belongs to one domain for good** (`fairbuddy:passkeyDomain`, else the host of `fairbuddy:siteUrl`). On any other address the site offers none, but Settings still lists and removes those of the account, because they open it elsewhere. After a change of the domain everybody has to add theirs again, so the domain is a setting of its own.
+    - Through the API a stranger can tell an account without a passkey from an unknown address, which gets a made-up one. We accept that, because sign-up says anyway that an address is taken.
+    - Passkeys stay when the password changes. Whoever had a stolen session could have added one, so the site then says how many there are. Sessions stay, too, when their passkey is removed; the site ends them after a new password and otherwise offers it.
+    - Settings asks for the password again before a new passkey, when the last sign-in is more than ten minutes old. A borrowed phone must not become a way in for good.
+- **Email addresses are not case-sensitive.** This cannot be changed on an existing pool, so the first deployment replaces the pool of `dev` once.
+- **Passwords have at least 12 characters and no other rules.** Length helps; rules lead to `Passwort1!`.
+- **Tokens stay in memory, unless a person chooses "Stay signed in".** Before: always in memory. Reason: an installed app that asks for the password after every reload is not usable. All Pages sites of the org share the `nobuddy.org` origin and can read its storage, so this is off at first, the refresh token rotates and can be revoked, and [Security](security.md#the-shared-origin) names the remaining risk.
+- **When a stack hosts the site itself, "Stay signed in" is on at first.** Before: off everywhere. Reason: nobody else shares that origin, and being signed out after each reload surprises people. The last choice of a person counts more than either default.
+
+## Pictures
+
+- Private S3 bucket, uploaded with a signed form, read through signed addresses. The Lambda never moves the bytes to or from the browser.
+- JPEG only, made on the device: smaller, and without the position of the photo.
+- An upload that is never attached expires after a day, and its old version after one more. Before: the old version stayed for 30 days like that of a real picture. Reason: anybody with an account can upload a lot, and nobody needs it back.
+- **People can show a photo of themselves, and only of themselves.** Emoji and initials stay the default. People without an account keep their initials: nobody should find a picture of themselves that somebody else has uploaded.
+- **Groups name the id of a face, not its address.** The photo of a group has a signed address in every answer. 20 groups of 6 would need 120 of them, 25 to 75 ms of computing where we measured it, and most of these pictures are on the device already. So `GET /faces` signs only those that somebody asks for. The id is random and nobody can do anything with it alone.
+- The folder of a person is `face-` and a hash of the account id, because the address of a photo shows it to others.
+- **The profile is written before the groups that show it.** Afterwards every group is brought in line, deleted ones too because they can come back, and each of these writes makes sure that the profile is still the same. Whoever gets into a group at that moment does the same check. So no group keeps a photo that is gone. If the request breaks off, repeating it, saving the profile or opening the start page finishes the work. Only a new name goes to the groups first, because the old one tells in which of them I use another name.
+- **There is one file per person.** Every change of the photo deletes all others in the folder, also what an earlier attempt has left.
+- **Moving a trial gives its photo only to an account that has no profile yet.** Whoever had an account before has chosen how it looks, and on a shared device the trial can be somebody else's.
+- **The old version of a face stays for one day**, not 30 like that of a receipt. Reason: whoever removes a picture of their face wants it gone, and it is easily taken again.
+
+## Browser
+
+- The page always shows the confirmed state plus the queue of unsent changes. Trial mode uses the same code without a server.
+- **A change is written to `localStorage` before it is shown**, and removed once IndexedDB has it. Reason: IndexedDB answers after some milliseconds, and a page that is reloaded or closed in between loses what it has not finished. `beforeunload` can only ask, and does not exist on iPhones. A power cut within the first moment can still lose a change, because the browser decides when `localStorage` reaches the disk. Pictures are too large for it, so they are in IndexedDB before a change names them.
+- Offline: a service worker of our own keeps the app pages and all that opens from them, plus every other file once the device has used it, and IndexedDB the data. Before: the whole site. Reason: the whole site is about 1 MB, the budget 550 kB, and much of it needs a connection anyway. The build stops when a file that is left out cannot be told apart any more. Only adding works offline, because it cannot conflict.
+- **A new entry names the main currency it was made for** (`baseCurrency`, optional). Reason: a group without entries may change its currency, and an expense that waited offline would then be stored as so many of the new one. The server refuses it, and the person sees why.
+- **The content security policy is written into each page, with a hash per inline script.** GitHub Pages cannot send headers.
+- **The invitation code is in the fragment of the link** (`/join/#<code>`), so it reaches no server log.
+- The rules of money exist in Python and TypeScript. Common examples in `tests/vectors/` keep them equal.
+- `lean-qr` is the only package at runtime besides Next.js and React. Writing QR codes ourselves is not worth it; forms, dates, icons and queries are.
+- Exchange rates come from `https://api.frankfurter.dev`, asked by the browser. It needs no key, and the server stays without dependencies.
+
+## Look
+
+- **The amount is the interface.** White or nearly black ground, one typeface, lines instead of cards. No pills, no circles, no shadows, no gradients. Before: warm paper colours, cards, chips and outlined buttons. Reason: the owner found it dated and too round.
+- **The accent colour stands in one place per screen: the slab**, an area that reaches the edge and says the next step in words, such as "Settle up with Mia". The colour is always an area with black on it, never text, a line or an icon. Without a slab, the square plus of the tab bar has it.
+- What can be tapped shows it in one of five ways: the slab, an underlined word, a value with a small arrow, an icon of its own, or a row with an arrow or an amount. Grey text without one of these signs does nothing.
+- Owing money is black, not red. Green is only for money that comes to me and always has words beside it. Red is for errors and for what deletes.
+- Nothing that touches an edge is rounded; what floats has corners of 4 pixels.
+- **One typeface, Special Gothic**, 32 kB for all weights, plus 1.3 kB of Archivo for the letters of the wordmark. Before: Archivo, Inter and Plex Mono. Reason: calmer, and a third of the bytes.
+- Six accents to choose from, marigold first, because the logo has it. Coral is gone; whoever had it gets marigold.
+- The money bag and the wordmark belong to the brand and stay as they are.
+- **The start page adds what I owe and what I get back separately** and never takes one from the other. Before: only the difference. Reason: the two are settled with different people.
+
+## Resilience
+
+- pyresilience is not used (ticket 62). All calls of the Lambda go through botocore, which already retries with backoff and a limit; a second layer would multiply the attempts. Circuit breakers and rate limiters keep their state in one process, which Lambda throws away, or in Redis, which would be one more service to run and pay for. It is worth another look once the Lambda calls services other than AWS.
+- Instead: short timeouts that fit into the 10 seconds, ids from the client with conditional writes, versions against lost updates, repeated transactions with a random delay, and in the browser timeouts, backoff and a queue that survives a reload.
+
+## Not now
+
+- Notifications by email and push. They need a sender, a second function and settings per person. The activity records are ready to feed them.
+- Infracost: it does not read Pulumi. The [cost page](costs.md) and an AWS budget replace it.
+- Everything else is in [Features](features.md#what-it-does-not-do-and-why).
+
+## Quality
+
+- Browser tests and Lighthouse run on the built site under its base path, together with the real API code on emulated AWS, not on the development server. Reason: service worker, policy and base path exist only there.
+- The build fails when a page exceeds its [size budget](testing.md#lighthouse-and-budgets).
+- **App pages may load 195 kB of JavaScript, a group 200 kB, and show their largest content after 3.8 seconds in Lighthouse.** Planned were 180, 190 and 2.5. Reason: measured. Next.js and React are 142 kB, and the page for joining, which has hardly more, needs 2.4 seconds to draw its content in the browser. The data layer (offline queue, several tabs, undo) is 25 kB, the frame 17. The parts for signing in and for the API load only when an account is used, and `next/link` is not used.
+- **Chromium compiles all scripts while they load, beside the main thread.** Before: each function when it was first called. Reason: that was most of what blocked a phone at the start (a group in Lighthouse: 250 ms, now 15), and React and Next.js, whose code we cannot make smaller, caused most of it. The build puts the comment `//# allFunctionsCalledOnLoad` on top of each file. Other browsers ignore it. It costs 1.5 MB of memory for functions that are never called. Also with all of the work on a single core the content comes half a second earlier.
+- **Fewer, larger files.** A group loads 13 scripts instead of 20, any other part up to 18 kB. Before: at most 10 kB, the editor 15. Reason: each file costs a request, and the content of a group comes 140 ms earlier in Lighthouse, the editor 380 ms. App pages got 2 to 3 kB smaller, because larger files compress better. The desktop part is now measured as a whole, 43 of 45 kB; before, only its largest file was, although all five together had 46.
+- **The React Compiler works only where a component says `"use memo"`**: the lists of entries. Reason: compiled code is a fifth larger, which every page would pay, and only long lists gain from it.
+- **Mutation tests have to notice 80 % of the changes, in each part.** They run in parts, each in a job of its own: the domain, the rest of the API in three, the frontend in eight. Before: two for Python, one for the frontend. Reason: they did not finish in time.
+- Two things are left out of them. In the frontend the text catalogues (`messages.ts`): they are data and have a test of their own. In Python the `|` between types, such as `int | None`: Python never evaluates it there, so no test can notice a change.
+- **`pyproject.toml` holds the layers of the API**, and import-linter checks them: the domain imports nothing of AWS, and only `store.py`, `images.py` and `profile.py` talk to it. Before: only this page said so. ESLint does the same for the folders of the site.
+- **A tool comes in only if it finds something that the others cannot.** Tried and left out: dependency-cruiser (Knip finds circular imports, unused files and wrong packages, ESLint checks the layers), eslint-plugin-sonarjs (no mistake found, only matters of style), jscpd (three short repetitions in 53,000 lines), markdownlint (mdformat writes the Markdown, a test follows the links) and editorconfig-checker (Prettier, ruff and the hooks for line ends already cover it).
+- Of the security tools of the other repositories, Trivy, OpenSSF Scorecard and attestations stay out: Trivy does not read Pulumi in Python, and osv-scanner already knows the holes in dependencies. What Scorecard finds in the files, zizmor and the repository tests find too. A release has no files whose origin could be proven.
+- Workflows call `./buddy.sh`, never the tools directly, so that CI and developers run the same thing.
 
 ## Environments
 
 - Separate AWS accounts for dev and prod, one Pulumi stack each, KMS secrets provider, OIDC deploy roles.
 - Until those accounts exist, everything runs as the `dev` stack in the current account.
-- Stack config: `fairbuddy:protect` (prod: `true`) turns on deletion protection and drops the localhost origin and callbacks.
-- The scripts act on `$STACK` (default `dev`). The region is `eu-central-1`, pinned in the stack config.
-- The `Stack` workflow deploys or destroys the `dev` stack on GitHub. It is started by hand and shows the outputs in its summary. After a deploy that creates the stack anew, the repository variables below need the new outputs.
-- The Pages build reads the repository variables `API_URL`, `LOGIN_URL` and `USER_POOL_CLIENT_ID` (stack outputs, not secrets), for example `gh variable set API_URL --body "$(pulumi stack output api_url)"`.
+- All names start with `fairbuddy-<stack>`, so stacks can also share an account and a state bucket. A stack name has at most 30 lower-case letters, digits and hyphens, because it becomes part of bucket names; the program refuses others.
+- Stack config: `fairbuddy:protect` (prod: `true`) turns on deletion protection and drops the localhost origin.
+- The scripts act on `$STACK` (default `dev`). The region is `eu-central-1`, pinned in the project config; a stack can override it.
+- The state bucket is `fairbuddy-pulumi-state`; `PULUMI_BACKEND_URL` names another one.
+- The `Stack` workflow deploys, publishes the site or destroys on GitHub. It is started by hand and shows the outputs in its summary. After a deploy that creates the stack anew, the repository variables below need the new outputs.
+- The Pages build reads the repository variables `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID`, `IMAGES_URL` and `PASSKEY_DOMAIN` (stack outputs, not secrets). `./buddy.sh pulumi publish-outputs` prints the commands. Before: `LOGIN_URL`, which went with the hosted page.
+
+## Changes to `main`
+
+- Only signed commits, only through pull requests, squash only, all checks green. A [ruleset](releasing.md#rules-for-main) on GitHub enforces it; an admin applies it.
+- Small updates of tools merge themselves, nothing else does. Reason: the tests can judge a tool, but not whether new code in the app or with the right to deploy is honest. [What that covers](releasing.md#updates-from-dependabot).
+- The local hook reads the signature header of a commit instead of Git's own verdict (`%G?`): Git calls SSH signatures missing as long as no list of signers is set up.
+- Releases are tags with notes made from the commits. No changelog file and no release pull request, because `main` takes only pull requests, and those of GitHub's own token run no CI.
 
 ## Lambda packaging
 
 - `./buddy.sh service package` builds `build/lambda/api` with `uv export --no-editable` and `uv pip install --target`.
+- It compiles all modules, with hashes that Python does not check. Reason: Lambda cannot store compiled files, and without them a cold start took about 800 ms for imports instead of 263 (measured on a development machine).
 - `./buddy.sh pulumi deploy` packages first.

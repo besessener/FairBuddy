@@ -1,0 +1,271 @@
+{
+  "version": 1,
+  "description": "What lib/auth/cognito.ts sends and which answers it reads. Checked by vitest against the wrapper and by pytest against botocore's model of Cognito.",
+  "operations": [
+    {
+      "operation": "InitiateAuth",
+      "request": {
+        "AuthFlow": "USER_PASSWORD_AUTH",
+        "ClientId": "client",
+        "AuthParameters": {
+          "USERNAME": "ada@example.com",
+          "PASSWORD": "correct horse battery"
+        }
+      },
+      "response": {
+        "AuthenticationResult": {
+          "AccessToken": "access",
+          "ExpiresIn": 1800,
+          "TokenType": "Bearer",
+          "RefreshToken": "refresh",
+          "IdToken": "id"
+        }
+      }
+    },
+    {
+      "operation": "InitiateAuth",
+      "name": "InitiateAuth with a passkey",
+      "request": {
+        "AuthFlow": "USER_AUTH",
+        "ClientId": "client",
+        "AuthParameters": {
+          "USERNAME": "ada@example.com",
+          "PREFERRED_CHALLENGE": "WEB_AUTHN"
+        }
+      },
+      "response": {
+        "ChallengeName": "WEB_AUTHN",
+        "ChallengeParameters": {
+          "CREDENTIAL_REQUEST_OPTIONS": "{\"challenge\":\"0Q7aZF8rnktn5yMzSPr9aw\",\"timeout\":180000,\"rpId\":\"localhost\",\"allowCredentials\":[{\"type\":\"public-key\",\"id\":\"9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU\",\"transports\":[\"internal\"]}],\"userVerification\":\"required\"}"
+        },
+        "Session": "session-of-this-sign-in"
+      }
+    },
+    {
+      "operation": "InitiateAuth",
+      "name": "InitiateAuth without a passkey",
+      "request": {
+        "AuthFlow": "USER_AUTH",
+        "ClientId": "client",
+        "AuthParameters": {
+          "USERNAME": "ada@example.com",
+          "PREFERRED_CHALLENGE": "WEB_AUTHN"
+        }
+      },
+      "response": {
+        "ChallengeName": "SELECT_CHALLENGE",
+        "ChallengeParameters": {},
+        "Session": "session-of-this-sign-in"
+      }
+    },
+    {
+      "operation": "RespondToAuthChallenge",
+      "request": {
+        "ChallengeName": "WEB_AUTHN",
+        "ClientId": "client",
+        "Session": "session-of-this-sign-in",
+        "ChallengeResponses": {
+          "USERNAME": "ada@example.com",
+          "CREDENTIAL": "{\"authenticatorAttachment\":\"platform\",\"clientExtensionResults\":{},\"id\":\"9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU\",\"rawId\":\"9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU\",\"response\":{\"authenticatorData\":\"YXV0aA\",\"clientDataJSON\":\"e30\",\"signature\":\"c2ln\",\"userHandle\":\"dXNlcg\"},\"type\":\"public-key\"}"
+        }
+      },
+      "response": {
+        "AuthenticationResult": {
+          "AccessToken": "access",
+          "ExpiresIn": 1800,
+          "TokenType": "Bearer",
+          "RefreshToken": "refresh",
+          "IdToken": "id"
+        },
+        "ChallengeParameters": {}
+      }
+    },
+    {
+      "operation": "GetTokensFromRefreshToken",
+      "request": { "ClientId": "client", "RefreshToken": "refresh" },
+      "response": {
+        "AuthenticationResult": {
+          "AccessToken": "access",
+          "ExpiresIn": 1800,
+          "TokenType": "Bearer",
+          "RefreshToken": "refresh",
+          "IdToken": "id"
+        }
+      }
+    },
+    {
+      "operation": "SignUp",
+      "request": {
+        "ClientId": "client",
+        "Username": "ada@example.com",
+        "Password": "correct horse battery",
+        "UserAttributes": [{ "Name": "email", "Value": "ada@example.com" }]
+      },
+      "response": { "UserConfirmed": false, "UserSub": "sub" }
+    },
+    {
+      "operation": "ConfirmSignUp",
+      "request": {
+        "ClientId": "client",
+        "Username": "ada@example.com",
+        "ConfirmationCode": "123456"
+      },
+      "response": {}
+    },
+    {
+      "operation": "ResendConfirmationCode",
+      "request": { "ClientId": "client", "Username": "ada@example.com" },
+      "response": {}
+    },
+    {
+      "operation": "ForgotPassword",
+      "request": { "ClientId": "client", "Username": "ada@example.com" },
+      "response": {}
+    },
+    {
+      "operation": "ConfirmForgotPassword",
+      "request": {
+        "ClientId": "client",
+        "Username": "ada@example.com",
+        "ConfirmationCode": "123456",
+        "Password": "correct horse battery"
+      },
+      "response": {}
+    },
+    {
+      "operation": "ChangePassword",
+      "request": {
+        "AccessToken": "access",
+        "PreviousPassword": "old horse battery",
+        "ProposedPassword": "correct horse battery"
+      },
+      "response": {}
+    },
+    {
+      "operation": "GetUser",
+      "request": { "AccessToken": "access" },
+      "response": {
+        "Username": "sub",
+        "UserAttributes": [
+          { "Name": "sub", "Value": "sub" },
+          { "Name": "email", "Value": "ada@example.com" }
+        ]
+      }
+    },
+    {
+      "operation": "UpdateUserAttributes",
+      "request": {
+        "AccessToken": "access",
+        "UserAttributes": [{ "Name": "email", "Value": "ada@example.com" }]
+      },
+      "response": {}
+    },
+    {
+      "operation": "VerifyUserAttribute",
+      "request": {
+        "AccessToken": "access",
+        "AttributeName": "email",
+        "Code": "123456"
+      },
+      "response": {}
+    },
+    {
+      "operation": "RevokeToken",
+      "request": { "ClientId": "client", "Token": "refresh" },
+      "response": {}
+    },
+    {
+      "operation": "GlobalSignOut",
+      "request": { "AccessToken": "access" },
+      "response": {}
+    },
+    {
+      "operation": "StartWebAuthnRegistration",
+      "request": {
+        "AccessToken": "access"
+      },
+      "response": {
+        "CredentialCreationOptions": {
+          "rp": {
+            "id": "localhost",
+            "name": "localhost"
+          },
+          "user": {
+            "id": "dXNlcg",
+            "name": "ada@example.com",
+            "displayName": "ada@example.com"
+          },
+          "challenge": "rFd5034fcydxO1N_9VOaRA",
+          "pubKeyCredParams": [
+            {
+              "type": "public-key",
+              "alg": -7
+            },
+            {
+              "type": "public-key",
+              "alg": -257
+            }
+          ],
+          "timeout": 60000,
+          "excludeCredentials": [
+            {
+              "type": "public-key",
+              "id": "9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU"
+            }
+          ],
+          "authenticatorSelection": {
+            "requireResidentKey": true,
+            "residentKey": "required",
+            "userVerification": "required"
+          }
+        }
+      }
+    },
+    {
+      "operation": "CompleteWebAuthnRegistration",
+      "request": {
+        "AccessToken": "access",
+        "Credential": {
+          "authenticatorAttachment": "platform",
+          "clientExtensionResults": {},
+          "id": "9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU",
+          "rawId": "9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU",
+          "response": {
+            "attestationObject": "YXR0",
+            "clientDataJSON": "e30",
+            "transports": ["internal"]
+          },
+          "type": "public-key"
+        }
+      },
+      "response": {}
+    },
+    {
+      "operation": "ListWebAuthnCredentials",
+      "request": {
+        "AccessToken": "access",
+        "MaxResults": 20
+      },
+      "response": {
+        "Credentials": [
+          {
+            "AuthenticatorAttachment": "platform",
+            "AuthenticatorTransports": ["internal"],
+            "CreatedAt": 1798229402.619,
+            "CredentialId": "9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU",
+            "FriendlyCredentialName": "Device-bound Passkey",
+            "RelyingPartyId": "localhost"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "DeleteWebAuthnCredential",
+      "request": {
+        "AccessToken": "access",
+        "CredentialId": "9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU"
+      },
+      "response": {}
+    }
+  ]
+}

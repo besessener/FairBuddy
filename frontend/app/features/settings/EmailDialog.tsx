@@ -1,0 +1,115 @@
+"use client";
+
+import { type FormEvent, useId, useState } from "react";
+
+import { Slab } from "../../components/Slab";
+import { CodeField } from "../../components/CodeField";
+import { Dialog } from "../../components/Dialog";
+import { FormAlert } from "../../components/FormAlert";
+import { TextField } from "../../components/TextField";
+import { useT } from "../../hooks/i18n";
+import { focusInvalid } from "../../hooks/invalid";
+import { isEmail, isWholeCode } from "../../lib/auth/check";
+import { changeKnownEmail } from "../../lib/auth/passkeyMemory";
+import type { Session } from "../../lib/auth/session";
+import { showToast } from "../../lib/toast";
+import { messages } from "./account/messages";
+import { useAuthCall } from "../../hooks/authCall";
+
+/** The new address counts once the code that was sent to it is entered. */
+export function EmailDialog({
+  session,
+  onChanged,
+  onClose,
+}: {
+  session: Session;
+  onChanged: (email: string) => void;
+  onClose: () => void;
+}) {
+  const t = useT(messages);
+  const form = useId();
+  const { call, isBusy, error, clear } = useAuthCall();
+  const [email, setEmail] = useState("");
+  const [isBad, setIsBad] = useState(false);
+  const [isSent, setIsSent] = useState(false);
+  const [code, setCode] = useState("");
+  const address = email.trim();
+
+  const send = () => call(() => session.changeEmail(address));
+  const confirm = async (entered: string) => {
+    if (!(await call(() => session.confirmEmail(entered)))) return;
+    changeKnownEmail(session.getState().user, address);
+    onChanged(address);
+    onClose();
+    showToast({ text: t("emailDone", { email: address }) });
+  };
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSent) return isWholeCode(code) ? confirm(code) : undefined;
+    if (!isEmail(address)) {
+      setIsBad(true);
+      return focusInvalid(event.currentTarget);
+    }
+    if (await send()) setIsSent(true);
+  };
+
+  return (
+    <Dialog
+      key={isSent ? "code" : "email"}
+      title={t("emailTitle")}
+      onClose={onClose}
+      onBack={
+        isSent
+          ? () => {
+              setIsSent(false);
+              setCode("");
+              clear();
+            }
+          : undefined
+      }
+      footer={
+        <Slab
+          icon={isSent ? "check" : "arrow"}
+          type="submit"
+          form={form}
+          busy={isBusy}
+        >
+          {t(isSent ? "confirm" : "sendCode")}
+        </Slab>
+      }
+    >
+      <form id={form} noValidate onSubmit={submit} className="stack-4">
+        {isSent ? (
+          <>
+            <p className="text-body wrap-anywhere">
+              {t("codeSent", { email: address })}
+            </p>
+            <CodeField
+              value={code}
+              onChange={setCode}
+              onWhole={(entered) => void confirm(entered)}
+              onResend={send}
+              isInvalid={error !== null}
+            />
+          </>
+        ) : (
+          <TextField
+            label={t("newEmail")}
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={email}
+            hint={t("keepsOld")}
+            error={isBad ? t("emailBad") : undefined}
+            onChange={(value) => {
+              setEmail(value);
+              setIsBad(false);
+            }}
+          />
+        )}
+        <FormAlert text={error} />
+      </form>
+    </Dialog>
+  );
+}
