@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The example in RFC 8291 that the encryption of push messages is tested with"
+regexes = ['''^BTBZMqHH6r4Tts7J_aSIgg$''']

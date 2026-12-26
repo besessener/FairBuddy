@@ -17,7 +17,8 @@ REGION = "eu-central-1"
 TABLE = "fairbuddy-local"
 BUCKET = "fairbuddy-local-images"
 
-_push_key = ec.generate_private_key(ec.SECP256R1())
+# Web push knows only this curve (RFC 8292).
+_push_key = ec.generate_private_key(ec.SECP256R1())  # nosemgrep: insufficient-ec-key-size
 _push_point = _push_key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
 
 os.environ.pop("AWS_PROFILE", None)

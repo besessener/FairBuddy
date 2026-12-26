@@ -98,7 +98,8 @@ def send(device: Mapping[str, str], text: bytes) -> int:
         "TTL": str(_DAY_S),
         "Urgency": "normal",
     }
-    connection = HTTPSConnection(host, timeout=_TIMEOUT_S)
+    # The rule means Python before 3.4.3. Since then it checks the certificate and the name.
+    connection = HTTPSConnection(host, timeout=_TIMEOUT_S)  # nosemgrep: httpsconnection-detected
     try:
         connection.request("POST", endpoint.removeprefix(origin), body, headers)
         return connection.getresponse().status
