@@ -1,6 +1,7 @@
 "use client";
 
 import { AppLink } from "../../components/AppLink";
+import { Brand } from "../../components/Header";
 import { Icon } from "../../components/Icon";
 import { useT } from "../../hooks/i18n";
 import { privacyUrl } from "../../lib/urls";
@@ -34,9 +35,15 @@ export function About() {
           <Icon name="forward" />
         </AppLink>
       </div>
-      <p className="py-4 text-meta text-muted">
-        {t("version")} {process.env.NEXT_PUBLIC_VERSION}
-      </p>
+      <div className="py-4">
+        {/* The only place of the brand in the app on a phone; a wider screen has it in the sidebar. */}
+        <p className="mb-2 md:hidden">
+          <Brand />
+        </p>
+        <p className="text-meta text-muted">
+          {t("version")} {process.env.NEXT_PUBLIC_VERSION}
+        </p>
+      </div>
     </Section>
   );
 }

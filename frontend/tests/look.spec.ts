@@ -57,7 +57,7 @@ test("on a desktop the wordmark is always there and leads home", async ({
   await expect(page).toHaveURL(/\/groups\//);
 });
 
-test("on a phone a page starts with its title, without a line for the brand", async ({
+test("on a phone a page starts with its title, and the brand is at the end of the settings", async ({
   app,
   page,
 }) => {
@@ -68,6 +68,12 @@ test("on a phone a page starts with its title, without a line for the brand", as
   expect(status.y).toBe(0);
   const title = (await app.heading.boundingBox())!;
   expect(title.y - status.height).toBeLessThan(24);
+
+  await app.go("Settings");
+  const about = page.getByRole("region", { name: "About" });
+  const brand = about.getByRole("paragraph").filter({ hasText: "FairBuddy" });
+  await brand.scrollIntoViewIfNeeded();
+  await expect(brand).toBeInViewport({ ratio: 1 });
 });
 
 for (const [theme, colorScheme] of [

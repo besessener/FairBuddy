@@ -108,7 +108,7 @@ Sign up with email and password, change both, reset the password, sign out here 
 | 79  | Use Infracost                            | It does not support Pulumi: [costs](costs.md) and a budget instead                                                        |
 | 110 | Simple start page                        | The landing page                                                                                                          |
 | 112 | CI should only use the buddy script      | Yes, and [a test keeps it so](testing.md#layers)                                                                          |
-| 157 | Wordmark with a ruled and accent split   | On the start page and, on a desktop, in the sidebar                                                                       |
+| 157 | Wordmark with a ruled and accent split   | On the start page, in the sidebar, and on a phone at the end of the settings                                              |
 
 ## The wishlist of ticket 1
 

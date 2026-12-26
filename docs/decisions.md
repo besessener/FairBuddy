@@ -120,7 +120,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - **One typeface, Special Gothic**, 32 kB for all weights, plus 1.3 kB of Archivo for the letters of the wordmark. Before: Archivo, Inter and Plex Mono. Reason: calmer, and a third of the bytes.
 - Six accents to choose from, marigold first, because the logo has it. Coral is gone; whoever had it gets marigold.
 - The money bag and the wordmark belong to the brand and stay as they are.
-- **On a phone no line with the brand stands above the pages of the app.** The amount or the title comes first. Before: 57 pixels on every page, always in sight, for a link that the tab bar has too.
+- **On a phone no line with the brand stands above the pages of the app.** The amount or the title comes first, and the brand stands at the end of the settings. Before: 57 pixels on every page, always in sight, for a link that the tab bar has too.
 - **The start page adds what I owe and what I get back separately** and never takes one from the other. Before: only the difference. Reason: the two are settled with different people.
 
 ## Resilience
