@@ -170,7 +170,9 @@ The first command shows the limit, the second asks for more, in the region of th
 
 ### After every merge
 
-The workflow **Go live** runs when everything on `main` is green. It deploys, publishes the site and [checks both](#6-check). GitHub stores no key for it: AWS trusts the `main` branch of your repository, by OpenID Connect, and hands out a key that works for one hour. You can also start the workflow by hand.
+The workflow **Go live** runs when everything on `main` is green. It deploys, publishes the site and [checks both](#6-check). GitHub stores no key for it: AWS trusts the `main` branch of your repository, by OpenID Connect, and hands out a key that works for one hour.
+
+To repeat a deployment that failed, open the run of **CI** on `main` and choose **Re-run failed jobs**. After a change of a variable, run the job `go-live / deploy` there again. An older run does nothing once something newer is live.
 
 **Whoever can change `main` can then change the app, and the app works with everything that people have entered.** So protect the branch first, with `./buddy.sh repo ruleset` ([what it does](releasing.md#rules-for-main)).
 
@@ -182,7 +184,7 @@ GITHUB_REPOSITORY=<owner>/FairBuddy ./buddy.sh pulumi init-github
 ./buddy.sh pulumi go-live
 ```
 
-The first command creates the trust and a role with [the rights to deploy this stack](../infrastructure/github/deploy.json). It also replaces the passphrase by [a random one](#the-random-passphrase). If something interrupts it, run it again. The second command deploys as GitHub will do later; put `NEXT_PUBLIC_LEGAL_URL` before it if you have a legal notice.
+The first command creates the trust and a role with [the rights to deploy this stack](../infrastructure/github/deploy.json). It also replaces the passphrase by [a random one](#the-random-passphrase). If something interrupts it, run it again; until then, commit nothing. The second command deploys as GitHub will do later; put `NEXT_PUBLIC_LEGAL_URL` before it if you have a legal notice.
 
 Then commit `infrastructure/Pulumi.<stack>.yaml`, and set these variables of the repository. The first command prints the values:
 
@@ -193,7 +195,7 @@ Then commit `infrastructure/Pulumi.<stack>.yaml`, and set these variables of the
 | `DEPLOY_STATE` | Only if the state is not in the bucket of `Pulumi.yaml` |
 | `LEGAL_URL`    | As above, if you have a legal notice                    |
 
-GitHub may only look at the table, the user pool and the bucket for pictures. **A change of their settings needs you**: run `./buddy.sh pulumi go-live` on your machine, before you merge it. The same goes for the first deployment of a new kind of resource. After a change in `infrastructure/github`, or when the user pool, the API or the distribution was made anew, run `init-github` again.
+GitHub may only look at the settings of the table, the user pool and the bucket for pictures. **A change of their settings needs you**: run `./buddy.sh pulumi go-live` on your machine, before you merge it. The same goes for the first deployment of a new kind of resource. After a change in `infrastructure/github`, or when the user pool, the API or the distribution was made anew, run `init-github` again.
 
 ### The random passphrase
 

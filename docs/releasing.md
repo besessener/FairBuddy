@@ -25,7 +25,7 @@ Both only read. The first release is `v0.1.0`.
 
 Start the workflow **Release** on `main`. It checks that CI is green for the latest commit, works out number and notes, and creates the tag and the release. It stops if there is no `feat`, `fix`, `perf` or `refactor` since the last one.
 
-The next deployment of the site shows the new number. To show it at once, start **Deploy Pages**, or **Go live** if a [stack hosts the site](deployment.md#after-every-merge).
+The next deployment of the site shows the new number. To show it at once, start **Deploy Pages**, or [deploy the stack again](deployment.md#after-every-merge) if it hosts the site.
 
 There is no pull request for a release and no committed changelog, because `main` takes only pull requests, and pull requests that GitHub's own token opens do not start CI.
 

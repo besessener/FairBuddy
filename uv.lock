@@ -19,6 +19,7 @@ members = [
 overrides = [{ name = "docutils", specifier = ">=0.23.1" }]
 
 [manifest.dependency-groups]
+deploy = [{ name = "awscli", specifier = ">=1.46.3" }]
 dev = [
     { name = "awscli", specifier = ">=1.46.3" },
     { name = "boto3", specifier = ">=1.44.23" },

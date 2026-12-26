@@ -519,11 +519,34 @@ jobs:
           PULUMI_BACKEND_URL: ${{ vars.PULUMI_BACKEND_URL }}
         run: ./buddy.sh test integration
 
-  pages-deploy:
-    # Also after a skipped integration test, but never after a failed job. Without Pages there is nothing to deploy to.
-    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages }}
+  # A job that runs out of time counts as cancelled, not as failed, and the ones after it as skipped. So this looks at
+  # every job itself. Only the integration tests may be missing.
+  tested:
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     needs:
+      - static-analysis
+      - codeql
+      - prek-check
+      - services-checks
+      - mutation-testing
+      - frontend-checks
+      - frontend-mutation
+      - frontend-build
+      - frontend-e2e
+      - lighthouse
+      - zap
       - integration-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - run: echo "Everything is green."
+
+  pages-deploy:
+    # Without Pages there is nothing to deploy to.
+    if: ${{ !cancelled() && needs.tested.result == 'success' && github.event.repository.has_pages }}
+    needs:
+      - tested
     permissions:
       contents: read
       pages: write
@@ -531,11 +554,10 @@ jobs:
     uses: ./.github/workflows/pages-deploy.yml
 
   go-live:
-    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ROLE != '' }}
+    if: ${{ !cancelled() && needs.tested.result == 'success' && vars.DEPLOY_ROLE != '' }}
     needs:
-      - integration-tests
+      - tested
     permissions:
-      actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/go-live.yml

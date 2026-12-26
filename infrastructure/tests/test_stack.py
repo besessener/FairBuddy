@@ -464,52 +464,71 @@ def test_the_boundary_allows_what_the_roles_need(stack):
     assert {need for need in needed if not any(fnmatch(need[0], a) and need[1] == sid for a, sid in limits)} == set()
 
 
-def test_github_only_looks_at_what_holds_data():
-    looks = re.compile(r"(Get|List|Describe)[A-Za-z*]+")
-    holders = {"dynamodb", "cognito-idp"}
-    changed, objects = set(), set()
-    for statement in github_policy("deploy"):
-        for action in as_set(statement["Action"]):
-            service, _, name = action.partition(":")
-            if service in holders and not looks.fullmatch(name):
-                changed.add(action)
-            for resource in as_set(statement["Resource"]):
-                if service == "s3" and resource.startswith("arn:aws:s3:::fairbuddy-test-"):
-                    if not looks.fullmatch(name) and "-site-" not in resource:
-                        changed.add(action)
-                    if name == "GetObject":
-                        objects.add(resource)
+DATA = {
+    "dynamodb:DescribeTable",
+    "dynamodb:DescribeTimeToLive",
+    "dynamodb:DescribeContinuousBackups",
+    "dynamodb:ListTagsOfResource",
+    "cognito-idp:DescribeUserPool",
+    "cognito-idp:DescribeUserPoolClient",
+    "cognito-idp:GetUserPoolMfaConfig",
+    "cognito-idp:ListTagsForResource",
+}
+BUCKETS = {"s3:ListBucket", "s3:ListTagsForResource", "s3:Get*Configuration", "s3:GetBucket*"}
 
-    assert changed == set()
-    assert objects == {"arn:aws:s3:::fairbuddy-test-site-*/*"}
+
+def test_github_only_looks_at_the_settings_of_what_holds_data():
+    images = "arn:aws:s3:::fairbuddy-test-images-1"
+    allowed = {
+        action
+        for statement in github_policy("deploy")
+        for action in as_set(statement["Action"])
+        for resource in as_set(statement["Resource"])
+        if action.startswith(("dynamodb:", "cognito-idp:", "*"))
+        or (action.startswith("s3:") and any(fnmatch(name, resource) for name in (images, f"{images}/photo")))
+    }
+
+    assert allowed == DATA | BUCKETS
 
 
 def test_github_cannot_widen_its_own_rights():
-    statements = github_policy("deploy")
-    unbound = {action for s in statements if "Condition" not in s for action in as_set(s["Action"])}
-    everything = {action for s in statements for action in as_set(s["Action"])}
-    widening = ("CreateRole", "PutRolePolicy", "PutRolePermissionsBoundary", "PassRole")
-
-    assert not [action for action in unbound if any(fnmatch(f"iam:{name}", action) for name in widening)]
-    assert {action for action in everything if action.startswith("iam:")} <= {
-        f"iam:{name}"
-        for name in (
-            "GetRole",
-            "GetRolePolicy",
-            "ListRolePolicies",
-            "ListAttachedRolePolicies",
-            "ListInstanceProfilesForRole",
-            "ListRoleTags",
-            "TagRole",
-            "UntagRole",
-            "UpdateRole",
-            "DeleteRole",
-            "DeleteRolePolicy",
-            *widening,
-        )
+    iam = [s for s in github_policy("deploy") if any(a.startswith(("iam:", "*")) for a in as_set(s["Action"]))]
+    roles = "arn:aws:iam::123456789012:role/fairbuddy-test-*"
+    boundary = "arn:aws:iam::123456789012:policy/fairbuddy-test-boundary"
+    rights = {
+        (action, json.dumps(statement.get("Condition"))) for statement in iam for action in as_set(statement["Action"])
     }
-    assert "lambda:InvokeFunction" not in everything
-    assert "lambda:*" not in everything
+    within = json.dumps({"StringEquals": {"iam:PermissionsBoundary": boundary}})
+    for_lambda = json.dumps({"StringEquals": {"iam:PassedToService": "lambda.amazonaws.com"}})
+    harmless = [
+        "GetRole",
+        "GetRolePolicy",
+        "ListRolePolicies",
+        "ListAttachedRolePolicies",
+        "ListInstanceProfilesForRole",
+        "ListRoleTags",
+        "TagRole",
+        "UntagRole",
+        "UpdateRole",
+        "DeleteRole",
+    ]
+    limited = ["CreateRole", "PutRolePolicy", "DeleteRolePolicy", "PutRolePermissionsBoundary"]
+
+    assert {resource for statement in iam for resource in as_set(statement["Resource"])} == {roles}
+    assert rights == (
+        {(f"iam:{name}", "null") for name in harmless}
+        | {(f"iam:{name}", within) for name in limited}
+        | {("iam:PassRole", for_lambda)}
+    )
+
+
+def test_github_changes_the_function_but_never_calls_it():
+    actions = {
+        action for s in github_policy("deploy") for action in as_set(s["Action"]) if action.startswith("lambda:")
+    }
+
+    assert "lambda:UpdateFunctionCode" in actions
+    assert not [action for action in actions if "*" in action or "Invoke" in action or "Url" in action]
 
 
 def test_only_the_main_branch_of_one_repository_becomes_the_deployer():

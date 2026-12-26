@@ -22,16 +22,18 @@ if [ "${1:-}" != built ]; then
   scripts/frontend/build.sh
 fi
 
-cd frontend/out
-test -f index.html
-test -f 404.html
+# Never from inside this folder: uv would follow a pyproject.toml there, which is as foreign as every package that had
+# a hand in the build.
+out="frontend/out"
+test -f "$out/index.html"
+test -f "$out/404.html"
 
 # File names under _next/static carry a hash, so they never change. They go up first and old ones go last:
-# at no moment does a page name a file that is not there.
-static=(uv run aws s3 sync _next/static "$bucket/_next/static" --only-show-errors
+# at no moment does a page name a file that is not there. A link could lead to a file of this machine.
+static=(uv run aws s3 sync "$out/_next/static" "$bucket/_next/static" --only-show-errors --no-follow-symlinks
   --cache-control "public, max-age=31536000, immutable")
 "${static[@]}"
-uv run aws s3 sync . "$bucket" --only-show-errors --delete --exclude "_next/static/*" \
+uv run aws s3 sync "$out" "$bucket" --only-show-errors --no-follow-symlinks --delete --exclude "_next/static/*" \
   --cache-control "public, max-age=0, s-maxage=300, must-revalidate"
 uv run aws cloudfront create-invalidation --distribution-id "$distribution" --paths "/*" \
   --query Invalidation.Status --output text

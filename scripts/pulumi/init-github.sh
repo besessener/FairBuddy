@@ -80,23 +80,43 @@ if ! uv run aws ssm get-parameter --name "$parameter" > /dev/null 2>&1; then
 fi
 passphrase="$(uv run aws ssm get-parameter --name "$parameter" --with-decryption --query Parameter.Value --output text)"
 
-opens() {
-  PULUMI_CONFIG_PASSPHRASE="$passphrase" \
-    pulumi stack export --show-secrets --stack "$stack" --cwd infrastructure > /dev/null 2>&1
-}
 settings="infrastructure/Pulumi.$stack.yaml"
-if ! opens; then
-  before="$(mktemp)"
-  cp "$settings" "$before"
-  # Pulumi writes the settings before the state, and does not take them back when the state fails.
-  restore() {
-    if ! opens; then cp "$before" "$settings"; fi
-    rm -f "$before"
-  }
-  trap restore EXIT
-  printf '%s\n%s\n' "$passphrase" "$passphrase" |
-    pulumi stack change-secrets-provider passphrase --stack "$stack" --cwd infrastructure
+kept="$settings.before"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+salt_of_settings() { sed -n 's/^encryptionsalt: *//p' "$settings"; }
+salt_of_state() {
+  pulumi stack export --stack "$stack" --cwd infrastructure |
+    jq --raw-output --exit-status .deployment.secrets_providers.state.salt
+}
+# Only writing a secret makes Pulumi try the passphrase, whatever else is in there. So it writes one into a copy.
+opens() {
+  cp "$settings" "$work/settings.yaml"
+  PULUMI_CONFIG_PASSPHRASE="$passphrase" pulumi config set --secret probe x --config-file "$work/settings.yaml" \
+    --stack "$stack" --cwd infrastructure > /dev/null 2>&1
+}
+
+# Pulumi changes the settings before the state. If something stops it in between, the two no longer belong together,
+# and the settings of before are the right ones.
+salt="$(salt_of_state)"
+if [ -f "$kept" ] && [ "$(salt_of_settings)" != "$salt" ]; then cp "$kept" "$settings"; fi
+if [ "$(salt_of_settings)" != "$salt" ]; then
+  echo "Error: $settings does not belong to the state. Bring back the version that was deployed last, from git." >&2
+  exit 1
 fi
+if ! opens; then
+  cp "$settings" "$kept"
+  printf '%s\n%s\n' "$passphrase" "$passphrase" |
+    pulumi stack change-secrets-provider passphrase --stack "$stack" --cwd infrastructure || true
+  salt="$(salt_of_state)"
+  if [ "$(salt_of_settings)" != "$salt" ]; then cp "$kept" "$settings"; fi
+  if ! opens; then
+    echo "Error: the passphrase is still the old one. Nothing is lost; run this again." >&2
+    exit 1
+  fi
+fi
+rm -f "$kept"
 
 PULUMI_CONFIG_PASSPHRASE="$passphrase" pulumi config set boundary true --stack "$stack" --cwd infrastructure
 

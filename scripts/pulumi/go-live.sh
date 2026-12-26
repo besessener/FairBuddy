@@ -6,6 +6,13 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 part="${1:-all}"
+case "$part" in
+  all | deploy | publish) ;;
+  *)
+    echo "Error: there is no part called $part." >&2
+    exit 1
+    ;;
+esac
 stack="${STACK:?Name the stack}"
 region="$(sed -n 's/^ *aws:region: *//p' "infrastructure/Pulumi.$stack.yaml")"
 export AWS_DEFAULT_REGION="${region:-eu-central-1}"
@@ -38,12 +45,27 @@ export PULUMI_CONFIG_PASSPHRASE
 # The stack says where everything is, not what is left in this shell from another one.
 unset SITE_URL API_URL AUTH_URL USER_POOL_CLIENT_ID IMAGES_URL
 
-if [ "$part" != publish ]; then scripts/pulumi/deploy.sh; fi
+# The state remembers which commit was deployed last. Without this, repeating an old run would bring back old code.
+where=(--cwd infrastructure --stack "$stack")
+this="$(git rev-parse HEAD)"
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  live="$(pulumi stack tag get live "${where[@]}" 2> /dev/null || true)"
+  if [ -n "$live" ] && [ "$live" != "$this" ] && git merge-base --is-ancestor "$this" "$live" 2> /dev/null; then
+    echo "Nothing to do: $live is live, and it is newer." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    exit
+  fi
+fi
+
+if [ "$part" != publish ]; then
+  pulumi stack tag set live "$this" "${where[@]}"
+  scripts/pulumi/deploy.sh
+fi
 case "$part" in
   all) scripts/pulumi/publish-site.sh ;;
   deploy)
     # For the build, which gets no key.
-    { echo "site<<END" && scripts/pulumi/site-settings.sh && echo END; } >> "${GITHUB_OUTPUT:-/dev/stdout}"
+    site="$(scripts/pulumi/site-settings.sh)"
+    printf 'site<<END\n%s\nEND\n' "$site" >> "${GITHUB_OUTPUT:-/dev/stdout}"
     ;;
   publish) scripts/pulumi/publish-site.sh built ;;
 esac
