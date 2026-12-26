@@ -6,6 +6,7 @@ import re
 import runpy
 import subprocess
 import sys
+from fnmatch import fnmatchcase as fnmatch
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple
@@ -84,6 +85,8 @@ class Stack(NamedTuple):
 
 class Aws(mocks.Mocks):
     def call(self, args):
+        if args.token == "aws:index/getCallerIdentity:getCallerIdentity":  # noqa: S105
+            return {"accountId": "123456789012"}
         raise NotImplementedError(args.token)
 
     def new_resource(self, args):
@@ -419,6 +422,104 @@ def test_the_role_may_do_exactly_this(stack):
         ),
         ("s3:ListBucket", images),
     }
+
+
+def test_github_can_only_make_roles_that_stay_within_the_boundary():
+    boundary = "arn:aws:iam::123456789012:policy/fairbuddy-test-boundary"
+
+    roles = build(boundary="true", **EVERYTHING).all("aws:iam/role:Role")
+
+    assert roles
+    assert {role.inputs.get("permissionsBoundary") for role in roles} == {boundary}
+    assert {role.inputs.get("permissionsBoundary") for role in build().all("aws:iam/role:Role")} == {None}
+
+
+def github_policy(name: str) -> list[dict]:
+    text = (INFRASTRUCTURE / f"github/{name}.json").read_text()
+    for placeholder, value in {"stack": "test", "account": "123456789012", "region": "eu-central-1"}.items():
+        text = text.replace(f"{{{placeholder}}}", value)
+    return json.loads(text)["Statement"]
+
+
+def as_set(value: str | list[str]) -> set[str]:
+    return {value} if isinstance(value, str) else set(value)
+
+
+def test_the_boundary_allows_what_the_roles_need(stack):
+    limits = [
+        (action, statement["Sid"]) for statement in github_policy("boundary") for action in as_set(statement["Action"])
+    ]
+
+    def service(resource: str) -> str:
+        return "Logs" if "logGroup" in resource else "Images" if ":s3:" in resource else "Table"
+
+    needed = {
+        (action, service(resource))
+        for policy in stack.all("aws:iam/rolePolicy:RolePolicy")
+        for statement in statements(stack, policy.type, policy.name)
+        for action in as_set(statement["Action"])
+        for resource in as_set(statement["Resource"])
+    }
+
+    assert {need for need in needed if not any(fnmatch(need[0], a) and need[1] == sid for a, sid in limits)} == set()
+
+
+def test_github_only_looks_at_what_holds_data():
+    looks = re.compile(r"(Get|List|Describe)[A-Za-z*]+")
+    holders = {"dynamodb", "cognito-idp"}
+    changed, objects = set(), set()
+    for statement in github_policy("deploy"):
+        for action in as_set(statement["Action"]):
+            service, _, name = action.partition(":")
+            if service in holders and not looks.fullmatch(name):
+                changed.add(action)
+            for resource in as_set(statement["Resource"]):
+                if service == "s3" and resource.startswith("arn:aws:s3:::fairbuddy-test-"):
+                    if not looks.fullmatch(name) and "-site-" not in resource:
+                        changed.add(action)
+                    if name == "GetObject":
+                        objects.add(resource)
+
+    assert changed == set()
+    assert objects == {"arn:aws:s3:::fairbuddy-test-site-*/*"}
+
+
+def test_github_cannot_widen_its_own_rights():
+    statements = github_policy("deploy")
+    unbound = {action for s in statements if "Condition" not in s for action in as_set(s["Action"])}
+    everything = {action for s in statements for action in as_set(s["Action"])}
+    widening = ("CreateRole", "PutRolePolicy", "PutRolePermissionsBoundary", "PassRole")
+
+    assert not [action for action in unbound if any(fnmatch(f"iam:{name}", action) for name in widening)]
+    assert {action for action in everything if action.startswith("iam:")} <= {
+        f"iam:{name}"
+        for name in (
+            "GetRole",
+            "GetRolePolicy",
+            "ListRolePolicies",
+            "ListAttachedRolePolicies",
+            "ListInstanceProfilesForRole",
+            "ListRoleTags",
+            "TagRole",
+            "UntagRole",
+            "UpdateRole",
+            "DeleteRole",
+            "DeleteRolePolicy",
+            *widening,
+        )
+    }
+    assert "lambda:InvokeFunction" not in everything
+    assert "lambda:*" not in everything
+
+
+def test_only_the_main_branch_of_one_repository_becomes_the_deployer():
+    [statement] = github_policy("trust")
+    claims = {key.rpartition(":")[2]: value for key, value in statement["Condition"]["StringEquals"].items()}
+
+    assert set(statement["Condition"]) == {"StringEquals"}
+    assert claims["aud"] == "sts.amazonaws.com"
+    assert claims["repository_id"] == "{repository-id}"
+    assert all(subject.endswith(":ref:refs/heads/main") and "*" not in subject for subject in claims["sub"])
 
 
 def test_no_policy_opens_anything_to_everybody(stack):

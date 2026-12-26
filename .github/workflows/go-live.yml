@@ -1,0 +1,156 @@
+name: Go live
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-live
+  cancel-in-progress: false
+
+env:
+  STACK: ${{ vars.DEPLOY_STACK }}
+  DEPLOY_ROLE: ${{ vars.DEPLOY_ROLE }}
+  PULUMI_BACKEND_URL: ${{ vars.DEPLOY_STATE }}
+  PULUMI_SKIP_CONFIRMATIONS: "true"
+
+jobs:
+  # Only this job and the last one may sign in to AWS. There is no stored key.
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+
+    outputs:
+      wanted: ${{ steps.wanted.outputs.wanted }}
+      site: ${{ steps.deploy.outputs.site }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # A slow run must not bring back an older version. Compared with the runs, not with the branch: updates that merge
+      # themselves start none.
+      - name: Is this the latest commit that was tested?
+        id: wanted
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --limit 1)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            conclusion="$("${runs[@]}" --commit "$GITHUB_SHA" --json conclusion --jq '.[0].conclusion')"
+            if [ "$conclusion" != success ]; then
+              echo "::error::CI for $GITHUB_SHA is not green (${conclusion:-no run found})."
+              exit 1
+            fi
+            echo "wanted=true" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          latest="$("${runs[@]}" --json headSha --jq '.[0].headSha')"
+          if [ "$latest" = "$GITHUB_SHA" ]; then
+            echo "wanted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$latest is newer, and its run goes live." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Install uv
+        if: ${{ steps.wanted.outputs.wanted }}
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+
+      - name: Install Pulumi
+        if: ${{ steps.wanted.outputs.wanted }}
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551
+
+      - name: Install Python and the dependencies
+        if: ${{ steps.wanted.outputs.wanted }}
+        run: |
+          uv python install
+          uv sync --all-packages
+
+      - name: Deploy
+        id: deploy
+        if: ${{ steps.wanted.outputs.wanted }}
+        run: ./buddy.sh pulumi go-live deploy
+
+  # Runs the code of hundreds of packages, so it gets no right to anything.
+  build:
+    needs: deploy
+    if: ${{ needs.deploy.outputs.wanted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          # The version in Settings comes from the latest tag.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.x'
+
+      - run: ./buddy.sh frontend install
+
+      - name: Build the site for the stack
+        env:
+          SITE: ${{ needs.deploy.outputs.site }}
+          NEXT_PUBLIC_SUPPORT_URL: ${{ github.server_url }}/${{ github.repository }}/issues
+          NEXT_PUBLIC_LEGAL_URL: ${{ vars.LEGAL_URL }}
+        run: |
+          while IFS= read -r setting; do export "${setting?}"; done <<< "$SITE"
+          ./buddy.sh frontend build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: site
+          path: frontend/out
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs:
+      - deploy
+      - build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: site
+          path: frontend/out
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+
+      - name: Install Pulumi
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551
+
+      - name: Install Python and the dependencies
+        run: |
+          uv python install
+          uv sync --all-packages
+
+      - name: Publish and check
+        run: ./buddy.sh pulumi go-live publish

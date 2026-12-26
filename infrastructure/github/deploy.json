@@ -1,0 +1,284 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "State",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::{state}"
+    },
+    {
+      "Sid": "StateFormat",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::{state}/.pulumi/meta.yaml"
+    },
+    {
+      "Sid": "StateOfThisStack",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::{state}/.pulumi/stacks/fairbuddy/{stack}.*",
+        "arn:aws:s3:::{state}/.pulumi/history/fairbuddy/{stack}/*",
+        "arn:aws:s3:::{state}/.pulumi/backups/fairbuddy/{stack}/*",
+        "arn:aws:s3:::{state}/.pulumi/locks/organization/fairbuddy/{stack}/*"
+      ]
+    },
+    {
+      "Sid": "Passphrase",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:aws:ssm:{region}:{account}:parameter/fairbuddy/{stack}/passphrase"
+    },
+    {
+      "Sid": "LookAtTheTable",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:DescribeTable",
+        "dynamodb:DescribeTimeToLive",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:ListTagsOfResource"
+      ],
+      "Resource": "arn:aws:dynamodb:{region}:{account}:table/fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "LookAtTheUserPool",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:DescribeUserPool",
+        "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:GetUserPoolMfaConfig",
+        "cognito-idp:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:cognito-idp:{region}:{account}:userpool/{pool}"
+    },
+    {
+      "Sid": "LookAtTheBuckets",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:ListTagsForResource",
+        "s3:Get*Configuration",
+        "s3:GetBucket*"
+      ],
+      "Resource": "arn:aws:s3:::fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "SettingsOfTheSite",
+      "Effect": "Allow",
+      "Action": [
+        "s3:Put*Configuration",
+        "s3:PutBucket*"
+      ],
+      "Resource": "arn:aws:s3:::fairbuddy-{stack}-site-*"
+    },
+    {
+      "Sid": "Site",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::fairbuddy-{stack}-site-*/*"
+    },
+    {
+      "Sid": "Functions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction",
+        "lambda:DeleteFunction",
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetFunctionConcurrency",
+        "lambda:GetFunctionRecursionConfig",
+        "lambda:GetRuntimeManagementConfig",
+        "lambda:ListVersionsByFunction",
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration",
+        "lambda:PutFunctionConcurrency",
+        "lambda:DeleteFunctionConcurrency",
+        "lambda:GetPolicy",
+        "lambda:AddPermission",
+        "lambda:RemovePermission",
+        "lambda:TagResource",
+        "lambda:UntagResource"
+      ],
+      "Resource": "arn:aws:lambda:{region}:{account}:function:fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "Streams",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateEventSourceMapping",
+        "lambda:UpdateEventSourceMapping",
+        "lambda:DeleteEventSourceMapping"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": {
+          "lambda:FunctionArn": "arn:aws:lambda:{region}:{account}:function:fairbuddy-{stack}-*"
+        }
+      }
+    },
+    {
+      "Sid": "Roles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:ListRoleTags",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:UpdateRole",
+        "iam:DeleteRole"
+      ],
+      "Resource": "arn:aws:iam::{account}:role/fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "RolesWithinTheBoundary",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:PutRolePermissionsBoundary"
+      ],
+      "Resource": "arn:aws:iam::{account}:role/fairbuddy-{stack}-*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::{account}:policy/fairbuddy-{stack}-boundary"
+        }
+      }
+    },
+    {
+      "Sid": "RolesForFunctions",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::{account}:role/fairbuddy-{stack}-*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "Logs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:DeleteLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:DeleteRetentionPolicy",
+        "logs:ListTagsForResource",
+        "logs:TagResource",
+        "logs:UntagResource",
+        "logs:DescribeMetricFilters",
+        "logs:PutMetricFilter",
+        "logs:DeleteMetricFilter"
+      ],
+      "Resource": [
+        "arn:aws:logs:{region}:{account}:log-group:/aws/lambda/fairbuddy-{stack}-*",
+        "arn:aws:logs:{region}:{account}:log-group:/aws/vendedlogs/fairbuddy-{stack}-*"
+      ]
+    },
+    {
+      "Sid": "Schedule",
+      "Effect": "Allow",
+      "Action": "events:*",
+      "Resource": "arn:aws:events:{region}:{account}:rule/fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "Alarms",
+      "Effect": "Allow",
+      "Action": "cloudwatch:*",
+      "Resource": "arn:aws:cloudwatch:{region}:{account}:alarm:fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "Mails",
+      "Effect": "Allow",
+      "Action": "sns:*",
+      "Resource": "arn:aws:sns:{region}:{account}:fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "Budget",
+      "Effect": "Allow",
+      "Action": [
+        "budgets:ViewBudget",
+        "budgets:ModifyBudget",
+        "budgets:ListTagsForResource",
+        "budgets:TagResource"
+      ],
+      "Resource": "arn:aws:budgets::{account}:budget/fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "Api",
+      "Effect": "Allow",
+      "Action": "apigateway:*",
+      "Resource": [
+        "arn:aws:apigateway:{region}::/apis/{api}",
+        "arn:aws:apigateway:{region}::/apis/{api}/*",
+        "arn:aws:apigateway:{region}::/tags/*"
+      ]
+    },
+    {
+      "Sid": "Distribution",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig",
+        "cloudfront:UpdateDistribution",
+        "cloudfront:CreateInvalidation",
+        "cloudfront:GetInvalidation"
+      ],
+      "Resource": "arn:aws:cloudfront::{account}:distribution/{distribution}"
+    },
+    {
+      "Sid": "PathsOfTheSite",
+      "Effect": "Allow",
+      "Action": "cloudfront:*",
+      "Resource": "arn:aws:cloudfront::{account}:function/fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "HeadersOfTheSite",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:UpdateResponseHeadersPolicy",
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:UpdateOriginAccessControl"
+      ],
+      "Resource": [
+        "arn:aws:cloudfront::{account}:response-headers-policy/{headers}",
+        "arn:aws:cloudfront::{account}:origin-access-control/{access}"
+      ]
+    },
+    {
+      "Sid": "WithoutNames",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:ListTagsForResource",
+        "lambda:GetEventSourceMapping",
+        "lambda:ListEventSourceMappings",
+        "lambda:ListTags",
+        "logs:DescribeLogGroups",
+        "logs:CreateLogDelivery",
+        "logs:GetLogDelivery",
+        "logs:UpdateLogDelivery",
+        "logs:DeleteLogDelivery",
+        "logs:ListLogDeliveries",
+        "logs:PutResourcePolicy",
+        "logs:DescribeResourcePolicies"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

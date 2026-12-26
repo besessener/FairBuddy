@@ -57,7 +57,7 @@ The last one needs `./buddy.sh frontend build local`, which puts source maps int
 STACK=home ./buddy.sh pulumi smoke
 ```
 
-It asks the site for its pages and the API for its refusals: no token, a wrong one, a stranger's origin, an unknown invitation. It creates nothing and needs no account. The addresses come from the stack, or from `SITE_URL`, `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID` and `IMAGES_URL`; then it needs no AWS. The workflows **Deploy Pages** and **Stack** run it after they have published something.
+It asks the site for its pages and the API for its refusals: no token, a wrong one, a stranger's origin, an unknown invitation. It creates nothing and needs no account. The addresses come from the stack, or from `SITE_URL`, `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID` and `IMAGES_URL`; then it needs no AWS. The workflows **Deploy Pages**, **Go live** and **Stack** run it after they have published something.
 
 ### Unused code and imports
 

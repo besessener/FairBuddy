@@ -91,6 +91,7 @@ There is no tracking and no advertising.
 
 ## What we accept
 
+- If [GitHub deploys](deployment.md#after-every-merge), whoever can change `main` decides what the app does, and with that has everything people have entered. The role for it can neither read nor delete the data directly, but the code that it installs can. A protected branch and a second factor at GitHub are what counts here.
 - The password alone opens an account, also one with passkeys, and so does access to its mailbox. Only the sign-in with a passkey has two factors.
 - A stolen access token can add a passkey within its 30 minutes. The password that Settings asks for stops somebody with a borrowed device, not somebody who talks to Cognito directly, and Cognito sends no email about a new passkey.
 - Every member can change every entry of a group. History and undo make up for it.

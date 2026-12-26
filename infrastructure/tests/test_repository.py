@@ -151,8 +151,16 @@ def test_the_ruleset_requires_checks_that_exist_and_signatures():
         "required_status_checks",
     }
     assert rules["pull_request"]["allowed_merge_methods"] == ["squash"]
-    # The other two need AWS or main, so a pull request from a fork never has them.
-    assert contexts == set(job_names(WORKFLOWS["ci.yml"]["jobs"])) - {"integration-tests", "pages-deploy"}
+    # The others need AWS or main, so a pull request from a fork never has them.
+    assert contexts == set(job_names(WORKFLOWS["ci.yml"]["jobs"])) - {"integration-tests", "pages-deploy", "go-live"}
+
+
+def test_no_foreign_code_runs_where_somebody_can_sign_in_to_aws():
+    jobs = WORKFLOWS["go-live.yml"]["jobs"]
+    may_sign_in = {name for name, job in jobs.items() if "id-token" in job.get("permissions", {})}
+    runs_npm = {name for name, job in jobs.items() if any("frontend" in step.get("run", "") for step in job["steps"])}
+
+    assert (may_sign_in, runs_npm) == ({"deploy", "publish"}, {"build"})
 
 
 def test_every_part_of_a_mutation_test_has_a_job():

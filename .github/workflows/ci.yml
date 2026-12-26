@@ -520,8 +520,8 @@ jobs:
         run: ./buddy.sh test integration
 
   pages-deploy:
-    # Also after a skipped integration test, but never after a failed job.
-    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # Also after a skipped integration test, but never after a failed job. Without Pages there is nothing to deploy to.
+    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages }}
     needs:
       - integration-tests
     permissions:
@@ -529,3 +529,13 @@ jobs:
       pages: write
       id-token: write
     uses: ./.github/workflows/pages-deploy.yml
+
+  go-live:
+    if: ${{ !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ROLE != '' }}
+    needs:
+      - integration-tests
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/go-live.yml

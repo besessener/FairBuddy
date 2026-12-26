@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Description: Build the site for the stack $STACK and publish it on its CloudFront address (needs fairbuddy:hostSite).
+# Description: Build the site for the stack $STACK and publish it on its CloudFront address (needs fairbuddy:hostSite). With "built", publish what is in frontend/out.
 
 set -euo pipefail
 
@@ -16,17 +16,11 @@ fi
 bucket="s3://$(output site_bucket)"
 distribution="$(output site_distribution_id)"
 
-PAGES_BASE_URL="$site_url"
-NEXT_PUBLIC_API_URL="$(output api_url)"
-NEXT_PUBLIC_AUTH_URL="$(output auth_url)"
-NEXT_PUBLIC_IMAGES_URL="$(output images_url)"
-NEXT_PUBLIC_USER_POOL_CLIENT_ID="$(output user_pool_client_id)"
-NEXT_PUBLIC_PASSKEY_DOMAIN="$(output passkey_domain)"
-export PAGES_BASE_URL NEXT_PUBLIC_API_URL NEXT_PUBLIC_AUTH_URL NEXT_PUBLIC_IMAGES_URL NEXT_PUBLIC_USER_POOL_CLIENT_ID
-export NEXT_PUBLIC_PASSKEY_DOMAIN
-export NEXT_PUBLIC_HOSTING=aws
-
-scripts/frontend/build.sh
+if [ "${1:-}" != built ]; then
+  settings="$(scripts/pulumi/site-settings.sh)"
+  while IFS= read -r setting; do export "${setting?}"; done <<< "$settings"
+  scripts/frontend/build.sh
+fi
 
 cd frontend/out
 test -f index.html

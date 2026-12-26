@@ -119,6 +119,7 @@ Set them with `pulumi config set fairbuddy:<name> <value> --stack "$STACK"` in t
 | `siteUrl`                       | `https://nobuddy.org/FairBuddy` | Where the site is; its origin may use the API. `SITE_URL` sets it                                                                                          |
 | `hostSite`                      | `false`                         | Host the site with CloudFront. `HOST_SITE` sets it                                                                                                         |
 | `passkeyDomain`                 | Host of `siteUrl`               | Where [passkeys](#passkeys) work. `PASSKEY_DOMAIN` sets it                                                                                                 |
+| `boundary`                      | `false`                         | `true` limits every role of the stack, so that [GitHub can deploy it](#after-every-merge) and not give itself more. `init-github` sets it                  |
 | `protect`                       | `false`                         | `true` for real data: [nothing important can be deleted](infrastructure.md#what-must-never-be-lost), and `http://localhost:3000` may no longer use the API |
 | `alertEmail`                    | none                            | Where alarms and budget warnings go. Set it with `--secret`; AWS sends a mail that you have to confirm                                                     |
 | `monthlyBudgetUsd`              | `10`                            | Limit for the budget warning                                                                                                                               |
@@ -167,12 +168,50 @@ The first command shows the limit, the second asks for more, in the region of th
 
 ## From GitHub
 
+### After every merge
+
+The workflow **Go live** runs when everything on `main` is green. It deploys, publishes the site and [checks both](#6-check). GitHub stores no key for it: AWS trusts the `main` branch of your repository, by OpenID Connect, and hands out a key that works for one hour. You can also start the workflow by hand.
+
+**Whoever can change `main` can then change the app, and the app works with everything that people have entered.** So protect the branch first, with `./buddy.sh repo ruleset` ([what it does](releasing.md#rules-for-main)).
+
+The stack must exist and [host the site itself](#an-address-of-its-own). Set it up once, with your own login and the current passphrase. You also need `gh`, signed in to GitHub:
+
+```bash
+export STACK=home
+GITHUB_REPOSITORY=<owner>/FairBuddy ./buddy.sh pulumi init-github
+./buddy.sh pulumi go-live
+```
+
+The first command creates the trust and a role with [the rights to deploy this stack](../infrastructure/github/deploy.json). It also replaces the passphrase by [a random one](#the-random-passphrase). If something interrupts it, run it again. The second command deploys as GitHub will do later; put `NEXT_PUBLIC_LEGAL_URL` before it if you have a legal notice.
+
+Then commit `infrastructure/Pulumi.<stack>.yaml`, and set these variables of the repository. The first command prints the values:
+
+| Variable       |                                                         |
+| -------------- | ------------------------------------------------------- |
+| `DEPLOY_ROLE`  | The role; without it nothing goes live by itself        |
+| `DEPLOY_STACK` | The stack                                               |
+| `DEPLOY_STATE` | Only if the state is not in the bucket of `Pulumi.yaml` |
+| `LEGAL_URL`    | As above, if you have a legal notice                    |
+
+GitHub may only look at the table, the user pool and the bucket for pictures. **A change of their settings needs you**: run `./buddy.sh pulumi go-live` on your machine, before you merge it. The same goes for the first deployment of a new kind of resource. After a change in `infrastructure/github`, or when the user pool, the API or the distribution was made anew, run `init-github` again.
+
+### The random passphrase
+
+Only AWS keeps it, in the Parameter Store. `go-live` reads it there. For all other commands:
+
+```bash
+export PULUMI_CONFIG_PASSPHRASE="$(uv run aws ssm get-parameter --name "/fairbuddy/$STACK/passphrase" \
+  --with-decryption --query Parameter.Value --output text)"
+```
+
+### By hand
+
 The workflow **Stack** deploys, publishes the site or destroys, without anything on your machine. It uses the GitHub environment `ci`:
 
-| Secret                                                             |                                     |
-| ------------------------------------------------------------------ | ----------------------------------- |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | An access key for this purpose only |
-| `PULUMI_CONFIG_PASSPHRASE`                                         | The passphrase of the stack         |
+| Secret                                                             |                                                                                           |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | An access key for this purpose only                                                       |
+| `PULUMI_CONFIG_PASSPHRASE`                                         | The passphrase of the stack, after `init-github` the [random one](#the-random-passphrase) |
 
 | Variable                                               |                                                                         |
 | ------------------------------------------------------ | ----------------------------------------------------------------------- |
@@ -211,7 +250,7 @@ git pull
 ./buddy.sh pulumi publish-site    # only if the stack hosts the site
 ```
 
-Deploy the stack before the site, so that a new site never meets an old API.
+Deploy the stack before the site, so that a new site never meets an old API. After `init-github`, `./buddy.sh pulumi go-live` does all of it, with [its passphrase](#the-random-passphrase).
 
 ## Remove
 
@@ -220,3 +259,5 @@ Deploy the stack before the site, so that a new site never meets an old API.
 ```
 
 deletes the stack with all accounts, groups and pictures. A protected stack refuses; the [runbook](runbook.md#destroy-a-protected-stack) says how to go on.
+
+If GitHub deployed it, delete the variable `DEPLOY_ROLE` first. The role `github-fairbuddy-<stack>`, the policy `fairbuddy-<stack>-boundary` and the parameter with the passphrase stay in AWS until you delete them.
