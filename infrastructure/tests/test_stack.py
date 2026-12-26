@@ -24,9 +24,12 @@ BUCKET = "aws:s3/bucket:Bucket"
 STATEFUL = {
     "aws:dynamodb/table:Table",
     "aws:cognito/userPool:UserPool",
+    "tls:index/privateKey:PrivateKey",
     f"{BUCKET}/images",
 }
 STATELESS = {
+    "aws:acm/certificate:Certificate",
+    "aws:acm/certificateValidation:CertificateValidation",
     "aws:apigatewayv2/api:Api",
     "aws:apigatewayv2/authorizer:Authorizer",
     "aws:apigatewayv2/integration:Integration",
@@ -45,6 +48,7 @@ STATELESS = {
     "aws:cognito/userPoolClient:UserPoolClient",
     "aws:iam/role:Role",
     "aws:iam/rolePolicy:RolePolicy",
+    "aws:lambda/eventSourceMapping:EventSourceMapping",
     "aws:lambda/function:Function",
     "aws:lambda/permission:Permission",
     "aws:s3/bucketCorsConfiguration:BucketCorsConfiguration",
@@ -55,13 +59,24 @@ STATELESS = {
     "aws:s3/bucketVersioning:BucketVersioning",
     "aws:sns/topic:Topic",
     "aws:sns/topicSubscription:TopicSubscription",
+    "cloudflare:index/dnsRecord:DnsRecord",
     f"{BUCKET}/site",
 }
 
+TABLE = "arn:aws:aws:dynamodb/table:Table:fairbuddy-test"
 SITE = "https://nobuddy.org"
 LOCALHOST = "http://localhost:3000"
 CLOUDFRONT = "https://d111111abcdef8.cloudfront.net"
+# A key pair that signs nothing: the public half as the provider gives it, and as browsers take it.
+PUBLIC_PEM = """\
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2FIU7Vcvf0KsH8KQ2PJbiC96qwtq
+EzfCtEFA0D1vqf2/UF5oVdzTBlfpz85HrBOYHCc03L2bJycgNA3PmqLFCg==
+-----END PUBLIC KEY-----
+"""
+POINT = "BNhSFO1XL39CrB_CkNjyW4gveqsLahM3wrRBQNA9b6n9v1BeaFXc0wZX6c_OR6wTmBwnNNy9mycnIDQNz5qixQo"
 EVERYTHING = {"hostSite": "true", "alertEmail": "alerts@example.com"}
+AT_CLOUDFLARE = {**EVERYTHING, "domain": "fair.example.com", "cloudflareZone": "zone"}
 
 
 class Resource(NamedTuple):
@@ -92,6 +107,15 @@ class Aws(mocks.Mocks):
     def new_resource(self, args):
         region = "eu-central-1"
         computed = {
+            "aws:acm/certificate:Certificate": {
+                "domainValidationOptions": [
+                    {
+                        "resourceRecordName": f"_a.{args.inputs.get('domainName')}.",
+                        "resourceRecordValue": "_b.acm-validations.aws.",
+                    },
+                ],
+            },
+            "aws:acm/certificateValidation:CertificateValidation": {"certificateArn": "issued"},
             BUCKET: {
                 "arn": f"arn:aws:s3:::{args.name}",
                 "bucketRegionalDomainName": f"{args.name}.s3.{region}.amazonaws.com",
@@ -100,6 +124,8 @@ class Aws(mocks.Mocks):
             "aws:apigatewayv2/stage:Stage": {"invokeUrl": f"https://api.execute-api.{region}.amazonaws.com/"},
             "aws:cloudfront/distribution:Distribution": {"domainName": CLOUDFRONT.removeprefix("https://")},
             "aws:cognito/userPool:UserPool": {"endpoint": f"cognito-idp.{region}.amazonaws.com/pool"},
+            "aws:dynamodb/table:Table": {"streamArn": f"{TABLE}/stream/now"},
+            "tls:index/privateKey:PrivateKey": {"publicKeyPem": PUBLIC_PEM, "privateKeyPem": "the private half"},
         }
         defaults = {"arn": f"arn:aws:{args.typ}:{args.name}", "name": args.name}
         return f"{args.name}-id", defaults | args.inputs | computed.get(args.typ, {})
@@ -147,6 +173,18 @@ def kind(resource: Resource) -> str:
     return f"{BUCKET}/{resource.name.rpartition('-')[2]}" if resource.type == BUCKET else resource.type
 
 
+def rights(stack: Stack, name: str) -> dict[tuple[str, str], list[dict]]:
+    """Return what a role may do to what, and under which conditions."""
+    allowed: dict[tuple[str, str], list[dict]] = {}
+    for statement in statements(stack, "aws:iam/rolePolicy:RolePolicy", name):
+        assert statement["Effect"] == "Allow"
+        actions, resources = statement["Action"], statement["Resource"]
+        for action in [actions] if isinstance(actions, str) else actions:
+            for resource in [resources] if isinstance(resources, str) else resources:
+                allowed.setdefault((action, resource), []).append(statement.get("Condition", {}))
+    return allowed
+
+
 def statements(stack: Stack, type_: str, name: str) -> list[dict]:
     return json.loads(stack.one(type_, name).inputs["policy"])["Statement"]
 
@@ -160,7 +198,7 @@ def stack(request):
 
 
 def test_every_resource_type_is_classified():
-    kinds = {kind(resource) for resource in build(**EVERYTHING).resources}
+    kinds = {kind(resource) for resource in build(**AT_CLOUDFLARE).resources}
 
     assert kinds == STATEFUL | STATELESS
 
@@ -192,6 +230,7 @@ def test_all_names_come_from_the_stack_name(stack):
     explicit = {resource.inputs["name"] for resource in stack.resources if "name" in resource.inputs}
     assert explicit - {"$default", "BalanceDrift"} == {
         "/aws/lambda/fairbuddy-test-api",
+        "/aws/lambda/fairbuddy-test-notify",
         "/aws/vendedlogs/fairbuddy-test-access",
     }
 
@@ -341,7 +380,7 @@ def test_the_access_log_names_the_account_but_no_path_and_no_address(stack):
 def test_logs_are_kept_for_two_weeks(stack):
     groups = stack.all("aws:cloudwatch/logGroup:LogGroup")
 
-    assert [group.inputs["retentionInDays"] for group in groups] == [14, 14]
+    assert [group.inputs["retentionInDays"] for group in groups] == [14, 14, 14]
 
 
 # Table
@@ -385,7 +424,7 @@ def test_the_api_and_the_images_accept_exactly_the_site_origins(config, expected
 
 
 def test_function(stack):
-    function = stack.one("aws:lambda/function:Function").inputs
+    function = stack.one("aws:lambda/function:Function", "-lambda").inputs
 
     assert function["runtime"] == "python3.14"
     assert function["architectures"] == ["arm64"]
@@ -395,26 +434,20 @@ def test_function(stack):
         "TABLE_NAME": "fairbuddy-test",
         "IMAGES_BUCKET": "fairbuddy-test-images-id",
         "AUTH_URL": "https://cognito-idp.eu-central-1.amazonaws.com",
+        "PUSH_PUBLIC_KEY": POINT,
     }
 
 
 def test_the_role_may_do_exactly_this(stack):
-    table = "arn:aws:aws:dynamodb/table:Table:fairbuddy-test"
     images = "arn:aws:s3:::fairbuddy-test-images"
-    allowed = set()
-    for statement in statements(stack, "aws:iam/rolePolicy:RolePolicy", "-lambda"):
-        assert statement["Effect"] == "Allow"
-        actions, resources = statement["Action"], statement["Resource"]
-        for action in [actions] if isinstance(actions, str) else actions:
-            allowed |= {(action, r) for r in ([resources] if isinstance(resources, str) else resources)}
-
     logs = "arn:aws:aws:cloudwatch/logGroup:LogGroup:fairbuddy-test-lambda:*"
     item_actions = "GetItem PutItem UpdateItem DeleteItem Query BatchGetItem BatchWriteItem ConditionCheckItem"
-    assert allowed == {
+
+    assert set(rights(stack, "-lambda")) == {
         ("logs:CreateLogStream", logs),
         ("logs:PutLogEvents", logs),
-        *((f"dynamodb:{action}", table) for action in item_actions.split()),
-        ("dynamodb:Query", f"{table}/index/gsi1"),
+        *((f"dynamodb:{action}", TABLE) for action in item_actions.split()),
+        ("dynamodb:Query", f"{TABLE}/index/gsi1"),
         *(
             (f"s3:{action}Object", f"{images}/{prefix}/*")
             for action in ("Put", "Get", "Delete")
@@ -474,10 +507,32 @@ DATA = {
     "cognito-idp:GetUserPoolMfaConfig",
     "cognito-idp:ListTagsForResource",
 }
+SETTINGS = {
+    "dynamodb:UpdateTable",
+    "dynamodb:UpdateTimeToLive",
+    "cognito-idp:SetUserPoolMfaConfig",
+    "cognito-idp:UpdateUserPool",
+    "cognito-idp:UpdateUserPoolClient",
+    "s3:PutBucketCORS",
+}
+WITHOUT_NAMES = {
+    "cloudfront:ListTagsForResource",
+    "lambda:GetEventSourceMapping",
+    "lambda:ListEventSourceMappings",
+    "lambda:ListTags",
+    "logs:DescribeLogGroups",
+    "logs:CreateLogDelivery",
+    "logs:GetLogDelivery",
+    "logs:UpdateLogDelivery",
+    "logs:DeleteLogDelivery",
+    "logs:ListLogDeliveries",
+    "logs:PutResourcePolicy",
+    "logs:DescribeResourcePolicies",
+}
 BUCKETS = {"s3:ListBucket", "s3:ListTagsForResource", "s3:Get*Configuration", "s3:GetBucket*"}
 
 
-def test_github_only_looks_at_the_settings_of_what_holds_data():
+def test_github_changes_settings_of_what_holds_data_but_neither_reads_nor_deletes_it():
     images = "arn:aws:s3:::fairbuddy-test-images-1"
     allowed = {
         action
@@ -488,7 +543,39 @@ def test_github_only_looks_at_the_settings_of_what_holds_data():
         or (action.startswith("s3:") and any(fnmatch(name, resource) for name in (images, f"{images}/photo")))
     }
 
-    assert allowed == DATA | BUCKETS
+    assert allowed == DATA | SETTINGS | BUCKETS
+
+
+def test_github_reaches_only_this_stack():
+    region = "eu-central-1:123456789012"
+    pools, tables = (
+        f"arn:aws:cognito-idp:{region}:userpool/{{pool}}",
+        f"arn:aws:dynamodb:{region}:table/fairbuddy-test-*",
+    )
+    state = "arn:aws:s3:::{state}"
+    granted = [
+        (action, resource, json.dumps(statement.get("Condition")))
+        for statement in github_policy("deploy")
+        for action in as_set(statement["Action"])
+        for resource in as_set(statement["Resource"])
+    ]
+
+    assert {r for a, r, _ in granted if a.startswith("dynamodb:")} == {tables}
+    assert {r for a, r, _ in granted if a.startswith("cognito-idp:")} == {pools}
+    assert {a for a, r, _ in granted if r.startswith(state)} == {
+        "s3:ListBucket",
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject",
+    }
+    # Nothing that can be named stands here, except for what the two conditions narrow down.
+    function = json.dumps({"ArnLike": {"lambda:FunctionArn": f"arn:aws:lambda:{region}:function:fairbuddy-test-*"}})
+    dns = json.dumps({"StringEquals": {"acm:ValidationMethod": "DNS", "aws:RequestedRegion": "us-east-1"}})
+    assert {(a, c) for a, r, c in granted if r == "*"} == {
+        ("acm:RequestCertificate", dns),
+        *((f"lambda:{verb}EventSourceMapping", function) for verb in ("Create", "Update", "Delete")),
+        *((action, "null") for action in WITHOUT_NAMES),
+    }
 
 
 def test_github_cannot_widen_its_own_rights():
@@ -551,7 +638,7 @@ def test_no_policy_opens_anything_to_everybody(stack):
     ]
     allowed = [s for policy in policies for s in policy["Statement"] if s["Effect"] == "Allow"]
 
-    assert len(policies) >= 3  # noqa: PLR2004
+    assert len(policies) >= 5  # noqa: PLR2004
     for statement in allowed:
         assert set(statement) <= {"Sid", "Effect", "Principal", "Action", "Resource", "Condition"}
         assert statement.get("Principal", {"Service": ""}).keys() == {"Service"}
@@ -577,6 +664,93 @@ def test_only_our_api_and_our_rule_may_invoke_the_function(stack):
     assert permissions == {
         "apigateway.amazonaws.com": "arn:aws:execute-api:eu-central-1:123456789012:api/*/*",
         "events.amazonaws.com": "arn:aws:aws:cloudwatch/eventRule:EventRule:fairbuddy-test-sweep",
+    }
+
+
+# Push messages
+
+
+def test_the_stream_carries_keys_and_no_data(stack):
+    table = stack.one("aws:dynamodb/table:Table").inputs
+
+    assert (table["streamEnabled"], table["streamViewType"]) == (True, "KEYS_ONLY")
+
+
+def test_devices_end_by_themselves(stack):
+    assert stack.one("aws:dynamodb/table:Table").inputs["ttl"] == {"attributeName": "until", "enabled": True}
+
+
+@pytest.mark.parametrize(
+    ("config", "site"),
+    [
+        ({}, "https://nobuddy.org/FairBuddy"),
+        ({"siteUrl": "https://ada.example.com/FairBuddy/"}, "https://ada.example.com/FairBuddy"),
+        ({"siteUrl": "https://ada.example.com/FairBuddy", "hostSite": "true"}, CLOUDFRONT),
+    ],
+)
+def test_the_function_that_notifies(config, site):
+    stack = build(**config)
+    function = stack.one("aws:lambda/function:Function", "-notify").inputs
+
+    assert function["runtime"] == "python3.14"
+    assert function["architectures"] == ["arm64"]
+    assert function["handler"] == "fairbuddy_api.notify.lambda_handler"
+    assert (function["memorySize"], function["timeout"]) == (512, 20)
+    assert function["role"] == "arn:aws:aws:iam/role:Role:fairbuddy-test-notify"
+    assert function["loggingConfig"] == {"logFormat": "Text", "logGroup": "/aws/lambda/fairbuddy-test-notify"}
+    assert rpc.unwrap_rpc_secret(function["environment"])["variables"] == {
+        "TABLE_NAME": "fairbuddy-test",
+        "SITE_URL": site,
+        "PUSH_KEY": "the private half",
+    }
+
+
+def test_the_key_pair_fits_browsers_and_its_private_half_stays_secret(stack):
+    key = stack.one("tls:index/privateKey:PrivateKey").inputs
+
+    assert key == {"algorithm": "ECDSA", "ecdsaCurve": "P256"}
+    assert rpc.is_rpc_secret(stack.one("aws:lambda/function:Function", "-notify").inputs["environment"])
+    assert stack.outputs["push_key"] == POINT
+
+
+def test_only_new_activity_wakes_it_and_a_bad_record_does_not_stop_it(stack):
+    mapping = {**stack.one("aws:lambda/eventSourceMapping:EventSourceMapping").inputs}
+
+    assert mapping.pop("functionName") == "arn:aws:aws:lambda/function:Function:fairbuddy-test-notify"
+    (wanted,) = mapping.pop("filterCriteria")["filters"]
+    assert json.loads(wanted["pattern"]) == {"dynamodb": {"Keys": {"sk": {"S": [{"prefix": "ACT#"}]}}}}
+    assert mapping == {
+        "eventSourceArn": f"{TABLE}/stream/now",
+        "startingPosition": "LATEST",
+        "batchSize": 100,
+        "maximumBatchingWindowInSeconds": 20,
+        "parallelizationFactor": 1,
+        "maximumRecordAgeInSeconds": 3600,
+        "maximumRetryAttempts": 2,
+        "bisectBatchOnFunctionError": True,
+    }
+
+
+def test_the_role_that_notifies_sees_no_payment_details_and_changes_only_devices(stack):
+    logs = "arn:aws:aws:cloudwatch/logGroup:LogGroup:fairbuddy-test-notify:*"
+
+    assert rights(stack, "-notify") == {
+        ("logs:CreateLogStream", logs): [{}],
+        ("logs:PutLogEvents", logs): [{}],
+        ("dynamodb:DescribeStream", f"{TABLE}/stream/now"): [{}],
+        ("dynamodb:GetRecords", f"{TABLE}/stream/now"): [{}],
+        ("dynamodb:GetShardIterator", f"{TABLE}/stream/now"): [{}],
+        ("dynamodb:ListStreams", f"{TABLE}/stream/*"): [{}],
+        ("dynamodb:BatchGetItem", TABLE): [
+            {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["GROUP#*"]}},
+            {
+                "ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["USER#*"]},
+                "ForAllValues:StringEquals": {"dynamodb:Attributes": ["pk", "sk", "seen", "archived", "muted"]},
+                "StringEquals": {"dynamodb:Select": "SPECIFIC_ATTRIBUTES"},
+            },
+        ],
+        ("dynamodb:Query", TABLE): [{"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["PUSH#*"]}}],
+        ("dynamodb:DeleteItem", TABLE): [{"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["PUSH#*"]}}],
     }
 
 
@@ -628,15 +802,30 @@ def test_alarms():
 
     assert stack.one("aws:sns/topicSubscription:TopicSubscription").inputs["protocol"] == "email"
     assert {
-        (a.inputs["namespace"], a.inputs["metricName"], a.inputs["threshold"], a.inputs["period"])
+        (
+            a.name.removeprefix("fairbuddy-test-"),
+            a.inputs["namespace"],
+            a.inputs["metricName"],
+            a.inputs["threshold"],
+            a.inputs["period"],
+        )
         for a in stack.all("aws:cloudwatch/metricAlarm:MetricAlarm")
     } == {
-        ("AWS/Lambda", "Errors", 1, 300),
-        ("AWS/Lambda", "Throttles", 1, 300),
-        ("AWS/ApiGateway", "5xx", 5, 300),
-        ("AWS/ApiGateway", "4xx", 500, 300),
-        ("AWS/DynamoDB", "ConsumedWriteCapacityUnits", 60_000, 300),
-        ("fairbuddy-test", "BalanceDrift", 1, 300),
+        ("errors", "AWS/Lambda", "Errors", 1, 300),
+        ("notify-errors", "AWS/Lambda", "Errors", 1, 300),
+        ("throttles", "AWS/Lambda", "Throttles", 1, 300),
+        ("5xx", "AWS/ApiGateway", "5xx", 5, 300),
+        ("4xx", "AWS/ApiGateway", "4xx", 500, 300),
+        ("writes", "AWS/DynamoDB", "ConsumedWriteCapacityUnits", 60_000, 300),
+        ("balance-drift", "fairbuddy-test", "BalanceDrift", 1, 300),
+    }
+    failing = {
+        name: stack.one("aws:cloudwatch/metricAlarm:MetricAlarm", name).inputs["dimensions"]
+        for name in ("test-errors", "test-notify-errors")
+    }
+    assert failing == {
+        "test-errors": {"FunctionName": "fairbuddy-test-lambda"},
+        "test-notify-errors": {"FunctionName": "fairbuddy-test-notify"},
     }
     writes = stack.one("aws:cloudwatch/metricAlarm:MetricAlarm", "-writes").inputs
     assert (writes["dimensions"], writes["statistic"]) == ({"TableName": "fairbuddy-test"}, "Sum")
@@ -688,6 +877,60 @@ def test_distribution():
         assert behavior["responseHeadersPolicyId"] == "fairbuddy-test-site-id"
     (missing,) = site["customErrorResponses"]
     assert (missing["errorCode"], missing["responseCode"], missing["responsePagePath"]) == (403, 404, "/404.html")
+
+
+def test_a_domain_of_its_own():
+    domain = "fair.example.com"
+    stack = build(**EVERYTHING, domain=domain)
+
+    site = stack.one("aws:cloudfront/distribution:Distribution").inputs
+    certificate = stack.one("aws:acm/certificate:Certificate").inputs
+    assert site["aliases"] == [domain]
+    assert site["viewerCertificate"] == {
+        "acmCertificateArn": "issued",
+        "minimumProtocolVersion": "TLSv1.2_2021",
+        "sslSupportMethod": "sni-only",
+    }
+    assert (certificate["domainName"], certificate["region"]) == (domain, "us-east-1")
+    assert stack.one("aws:acm/certificateValidation:CertificateValidation").inputs["region"] == "us-east-1"
+    assert stack.outputs["site_record"] == f"{domain} CNAME {CLOUDFRONT.removeprefix('https://')}"
+    assert stack.outputs["certificate_record"] == "_a.fair.example.com CNAME _b.acm-validations.aws"
+    assert stack.outputs["site_url"] == f"https://{domain}"
+    assert stack.outputs["passkey_domain"] == domain
+    # The address of CloudFront goes on working, so that nobody loses what they have stored there.
+    origins = stack.one("aws:apigatewayv2/api:Api").inputs["corsConfiguration"]["allowOrigins"]
+    assert {CLOUDFRONT, f"https://{domain}"} <= set(origins)
+    environment = stack.one("aws:lambda/function:Function", "-notify").inputs["environment"]
+    assert rpc.unwrap_rpc_secret(environment)["variables"]["SITE_URL"] == f"https://{domain}"
+
+
+def test_the_stack_makes_the_dns_entries_at_cloudflare():
+    stack = build(**AT_CLOUDFLARE)
+
+    direct = {"zoneId": "zone", "type": "CNAME", "ttl": 1, "proxied": False}
+    records = {record.name: record.inputs for record in stack.all("cloudflare:index/dnsRecord:DnsRecord")}
+    assert records == {
+        "fairbuddy-test-certificate": {
+            "name": "_a.fair.example.com",
+            "content": "_b.acm-validations.aws",
+            **direct,
+        },
+        "fairbuddy-test-site": {
+            "name": "fair.example.com",
+            "content": CLOUDFRONT.removeprefix("https://"),
+            **direct,
+        },
+    }
+    assert not {"certificate_record", "site_record"} & set(stack.outputs)
+
+
+@pytest.mark.parametrize(
+    ("config", "missing"),
+    [({"domain": "fair.example.com"}, "hostSite"), ({**EVERYTHING, "cloudflareZone": "zone"}, "domain")],
+)
+def test_settings_of_a_domain_need_each_other(config, missing):
+    with pytest.raises(ValueError, match=f"set fairbuddy:{missing}"):
+        build(**config)
 
 
 def test_only_our_distribution_reads_the_site_bucket():
@@ -751,6 +994,7 @@ def test_outputs():
         "user_pool_client_id": "fairbuddy-test-web-id",
         "passkey_domain": "nobuddy.org",
         "images_url": "https://fairbuddy-test-images.s3.eu-central-1.amazonaws.com",
+        "push_key": POINT,
     }
     assert build(**EVERYTHING).outputs == outputs | {
         "site_url": CLOUDFRONT,

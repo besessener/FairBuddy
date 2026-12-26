@@ -43,15 +43,15 @@ hide "$PULUMI_CONFIG_PASSPHRASE"
 export PULUMI_CONFIG_PASSPHRASE
 
 # The stack says where everything is, not what is left in this shell from another one.
-unset SITE_URL API_URL AUTH_URL USER_POOL_CLIENT_ID IMAGES_URL
+unset SITE_URL API_URL AUTH_URL USER_POOL_CLIENT_ID IMAGES_URL PUSH_KEY
 
-# The state remembers which commit was deployed last. Without this, repeating an old run would bring back old code.
+# The state remembers which commit was deployed last, also if that failed. Without this, repeating an old run would bring back old code.
 where=(--cwd infrastructure --stack "$stack")
 this="$(git rev-parse HEAD)"
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   live="$(pulumi stack tag get live "${where[@]}" 2> /dev/null || true)"
   if [ -n "$live" ] && [ "$live" != "$this" ] && git merge-base --is-ancestor "$this" "$live" 2> /dev/null; then
-    echo "Nothing to do: $live is live, and it is newer." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    echo "Nothing to do: the deployment of $live has begun, and it is newer. Repeat that one, or revert it on main." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
     exit
   fi
 fi

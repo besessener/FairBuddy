@@ -117,6 +117,37 @@ it("leaves no copy of a photo in the cache of the browser", async () => {
   await expect(download("https://images/gone")).rejects.toThrow("404");
 });
 
+it("looks after the notifications only where somebody has allowed them", async () => {
+  const { document, window } = stubBrowser();
+  const syncPush = vi.fn(async () => undefined);
+  vi.doMock("../push", () => ({ syncPush }));
+  vi.stubGlobal("Notification", { permission: "default" });
+  await import("./browser");
+  await settle();
+  expect(syncPush).not.toHaveBeenCalled();
+  vi.stubGlobal("Notification", { permission: "granted" });
+  // Nothing is lost when it does not work.
+  syncPush.mockRejectedValueOnce(new Error("offline"));
+  window.dispatchEvent(new Event("focus"));
+  await vi.waitFor(() => expect(syncPush).toHaveBeenCalledTimes(1));
+
+  Object.assign(document, {
+    documentElement: { dataset: {} },
+    querySelectorAll: () => [],
+  });
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  const { setPrefs } = await import("../prefs");
+  setPrefs({ lang: "de" });
+  await vi.waitFor(() => expect(syncPush).toHaveBeenCalledTimes(2));
+
+  // At every start, whoever is signed in: here nobody can be.
+  vi.resetModules();
+  await import("./browser");
+  await vi.waitFor(() => expect(syncPush).toHaveBeenCalledTimes(3));
+  expect(syncPush).toHaveBeenLastCalledWith(null);
+  vi.doUnmock("../push");
+});
+
 it("signs in, sends after coming back, and stops offline", async () => {
   const { window, document } = stubBrowser();
   const API = "https://api.example.com";

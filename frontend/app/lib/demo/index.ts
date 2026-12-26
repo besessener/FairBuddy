@@ -159,6 +159,7 @@ function group(
     toConfirm: 0,
     pinned: false,
     archived: false,
+    muted: false,
     createdAt,
   };
 }

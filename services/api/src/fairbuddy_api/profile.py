@@ -8,7 +8,7 @@ from aws_lambda_powertools import Logger
 from botocore import UNSIGNED
 from botocore.exceptions import BotoCoreError, ClientError
 
-from fairbuddy_api import activity, aws, clock, images, members, rules, store
+from fairbuddy_api import activity, aws, clock, devices, images, members, rules, store
 from fairbuddy_api.domain import limits
 from fairbuddy_api.domain.payment_details import needs_bic
 from fairbuddy_api.domain.problems import Code, Problem
@@ -290,6 +290,7 @@ def delete_account(user: str, access_token: str) -> None:
         **store.purge_after(_TOMBSTONE_DAYS, f"USER#{user}"),
     )
     store.transact([store.put_item(mark), store.remove_item(store.payment_key(user))])
+    devices.erase(user)
     for link in members.links_of(user):
         members.forget_account(user, link)
     images.delete_all(images.face_folder(user))

@@ -20,7 +20,7 @@ The site is at `https://<owner>.github.io/FairBuddy`.
 
 ## With AWS
 
-You need the tools of `./boot.sh`, an AWS account, and the right in it to create the [resources](infrastructure.md). For the access log of the API that includes `logs:CreateLogDelivery`, `logs:PutResourcePolicy` and [a few more](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html).
+You need the tools of `./boot.sh`, an AWS account, and the right in it to create the [resources](infrastructure.md). For the access log of the API that includes `logs:CreateLogDelivery`, `logs:PutResourcePolicy` and [a few more](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html). For push messages it includes `lambda:CreateEventSourceMapping` with its siblings for reading, changing and deleting, `dynamodb:UpdateTimeToLive` and `dynamodb:DescribeTimeToLive`.
 
 ### 1. Log in
 
@@ -60,7 +60,7 @@ export SITE_URL=https://<owner>.github.io/FairBuddy
 ./buddy.sh pulumi deploy
 ```
 
-It builds the Lambda, creates the stack if it does not exist, shows what will change and asks. A first deployment takes a few minutes.
+It builds the Lambdas, creates the stack if it does not exist, shows what will change and asks. A first deployment takes a few minutes.
 
 ### 5. Tell the site
 
@@ -68,7 +68,7 @@ It builds the Lambda, creates the stack if it does not exist, shows what will ch
 ./buddy.sh pulumi publish-outputs
 ```
 
-prints five `gh variable set` commands. Run them in your fork, then start the workflow **Deploy Pages**.
+prints six `gh variable set` commands. Run them in your fork, then start the workflow **Deploy Pages**.
 
 | Repository variable   | Stack output          |
 | --------------------- | --------------------- |
@@ -77,10 +77,11 @@ prints five `gh variable set` commands. Run them in your fork, then start the wo
 | `USER_POOL_CLIENT_ID` | `user_pool_client_id` |
 | `IMAGES_URL`          | `images_url`          |
 | `PASSKEY_DOMAIN`      | `passkey_domain`      |
+| `PUSH_KEY`            | `push_key`            |
 
-They are addresses, not secrets. If a deployment replaces the API, the user pool client or the image bucket, set them again. `LEGAL_URL` is optional and comes from you: a page of yours that says who is responsible for the site. The site then links to it as "Legal notice". In Germany, for example, a public site usually needs one.
+None of them is a secret: `PUSH_KEY` is only the public half of the key for push messages. If a deployment replaces the API, the user pool client, the image bucket or this key, set them again. `LEGAL_URL` is optional and comes from you: a page of yours that says who is responsible for the site. The site then links to it as "Legal notice". In Germany, for example, a public site usually needs one.
 
-Without `PASSKEY_DOMAIN` nobody can add a passkey or sign in with one on this site; Settings still lists and removes those that an account has.
+Without `PASSKEY_DOMAIN` nobody can add a passkey or sign in with one on this site; Settings still lists and removes those that an account has. Without `PUSH_KEY` the site offers no notifications.
 
 ### 6. Check
 
@@ -106,7 +107,44 @@ The first command creates everything in one go and prints `site_url`, an address
 - `HOST_SITE=true` belongs to every later deployment, too. The first one also writes the setting to `infrastructure/Pulumi.<stack>.yaml`; as long as you keep that file, you do not have to repeat it.
 - Do not set it to `false` later without a thought: the address is lost for good, and with it what people stored on their devices under it.
 - AWS may ask a new account to be verified before it allows CloudFront. The error message names the support form.
-- A name of your own needs a certificate and a DNS entry, which this program does not create. For a GitHub Pages site you can set a [custom domain](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site) instead; then deploy again with the new `SITE_URL`.
+
+### A domain of your own
+
+It needs a certificate, which the stack brings along, and two DNS entries.
+
+**With your DNS at Cloudflare** the stack makes both, and removes them when you destroy it:
+
+1. Create an API token at Cloudflare with the template **Edit zone DNS**, only for the zone of your domain. It can change every entry of that zone; Cloudflare has no smaller right.
+1. Set the domain and the ID of the zone, which Cloudflare shows in the overview of the domain, and deploy:
+
+```bash
+export CLOUDFLARE_API_TOKEN='the token'
+pulumi config set fairbuddy:domain money.example.com --stack "$STACK" --cwd infrastructure
+pulumi config set fairbuddy:cloudflareZone 0123456789abcdef0123456789abcdef --stack "$STACK" --cwd infrastructure
+./buddy.sh pulumi deploy
+```
+
+If [GitHub deploys](#after-every-merge), store the token there as the secret `CLOUDFLARE_DNS`, too. Entries that are already there [have to be taken over](https://www.pulumi.com/registry/packages/cloudflare/api-docs/dnsrecord/#import) or removed first.
+
+**With your DNS somewhere else** set only `fairbuddy:domain`. The deployment names a DNS entry and waits until you have added it. After 20 minutes it gives up; then deploy again, and it goes on with the same entry. So do this from your machine, not through GitHub. Then add a second one. Both have the type `CNAME`:
+
+| Name                                       | Target                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| What the deployment says, starting with \_ | What it says, ending with `acm-validations.aws`                                 |
+| `money.example.com`                        | What `site_record` in the outputs says, such as `d111111abcdef8.cloudfront.net` |
+
+- Leave the first one there for good: AWS renews the certificate with it. `certificate_record` in the outputs names it again.
+- A stack that you create anew has a new address, so change the second one then.
+- Remove both after you have destroyed the stack. An entry that leads nowhere can be taken over by somebody else.
+
+In both cases:
+
+- Publish the site again, so that it knows its new address.
+- The domain is also the one for [passkeys](#passkeys), unless `passkeyDomain` names another. Remove that setting, or think of [those who already have one](runbook.md#the-address-of-the-site-changes).
+- The address of CloudFront goes on working, except for passkeys. A tap on a push message can lead to the domain.
+- With `cloudflareZone`, if [GitHub deploys](#after-every-merge), it does this after the merge of the setting, too. Run `init-github` again before, if you did so when there was no `domain` yet.
+
+A site on GitHub Pages can have a [custom domain](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site), too; then deploy again with the new `SITE_URL`.
 
 Data on a device does not move from one address to another. Anyone who used FairBuddy without an account exports a backup in Settings at the old address and restores it at the new one.
 
@@ -114,22 +152,24 @@ Data on a device does not move from one address to another. Anyone who used Fair
 
 Set them with `pulumi config set fairbuddy:<name> <value> --stack "$STACK"` in the folder `infrastructure`, then deploy.
 
-| Setting                         | Default                         | Meaning                                                                                                                                                    |
-| ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `siteUrl`                       | `https://nobuddy.org/FairBuddy` | Where the site is; its origin may use the API. `SITE_URL` sets it                                                                                          |
-| `hostSite`                      | `false`                         | Host the site with CloudFront. `HOST_SITE` sets it                                                                                                         |
-| `passkeyDomain`                 | Host of `siteUrl`               | Where [passkeys](#passkeys) work. `PASSKEY_DOMAIN` sets it                                                                                                 |
-| `boundary`                      | `false`                         | `true` limits every role of the stack, so that [GitHub can deploy it](#after-every-merge) and not give itself more. `init-github` sets it                  |
-| `protect`                       | `false`                         | `true` for real data: [nothing important can be deleted](infrastructure.md#what-must-never-be-lost), and `http://localhost:3000` may no longer use the API |
-| `alertEmail`                    | none                            | Where alarms and budget warnings go. Set it with `--secret`; AWS sends a mail that you have to confirm                                                     |
-| `monthlyBudgetUsd`              | `10`                            | Limit for the budget warning                                                                                                                               |
-| `emailIdentityArn`, `emailFrom` | none                            | Send code emails through your own SES sender                                                                                                               |
+| Setting                         | Default                              | Meaning                                                                                                                                                    |
+| ------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `siteUrl`                       | `https://nobuddy.org/FairBuddy`      | Where the site is; its origin may use the API. `SITE_URL` sets it                                                                                          |
+| `hostSite`                      | `false`                              | Host the site with CloudFront. `HOST_SITE` sets it                                                                                                         |
+| `domain`                        | none                                 | With `hostSite`: [a domain of your own](#a-domain-of-your-own) for the site                                                                                |
+| `cloudflareZone`                | none                                 | With `domain`: ID of the zone at Cloudflare in which the stack makes the DNS entries                                                                       |
+| `passkeyDomain`                 | `domain`, else the host of `siteUrl` | Where [passkeys](#passkeys) work. `PASSKEY_DOMAIN` sets it                                                                                                 |
+| `boundary`                      | `false`                              | `true` limits every role of the stack, so that [GitHub can deploy it](#after-every-merge) and not give itself more. `init-github` sets it                  |
+| `protect`                       | `false`                              | `true` for real data: [nothing important can be deleted](infrastructure.md#what-must-never-be-lost), and `http://localhost:3000` may no longer use the API |
+| `alertEmail`                    | none                                 | Where alarms and budget warnings go. Set it with `--secret`; AWS sends a mail that you have to confirm                                                     |
+| `monthlyBudgetUsd`              | `10`                                 | Limit for the budget warning                                                                                                                               |
+| `emailIdentityArn`, `emailFrom` | none                                 | Send code emails through your own SES sender                                                                                                               |
 
 The region is `aws:region`, `eu-central-1` if you do not set it. It cannot be changed later without starting anew.
 
 ### Passkeys
 
-A passkey works only on the domain that it was made for, and on names below it. On any other address the site offers none and only lists and removes those that the account has. For a site on GitHub Pages there is nothing to do: the domain is the host of `SITE_URL`. The address of CloudFront is known only after the first deployment, so name it then:
+A passkey works only on the domain that it was made for, and on names below it. On any other address the site offers none and only lists and removes those that the account has. For a site on GitHub Pages there is nothing to do: the domain is the host of `SITE_URL`. With [a domain of your own](#a-domain-of-your-own) there is nothing to do either. The address of CloudFront is known only after the first deployment, so name it then:
 
 ```bash
 PASSKEY_DOMAIN=d111111abcdef8.cloudfront.net HOST_SITE=true ./buddy.sh pulumi deploy
@@ -170,9 +210,9 @@ The first command shows the limit, the second asks for more, in the region of th
 
 ### After every merge
 
-The workflow **Go live** runs when everything on `main` is green. It deploys, publishes the site and [checks both](#6-check). GitHub stores no key for it: AWS trusts the `main` branch of your repository, by OpenID Connect, and hands out a key that works for one hour.
+The workflow **Go live** runs when everything on `main` is green. It deploys, publishes the site and [checks both](#6-check). GitHub stores no key for AWS: it trusts the `main` branch of your repository, by OpenID Connect, and hands out a key that works for one hour.
 
-To repeat a deployment that failed, open the run of **CI** on `main` and choose **Re-run failed jobs**. After a change of a variable, run the job `go-live / deploy` there again. An older run does nothing once something newer is live.
+To repeat a deployment that failed, open the run of **CI** on `main` and choose **Re-run failed jobs**. After a change of a variable, run the job `go-live / deploy` there again. An older run does nothing once the deployment of a newer one has begun.
 
 **Whoever can change `main` can then change the app, and the app works with everything that people have entered.** So protect the branch first, with `./buddy.sh repo ruleset` ([what it does](releasing.md#rules-for-main)).
 
@@ -195,7 +235,13 @@ Then commit `infrastructure/Pulumi.<stack>.yaml`, and set these variables of the
 | `DEPLOY_STATE` | Only if the state is not in the bucket of `Pulumi.yaml` |
 | `LEGAL_URL`    | As above, if you have a legal notice                    |
 
-GitHub may only look at the settings of the table, the user pool and the bucket for pictures. **A change of their settings needs you**: run `./buddy.sh pulumi go-live` on your machine, before you merge it. The same goes for the first deployment of a new kind of resource. After a change in `infrastructure/github`, or when the user pool, the API or the distribution was made anew, run `init-github` again.
+With a [domain at Cloudflare](#a-domain-of-your-own) there is one secret, too: `CLOUDFLARE_DNS`.
+
+GitHub may change the settings of the table and of the user pool, and which sites may use the bucket for pictures. It can neither read what is in the three nor delete them; with `protect` set to `true` AWS refuses the latter to everybody.
+
+- **A right is missing** for anything else, such as how long the bucket keeps old versions, or a new kind of resource: add it to [deploy.json](../infrastructure/github/deploy.json) in the same change, and run `init-github` before you merge. GitHub cannot give itself rights.
+- Run `init-github` again, too, when the user pool, the API or the distribution was made anew.
+- **By hand, with your own login,** you only create the stack, remove it, or replace one of the three.
 
 ### The random passphrase
 
@@ -214,6 +260,7 @@ The workflow **Stack** deploys, publishes the site or destroys, without anything
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | An access key for this purpose only                                                       |
 | `PULUMI_CONFIG_PASSPHRASE`                                         | The passphrase of the stack, after `init-github` the [random one](#the-random-passphrase) |
+| `CLOUDFLARE_DNS`                                                   | Only with a [domain at Cloudflare](#a-domain-of-your-own)                                 |
 
 | Variable                                               |                                                                         |
 | ------------------------------------------------------ | ----------------------------------------------------------------------- |
@@ -252,7 +299,9 @@ git pull
 ./buddy.sh pulumi publish-site    # only if the stack hosts the site
 ```
 
-Deploy the stack before the site, so that a new site never meets an old API. After `init-github`, `./buddy.sh pulumi go-live` does all of it, with [its passphrase](#the-random-passphrase).
+Deploy the stack before the site, so that a new site never meets an old API. A site on GitHub Pages may need a new variable: `./buddy.sh pulumi publish-outputs` prints all of them, and the site is built again by the workflow **Deploy Pages**.
+
+After `init-github`, `./buddy.sh pulumi go-live` does all of it, with [its passphrase](#the-random-passphrase).
 
 ## Remove
 
@@ -262,4 +311,13 @@ Deploy the stack before the site, so that a new site never meets an old API. Aft
 
 deletes the stack with all accounts, groups and pictures. A protected stack refuses; the [runbook](runbook.md#destroy-a-protected-stack) says how to go on.
 
-If GitHub deployed it, delete the variable `DEPLOY_ROLE` first. The role `github-fairbuddy-<stack>`, the policy `fairbuddy-<stack>-boundary` and the parameter with the passphrase stay in AWS until you delete them.
+If GitHub deployed it, delete the variable `DEPLOY_ROLE` first. With a domain at Cloudflare set `CLOUDFLARE_API_TOKEN`. The role `github-fairbuddy-<stack>`, the policy `fairbuddy-<stack>-boundary` and the parameter with the passphrase stay in AWS until you delete them.
+
+### Create it again
+
+It starts empty: new accounts, new passkeys, a new address at CloudFront. A domain stays the same.
+
+1. Keep the policy and the parameter if the stack may come back. If they are gone, take the lines `boundary` and `encryptionsalt` out of `infrastructure/Pulumi.<stack>.yaml` and [choose a passphrase](#3-choose-a-name-and-a-passphrase).
+1. Set `protect` to `true` again.
+1. Give the passphrase, with a domain at Cloudflare also `CLOUDFLARE_API_TOKEN`, and run `./buddy.sh pulumi deploy`.
+1. If GitHub shall deploy, go on as [after every merge](#after-every-merge): `init-github`, `go-live`, commit the settings, set `DEPLOY_ROLE`.

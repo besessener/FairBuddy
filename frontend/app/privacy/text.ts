@@ -54,6 +54,7 @@ export const SECTIONS: Record<Language, Section[]> = {
         `The website itself comes from ${HOST.name}. Like every web server, ${HOST.owner} sees your IP address when the page loads.`,
         "Exchange rates come from frankfurter.dev. It receives two currency codes, a date and your IP address, and only when you enter an expense in another currency.",
         "PayPal opens only when somebody taps the PayPal link. Your bank is involved only when somebody scans the QR code with a banking app. The QR code is made on your device.",
+        "If you turn on notifications, they travel through the service of your browser, such as Google, Apple, Mozilla or Microsoft. It cannot read them, but it knows when one arrives. When you turn them off or sign out, this device gets no more. We delete its address with the next message. Names and amounts can appear on the lock screen; your phone can hide them there.",
       ],
     },
     {
@@ -103,6 +104,7 @@ export const SECTIONS: Record<Language, Section[]> = {
         `Die Website selbst kommt von ${HOST.name}. Wie jeder Webserver sieht ${HOST.owner} beim Laden deine IP-Adresse.`,
         "Wechselkurse kommen von frankfurter.dev. Der Dienst bekommt zwei Währungskürzel, ein Datum und deine IP-Adresse, und nur dann, wenn du eine Ausgabe in einer anderen Währung einträgst.",
         "PayPal öffnet sich nur, wenn jemand auf den PayPal-Link tippt. Deine Bank ist nur beteiligt, wenn jemand den QR-Code mit einer Banking-App scannt. Der QR-Code entsteht auf deinem Gerät.",
+        "Wenn du Benachrichtigungen einschaltest, laufen sie über den Dienst deines Browsers, etwa von Google, Apple, Mozilla oder Microsoft. Er kann sie nicht lesen, weiß aber, wann eine kommt. Schaltest du sie aus oder meldest dich ab, bekommt dieses Gerät keine mehr. Seine Adresse löschen wir mit der nächsten Nachricht. Namen und Beträge können auf dem Sperrbildschirm stehen; dein Telefon kann sie dort verbergen.",
       ],
     },
     {

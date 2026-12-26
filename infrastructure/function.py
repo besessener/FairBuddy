@@ -1,6 +1,4 @@
-"""Defines the one Lambda, its log group and exactly the rights it needs."""
-
-import json
+"""Defines the Lambda behind the API, its log group and exactly the rights it needs."""
 
 import pulumi
 import pulumi_aws as aws
@@ -9,6 +7,7 @@ from cognito import auth_url
 from dynamodb import INDEX, table
 from images import bucket
 from settings import config, prefix
+from vapid import push_key
 
 # The most a role of this stack may ever do. GitHub deploys, and may make no role without it: see github/deploy.json.
 boundary = (
@@ -17,20 +16,12 @@ boundary = (
     else None
 )
 
-role = aws.iam.Role(
-    f"{prefix}-lambda",
-    assume_role_policy=json.dumps(
-        {
-            "Version": "2012-10-17",
-            "Statement": [
-                {"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"},
-            ],
-        },
-    ),
-    permissions_boundary=boundary,
+LOG_DAYS = 14
+ONLY_LAMBDA = policy_document(
+    {"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"},
 )
 
-LOG_DAYS = 14
+role = aws.iam.Role(f"{prefix}-lambda", assume_role_policy=ONLY_LAMBDA, permissions_boundary=boundary)
 log_group = aws.cloudwatch.LogGroup(
     f"{prefix}-lambda",
     name=f"/aws/lambda/{prefix}-api",
@@ -92,6 +83,12 @@ function = aws.lambda_.Function(
     timeout=10,
     logging_config=aws.lambda_.FunctionLoggingConfigArgs(log_format="Text", log_group=log_group.name),
     environment=aws.lambda_.FunctionEnvironmentArgs(
-        variables={"TABLE_NAME": table.name, "IMAGES_BUCKET": bucket.id, "AUTH_URL": auth_url},
+        variables={
+            "TABLE_NAME": table.name,
+            "IMAGES_BUCKET": bucket.id,
+            "AUTH_URL": auth_url,
+            # Only the public one: it stays with each device, to tell which of them a new pair has cut off.
+            "PUSH_PUBLIC_KEY": push_key,
+        },
     ),
 )

@@ -281,4 +281,17 @@ describe("layers", () => {
     await nav.closeLayers();
     expect(page.index).toBe(0);
   });
+
+  it("are closed only when an overlay that ends with its dialog is closed, too", async () => {
+    nav.openOverlay("/settle");
+    nav.pushLayer(async () => {
+      // It moves away first.
+      await new Promise((resolve) => setTimeout(resolve, 160));
+      void nav.closeOverlay("/base");
+    });
+    const url = nav.closeLayers().then(() => page.url);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await url).toBe("/base");
+    expect(page.index).toBe(0);
+  });
 });

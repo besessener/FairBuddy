@@ -3,6 +3,9 @@ name: Go live
 # To repeat it, run the job again in the run of CI: only there everything was tested.
 on:
   workflow_call:
+    secrets:
+      CLOUDFLARE_DNS:
+        required: false
 
 permissions:
   contents: read
@@ -21,7 +24,7 @@ env:
   UV_NO_SYNC: "true"
 
 jobs:
-  # Only this job and the last one may sign in to AWS. There is no stored key.
+  # Only this job and the last one may sign in to AWS. There is no stored key for it.
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -55,6 +58,9 @@ jobs:
 
       - name: Deploy
         id: deploy
+        env:
+          # For the DNS entries of the stack, if it has any. No other step gets it.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS }}
         run: ./buddy.sh pulumi go-live deploy
 
   # Runs the code of hundreds of packages, so it gets no right to anything.
@@ -93,7 +99,8 @@ jobs:
           name: site
           path: frontend/out
           if-no-files-found: error
-          retention-days: 1
+          # As long as a run can be repeated.
+          retention-days: 30
           overwrite: true
 
   publish:

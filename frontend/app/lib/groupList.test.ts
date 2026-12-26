@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import type { Group } from "./client";
-import { groupForNewEntry, isOwner, sortGroups } from "./groupList";
+import { groupForNewEntry, isOwner, newsOf, sortGroups } from "./groupList";
 
 const group = (id: string, day: number, more: Partial<Group> = {}) =>
   ({
@@ -45,4 +45,16 @@ it("knows whether the group is mine", () => {
   expect(isOwner({ me: "me", members })).toBe(false);
   expect(isOwner({ me: "mia", members })).toBe(true);
   expect(isOwner({ me: "me", members: [] })).toBe(false);
+});
+
+it("counts what is new in all groups but the archived and muted ones", () => {
+  expect(newsOf({})).toBe(0);
+  expect(
+    newsOf({
+      a: group("a", 1, { unread: 2 }),
+      b: group("b", 1, { unread: 3, pinned: true }),
+      c: group("c", 1, { unread: 5, archived: true }),
+      d: group("d", 1, { unread: 7, muted: true }),
+    }),
+  ).toBe(5);
 });

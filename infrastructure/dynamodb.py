@@ -33,6 +33,11 @@ table = aws.dynamodb.Table(
         max_read_request_units=READ_UNITS,
         max_write_request_units=WRITE_UNITS,
     ),
+    # What notify.py waits for. Only the keys: no name and no bank details leave the table this way.
+    stream_enabled=True,
+    stream_view_type="KEYS_ONLY",
+    # The devices for push messages end here by themselves, in epoch seconds.
+    ttl=aws.dynamodb.TableTtlArgs(attribute_name="until", enabled=True),
     point_in_time_recovery=aws.dynamodb.TablePointInTimeRecoveryArgs(enabled=True),
     deletion_protection_enabled=protect,
     opts=stateful,

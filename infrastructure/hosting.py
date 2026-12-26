@@ -12,7 +12,9 @@ from pathlib import Path
 import pulumi
 import pulumi_aws as aws
 from buckets import https_only, policy_document, private_bucket
-from settings import app_origins, config, prefix
+from certificate import certificate_arn
+from cname import cname
+from settings import app_origins, cloudflare_zone, domain, host_site, prefix
 
 CACHING_OPTIMIZED = "658327ea-f89d-4fab-a63d-7e88639e58f6"
 TWO_YEARS = 63072000
@@ -22,8 +24,9 @@ site_url: pulumi.Output[str] | None = None
 site_bucket: pulumi.Output[str] | None = None
 site_distribution_id: pulumi.Output[str] | None = None
 origins: list[pulumi.Input[str]] = [*app_origins]
+site_record: pulumi.Output[str] | None = None
 
-if config.get_bool("hostSite"):
+if host_site:
     bucket = private_bucket(f"{prefix}-site", force_destroy=True)
 
     access = aws.cloudfront.OriginAccessControl(
@@ -76,6 +79,7 @@ if config.get_bool("hostSite"):
     distribution = aws.cloudfront.Distribution(
         f"{prefix}-site",
         comment=f"{prefix} site",
+        aliases=[domain] if domain else [],
         enabled=True,
         is_ipv6_enabled=True,
         http_version="http2and3",
@@ -128,7 +132,13 @@ if config.get_bool("hostSite"):
         restrictions=aws.cloudfront.DistributionRestrictionsArgs(
             geo_restriction=aws.cloudfront.DistributionRestrictionsGeoRestrictionArgs(restriction_type="none"),
         ),
-        viewer_certificate=aws.cloudfront.DistributionViewerCertificateArgs(cloudfront_default_certificate=True),
+        viewer_certificate=aws.cloudfront.DistributionViewerCertificateArgs(
+            acm_certificate_arn=certificate_arn,
+            ssl_support_method="sni-only",
+            minimum_protocol_version="TLSv1.2_2021",
+        )
+        if domain
+        else aws.cloudfront.DistributionViewerCertificateArgs(cloudfront_default_certificate=True),
     )
 
     aws.s3.BucketPolicy(
@@ -149,7 +159,15 @@ if config.get_bool("hostSite"):
         ),
     )
 
-    site_url = distribution.domain_name.apply(lambda domain: f"https://{domain}")
+    own_url = distribution.domain_name.apply(lambda name: f"https://{name}")
+    # It goes on working beside a domain, for whoever still has to save something from there.
+    origins.append(own_url)
+    site_url = pulumi.Output.from_input(f"https://{domain}") if domain else own_url
     site_bucket = bucket.id
     site_distribution_id = distribution.id
-    origins.append(site_url)
+    if domain:
+        origins.append(site_url)
+    if domain and cloudflare_zone:
+        cname("site", domain, distribution.domain_name)
+    elif domain:
+        site_record = pulumi.Output.concat(domain, " CNAME ", distribution.domain_name)

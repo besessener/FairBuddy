@@ -4,6 +4,7 @@ import pulumi_aws as aws
 from api import api
 from dynamodb import WRITE_UNITS, table
 from function import function, log_group
+from notify import notify
 from settings import config, prefix
 
 FIVE_MINUTES = 300
@@ -32,6 +33,7 @@ if email:
     for name, namespace, metric, dimensions, threshold, meaning in (
         ("errors", "AWS/Lambda", "Errors", {"FunctionName": function.name}, 1, "The Lambda failed or timed out."),
         ("throttles", "AWS/Lambda", "Throttles", {"FunctionName": function.name}, 1, "Lambda ran out of concurrency."),
+        ("notify-errors", "AWS/Lambda", "Errors", {"FunctionName": notify.name}, 1, "Push messages were not sent."),
         ("5xx", "AWS/ApiGateway", "5xx", {"ApiId": api.id}, 5, "The API answers with server errors."),
         ("4xx", "AWS/ApiGateway", "4xx", {"ApiId": api.id}, 500, "Many refused requests: an attack or a broken build."),
         (

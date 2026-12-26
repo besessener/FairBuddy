@@ -101,6 +101,11 @@ export function useGroup(id: GroupId): GroupStatus & { retry: () => void } {
   return { ...group, retry: () => app?.retryGroup(id) };
 }
 
+/** For when a notification tells of something new in this group, however lately it was read. */
+export function readNews(id: GroupId): void {
+  app?.readNews(id);
+}
+
 export function useSync(): SyncStatus {
   return useApp(app?.getSync, SERVER_SYNC);
 }

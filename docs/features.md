@@ -21,7 +21,7 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 - **Invite** with a link or QR code. Whoever joins can take over the spot that already has their name, with all its entries.
 - **Friends** are the people from your groups, with what is open between you over all groups. Add them to the next group with one tap, or hide them.
 - **Your photo**, if you like: choose or take one, move and zoom it in a square, and everybody in your groups sees it. Your emoji or initials stay underneath and are back when you remove it. A photo that was seen once is there offline too; changing it needs a connection.
-- Name, emoji, colour or photo per group; pin and archive for yourself.
+- Name, emoji, colour or photo per group; pin, mute and archive for yourself.
 - **Swipe a group** in the list on a phone: to the right it goes into the archive, to the left you delete it, or leave it if it is not yours. Both are in its settings too.
 - The owner can delete a group and restore it for 30 days. Leaving is always possible; an open balance stays with the spot.
 
@@ -39,6 +39,13 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 - Search and filters by text, category, payer, date and kind.
 - Activity per group and over all groups, with marks for what is new.
 - Insights: spending per month, category and person, each a link into the list.
+
+### Notifications
+
+- **When somebody else changes what you owe or get back**, or adds you to a group, your phone or computer tells you: "Mia added Dinner, €48.00. For you: −€16.00". A tap opens the entry, and an open editor keeps its draft.
+- **Nothing else**: not what you did yourself, no recurring expenses, no new names or photos. Several changes at once are one message.
+- Turn them on per device in Settings, or when the page Activity offers it, once. They need an account and "Stay signed in"; on an iPhone FairBuddy has to be on the home screen.
+- **Mute** a group for yourself. Archived groups are silent, too.
 
 ### Safety net
 
@@ -62,24 +69,25 @@ Sign up with email and password, change both, reset the password, sign out here 
 
 ## What it does not do, and why
 
-| Not built                                                                         | Reason                                                                                                                                                                                                |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in with Google, Apple or phone                                               | Email only; that is one provider less to trust and to maintain                                                                                                                                        |
-| Codes by email instead of a password                                              | They need an own email sender and protection against somebody registering your address first                                                                                                          |
-| A second factor after the password (MFA)                                          | It would cost everybody time at every sign-in. Only the sign-in with a [passkey](decisions.md#identity) has two factors; the password alone still opens every account                                 |
-| Notifications by email or push                                                    | They need a verified sender or push keys, a second function and settings per person. Activity with marks and the reminder texts cover the need, and the activity records are a ready source for later |
-| Friend requests, finding people by email                                          | It would tell strangers who has an account                                                                                                                                                            |
-| Moving money, bank connections                                                    | Regulated                                                                                                                                                                                             |
-| Swiss QR bill, Revolut and Wise links                                             | No documented format for personal links; the field "Other" takes any text                                                                                                                             |
-| Photos of people without an account                                               | Nobody should upload a picture of somebody else. They keep their initials                                                                                                                             |
-| Payment details for people without an account                                     | A member could redirect the money of others                                                                                                                                                           |
-| Reading receipts from photos                                                      | Cost and privacy; pasted text gives most of it                                                                                                                                                        |
-| Import from Splitwise or CSV                                                      | The real export format is not verified; "Save and new", quick add and the backup cover entry in bulk                                                                                                  |
-| One payment over several groups                                                   | Groups can have different currencies and members                                                                                                                                                      |
-| Editing payments                                                                  | Delete and record again; the history stays clear                                                                                                                                                      |
-| Insights over all groups                                                          | Currencies must not be added up                                                                                                                                                                       |
-| A switch for "simplify debts"                                                     | Two answers to who owes whom; "Why these payments?" and recording any other payment solve it                                                                                                          |
-| Comments, budgets, own categories, native apps, live updates, tracking, paid tier | A different product, or upkeep without value                                                                                                                                                          |
+| Not built                                                                         | Reason                                                                                                                                                                |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in with Google, Apple or phone                                               | Email only; that is one provider less to trust and to maintain                                                                                                        |
+| Codes by email instead of a password                                              | They need an own email sender and protection against somebody registering your address first                                                                          |
+| A second factor after the password (MFA)                                          | It would cost everybody time at every sign-in. Only the sign-in with a [passkey](decisions.md#identity) has two factors; the password alone still opens every account |
+| Notifications by email                                                            | They need a verified sender and a way to unsubscribe. Notifications on the device and the reminder texts cover the need                                               |
+| Notifications for everything else, quiet hours, a number on the app icon          | Too many messages get turned off. Phones have a mode for quiet hours, and Safari crashed on the number                                                                |
+| Friend requests, finding people by email                                          | It would tell strangers who has an account                                                                                                                            |
+| Moving money, bank connections                                                    | Regulated                                                                                                                                                             |
+| Swiss QR bill, Revolut and Wise links                                             | No documented format for personal links; the field "Other" takes any text                                                                                             |
+| Photos of people without an account                                               | Nobody should upload a picture of somebody else. They keep their initials                                                                                             |
+| Payment details for people without an account                                     | A member could redirect the money of others                                                                                                                           |
+| Reading receipts from photos                                                      | Cost and privacy; pasted text gives most of it                                                                                                                        |
+| Import from Splitwise or CSV                                                      | The real export format is not verified; "Save and new", quick add and the backup cover entry in bulk                                                                  |
+| One payment over several groups                                                   | Groups can have different currencies and members                                                                                                                      |
+| Editing payments                                                                  | Delete and record again; the history stays clear                                                                                                                      |
+| Insights over all groups                                                          | Currencies must not be added up                                                                                                                                       |
+| A switch for "simplify debts"                                                     | Two answers to who owes whom; "Why these payments?" and recording any other payment solve it                                                                          |
+| Comments, budgets, own categories, native apps, live updates, tracking, paid tier | A different product, or upkeep without value                                                                                                                          |
 
 ## Tickets
 
@@ -112,14 +120,14 @@ Sign up with email and password, change both, reset the password, sign out here 
 
 ## The wishlist of ticket 1
 
-| Wish                                                     | Where                                                                          |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Login, logout                                            | [Account](#account)                                                            |
-| Create, delete, join, quit groups; group picture         | [People and groups](#people-and-groups)                                        |
-| Add, delete, invite friends; QR code                     | [People and groups](#people-and-groups); hiding replaces deleting              |
-| Activity log                                             | [Finding and understanding](#finding-and-understanding)                        |
-| Expenses with title, amount, date, picture, notes, split | [Expenses](#expenses)                                                          |
-| Categories, recurring expenses, currencies and rates     | [Expenses](#expenses)                                                          |
-| Settle debts                                             | [Settling up](#settling-up)                                                    |
-| Notifications by email and push                          | [Not built](#what-it-does-not-do-and-why); activity and reminder texts instead |
-| Settings, language, support, logout                      | [Everywhere](#everywhere), and a help link in Settings                         |
+| Wish                                                     | Where                                                                                     |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Login, logout                                            | [Account](#account)                                                                       |
+| Create, delete, join, quit groups; group picture         | [People and groups](#people-and-groups)                                                   |
+| Add, delete, invite friends; QR code                     | [People and groups](#people-and-groups); hiding replaces deleting                         |
+| Activity log                                             | [Finding and understanding](#finding-and-understanding)                                   |
+| Expenses with title, amount, date, picture, notes, split | [Expenses](#expenses)                                                                     |
+| Categories, recurring expenses, currencies and rates     | [Expenses](#expenses)                                                                     |
+| Settle debts                                             | [Settling up](#settling-up)                                                               |
+| Notifications by email and push                          | Push: [Notifications](#notifications). Email is [not built](#what-it-does-not-do-and-why) |
+| Settings, language, support, logout                      | [Everywhere](#everywhere), and a help link in Settings                                    |

@@ -12,13 +12,16 @@ interface OverlayState {
 }
 interface Layer {
   id: string;
-  onBack: () => void;
+  /** Can return a promise: a dialog moves away before it is closed. */
+  onBack: () => unknown;
   entered: boolean;
 }
 
 let layers: Layer[] = [];
 let traversal: Promise<void> | null = null;
 let closing: Promise<void> | null = null;
+/** The dialogs that Back has closed last. */
+let leaving: Promise<unknown> | null = null;
 /** The URL set while a dialog was open, for the entry below it. */
 let moved: string | null = null;
 
@@ -44,7 +47,7 @@ function onPopState(): void {
     history.replaceState({ overlay: state().overlay }, "", moved);
     moved = null;
   }
-  left.reverse().forEach((layer) => layer.onBack());
+  leaving = Promise.all(left.reverse().map((layer) => layer.onBack()));
 }
 
 function whenStill(action: () => void): void {
@@ -103,11 +106,15 @@ export async function closeLayers(): Promise<void> {
   // One that has closed in this moment leaves its history entry a microtask later.
   await Promise.resolve();
   await traversal;
-  if (depth() > 0) await traverse(depth());
+  if (depth() === 0) return;
+  await traverse(depth());
+  // One with an address of its own changes that at its end, which would call the next navigation off.
+  await leaving;
+  await closing;
 }
 
 /** Calls `onBack` when the user goes back. The returned function removes the layer without that. */
-export function pushLayer(onBack: () => void): () => void {
+export function pushLayer(onBack: Layer["onBack"]): () => void {
   const layer: Layer = { id: ulid(), onBack, entered: false };
   removeEventListener("popstate", onPopState);
   addEventListener("popstate", onPopState);

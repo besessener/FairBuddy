@@ -6,7 +6,9 @@ Set these once per terminal. All commands run in the main folder of the reposito
 export STACK=dev AWS_PROFILE=fairbuddy AWS_DEFAULT_REGION=eu-central-1
 export PULUMI_BACKEND_URL=s3://fairbuddy-pulumi-state
 lambda="$(uv run aws lambda list-functions --output text \
-  --query "Functions[?starts_with(FunctionName, 'fairbuddy-$STACK-')].FunctionName")"
+  --query "Functions[?starts_with(FunctionName, 'fairbuddy-$STACK-lambda')].FunctionName")"
+notify="$(uv run aws lambda list-functions --output text \
+  --query "Functions[?starts_with(FunctionName, 'fairbuddy-$STACK-notify')].FunctionName")"
 ```
 
 Read the log of the last hour, errors only:
@@ -16,7 +18,9 @@ uv run aws logs filter-log-events --log-group-name "/aws/lambda/fairbuddy-$STACK
   --start-time "$(($(date +%s) - 3600))000" --filter-pattern ERROR --query "events[].message" --output text
 ```
 
-This log has the pattern of the route, never ids of invitations, tokens or bank details. A second one, `/aws/vendedlogs/fairbuddy-$STACK-access`, has one line per request with the account.
+The log of the push messages ends in `-notify` instead of `-api`.
+
+The first log has the pattern of the route, never ids of invitations, tokens or bank details. A third one, `/aws/vendedlogs/fairbuddy-$STACK-access`, has one line per request with the account.
 
 ## Alarms
 
@@ -24,7 +28,8 @@ They arrive by mail when `fairbuddy:alertEmail` is set. A second mail says when 
 
 | Alarm           | Meaning                                                                                                                                     | Do                                                                                                                                                                               |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `errors`        | The Lambda failed or took longer than 10 seconds                                                                                            | Read the log. If it began with a deployment, [go back](#go-back-to-an-earlier-version)                                                                                           |
+| `errors`        | The Lambda of the API failed or took longer than 10 seconds                                                                                 | Read the log. If it began with a deployment, [go back](#go-back-to-an-earlier-version)                                                                                           |
+| `notify-errors` | The Lambda for push messages failed before it sent anything. It tries twice more; what is then lost, people still see in the activity       | See [No push messages arrive](#no-push-messages-arrive)                                                                                                                          |
 | `throttles`     | More requests at once than the account allows; a new account has a low limit                                                                | [Ask AWS for more](deployment.md#more-than-10-requests-at-the-same-time). Is it an attack? See `4xx`                                                                             |
 | `5xx`           | Five or more server errors in five minutes                                                                                                  | Read the log, and look at the [AWS status page](https://health.aws.amazon.com). 503 without errors in the log: the table or Lambda is at its limit, see `writes` and `throttles` |
 | `4xx`           | 500 or more refused requests in five minutes                                                                                                | Mostly 401: somebody tries tokens, or the site has the wrong client id. Mostly 429: the limits do their work                                                                     |
@@ -45,6 +50,8 @@ Start again:
 ```bash
 uv run aws lambda delete-function-concurrency --function-name "$lambda"
 ```
+
+To stop only the push messages, do the same with `"$notify"`. Messages that are more than an hour old by the time it starts again are not sent any more.
 
 ## Find and lock out an account
 
@@ -67,7 +74,24 @@ pool="$(cd infrastructure && pulumi stack output user_pool_id --stack "$STACK")"
 uv run aws cognito-idp admin-disable-user --user-pool-id "$pool" --username "<account>"
 ```
 
-It can no longer sign in or refresh. The access token that it already has works for up to 30 minutes, because API Gateway does not ask Cognito. If you cannot wait, [stop everything](#stop-everything) for that long. `admin-enable-user` lets the person in again. Nothing of their data is deleted.
+It can no longer sign in or refresh. The access token that it already has works for up to 30 minutes, because API Gateway does not ask Cognito. If you cannot wait, [stop everything](#stop-everything) for that long.
+
+Its devices still get push messages about its groups. Remove them, and refuse new ones from the sessions there are:
+
+```bash
+account="<account>"
+table="$(cd infrastructure && pulumi stack output table_name --stack "$STACK")"
+uv run aws dynamodb put-item --table-name "$table" --item "$(jq -n --arg pk "PUSH#$account" --argjson now "$(date +%s)" \
+  '{pk: {S: $pk}, sk: {S: "SINCE"}, until: {N: "\($now + 7776000)"}, data: {S: "{\"since\":\($now)}"}}')"
+for device in $(uv run aws dynamodb query --table-name "$table" --key-condition-expression "pk = :pk" \
+  --expression-attribute-values "{\":pk\": {\"S\": \"PUSH#$account\"}}" \
+  --query "Items[?sk.S != 'SINCE'].sk.S" --output text); do
+  uv run aws dynamodb delete-item --table-name "$table" \
+    --key "{\"pk\": {\"S\": \"PUSH#$account\"}, \"sk\": {\"S\": \"$device\"}}"
+done
+```
+
+`admin-enable-user` lets the person in again. Nothing else of their data is deleted.
 
 ## No code mails arrive
 
@@ -78,12 +102,56 @@ People see "We cannot send the email right now" when they sign up or reset a pas
 
 If only one person gets no mail, it is usually in their spam folder, or the address is wrong.
 
+## No push messages arrive
+
+**For one person:** in Settings, is "On this device" on? Is the group muted or archived? Has the person opened it once? Does the phone allow notifications for the browser, and is it not in "Do not disturb"? Turning the switch off and on again makes a new connection. Only changes of somebody else to one's own balance are told, up to half a minute later.
+
+**For everybody:** look into the log of the push messages.
+
+```bash
+uv run aws logs filter-log-events --log-group-name "/aws/lambda/fairbuddy-$STACK-notify" \
+  --start-time "$(($(date +%s) - 3600))000" --filter-pattern '?push_failed ?push_dropped ?ERROR' \
+  --query "events[].message" --output text
+```
+
+| Line                                             | Meaning                                                                              | Do                                                                                                                              |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `push_failed` with status 400, 401 or 403        | The push service does not accept our key, or the browser subscribed with another one | `./buddy.sh pulumi smoke` compares the site with the stack. If they differ, [tell the site](deployment.md#5-tell-the-site)      |
+| `push_failed` with 429, 5xx or a timeout         | The push service is busy or down                                                     | Wait. What was lost is in the activity                                                                                          |
+| `push_dropped`                                   | Too many messages for one run of 20 seconds, or a push service that does not answer  | Normal once in a while. If it goes on without `push_failed`, [find the account](#find-and-lock-out-an-account) that causes them |
+| `AccessDeniedException`                          | The role may not do what the code wants                                              | Go back to the version before                                                                                                   |
+| `push_host_refused`, in the log ending in `-api` | A browser with a push service that we do not know                                    | If the maker documents this address, add it in `domain/push.py`                                                                 |
+| None, and the Lambda never runs                  | The connection to the stream is off                                                  | `uv run aws lambda list-event-source-mappings --function-name "$notify"` should say `Enabled`. Deploy again                     |
+
+## Change the key of the push messages
+
+Do this when somebody may have seen the private key, or when the table [was restored](#restore-the-table). Until people open the site the next time, they get no messages.
+
+1. Deploy once, so that nothing else is waiting and the settings of the stack are on your machine: `./buddy.sh pulumi deploy`.
+
+1. Make a new pair. The second command is only needed with `protect: true`, and the deployment protects the new pair again.
+
+    ```bash
+    cd infrastructure
+    key="$(pulumi stack export --stack "$STACK" |
+      jq -r '.deployment.resources[] | select(.type == "tls:index/privateKey:PrivateKey") | .urn')"
+    pulumi state unprotect "$key" --stack "$STACK"
+    pulumi up --stack "$STACK" --replace "$key"
+    cd ..
+    ```
+
+    The preview must show a replacement of the key and an update of both Lambdas, and nothing else.
+
+1. At once, [tell the site](deployment.md#5-tell-the-site) the new `PUSH_KEY`, or run `./buddy.sh pulumi publish-site`.
+
+Each browser notices the new key when the site is opened, and subscribes again by itself. The old devices are deleted with the next message.
+
 ## Somebody lost a device or cannot sign in
 
 People can help themselves, without you:
 
 1. Sign in with email and password on another device. "Forgot password" sends a code to the email address.
-1. In Settings, remove the passkeys of the lost device, then choose "Sign out everywhere". In this order: a passkey that is still there signs in again.
+1. In Settings, remove the passkeys of the lost device, then choose "Sign out everywhere". In this order: a passkey that is still there signs in again. This also ends the push messages on the lost device.
 1. Add a passkey on the new device.
 
 A passkey on a lost device opens only with the face, the finger or the code of its owner. Passkeys that Apple, Google or a password manager keeps are on the new device again after signing in there.
@@ -95,7 +163,7 @@ If the person cannot reach the email address either, be sure who is asking. Then
 Passkeys belong to the domain in `fairbuddy:passkeyDomain`. After a move to another one the old ones do not work any more, and nothing can take them along.
 
 1. Tell people before: they need their password once, or "Forgot password".
-1. Set the new `SITE_URL` and `PASSKEY_DOMAIN`, deploy, and [tell the site](deployment.md#5-tell-the-site).
+1. Set the new `SITE_URL` and `PASSKEY_DOMAIN`, or [`domain`](deployment.md#a-domain-of-your-own), deploy, and [tell the site](deployment.md#5-tell-the-site).
 1. Everybody signs in with the password and adds a passkey again. Old ones that Settings still lists can be removed.
 
 If only the name below the same domain changes, for example from `app.example.com` to `money.example.com`, and `passkeyDomain` is `example.com`, all passkeys go on working.
@@ -108,6 +176,10 @@ If [GitHub deploys](deployment.md#after-every-merge), revert the change on `main
 git switch --detach v1.2.3
 ./buddy.sh pulumi deploy
 ```
+
+If that version has no push messages yet, and this one has, Pulumi wants to delete their key. With `protect: true` it refuses until you take the protection off, as in step 2 of [Change the key](#change-the-key-of-the-push-messages), only without `pulumi up`. When you go forward again, the stack has a new key: [tell the site](deployment.md#5-tell-the-site).
+
+If that version has no [domain](deployment.md#a-domain-of-your-own) yet, and this one has one at Cloudflare, do not revert everything at once: the older workflow has no key for Cloudflare and cannot remove the DNS entries. First merge a change that only takes `domain` and `cloudflareZone` out of `Pulumi.<stack>.yaml` and sets `passkeyDomain` again. Once that is live, revert the rest, but keep `protect: true`. By hand, set `CLOUDFLARE_API_TOKEN` first.
 
 The site: start the workflow **Deploy Pages** for that tag, or run `./buddy.sh pulumi publish-site`. If the user pool, the table or the bucket shows `replace` in the preview, say no.
 
@@ -142,7 +214,7 @@ Point-in-time recovery makes a **new** table with the state of any second in the
     uv run aws dynamodb wait table-exists --table-name "$new"
     ```
 
-1. Give the new table to the stack. Only the record of the table itself changes; Pulumi then corrects the Lambda, its permissions and the protection.
+1. Give the new table to the stack. Only the record of the table itself changes; Pulumi then corrects the Lambdas, their permissions, the stream and the protection.
 
     ```bash
     cd infrastructure
@@ -157,13 +229,15 @@ Point-in-time recovery makes a **new** table with the state of any second in the
     ./buddy.sh pulumi deploy
     ```
 
-    The preview must show an update of the table, the Lambda and its policy, and no `replace`. If something is wrong, import `before.json` again.
+    The preview must show an update of the table, both Lambdas and their policies. A restored table has no stream and removes nothing by itself, so both are turned on again. The new stream has another address: the `EventSourceMapping` is the only `replace` that is allowed, because it holds no data. If something is wrong, import `before.json` again.
 
 1. Start everything again and look at a group.
 
+1. [Change the key of the push messages](#change-the-key-of-the-push-messages). The table knows the devices of back then: some have signed out since, others are missing. With a new key all of them register again.
+
 1. Delete `before.json` and `after.json`. Keep the old table until you are sure, then switch off its deletion protection and delete it.
 
-To bring back a single group, restore in the same way but leave out steps 1 and 3. Then copy the items whose `pk` is `GROUP#<id>` from the new table to the old one, and [work out its balances](#work-out-the-balances-of-a-group-again).
+To bring back a single group, only do step 2. [Stop the push messages](#stop-everything), or everybody in the group is told about old changes as if they were new. Then copy the items whose `pk` is `GROUP#<id>` from the new table to the old one, and [work out its balances](#work-out-the-balances-of-a-group-again). Start the push messages again after an hour.
 
 ## Bring back a picture
 
@@ -199,31 +273,59 @@ cd ..
 ./buddy.sh pulumi destroy
 ```
 
+If GitHub deploys, delete the variable `DEPLOY_ROLE` first, and do not commit `protect: false`: it would stay for the next stack. A domain at Cloudflare needs `CLOUDFLARE_API_TOKEN`.
+
 A table that you replaced after a restore stays: it is no longer part of the stack.
 
 ## A deployment fails
 
-| Message                                          | Do                                                                                                                                                                |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `the stack is currently locked`                  | Another deployment is running. If none is: `pulumi cancel --stack "$STACK"` in `infrastructure`                                                                   |
-| `AccessDenied` in the workflow **Go live**       | It may not change what holds data, nor create new kinds of things: [deploy it yourself](deployment.md#after-every-merge)                                          |
-| `incorrect passphrase`                           | The passphrase does not fit the stack; see [Deployment](deployment.md#3-choose-a-name-and-a-passphrase), or [the random one](deployment.md#the-random-passphrase) |
-| `ResourceAlreadyExistsException` for a log group | A log group of an earlier stack with the same name is left. Delete `/aws/lambda/fairbuddy-<stack>-api` or `/aws/vendedlogs/fairbuddy-<stack>-access`              |
-| `cannot be deleted because it is protected`      | Pulumi wants to replace something that holds data. Stop and find out why                                                                                          |
-| `Your account must be verified` for CloudFront   | Write to AWS support, and deploy without `HOST_SITE` until they answer                                                                                            |
+| Message                                                             | Do                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `the stack is currently locked`                                     | Another deployment is running. If none is: `pulumi cancel --stack "$STACK"` in `infrastructure`                                                                                                                                                                                                             |
+| `AccessDenied` in the workflow **Go live**                          | The role lacks a right. Add it to `infrastructure/github/deploy.json` if it is missing there, [run `init-github` again](deployment.md#after-every-merge) and repeat the job                                                                                                                                 |
+| `unexpected state 'FAILED'` or `'VALIDATION_TIMED_OUT'`             | AWS has given up on the certificate. Correct the DNS entry (or the CAA entry that forbids Amazon), and make Pulumi ask for a new one: `pulumi state taint 'urn:pulumi:<stack>::fairbuddy::aws:acm/certificate:Certificate::fairbuddy-<stack>-site' --stack "$STACK"` in `infrastructure`. Then deploy again |
+| `the stack is currently locked`                                     | A deployment was stopped hard. If none is running, `pulumi cancel --stack "$STACK"` in `infrastructure`                                                                                                                                                                                                     |
+| `incorrect passphrase`                                              | The passphrase does not fit the stack; see [Deployment](deployment.md#3-choose-a-name-and-a-passphrase), or [the random one](deployment.md#the-random-passphrase)                                                                                                                                           |
+| `ResourceAlreadyExistsException` for a log group                    | A log group of an earlier stack with the same name is left. Delete `/aws/lambda/fairbuddy-<stack>-api`, `/aws/lambda/fairbuddy-<stack>-notify` or `/aws/vendedlogs/fairbuddy-<stack>-access`                                                                                                                |
+| `AccessDenied` for `CreateEventSourceMapping` or `UpdateTimeToLive` | The account that deploys lacks [rights](deployment.md#with-aws)                                                                                                                                                                                                                                             |
+| `cannot be deleted because it is protected`                         | Pulumi wants to replace something that holds data. Stop and find out why. Only the key of the push messages may go, see [earlier versions](#go-back-to-an-earlier-version)                                                                                                                                  |
+| `Your account must be verified` for CloudFront                      | Write to AWS support, and deploy without `HOST_SITE` until they answer                                                                                                                                                                                                                                      |
 
 ## After the first deployment
 
 Some things can only be seen on real AWS. Check them once, and again after larger changes to sign-in or infrastructure.
 
 1. Sign up on the site. The browser console shows no CORS error from Cognito, and a wrong password gives a readable message.
+
 1. The API accepts the access token and answers 403 to the ID token.
+
 1. A preflight gets a 2xx answer although there is no `OPTIONS` route, and 401 and 429 carry CORS headers. `./buddy.sh test load` checks the first part.
+
 1. Refreshing gives a new refresh token, and the old one fails after 30 seconds. "Forgot password" works for a confirmed, an unconfirmed and an unknown address.
+
 1. Add a passkey in Settings, sign out, sign in with it, and remove it. If Settings has no "Add passkey", the [domain](deployment.md#passkeys) does not fit the address of the site.
+
 1. A photo can be attached. The upload form refuses 2 MB, a wrong type, an expired form and a changed key. Attaching an id that was never uploaded answers `image_missing`, not 500.
+
 1. A second deployment right after the first one shows no changes, above all none for the user pool.
+
 1. The code mail arrives and is readable in both languages.
+
 1. `Init Duration` in the log is below one second. If not, add botocore to the package, so that its compiled files are included.
+
+1. Turn on notifications on an Android phone, and on an iPhone from the home screen. When somebody else adds an expense, a message arrives within a minute, and a tap opens the entry: with the app closed, with an open editor, and after a night. The log of `notify` has no `AccessDeniedException`.
+
+1. How many Lambdas can push messages take at the same time? One for each shard of the stream that is open:
+
+    ```bash
+    table="$(cd infrastructure && pulumi stack output table_name --stack "$STACK")"
+    stream="$(uv run aws dynamodb describe-table --table-name "$table" --query Table.LatestStreamArn --output text)"
+    uv run aws dynamodbstreams describe-stream --stream-arn "$stream" \
+      --query 'length(StreamDescription.Shards[?!SequenceNumberRange.EndingSequenceNumber])'
+    ```
+
+    If the account allows only 10 at once, [ask for more](deployment.md#more-than-10-requests-at-the-same-time).
+
 1. Two banking apps read the bank QR code (cancel before you approve), and your own PayPal link opens with the right cents.
+
 1. With `hostSite`: `/groups/` opens directly, an unknown address shows the 404 page with status 404, and the installed app starts offline.

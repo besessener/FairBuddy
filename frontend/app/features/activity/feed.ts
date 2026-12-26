@@ -118,17 +118,21 @@ export function unreadIds(
     .map(({ id }) => id);
 }
 
-/** Groups with news of which all are in the list, so they count as read once it was shown. */
-export function wholeShown(
+/**
+ * Groups that count as read once the list was shown: all their news are in it, or what is missing is older than a full
+ * page. Whoever comes back to a hundred changes has seen that much happened, and does not have to load them all.
+ */
+export function readBy(
   items: Activity[],
   groups: Record<GroupId, Unread>,
+  hasOlder: boolean,
 ): GroupId[] {
   return Object.entries(groups)
     .filter(([id, group]) => {
       const shown = items.filter(
         (item) => item.groupId === id && !isMine(item, group),
       );
-      return group.unread > 0 && shown.length >= group.unread;
+      return group.unread > 0 && (hasOlder || shown.length >= group.unread);
     })
     .map(([id]) => id);
 }

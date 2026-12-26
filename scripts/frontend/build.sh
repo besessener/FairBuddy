@@ -14,6 +14,8 @@ if [ "${1:-}" = "local" ]; then
   export SOURCE_MAPS="true"
   export NEXT_PUBLIC_PASSKEY_DOMAIN="localhost"
   export NEXT_PUBLIC_LEGAL_URL="https://example.com/legal"
+  # A public key that browsers accept, so no secret. Nobody has the private one.
+  export NEXT_PUBLIC_PUSH_KEY="BNhSFO1XL39CrB_CkNjyW4gveqsLahM3wrRBQNA9b6n9v1BeaFXc0wZX6c_OR6wTmBwnNNy9mycnIDQNz5qixQo" # gitleaks:allow
 fi
 
 NEXT_PUBLIC_VERSION="${NEXT_PUBLIC_VERSION:-$(git describe --tags --always)}"

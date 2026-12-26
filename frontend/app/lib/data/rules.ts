@@ -215,6 +215,7 @@ function newGroup(input: GroupInput, state: AppState, at: IsoTime): Group {
     toConfirm: 0,
     pinned: false,
     archived: false,
+    muted: false,
     createdAt: at,
   };
   const all = members.reduce(

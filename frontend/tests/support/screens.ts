@@ -1,10 +1,18 @@
 import { type BrowserContextOptions, expect } from "@playwright/test";
 
 import type { App } from "./app";
-import { demo, DEMO_ENTRY, DEMO_FLAT } from "./demo";
-import { CODE, newEmail, newGroup, newPerson, PASSWORD } from "./people";
+import { demo, DEMO_ENTRY, DEMO_FLAT, groupPath } from "./demo";
+import {
+  CODE,
+  joinGroup,
+  newEmail,
+  newGroup,
+  newPerson,
+  PASSWORD,
+} from "./people";
 import { givePasskey, pretendSensor, signInWithPassword } from "./passkeys";
 import { picture } from "./picture";
+import { pretendPush, turnOn } from "./push";
 import { complete, type Device, TRIAL } from "./test";
 
 type Size = "phone" | "desktop";
@@ -583,6 +591,85 @@ const PASSKEY_SCREENS: Screen[] = [
   },
 ];
 
+/** Signs in by hand as somebody who shares a group with somebody else, in a browser that has notifications. */
+async function enterWithPushes(
+  app: App,
+  { stays = true, permission }: { stays?: boolean; permission?: "denied" } = {},
+): Promise<string> {
+  const [ada, ben] = await Promise.all([newPerson("Ada"), newPerson("Ben")]);
+  const { id } = await newGroup(ada, "Cabin");
+  await joinGroup(ben, ada, id);
+  await pretendPush(app.page, permission);
+  await app.open("login/");
+  if (stays) await app.choose(/^Stay signed in/, app.page, "checkbox");
+  await signInWithPassword(app, ada.email);
+  await app.page.waitForURL(/groups/);
+  return id;
+}
+
+const PUSH_SCREENS: Screen[] = [
+  {
+    name: "notifications off",
+    shows: "On this device",
+    open: async (app) => {
+      await enterWithPushes(app);
+      await app.go("Settings");
+    },
+  },
+  {
+    name: "notifications on",
+    shows: "On this device",
+    open: async (app) => {
+      await enterWithPushes(app);
+      await turnOn(app);
+    },
+  },
+  {
+    name: "notifications blocked",
+    shows: "Blocked in this browser",
+    open: async (app) => {
+      await enterWithPushes(app, { permission: "denied" });
+      await app.go("Settings");
+    },
+  },
+  {
+    name: "notifications without staying signed in",
+    shows: "Only if you stay signed in",
+    open: async (app) => {
+      await enterWithPushes(app, { stays: false });
+      await app.go("Settings");
+    },
+  },
+  {
+    name: "notifications in Safari on an iPhone",
+    shows: "Only from the home screen",
+    open: async (app) => {
+      await enterWithPushes(app);
+      await app.page.evaluate(() => {
+        Reflect.deleteProperty(window, "PushManager");
+        Object.assign(navigator, { standalone: false });
+      });
+      await app.go("Settings");
+    },
+  },
+  {
+    name: "offer of notifications",
+    shows: "Get a notification when",
+    open: async (app) => {
+      await enterWithPushes(app);
+      await app.go("Activity");
+    },
+  },
+  {
+    name: "group settings of an account",
+    shows: "Mute",
+    open: async (app) => {
+      const id = await enterWithPushes(app);
+      await app.open(groupPath({ g: id, view: "settings" }));
+    },
+  },
+];
+
 const VISITOR_SCREENS: Screen[] = (
   [
     { name: "landing", shows: "Try it without an account", open: at("./") },
@@ -732,6 +819,7 @@ const SCREENS: Screen[] = [
   ...ENTRY_SCREENS,
   ...VISITOR_SCREENS,
   ...PASSKEY_SCREENS,
+  ...PUSH_SCREENS,
   ...EMPTY_SCREENS,
   ...ACCOUNT_SCREENS,
 ];

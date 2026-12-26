@@ -7,10 +7,10 @@ import {
   extended,
   folded,
   localDay,
+  readBy,
   refreshed,
   restorable,
   unreadIds,
-  wholeShown,
 } from "./feed";
 
 const NOW = Date.UTC(2026, 5, 15, 12);
@@ -170,8 +170,11 @@ describe("unread", () => {
     expect(unreadIds([act({ groupId: "x" })], groups)).toEqual([]);
   });
   it("counts a group as read once all its news were in the list", () => {
-    expect(wholeShown([mine, a, b], groups)).toEqual(["g"]);
-    expect(wholeShown([mine, a, other], groups)).toEqual([]);
+    expect(readBy([mine, a, b], groups, false)).toEqual(["g"]);
+    expect(readBy([mine, a, other], groups, false)).toEqual([]);
+  });
+  it("counts all groups with news as read when only older pages are missing", () => {
+    expect(readBy([mine, a], groups, true)).toEqual(["g", "i"]);
   });
 });
 

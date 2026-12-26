@@ -16,6 +16,7 @@ import { ErrorBlock } from "../../components/ErrorBlock";
 import { Icon } from "../../components/Icon";
 import { Money } from "../../components/Money";
 import { SkeletonRows } from "../../components/SkeletonRows";
+import { Tag } from "../../components/Tag";
 import {
   useActions,
   useAppState,
@@ -29,16 +30,18 @@ import { todayLocal } from "../../lib/clock";
 import { defaultColor } from "../../lib/domain/limits";
 import { categories, colors, common, kinds } from "../../lib/i18n/messages";
 import { activityUrl, groupUrl } from "../../lib/urls";
+import { preparePush } from "../notifications/offer";
+import { PushOffer } from "../notifications/PushOffer";
 import { shownChanges } from "./changes";
 import {
   byDay,
   extended,
   type Feed,
   folded,
+  readBy,
   refreshed,
   restorable,
   unreadIds,
-  wholeShown,
 } from "./feed";
 import { messages } from "./messages";
 import { sentenceOf, subjectOf } from "./sentence";
@@ -221,10 +224,9 @@ function Row({
             <>
               {/* Never alone on the next line. */}
               {"\u00A0"}
-              <span
-                aria-hidden="true"
-                className="ml-1 inline-block size-2 bg-ink align-middle"
-              />
+              <Tag className="ml-1 inline-block align-middle">
+                {t("unread")}
+              </Tag>
             </>
           )}
         </p>
@@ -267,7 +269,11 @@ function Row({
 }
 
 /** Pages that were loaded stay while the newest one comes again. */
-function useFeed(groupId: GroupId | undefined, limit: number) {
+function useFeed(
+  groupId: GroupId | undefined,
+  limit: number,
+  isEverything: boolean,
+) {
   const held = useRef<{ client: ApiClient; feed: Feed } | null>(null);
   const wantsMore = useRef(false);
   const [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
@@ -279,13 +285,18 @@ function useFeed(groupId: GroupId | undefined, limit: number) {
         ? client.listGroupActivity(groupId, query, signal)
         : client.listActivity(query, signal);
     };
+    const firstPage = async () => {
+      const isOffered = isEverything && client.kind === "cloud";
+      const [first] = await Promise.all([page(), isOffered && preparePush()]);
+      return first;
+    };
     const feed = held.current?.client === client ? held.current.feed : null;
     const isMore = wantsMore.current && feed?.next;
     wantsMore.current = false;
     try {
       const next = isMore
         ? extended(feed, await page(isMore))
-        : refreshed(feed, await page());
+        : refreshed(feed, await firstPage());
       held.current = { client, feed: next };
       setMore("idle");
       return next;
@@ -310,14 +321,18 @@ function useFeed(groupId: GroupId | undefined, limit: number) {
 }
 
 /** Remembers what was new when it came, because looking at it makes it old. */
-function useUnread(items: Activity[], isRead: boolean): ReadonlySet<string> {
+function useUnread(
+  items: Activity[],
+  isRead: boolean,
+  hasOlder: boolean,
+): ReadonlySet<string> {
   const { linkGroup } = useActions();
   const groups = useAppState((state) => state.groups);
   const [unread, setUnread] = useState<ReadonlySet<string>>(new Set());
   const found = unreadIds(items, groups).filter((id) => !unread.has(id));
   if (found.length > 0) setUnread(new Set([...unread, ...found]));
 
-  const shown = isRead ? wholeShown(items, groups).join() : "";
+  const shown = isRead ? readBy(items, groups, hasOlder).join() : "";
   const markRead = useEffectEvent(() => {
     for (const id of shown.split(",").filter(Boolean)) {
       linkGroup(id, { seen: groups[id]?.activityCount });
@@ -337,13 +352,15 @@ export const ActivityFeed: (props: {
   const t = useT(messages);
   const c = useT(common);
   const format = useFormat();
+  const isEverything = !groupId && !limit;
   const { status, data, reload, more, loadMore } = useFeed(
     groupId,
     limit ?? PAGE,
+    isEverything,
   );
   const groups = useAppState((state) => state.groups);
   const items = (data?.items ?? []).filter((item) => item.groupId in groups);
-  const unread = useUnread(items, !limit);
+  const unread = useUnread(items, !limit, Boolean(data?.next));
   const count = items.length;
   const last = useRef(0);
   useEffect(() => {
@@ -371,8 +388,12 @@ export const ActivityFeed: (props: {
   }
   const deleted = restorable(items);
   const today = todayLocal();
+  const isNews = items.some(
+    ({ actor, groupId }) => actor && actor.id !== groups[groupId]!.me,
+  );
   return (
     <div className="@container/feed">
+      {isEverything && <PushOffer isWanted={isNews} />}
       {byDay(folded(items).slice(0, limit)).map(
         ({ day, items }, index, days) => {
           const month = day.slice(0, 7);

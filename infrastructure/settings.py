@@ -19,8 +19,17 @@ protect = config.get_bool("protect") or False
 stateful = pulumi.ResourceOptions(protect=protect)
 
 site_url = config.get("siteUrl") or "https://nobuddy.org/FairBuddy"
+host_site = config.get_bool("hostSite") or False
+domain = config.get("domain")
+if domain and not host_site:
+    msg = "fairbuddy:domain is for a site that the stack hosts itself: set fairbuddy:hostSite, too."
+    raise ValueError(msg)
+cloudflare_zone = config.get("cloudflareZone")
+if cloudflare_zone and not domain:
+    msg = "fairbuddy:cloudflareZone is for the DNS entries of a domain: set fairbuddy:domain, too."
+    raise ValueError(msg)
 # Passkeys belong to this host name for good: after a change everybody has to add theirs again.
-passkey_domain = config.get("passkeyDomain") or urlsplit(site_url).hostname
+passkey_domain = config.get("passkeyDomain") or domain or urlsplit(site_url).hostname
 app_origins = [
     f"{url.scheme}://{url.netloc}" for url in map(urlsplit, [site_url] if protect else [site_url, LOCAL_URL])
 ]

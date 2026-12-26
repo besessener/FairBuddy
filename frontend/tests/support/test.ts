@@ -84,7 +84,10 @@ interface Fixtures extends Options {
 
 const withoutWorker = (context: BrowserContext) =>
   context.addInitScript(() =>
-    Object.defineProperty(navigator, "serviceWorker", { value: undefined }),
+    Object.defineProperty(navigator, "serviceWorker", {
+      value: undefined,
+      configurable: true, // see `pretendPush`
+    }),
   );
 
 /** Only `./buddy.sh frontend coverage` asks for it. It slows pages down, so the speed is measured without. */

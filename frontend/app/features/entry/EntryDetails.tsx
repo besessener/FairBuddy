@@ -417,9 +417,16 @@ export function EntryDetails({
   entryId: EntryId;
   heading?: "h1" | "h2";
 }) {
-  const { entries, complete } = useGroup(group.id);
+  const { entries, complete, retry } = useGroup(group.id);
   const entry = entries.find(({ id }) => id === entryId);
   if (entry) return <Details group={group} entry={entry} heading={heading} />;
   if (!complete) return <SkeletonRows rows={5} />;
-  return <GoneEntry group={group} entryId={entryId} heading={heading} />;
+  return (
+    <GoneEntry
+      group={group}
+      entryId={entryId}
+      heading={heading}
+      onLive={retry}
+    />
+  );
 }

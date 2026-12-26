@@ -35,24 +35,29 @@
       "Resource": "arn:aws:ssm:{region}:{account}:parameter/fairbuddy/{stack}/passphrase"
     },
     {
-      "Sid": "LookAtTheTable",
+      "Sid": "SettingsOfTheTable",
       "Effect": "Allow",
       "Action": [
         "dynamodb:DescribeTable",
         "dynamodb:DescribeTimeToLive",
         "dynamodb:DescribeContinuousBackups",
-        "dynamodb:ListTagsOfResource"
+        "dynamodb:ListTagsOfResource",
+        "dynamodb:UpdateTable",
+        "dynamodb:UpdateTimeToLive"
       ],
       "Resource": "arn:aws:dynamodb:{region}:{account}:table/fairbuddy-{stack}-*"
     },
     {
-      "Sid": "LookAtTheUserPool",
+      "Sid": "SettingsOfTheUserPool",
       "Effect": "Allow",
       "Action": [
         "cognito-idp:DescribeUserPool",
         "cognito-idp:DescribeUserPoolClient",
         "cognito-idp:GetUserPoolMfaConfig",
-        "cognito-idp:ListTagsForResource"
+        "cognito-idp:ListTagsForResource",
+        "cognito-idp:SetUserPoolMfaConfig",
+        "cognito-idp:UpdateUserPool",
+        "cognito-idp:UpdateUserPoolClient"
       ],
       "Resource": "arn:aws:cognito-idp:{region}:{account}:userpool/{pool}"
     },
@@ -66,6 +71,12 @@
         "s3:GetBucket*"
       ],
       "Resource": "arn:aws:s3:::fairbuddy-{stack}-*"
+    },
+    {
+      "Sid": "OriginsOfTheImages",
+      "Effect": "Allow",
+      "Action": "s3:PutBucketCORS",
+      "Resource": "arn:aws:s3:::fairbuddy-{stack}-images-*"
     },
     {
       "Sid": "SettingsOfTheSite",
@@ -240,6 +251,28 @@
         "cloudfront:GetInvalidation"
       ],
       "Resource": "arn:aws:cloudfront::{account}:distribution/{distribution}"
+    },
+    {
+      "Sid": "AskForACertificate",
+      "Effect": "Allow",
+      "Action": "acm:RequestCertificate",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "acm:ValidationMethod": "DNS",
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Sid": "Certificate",
+      "Effect": "Allow",
+      "Action": [
+        "acm:DescribeCertificate",
+        "acm:ListTagsForCertificate",
+        "acm:DeleteCertificate"
+      ],
+      "Resource": "arn:aws:acm:us-east-1:{account}:certificate/*"
     },
     {
       "Sid": "PathsOfTheSite",

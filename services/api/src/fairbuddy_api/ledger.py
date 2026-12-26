@@ -117,6 +117,7 @@ class Group(NamedTuple):
             "toConfirm": self.to_confirm,
             "pinned": link["pinned"],
             "archived": link["archived"],
+            "muted": link.get("muted", False),
             "createdAt": settings["createdAt"],
         }
 
@@ -255,6 +256,9 @@ class Edit:
         link = {**group.link, **(self.link or {})}
         if self._record:
             told = self._record["data"]
+            # For `notices`. The record outlasts what the entry says at this moment.
+            if effect := {name[4:]: by for name, by in self.add.items() if name.startswith("bal#") and by}:
+                told |= {"effect": effect, "effectIn": group.settings["currency"]}
             self.actions.append(store.add_item(self._record))
             self.changes |= {"lastAct": store.id_of(self._record), "lastActAt": told["at"]}
             self.add["acts"] = 1

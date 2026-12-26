@@ -1,6 +1,6 @@
 # API
 
-JSON over HTTPS, on one HTTP API in front of one Lambda. The exact shape of every body is in [`frontend/app/lib/client.ts`](../frontend/app/lib/client.ts); the operation names below are the methods of `ApiClient` there. `services/api/src/fairbuddy_api/schemas.py` checks the same shapes on the server.
+JSON over HTTPS, on one HTTP API in front of one Lambda. A second one [tells people about changes](#push-messages); no route leads to it. The exact shape of every body is in [`frontend/app/lib/client.ts`](../frontend/app/lib/client.ts); the operation names below are the methods of `ApiClient` there. `services/api/src/fairbuddy_api/schemas.py` checks the same shapes on the server.
 
 ## Basics
 
@@ -28,13 +28,15 @@ JSON over HTTPS, on one HTTP API in front of one Lambda. The exact shape of ever
 
 ### Me
 
-| Operation             | Route                     | Answer           | Notes                                                                                                                            |
-| --------------------- | ------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `getHome`             | `GET /home`               | `Home`           | `profile` is null at the first visit. Creates recurring entries that are due, and finishes a change of my profile that broke off |
-| `putProfile`          | `PUT /me`                 | `Profile`        | Name, emoji and colour are copied to my spots. `imageId` is ignored: the photo has routes of its own                             |
-| `deleteAccount`       | `DELETE /me`              | 204              | [Deleting an account](security.md#personal-data); can be repeated                                                                |
-| `getMyPaymentDetails` | `GET /me/payment-details` | `PaymentDetails` |                                                                                                                                  |
-| `putMyPaymentDetails` | `PUT /me/payment-details` | `PaymentDetails` | Null removes a method. `changed` says that it ever held another value                                                            |
+| Operation             | Route                     | Answer           | Notes                                                                                                                                       |
+| --------------------- | ------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getHome`             | `GET /home`               | `Home`           | `profile` is null at the first visit. Creates recurring entries that are due, and finishes a change of my profile that broke off            |
+| `putProfile`          | `PUT /me`                 | `Profile`        | Name, emoji and colour are copied to my spots. `imageId` is ignored: the photo has routes of its own                                        |
+| `deleteAccount`       | `DELETE /me`              | 204              | [Deleting an account](security.md#personal-data); can be repeated                                                                           |
+| `getMyPaymentDetails` | `GET /me/payment-details` | `PaymentDetails` |                                                                                                                                             |
+| `putMyPaymentDetails` | `PUT /me/payment-details` | `PaymentDetails` | Null removes a method. `changed` says that it ever held another value                                                                       |
+| `savePush`            | `PUT /me/push`            | 204              | Tell this browser about changes: `{endpoint, p256dh, auth, language}` as the browser gives them. The same one again replaces what is stored |
+| `removePushes`        | `DELETE /me/push`         | 204              | Forget all browsers of the account, and refuse new ones from sessions that began before                                                     |
 
 ### Groups
 
@@ -46,7 +48,7 @@ JSON over HTTPS, on one HTTP API in front of one Lambda. The exact shape of ever
 | `updateGroup`     | `PATCH /groups/{g}`              | `Group`            | The currency only while there is no entry and no rule                                                                                   |
 | `deleteGroup`     | `DELETE /groups/{g}?version=`    | 204                | Owner; purged after 30 days                                                                                                             |
 | `restoreGroup`    | `POST /groups/{g}/restore`       | `Group`            | Owner, within 30 days                                                                                                                   |
-| `updateGroupLink` | `PATCH /groups/{g}/me`           | 204                | For me alone: seen, pinned, archived                                                                                                    |
+| `updateGroupLink` | `PATCH /groups/{g}/me`           | 204                | For me alone: seen, pinned, archived, muted                                                                                             |
 
 ### Pictures
 
@@ -126,6 +128,31 @@ A new entry may name the `baseCurrency` that its `baseAmount` was worked out in.
 | `listGroupActivity` | `GET /groups/{g}/activity?before&limit=1..100` | Page of `Activity`  | Default 30                                                                                                      |
 | `listActivity`      | `GET /activity?before&limit=1..100`            | Page of `Activity`  | All my groups                                                                                                   |
 
+## Push messages
+
+After somebody else has changed my balance, or has put me into a group, each of my browsers gets one message about it, at most about half a minute later. [Decisions](decisions.md#push-messages) lists what stays silent.
+
+```json
+{
+  "web_push": 8030,
+  "notification": {
+    "title": "Lisbon",
+    "body": "Mia added Dinner, €48.00\nFor you: −€16.00",
+    "lang": "en",
+    "tag": "01JGENTRY00000000000000001",
+    "navigate": "https://nobuddy.org/FairBuddy/group/?g=01JGGR0VP00000000000000001&e=01JGENTRY00000000000000001",
+    "icon": "https://nobuddy.org/FairBuddy/icon-192.png",
+    "badge": "https://nobuddy.org/FairBuddy/badge.png"
+  }
+}
+```
+
+- The second line is what the change does to my balance, in the main currency of the group.
+- Several changes in one group become one message, "Mia made 4 changes". Then `tag` is the id of the group, and `navigate` leads to its activity.
+- `endpoint` has to be an `https` address of `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com` or `*.notify.windows.com`; anything else is `invalid` with the field code `format`. `language` is `en` or `de`.
+- A device is forgotten 90 days after the sign-in with which it was saved, when its push service says that it is gone, or when ten newer ones have been saved.
+- There is no route to remove one browser or to list them. A browser ends its subscription by itself, and the next message then finds that out.
+
 ## An example
 
 ```http
@@ -190,7 +217,7 @@ The reference is `services/api/src/fairbuddy_api/domain/`; `tests/vectors/` has 
 | Status | Codes                                                                                                                                                                                            |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 400    | `bad_json`                                                                                                                                                                                       |
-| 401    | No valid access token; answered by API Gateway in its own format                                                                                                                                 |
+| 401    | No valid access token; answered by API Gateway in its own format. `unauthorized` from `PUT /me/push`: the session is older than the last `DELETE /me/push`                                       |
 | 403    | `owner_only`, `not_yours`, `not_owing`, `not_opened`                                                                                                                                             |
 | 404    | `not_found`, `invite_invalid` (unknown, expired and reset codes look the same)                                                                                                                   |
 | 409    | `version_conflict` and `entry_deleted` (both with `current`), `id_taken`, `profile_required`, `spot_taken`, `spot_in_use`, `already_member`, `currency_locked`, `limit_reached`, `image_missing` |
@@ -218,6 +245,7 @@ The reference is `services/api/src/fairbuddy_api/domain/`; `tests/vectors/` has 
 | Active members 50; all spots 100                                    | Per group                                       |
 | Entries 5000; rules 50                                              | Per group                                       |
 | Groups                                                              | 100 per account                                 |
+| Browsers with push messages                                         | 10 per account; the oldest goes                 |
 | Items                                                               | 60 per entry, 1 to 99 units                     |
 | Shares                                                              | 0 to 99                                         |
 | Date                                                                | 2000-01-01 to 366 days from today               |

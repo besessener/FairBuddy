@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { AppLink } from "../components/AppLink";
 import { Icon } from "../components/Icon";
 import { isTask, useGroupUrl } from "../hooks/screen";
+import { News } from "./News";
 import {
   type AddLink,
   ADD_ANYWHERE,
@@ -14,7 +15,13 @@ import {
   Word,
 } from "./places";
 
-function Tab({ place }: { place: (typeof PLACES)[keyof typeof PLACES] }) {
+function Tab({
+  place,
+  children,
+}: {
+  place: (typeof PLACES)[keyof typeof PLACES];
+  children?: ReactNode;
+}) {
   const current = useCurrent(place);
   return (
     <AppLink
@@ -32,6 +39,7 @@ function Tab({ place }: { place: (typeof PLACES)[keyof typeof PLACES] }) {
       )}
       <Icon name={place.icon} />
       <Word of={place.word} />
+      {children}
     </AppLink>
   );
 }
@@ -44,7 +52,9 @@ function Bar({ add }: { add: AddLink }) {
     >
       <div className="flex h-16 min-w-0 flex-1 items-stretch mb-[env(safe-area-inset-bottom)]">
         <Tab place={PLACES.groups} />
-        <Tab place={PLACES.activity} />
+        <Tab place={PLACES.activity}>
+          <News className="absolute top-2 left-1/2 ml-1" />
+        </Tab>
         <Tab place={PLACES.friends} />
         <Tab place={PLACES.you} />
       </div>

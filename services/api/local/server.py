@@ -18,17 +18,20 @@ from . import BUCKET, ORIGIN, PORT, REGION, cloud
 
 # isort: split
 from botocore.exceptions import ClientError
+from fairbuddy_api import notify, webpush
 from fairbuddy_api.main import lambda_handler
 from moto import mock_aws
 
 from .cognito import Cognito, CognitoError, read_token
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from aws_lambda_powertools.utilities.typing import LambdaContext
 
 SITES = {"http://localhost:3000", "http://localhost:4173"}
 _BUCKET_URL = f"https://{BUCKET}.s3.{REGION}.amazonaws.com"
-_AUTH, _IMAGES = {"/auth", "/auth/"}, "/images/"
+_AUTH, _IMAGES, _PUSHES = {"/auth", "/auth/"}, "/images/", "/_pushes"
 
 
 @dataclass
@@ -78,6 +81,9 @@ class Cloud:
     def __init__(self) -> None:
         """Start empty."""
         self.cognito = Cognito()
+        self._pushes: list[dict[str, Any]] = []
+        # Nothing may leave this machine, and tests can read what is not encrypted.
+        setattr(webpush, "send", self._keep_push)  # noqa: B010
         # The resolver of Powertools keeps the current event on itself, so requests go through one by one.
         self._lock = Lock()
 
@@ -94,7 +100,17 @@ class Cloud:
                 if method == "POST":
                     return self._upload(headers, body)
                 return self._show(path, urlsplit(url).query)
-            return self._handle(method, url, headers, body)
+            if path == _PUSHES:
+                pushes, self._pushes = self._pushes, []
+                return Reply.json(HTTPStatus.OK, pushes)
+            reply = self._handle(method, url, headers, body)
+            # In AWS the stream calls this Lambda, some seconds later.
+            notify.lambda_handler({"Records": cloud.take_changes()}, cast("LambdaContext", Context()))
+            return reply
+
+    def _keep_push(self, device: Mapping[str, str], text: bytes) -> int:
+        self._pushes.append({"endpoint": device["endpoint"], "payload": json.loads(text)})
+        return HTTPStatus.CREATED
 
     def _sign_in(self, headers: dict[str, str], body: bytes) -> Reply:
         operation = headers.get("x-amz-target", "").rpartition(".")[2]

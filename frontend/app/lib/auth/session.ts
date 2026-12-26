@@ -76,6 +76,10 @@ export interface SessionPorts {
   channel: { post(): void; listen(listener: () => void): void };
   /** The last choice of "Stay signed in". */
   stays(): boolean;
+  /**
+   * Ends the notifications on all devices. Cognito knows nothing of them, so a lost phone would go on showing them.
+   */
+  removePushes(accessToken: string): Promise<void>;
 }
 
 interface Held extends Tokens {
@@ -188,6 +192,12 @@ export function createSession(ports: SessionPorts): Session {
     turn += 1;
     show({ status: "signed-in", user, ended: false });
     return tokens.accessToken;
+  }
+
+  /** The state is the same after a new sign-in, but what this device has registered belongs to the old one. */
+  function adoptAgain(tokens: Tokens, stay: boolean): void {
+    adopt(tokens, stay);
+    listeners.forEach((listener) => listener());
   }
 
   function clear(ended: boolean): void {
@@ -337,6 +347,12 @@ export function createSession(ports: SessionPorts): Session {
     return "confirm";
   }
 
+  /** The notifications first, so that a failure is not mistaken for success. */
+  async function endEverywhere(accessToken: string): Promise<void> {
+    await ports.removePushes(accessToken);
+    await cognito.signOutEverywhere(accessToken);
+  }
+
   /** Ends all sessions that were made with the old password and starts a new one. */
   async function startAgain(
     email: string,
@@ -344,8 +360,10 @@ export function createSession(ports: SessionPorts): Session {
     stay: boolean,
   ): Promise<void> {
     const { accessToken } = await cognito.signIn(email, password);
+    // The password is new already, so nothing of this may stop it.
+    await ports.removePushes(accessToken).catch(() => undefined);
     await cognito.signOutEverywhere(accessToken).catch(() => undefined);
-    adopt(await cognito.signIn(email, password), stay);
+    adoptAgain(await cognito.signIn(email, password), stay);
   }
 
   async function reset(
@@ -388,9 +406,9 @@ export function createSession(ports: SessionPorts): Session {
   async function renew(password: string, alone = false): Promise<void> {
     const accessToken = await getAccessToken();
     const email = await cognito.getEmail(accessToken);
-    if (alone) await cognito.signOutEverywhere(accessToken);
+    if (alone) await endEverywhere(accessToken);
     try {
-      adopt(await cognito.signIn(email, password), isStored);
+      adoptAgain(await cognito.signIn(email, password), isStored);
     } catch (error) {
       // Nobody has typed an address here.
       const isWrong =
@@ -408,7 +426,7 @@ export function createSession(ports: SessionPorts): Session {
 
   async function signOut(everywhere = false): Promise<void> {
     // First, so that a failure is not mistaken for success.
-    if (everywhere) await cognito.signOutEverywhere(await getAccessToken());
+    if (everywhere) await endEverywhere(await getAccessToken());
     // Another tab may have a newer one by now.
     const refreshToken = isStored ? readStored() : held.refreshToken;
     leave();
@@ -497,6 +515,9 @@ function browserSession(authUrl: string, clientId: string): Session {
         }),
     },
     stays: () => getPrefs().stay,
+    // Loaded only for this: most people never sign out everywhere.
+    removePushes: async (accessToken) =>
+      (await import("../push")).removePushes(accessToken),
   });
 }
 

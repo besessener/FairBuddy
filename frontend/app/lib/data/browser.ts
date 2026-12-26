@@ -1,4 +1,5 @@
 import { session } from "../auth/session";
+import { subscribePrefs } from "../prefs";
 import { App } from "./app";
 import { exclusiveIn, openChannel } from "./tabs";
 
@@ -10,6 +11,14 @@ export async function download(url: string): Promise<Blob> {
   const response = await fetch(url, init);
   if (!response.ok) throw new Error(`picture: ${response.status}`);
   return response.blob();
+}
+
+/** Also when nobody is signed in: a sign-out that was cut off can have left something. */
+function syncPush(): void {
+  if (globalThis.Notification?.permission !== "granted") return;
+  void import("../push")
+    .then((push) => push.syncPush(session))
+    .catch(() => undefined);
 }
 
 /** Connects the app with this browser and opens what it was left with. */
@@ -39,9 +48,13 @@ function startApp(): App {
     channel: openChannel("fairbuddy.data"),
     persist: () => void navigator.storage?.persist?.().catch(() => undefined),
     download,
+    endPush: async () => (await import("../push")).endPush(),
   });
 
-  const refresh = () => void app.refresh();
+  const refresh = () => {
+    void app.refresh();
+    syncPush();
+  };
   window.addEventListener("online", refresh);
   window.addEventListener("offline", refresh);
   document.addEventListener("visibilitychange", () => {
@@ -51,6 +64,10 @@ function startApp(): App {
   window.addEventListener("beforeunload", (event) => {
     if (app.hasUnsaved()) event.preventDefault();
   });
+  // The server writes the messages in the language of the device.
+  subscribePrefs(syncPush);
+  session?.subscribe(syncPush);
+  syncPush();
   void app.start();
   return app;
 }

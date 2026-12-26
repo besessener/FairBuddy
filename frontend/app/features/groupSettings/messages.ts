@@ -74,8 +74,11 @@ export const messages = defineMessages(
 
     mine: "Only for you",
     pin: "Pin to the top",
+    mute: "Mute",
+    muteHint: "No notifications, on all your devices.",
     archive: "Archive",
-    archiveHint: "Moves it out of the way. Everything stays as it is.",
+    archiveHint:
+      "Moves it out of the way, without notifications. Everything stays as it is.",
 
     end: "Leave or delete",
     leave: "Leave group",
@@ -173,8 +176,11 @@ export const messages = defineMessages(
 
     mine: "Nur für dich",
     pin: "Oben anheften",
+    mute: "Stummschalten",
+    muteHint: "Keine Benachrichtigungen, auf keinem deiner Geräte.",
     archive: "Archivieren",
-    archiveHint: "Räumt sie aus dem Weg. Alles bleibt, wie es ist.",
+    archiveHint:
+      "Räumt sie aus dem Weg, ohne Benachrichtigungen. Alles bleibt, wie es ist.",
 
     end: "Verlassen oder löschen",
     leave: "Gruppe verlassen",

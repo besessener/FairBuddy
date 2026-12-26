@@ -14,6 +14,7 @@ import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
+import { Tag } from "../../components/Tag";
 import { useFormat, useT } from "../../hooks/i18n";
 import { announce } from "../../lib/announce";
 import type { Entry, Group } from "../../lib/client";
@@ -228,12 +229,9 @@ export function Search({
             onClick={() => setIsFiltering(true)}
           />
           {count > 0 && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-[3px] bg-ink px-0.5 text-[0.6875rem] leading-none font-bold text-ground"
-            >
+            <Tag className="pointer-events-none absolute top-1 right-1">
               {count}
-            </span>
+            </Tag>
           )}
         </span>
       </div>
