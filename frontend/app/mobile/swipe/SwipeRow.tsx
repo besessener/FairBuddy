@@ -71,6 +71,10 @@ export function SwipeRow({
     () => () => {
       gesture.current?.abort();
       clearTimeout(timer.current);
+      // What it opens can hide the list before the row is back, and the list wakes up as it was.
+      place("0", false);
+      setSide(null);
+      wasSwiped.current = false;
     },
     [],
   );

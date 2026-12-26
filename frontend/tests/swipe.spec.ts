@@ -314,6 +314,32 @@ test.describe("an expense", () => {
     await expect(app.heading).toHaveText("Your groups");
   });
 
+  test("is back in the list when its editor is closed, and opens as before", async ({
+    app,
+    page,
+  }) => {
+    await app.open(demo());
+    const row = linkOf(app);
+    await swipe(row, 200);
+    await expect(app.title).toHaveValue(TITLE);
+    await app.press("Close").click();
+    await expect(app.heading).toHaveText(NAME);
+    await expect(behind(row)).toHaveCount(0);
+    await expect(row).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(app.details(TITLE)).toBeVisible();
+  });
+
+  test("goes at once, without waiting for more code", async ({ app, page }) => {
+    await app.open(demo());
+    // From here on nothing else arrives.
+    await page.route(/\.js$/, () => {});
+    const row = linkOf(app);
+    await swipe(row, -200);
+    await expect(app.message).toContainText(`“${TITLE}” deleted`);
+    await expect(row).toBeHidden();
+  });
+
   test("has a pencil or a bin behind it, and stays when not pushed far", async ({
     app,
     page,
@@ -384,6 +410,9 @@ test.describe("an expense", () => {
       await swipe(row, by);
       await expect(host.message).toContainText("Needs a connection");
       await expect(row).toBeVisible();
+      // The next one has to say it again.
+      await host.press("Close message").click();
+      await expect(host.message).toBeHidden();
     }
     expect((await ada.api.listEntries(id, {})).items).toHaveLength(1);
   });

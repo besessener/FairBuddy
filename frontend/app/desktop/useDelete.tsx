@@ -61,7 +61,7 @@ export function useDelete(
       showToast({
         text:
           others.length === 0
-            ? t("deleted", { title: words.title(first) })
+            ? words.deleted(first)
             : t("deletedMany", { count: gone.length }),
         undo: undo ?? undefined,
       });

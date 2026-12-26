@@ -73,7 +73,6 @@ export const messages = defineMessages(
       other: "{count} selected, {total}",
     },
     clearSelection: "Clear selection",
-    deleted: "“{title}” deleted",
     deletedMany: {
       one: "{count} entry deleted",
       other: "{count} entries deleted",
@@ -222,7 +221,6 @@ export const messages = defineMessages(
       other: "{count} ausgewählt, {total}",
     },
     clearSelection: "Auswahl aufheben",
-    deleted: "„{title}“ gelöscht",
     deletedMany: {
       one: "{count} Eintrag gelöscht",
       other: "{count} Einträge gelöscht",

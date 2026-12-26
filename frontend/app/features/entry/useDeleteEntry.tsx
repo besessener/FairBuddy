@@ -40,7 +40,9 @@ export function useDeleteEntry(
     };
     const canUndo = undo && (!rule || canComeBack(rule, group));
     showToast({
-      text: t(rule ? "deletedAll" : "deleted", { title: words.title(entry) }),
+      text: rule
+        ? t("deletedAll", { title: words.title(entry) })
+        : words.deleted(entry),
       undo: canUndo ? undoAll : undefined,
     });
     setAsked(null);

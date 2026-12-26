@@ -37,7 +37,7 @@ import { LIMITS } from "../../lib/domain/limits";
 import { participants, peopleOf, type Problem } from "../../lib/forms/draft";
 import { handedOver } from "../../lib/forms/handoff";
 import { categories, CATEGORY_EMOJI, common } from "../../lib/i18n/messages";
-import { closeOverlay, moveOverlay } from "../../lib/navigate";
+import { closeOverlay, isDirect, moveOverlay } from "../../lib/navigate";
 import { closeToast, getToast } from "../../lib/toast";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../../lib/urls";
 import { loadSheet } from "../loadEditor";
@@ -257,7 +257,9 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
 
   const base = groupUrl(withoutOverlay(url));
   const leave = () => {
-    if (url.edit) moveOverlay(groupUrl({ ...withoutOverlay(url), e: url.e }));
+    // From the entry back to it, from a swiped row back to the list.
+    if (url.edit && !isDirect())
+      moveOverlay(groupUrl({ ...withoutOverlay(url), e: url.e }));
     else void closeOverlay(base);
   };
   const save = async (allFuture = false) => {

@@ -8,6 +8,7 @@ export const messages = defineMessages(
     paidToByMe: "You paid {b}",
     waitingFor: "waiting for {name}",
     waitingForYou: "waiting for you",
+    deleted: "“{title}” deleted",
     // "Us": me and others, "You +1". German has a verb of its own for that.
     paidBy: "{name} paid",
     paidByMe: "You paid",
@@ -29,6 +30,7 @@ export const messages = defineMessages(
     paidToByMe: "Du hast an {b} gezahlt",
     waitingFor: "wartet auf {name}",
     waitingForYou: "wartet auf dich",
+    deleted: "„{title}“ gelöscht",
     paidBy: "{name} hat bezahlt",
     paidByMe: "Du hast bezahlt",
     paidByUs: "{name} habt bezahlt",

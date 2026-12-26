@@ -12,7 +12,8 @@ import {
 import { Button } from "../../components/Button";
 import { Money } from "../../components/Money";
 import { Spinner } from "../../components/Spinner";
-import { useSync } from "../../hooks/data";
+import { useEntryWords } from "../../features/entry/words/useEntryWords";
+import { useActions, useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Entry, EntryId, Group } from "../../lib/client";
 import { todayLocal } from "../../lib/clock";
@@ -71,19 +72,27 @@ export function EntryList({
   const saved = useSyncExternalStore(subscribeSaved, getSaved, () => null);
   const [limit, setLimit] = useState(FIRST_ROWS);
   const c = useT(common);
-  const [gone, setGone] = useState<
+  const words = useEntryWords(group);
+  const { deleteEntries } = useActions();
+  const [asked, setAsked] = useState<
     | (Awaited<ReturnType<typeof loadEntry>> & { entry: Entry; time: number })
     | null
   >(null);
   const sayOffline = () => showToast({ text: c("needsConnection") });
   const edit = (id: EntryId) =>
     online ? openOverlay(hrefOf(id, true)) : sayOffline();
-  const remove = (entry: Entry) =>
-    void loadEntry().then(
-      (code) =>
-        setGone((last) => ({ ...code, entry, time: (last?.time ?? 0) + 1 })),
-      sayOffline,
-    );
+  /** At once, so that the row is gone before it could come back. Only a series needs more code, for its question. */
+  const remove = (entry: Entry) => {
+    if (!online) return sayOffline();
+    if (entry.ruleId)
+      return void loadEntry().then(
+        (code) =>
+          setAsked((last) => ({ ...code, entry, time: (last?.time ?? 0) + 1 })),
+        sayOffline,
+      );
+    const { undo } = deleteEntries(group.id, [entry.id]);
+    showToast({ text: words.deleted(entry), undo: undo ?? undefined });
+  };
   const today = todayLocal();
   const rows = rowsFor(limit, entries, saved);
   const waiting = new Set(online ? [] : queue.map(({ entryId }) => entryId));
@@ -144,8 +153,8 @@ export function EntryList({
           {t("loadingOlder")}
         </p>
       )}
-      {gone && (
-        <gone.DeleteEntry key={gone.time} group={group} entry={gone.entry} />
+      {asked && (
+        <asked.DeleteEntry key={asked.time} group={group} entry={asked.entry} />
       )}
     </div>
   );

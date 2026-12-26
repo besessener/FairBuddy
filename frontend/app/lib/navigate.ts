@@ -8,6 +8,8 @@ import { ulid } from "./ulid";
 interface OverlayState {
   /** This session pushed the overlay below, so Back leads out of it. */
   overlay?: boolean;
+  /** Pushed with the address that it still has. */
+  isDirect?: boolean;
   layer?: string;
 }
 interface Layer {
@@ -67,7 +69,14 @@ function enter(layer: Layer): void {
 
 export function openOverlay(url: string): void {
   passToast();
-  whenStill(() => history.pushState({ overlay: true }, "", url));
+  whenStill(() =>
+    history.pushState({ overlay: true, isDirect: true }, "", url),
+  );
+}
+
+/** False once `moveOverlay` has led on from what was opened. */
+export function isDirect(): boolean {
+  return Boolean(state().isDirect);
 }
 
 /** From one entry to the next, or a changed filter: no step in the history. */

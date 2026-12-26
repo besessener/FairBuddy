@@ -52,7 +52,6 @@ export const messages = defineMessages(
 
     options: "More options",
     duplicate: "Duplicate",
-    deleted: "“{title}” deleted",
     deletedAll: "“{title}” deleted, and no more to come",
     repeatTitle: "This expense repeats",
     repeatBody: "What should be deleted?",
@@ -119,7 +118,6 @@ export const messages = defineMessages(
 
     options: "Weitere Optionen",
     duplicate: "Duplizieren",
-    deleted: "„{title}“ gelöscht",
     deletedAll: "„{title}“ gelöscht, und es kommen keine weiteren",
     repeatTitle: "Diese Ausgabe wiederholt sich",
     repeatBody: "Was soll gelöscht werden?",

@@ -34,24 +34,27 @@ export function useEntryWords(group: Pick<Group, "me" | "members">) {
       : t("waitingFor", { name: nameOf(to) });
   };
 
+  const title = (
+    entry: Pick<Entry, "kind" | "title" | "category" | "payers"> & {
+      shares?: Entry["shares"];
+    },
+  ): string => {
+    if (entry.kind !== "payment")
+      return entry.title || category(entry.category ?? "other");
+    const [from] = payersOf(entry);
+    const to = receiverOf({ shares: entry.shares ?? {} });
+    if (from === group.me) return t("paidToByMe", { b: nameOf(to) });
+    return to === group.me
+      ? t("paidToMe", { a: nameOf(from) })
+      : t("paidTo", { a: nameOf(from), b: nameOf(to) });
+  };
+
   return {
     nameOf,
     payer,
     waiting,
-    title(
-      entry: Pick<Entry, "kind" | "title" | "category" | "payers"> & {
-        shares?: Entry["shares"];
-      },
-    ): string {
-      if (entry.kind !== "payment")
-        return entry.title || category(entry.category ?? "other");
-      const [from] = payersOf(entry);
-      const to = receiverOf({ shares: entry.shares ?? {} });
-      if (from === group.me) return t("paidToByMe", { b: nameOf(to) });
-      return to === group.me
-        ? t("paidToMe", { a: nameOf(from) })
-        : t("paidTo", { a: nameOf(from), b: nameOf(to) });
-    },
+    title,
+    deleted: (entry: Entry) => t("deleted", { title: title(entry) }),
     /** "Mira paid" */
     paidBy(entry: Entry): string {
       const { who, name } = payer(entry);
