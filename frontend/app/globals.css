@@ -675,12 +675,15 @@
     border-color: var(--ink);
     background: var(--ink);
   }
-  .check:is(:checked, [data-on])::before {
+  /* Always there: then many ticks at once only change their colour, without a new layout. */
+  .check:not(:indeterminate)::before {
     content: "";
     width: 0.8125rem;
     height: 0.6875rem;
-    background: var(--ground);
     clip-path: polygon(14% 44%, 0 60%, 38% 100%, 100% 18%, 85% 0, 37% 66%);
+  }
+  .check:is(:checked, [data-on])::before {
+    background: var(--ground);
   }
   .switch {
     appearance: none;

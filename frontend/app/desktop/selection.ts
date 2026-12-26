@@ -17,7 +17,8 @@ export function visible(
   rows: readonly EntryId[],
 ): Selection {
   if (selection.view !== view) return { ...NOTHING, view };
-  const ids = selection.ids.filter((id) => rows.includes(id));
+  const shown = new Set(rows);
+  const ids = selection.ids.filter((id) => shown.has(id));
   return ids.length === selection.ids.length
     ? selection
     : { ...selection, ids };

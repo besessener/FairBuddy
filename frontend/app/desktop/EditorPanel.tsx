@@ -32,6 +32,7 @@ import { useFormat, useLanguage, useT } from "../hooks/i18n";
 import type { Category, Group } from "../lib/client";
 import { CATEGORIES, LIMITS } from "../lib/domain/limits";
 import { peopleOf } from "../lib/forms/draft";
+import { focusAmount } from "../lib/forms/focusAmount";
 import { handedOver, handOver } from "../lib/forms/handoff";
 import { categories, CATEGORY_EMOJI, common } from "../lib/i18n/messages";
 import { modKey } from "../lib/keys";
@@ -86,6 +87,8 @@ function AmountRow({ group, api }: { group: Group; api: DraftApi }) {
                   return;
                 }
                 event.preventDefault();
+                // Still held from the link that led here: it must not go on to the title and save.
+                if (event.repeat) return;
                 // At once: the next key may already be the first letter.
                 event.currentTarget.form
                   ?.querySelector<HTMLElement>("[name=title]")
@@ -281,6 +284,8 @@ function Editor({
   useCommands({
     save: () => save(false),
     saveNew: isNew ? () => save(true) : undefined,
+    // A copy makes room for an empty editor, which takes the focus by itself.
+    new: isNew && !url.copy ? focusAmount : undefined,
   });
 
   /** The picture that was dropped or pasted, and how many others came with it. */

@@ -46,7 +46,11 @@ function useKeys() {
     });
     if (!command || !run(command)) return;
     event.preventDefault();
-    if (command === "palette" || command === "new") expectField(at);
+    // The field of an editor that was open already has the focus by now.
+    const isThere = command === "new" && inField(document.activeElement);
+    if ((command === "palette" || command === "new") && !isThere) {
+      expectField(at);
+    }
   });
   useEffect(() => {
     document.addEventListener("keydown", onKey);

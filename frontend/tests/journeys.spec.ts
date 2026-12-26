@@ -249,7 +249,12 @@ test.describe("without an account", () => {
   test("an entry is kept when the page reloads in the moment it appears", async ({
     app,
     page,
+    watch,
   }) => {
+    // Firefox reports the font that the reload interrupts: this status is NS_BINDING_ABORTED.
+    watch.allow(
+      /downloadable font: download failed \(font-family: "signs" .*\): status=2152398850 /,
+    );
     await app.startGroup({ name: "Flat", me: "Robin", people: ["Kim"] });
     const titles = ["Bulbs", "Paint", "Brushes"];
     for (const title of titles) {

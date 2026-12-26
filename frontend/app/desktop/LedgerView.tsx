@@ -17,6 +17,7 @@ import { useFormat, useLanguage, useT } from "../hooks/i18n";
 import { useOnlineOnly } from "../hooks/online";
 import { announce } from "../lib/announce";
 import type { Entry, Group } from "../lib/client";
+import { focusAmount } from "../lib/forms/focusAmount";
 import { getSaved, markSaved, subscribeSaved } from "../lib/forms/saved";
 import type { Language } from "../lib/i18n/core";
 import { categories, common } from "../lib/i18n/messages";
@@ -139,7 +140,9 @@ function Empty({ url }: { url: GroupUrl }) {
     <EmptyState title={t("empty")} body={t("emptyBody")}>
       <AppLink
         href={groupUrl({ ...withoutOverlay(url), new: true })}
-        overlay="push"
+        // The editor beside it is open: a second step in the history would keep it there after saving.
+        overlay={url.new ? "replace" : "push"}
+        onClick={url.new ? focusAmount : undefined}
         className="word word-main"
       >
         {c("addExpense")}
@@ -193,7 +196,8 @@ export function LedgerView({
   const search = useRef<HTMLInputElement>(null);
   const { rows, filters, sort, view } = useRows(group, entries, url);
   const ids = rows.map(({ id }) => id);
-  const picked = rows.filter(({ id }) => selection.ids.includes(id));
+  const picks = new Set(selection.ids);
+  const picked = rows.filter(({ id }) => picks.has(id));
   const { remove: onDelete, dialog } = useDelete(group, url, ids);
   const fresh = useDeferredValue(
     useSyncExternalStore(subscribeSaved, getSaved, nothing),

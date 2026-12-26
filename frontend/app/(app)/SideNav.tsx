@@ -10,6 +10,7 @@ import { IconButton } from "../components/IconButton";
 import { useLanguage, useT } from "../hooks/i18n";
 import { useMedia } from "../hooks/media";
 import { useGroupUrl } from "../hooks/screen";
+import { focusAmount } from "../lib/forms/focusAmount";
 import { modKey } from "../lib/keys";
 import { openPalette } from "../lib/palette";
 import { toggleNav } from "../lib/prefs";
@@ -77,10 +78,11 @@ function PlaceLink({ place }: { place: (typeof PLACES)[keyof typeof PLACES] }) {
   );
 }
 
-function AddButton({ add }: { add: AddLink }) {
+function AddButton({ add, onClick }: { add: AddLink; onClick?: () => void }) {
   return (
     <AppLink
       {...add}
+      onClick={onClick}
       aria-keyshortcuts="n"
       className="edged grid h-14 w-full flex-none place-items-center bg-ink text-go text-ground focus-visible:-outline-offset-6 focus-visible:outline-ground nav-full:flex nav-full:items-center nav-full:justify-between nav-full:px-5"
     >
@@ -101,7 +103,10 @@ function AddButton({ add }: { add: AddLink }) {
 }
 
 function AddHere() {
-  return <AddButton add={addTo(useGroupUrl())} />;
+  const url = useGroupUrl();
+  return (
+    <AddButton add={addTo(url)} onClick={url?.new ? focusAmount : undefined} />
+  );
 }
 
 export function SideNav() {

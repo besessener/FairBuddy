@@ -73,6 +73,7 @@ function AllBox({
   useEffect(() => {
     ref.current!.indeterminate = some;
   }, [some]);
+  // With `group-hover/table` the browser would look at every row again as soon as the mouse enters the table.
   return (
     <input
       ref={ref}
@@ -80,7 +81,7 @@ function AllBox({
       aria-label={t("selectAll")}
       checked={count > 0 && picked === count}
       onChange={onToggle}
-      className={`check mx-auto size-5 indeterminate:border-ink indeterminate:bg-ink indeterminate:before:h-0.5 indeterminate:before:w-2.5 indeterminate:before:bg-ground ${QUIET} group-hover/table:opacity-100`}
+      className={`check mx-auto size-5 indeterminate:border-ink indeterminate:bg-ink indeterminate:before:h-0.5 indeterminate:before:w-2.5 indeterminate:before:bg-ground ${QUIET} group-has-[>:hover]/table:opacity-100`}
     />
   );
 }

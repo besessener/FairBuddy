@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { demo, DEMO_FLAT, money, myPayment } from "./support/demo";
-import { DESKTOP, expect, PHONE, test } from "./support/test";
+import { DESKTOP, expect, PHONE, test, TRIAL } from "./support/test";
 
 test.use({ viewport: DESKTOP });
 
@@ -63,6 +63,63 @@ test("save and new keeps going", async ({ app, page }) => {
     await page.keyboard.press("Control+Shift+Enter");
     await expect(app.entry(title)).toBeVisible();
   }
+});
+
+test("a new expense while one is open leads back to its amount", async ({
+  app,
+  page,
+}) => {
+  await app.open(demo({ new: true }));
+  await expect(app.amount).toBeFocused();
+  await page.keyboard.type("20");
+  await app.newExpense.click();
+  await expect(app.amount).toBeFocused();
+  await page.keyboard.type("5");
+  await expect(app.amount).toHaveValue("205");
+
+  await app.save.focus();
+  await page.keyboard.press("n");
+  await page.keyboard.type("1");
+  await expect(app.amount).toHaveValue("2051");
+});
+
+test("Enter that is held on New expense stops at the amount", async ({
+  app,
+  page,
+}) => {
+  await app.open(demo({ new: true }));
+  await app.typeAmount("20");
+  await app.title.fill("Pizza");
+  await app.newExpense.focus();
+  // Without "up" in between the second and the third one count as repeated.
+  for (let press = 0; press < 3; press++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(app.amount).toBeFocused();
+  await expect(app.title).toHaveValue("Pizza");
+});
+
+test.describe("an empty group", () => {
+  test.use({ storageState: TRIAL });
+
+  test("its link leads back to the open editor, which closes after saving", async ({
+    app,
+    page,
+  }) => {
+    await app.startGroup({ name: "Flat", me: "Robin", people: ["Kim"] });
+    const add = page.getByRole("main").getByRole("link", {
+      name: "Add expense",
+    });
+    await add.click();
+    await expect(app.amount).toBeFocused();
+    await add.click();
+    await expect(app.amount).toBeFocused();
+    await page.keyboard.type("20");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Bulbs");
+    await page.keyboard.press("Enter");
+    await expect(app.entry("Bulbs")).toBeVisible();
+    await expect(app.amount).toBeHidden();
+  });
 });
 
 test("the list: move, open, edit, close, delete", async ({ app, page }) => {

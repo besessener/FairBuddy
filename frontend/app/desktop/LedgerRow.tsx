@@ -177,11 +177,12 @@ export function LedgerRow({
   const date = format.date(entry.date);
   const cell = edge === "none" ? "" : "border-t";
 
+  // Without `align-middle` the cells inherit it, and every new colour of a row would mean new styles for all of them.
   return (
     <tr
       data-entry={entry.id}
       data-kind={entry.kind}
-      className={`group/row data-over:*:[box-shadow:inset_0_3px_var(--ink),inset_0_-3px_var(--ink)] scroll-my-28 cursor-pointer hover:bg-wash focus-within:bg-wash [&>*]:h-10 [&>*]:py-0 pointer-coarse:[&>*]:h-12 compact:pointer-fine:[&>*]:h-8 ${
+      className={`group/row data-over:*:[box-shadow:inset_0_3px_var(--ink),inset_0_-3px_var(--ink)] scroll-my-28 cursor-pointer hover:bg-wash focus-within:bg-wash [&>*]:h-10 [&>*]:py-0 [&>*]:align-middle pointer-coarse:[&>*]:h-12 compact:pointer-fine:[&>*]:h-8 ${
         isOpen || isPicked ? "bg-wash" : ""
       } ${isFresh ? "row-new" : ""}`}
     >
