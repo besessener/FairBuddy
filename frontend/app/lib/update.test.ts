@@ -81,6 +81,16 @@ afterEach(() => {
 const fire = (target: EventTarget, name: string) =>
   target.dispatchEvent(new Event(name));
 
+/** What this tab remembers. */
+const remember = () => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => kept.set(key, value),
+  });
+  return kept;
+};
+
 describe("startUpdates", () => {
   it("registers the worker without the cache of the browser", async () => {
     await update.startUpdates();
@@ -113,20 +123,45 @@ describe("startUpdates", () => {
     container.registration.waiting = waiting;
     await update.startUpdates();
     expect(waiting.posted).toEqual(["activate"]);
-    // It may take until the old version is done, so the person can ask again.
-    expect(update.updateReady()).toBe(true);
     fire(container, "controllerchange");
     fire(container, "controllerchange");
+    expect(update.updateReady()).toBe(false);
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it("does not reload under somebody who may be typing", async () => {
+  it("leaves the page once when the old version does not end", async () => {
+    const kept = remember();
     container.known = container.registration;
     container.registration.waiting = new FakeWorker("installed");
     await update.startUpdates();
-    vi.advanceTimersByTime(3000);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(kept.size).toBe(1);
+    expect(update.updateReady()).toBe(false);
+
+    // Another tab still holds it: this must not go on for ever.
+    await update.startUpdates();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(update.updateReady()).toBe(true);
+  });
+
+  it("does not reload under somebody who is typing", async () => {
+    remember();
+    const matches = vi.fn(() => true);
+    vi.stubGlobal("document", {
+      readyState: "complete",
+      activeElement: { matches },
+    });
+    container.known = container.registration;
+    container.registration.waiting = new FakeWorker("installed");
+    await update.startUpdates();
+    await vi.advanceTimersByTimeAsync(1000);
     fire(container, "controllerchange");
     expect(reload).not.toHaveBeenCalled();
+    expect(matches).toHaveBeenCalledWith("input, textarea");
     expect(update.updateReady()).toBe(true);
   });
 
@@ -208,8 +243,25 @@ describe("startUpdates", () => {
     ]);
   });
 
+  it("notices who took over while it was looking", async () => {
+    const started = update.startUpdates();
+    await Promise.resolve();
+    container.controller = {};
+    await started;
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("just reloads when another version takes over at the start", async () => {
+    await update.startUpdates();
+    vi.advanceTimersByTime(999);
+    fire(container, "controllerchange");
+    expect(reload).toHaveBeenCalledOnce();
+    expect(update.updateReady()).toBe(false);
+  });
+
   it("tells when another tab has started the new version", async () => {
     await update.startUpdates();
+    vi.advanceTimersByTime(1000);
     fire(container, "controllerchange");
     expect(update.updateReady()).toBe(true);
     expect(reload).not.toHaveBeenCalled();
@@ -219,7 +271,9 @@ describe("startUpdates", () => {
     const leave = update.subscribeUpdate(ready);
     leave();
     await update.startUpdates();
+    vi.advanceTimersByTime(1000);
     fire(container, "controllerchange");
+    expect(update.updateReady()).toBe(true);
     expect(ready).not.toHaveBeenCalled();
   });
 
@@ -244,6 +298,7 @@ describe("startUpdates", () => {
 describe("applyUpdate", () => {
   it("starts the waiting version and reloads once it is in charge", async () => {
     await update.startUpdates();
+    vi.advanceTimersByTime(1000);
     const waiting = new FakeWorker("installed");
     container.registration.waiting = waiting;
     update.applyUpdate();
@@ -257,7 +312,7 @@ describe("applyUpdate", () => {
     await update.startUpdates();
     container.registration.waiting = new FakeWorker("installed");
     update.applyUpdate();
-    vi.advanceTimersByTime(2999);
+    vi.advanceTimersByTime(999);
     expect(reload).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(reload).toHaveBeenCalledOnce();
@@ -283,15 +338,6 @@ describe("after a deploy", () => {
     expect(update.isChunkError(new Error("ChunkLoadError"))).toBe(false);
     expect(update.isChunkError({ name: "ChunkLoadError" })).toBe(false);
   });
-
-  const remember = () => {
-    const kept = new Map<string, string>();
-    vi.stubGlobal("sessionStorage", {
-      getItem: (key: string) => kept.get(key) ?? null,
-      setItem: (key: string, value: string) => kept.set(key, value),
-    });
-    return kept;
-  };
 
   it("reloads once per version", async () => {
     const kept = remember();

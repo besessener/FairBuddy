@@ -1,15 +1,36 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { json } from "node:stream/consumers";
 
-import { App } from "./support/app";
+import type { App } from "./support/app";
+import { closeAndReturn, openPlain, type Visit } from "./support/plain";
 import { expect, PHONE, stored, test as base } from "./support/test";
 
 const SITE = "http://localhost:4173";
+const ROUNDS = 4;
 
 /** The same site at an address of its own, where a new version can be put online. */
 class Host {
   isNew = false;
+  private tell!: (visits: Visit[]) => void;
+  readonly visits = new Promise<Visit[]>((resolve) => {
+    this.tell = resolve;
+  });
   private readonly server: Server = createServer((request, response) => {
+    if (request.url === "/visitor") {
+      response.writeHead(200, { "content-type": "text/html" });
+      return response.end(
+        `<script>(${closeAndReturn.toString()})(${ROUNDS})</script>`,
+      );
+    }
+    if (request.url?.startsWith("/version")) {
+      this.isNew = request.url.endsWith("new");
+      return response.end();
+    }
+    if (request.url === "/visits") {
+      void json(request).then((visits) => this.tell(visits as Visit[]));
+      return response.end();
+    }
     void fetch(SITE + request.url).then(async (answer) => {
       let body = Buffer.from(await answer.arrayBuffer());
       if (this.isNew && request.url?.endsWith("/sw.js")) {
@@ -94,19 +115,15 @@ test("a new version is offered, never forced on somebody who is typing", async (
 
 test("whoever closes the app has the new version the next time", async ({
   host,
-  visitor: app,
-}) => {
-  const { page } = app;
-  await app.startGroup({ name: "Oslo", me: "Robin" });
-  await page.waitForFunction(() => navigator.serviceWorker.controller);
-  host.isNew = true;
-  await page.reload();
-  await expect(app.status).toContainText("A new version is ready.");
-  const next = new App(await page.context().newPage());
-  await page.close();
-
-  await next.open("groups/");
-  await expect.poll(() => isUpToDate(next)).toBe(true);
-  await expect(next.status).toContainText("Only on this device");
-  await expect(next.status).not.toContainText("A new version is ready.");
+}, info) => {
+  test.slow();
+  const origin = await host.start();
+  const close = openPlain(`${origin}/visitor`, info.outputPath("profile"));
+  const visits = await host.visits.finally(close);
+  expect(visits).toHaveLength(ROUNDS);
+  for (const { isNew, text } of visits) {
+    expect(isNew).toBe(true);
+    expect(text).toContain("Only on this device");
+    expect(text).not.toContain("A new version is ready.");
+  }
 });

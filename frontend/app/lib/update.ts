@@ -3,6 +3,7 @@ import { withBasePath } from "./basePath";
 const RELOADED = "fairbuddy.reloaded";
 const HOUR = 60 * 60 * 1000;
 /** Usually the new version is in charge within a few milliseconds. */
+const SOON = 1000;
 const PATIENCE = 3000;
 
 const listeners = new Set<() => void>();
@@ -23,25 +24,20 @@ function setReady(): void {
   listeners.forEach((listener) => listener());
 }
 
-/** Reloads with the new version, unless that takes so long that somebody may be typing by then. */
-function activate(waiting: ServiceWorker): void {
-  const workers = navigator.serviceWorker;
-  const reload = () => location.reload();
-  workers.addEventListener("controllerchange", reload, { once: true });
-  setTimeout(
-    () => workers.removeEventListener("controllerchange", reload),
-    PATIENCE,
-  );
-  waiting.postMessage("activate");
-}
+const isTyping = () =>
+  document.activeElement?.matches("input, textarea") ?? false;
 
 /** Starts the waiting version, or only reloads if another tab has done that already. */
 export function applyUpdate(): void {
+  const reload = () => location.reload();
   const waiting = registration?.waiting;
-  if (!waiting) return location.reload();
-  activate(waiting);
+  if (!waiting) return reload();
+  navigator.serviceWorker.addEventListener("controllerchange", reload, {
+    once: true,
+  });
   // Chromium sometimes keeps the old version until its last page is left. A reload does that.
-  setTimeout(() => location.reload(), PATIENCE);
+  setTimeout(reload, SOON);
+  waiting.postMessage("activate");
 }
 
 /**
@@ -71,6 +67,25 @@ function keepLoaded(): void {
   navigator.serviceWorker.controller?.postMessage({ keep });
 }
 
+/** The start of a page kept by the worker `first`: nobody can have typed much yet, so another version just takes over. */
+function takeOver(first: ServiceWorker, waiting?: ServiceWorker | null): void {
+  const workers = navigator.serviceWorker;
+  let isEarly = true;
+  const changed = () => {
+    if (isEarly && !isTyping()) location.reload();
+    else setReady();
+  };
+  if (workers.controller !== first) return changed();
+  workers.addEventListener("controllerchange", changed, { once: true });
+  waiting?.postMessage("activate");
+  setTimeout(() => {
+    isEarly = false;
+    if (!waiting || registration?.waiting !== waiting) return;
+    // See `applyUpdate`. Another open page can hold the old version even then, so only once.
+    if (isTyping() || !reloadOnce()) setReady();
+  }, SOON);
+}
+
 /**
  * Registers the service worker. A version that was already waiting starts at once, because nobody
  * can have typed anything yet; one that arrives later only sets `updateReady()`.
@@ -82,19 +97,18 @@ export async function startUpdates(): Promise<void> {
 
   const scope = withBasePath("/");
   registration = await workers.getRegistration(scope);
-  if (registration?.waiting && workers.controller) {
-    activate(registration.waiting);
-  }
 
   // Without a controller this is the first visit and nothing is old.
   let found: (worker: ServiceWorker) => void = () => {};
-  if (!workers.controller) {
+  const { controller } = workers;
+  if (!controller) {
     workers.addEventListener("controllerchange", keepLoaded, { once: true });
   } else if (await isNewerThanWorker()) {
     found = (worker) => worker.postMessage("activate");
   } else {
-    found = setReady;
-    workers.addEventListener("controllerchange", setReady);
+    const { waiting } = registration ?? {};
+    found = (worker) => worker !== waiting && setReady();
+    takeOver(controller, waiting);
   }
   if (document.readyState !== "complete") {
     await new Promise((resolve) =>
@@ -161,7 +175,7 @@ export function reloadOnce(): boolean {
 /** Gets a part that was missing offline, unless somebody is typing next to it. */
 export function reloadWhenOnline(): () => void {
   const reload = () => {
-    if (!document.activeElement?.matches("input, textarea")) location.reload();
+    if (!isTyping()) location.reload();
   };
   addEventListener("online", reload);
   return () => removeEventListener("online", reload);
