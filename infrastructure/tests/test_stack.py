@@ -52,6 +52,7 @@ STATELESS = {
     "aws:lambda/eventSourceMapping:EventSourceMapping",
     "aws:lambda/function:Function",
     "aws:lambda/permission:Permission",
+    "aws:pricingplanmanager/subscription:Subscription",
     "aws:s3/bucketCorsConfiguration:BucketCorsConfiguration",
     "aws:s3/bucketLifecycleConfiguration:BucketLifecycleConfiguration",
     "aws:s3/bucketPolicy:BucketPolicy",
@@ -60,6 +61,7 @@ STATELESS = {
     "aws:s3/bucketVersioning:BucketVersioning",
     "aws:sns/topic:Topic",
     "aws:sns/topicSubscription:TopicSubscription",
+    "aws:wafv2/webAcl:WebAcl",
     "cloudflare:index/dnsRecord:DnsRecord",
     f"{BUCKET}/site",
 }
@@ -217,7 +219,7 @@ def limited():
 
 
 def test_every_resource_type_is_classified():
-    kinds = {kind(resource) for resource in build(**AT_CLOUDFLARE).resources}
+    kinds = {kind(resource) for resource in build(**AT_CLOUDFLARE, freePlan="true").resources}
 
     assert kinds == STATEFUL | STATELESS
 
@@ -1097,6 +1099,38 @@ def test_distribution():
     assert (missing["errorCode"], missing["responseCode"], missing["responsePagePath"]) == (403, 404, "/404.html")
 
 
+def test_the_free_plan_covers_the_site_and_its_firewall():
+    stack = build(**EVERYTHING, freePlan="true")
+    site = stack.one("aws:cloudfront/distribution:Distribution").inputs
+    firewall = stack.one("aws:wafv2/webAcl:WebAcl").inputs
+    plan = stack.one("aws:pricingplanmanager/subscription:Subscription").inputs
+
+    assert site["webAclId"] == "arn:aws:aws:wafv2/webAcl:WebAcl:fairbuddy-test-site"
+    assert plan == {
+        "planFamily": "CloudFront",
+        "planTier": "FREE",
+        "resourceArns": ["arn:aws:aws:cloudfront/distribution:Distribution:fairbuddy-test-site", site["webAclId"]],
+        "timeouts": {"create": "15m"},
+    }
+    assert site["priceClass"] == "PriceClass_All"
+    assert (firewall["scope"], firewall["region"]) == ("CLOUDFRONT", "us-east-1")
+    assert firewall["defaultAction"] == {"allow": {}}
+    (rule,) = firewall["rules"]
+    assert rule["action"] == {"block": {}}
+    assert rule["statement"]["rateBasedStatement"] == {
+        "aggregateKeyType": "IP",
+        "evaluationWindowSec": 300,
+        "limit": 10_000,
+    }
+
+
+def test_without_the_plan_there_is_no_firewall_to_pay_for():
+    stack = build(**EVERYTHING)
+
+    assert "webAclId" not in stack.one("aws:cloudfront/distribution:Distribution").inputs
+    assert not stack.all("aws:wafv2/webAcl:WebAcl") + stack.all("aws:pricingplanmanager/subscription:Subscription")
+
+
 def test_a_domain_of_its_own():
     domain = "fair.example.com"
     stack = build(**EVERYTHING, domain=domain)
@@ -1147,6 +1181,7 @@ def test_the_stack_makes_the_dns_entries_at_cloudflare():
     [
         ({"domain": "fair.example.com"}, "hostSite"),
         ({**EVERYTHING, "cloudflareZone": "zone"}, "domain"),
+        ({"freePlan": "true"}, "hostSite"),
         ({"hostSite": "true", "protect": "true"}, "alertEmail"),
         ({"maxAccounts": "100"}, "alertEmail"),
     ],

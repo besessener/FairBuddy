@@ -29,8 +29,8 @@ api="${api#https://}"
 region="${pool%%_*}"
 export AWS_DEFAULT_REGION="$region"
 account="$(uv run aws sts get-caller-identity --query Account --output text)"
-read -r headers access < <(uv run aws cloudfront get-distribution-config --id "$distribution" --output text --query \
-  'DistributionConfig.[DefaultCacheBehavior.ResponseHeadersPolicyId, Origins.Items[0].OriginAccessControlId]')
+access="$(uv run aws cloudfront get-distribution-config --id "$distribution" --output text \
+  --query 'DistributionConfig.Origins.Items[0].OriginAccessControlId')"
 
 issuer="token.actions.githubusercontent.com"
 # Not `fairbuddy-<stack>-...`: over those names the role itself has power.
@@ -43,7 +43,7 @@ read -r repository owner_id repository_id < <(gh api "repos/$repository" --jq '"
 fill() {
   sed -e "s/{account}/$account/g" -e "s/{region}/$region/g" -e "s/{stack}/$stack/g" -e "s/{state}/${state#s3://}/g" \
     -e "s/{pool}/$pool/g" -e "s/{api}/${api%%.*}/g" -e "s/{distribution}/$distribution/g" \
-    -e "s/{headers}/$headers/g" -e "s/{access}/$access/g" \
+    -e "s/{access}/$access/g" \
     -e "s/{repository-id}/$repository_id/g" -e "s|{repository}|$repository|g" \
     -e "s|{repository-with-ids}|${repository%/*}@$owner_id/${repository#*/}@$repository_id|g" \
     "infrastructure/github/$1.json" | jq --compact-output .

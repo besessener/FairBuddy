@@ -13,6 +13,8 @@ This page is binding. Whoever changes a decision changes this page in the same p
     - The key for Cloudflare is the one secret that GitHub stores for this. Reason: whoever has several apps under one domain sets each of them up the same way, and Cloudflare offers no sign-in like that of AWS. Of our workflows only the step that deploys gets it. But it is a secret of the repository, so [whoever may push there can read it](security.md#what-we-accept). The price: it can change every entry of the zone, because Cloudflare has no right for a single one. Without it everything else still deploys, since Pulumi asks Cloudflare only about entries that change.
     - The address of CloudFront goes on working beside it and does not lead to the domain. Reason: who uses FairBuddy without an account has everything stored under the old address, and could no longer save it.
     - The security headers come from a policy of AWS and a small function. Before: a policy of our own. Reason: the free plan of CloudFront does not allow one. The price: HSTS for one year instead of two, and not for names below the address, where nothing is.
+    - The site can be on the free plan of CloudFront (`fairbuddy:freePlan`, off by default). Reason: without it nothing limits what a flood of downloads costs, with it that is nothing. Off by default, because an account has only three such plans, and none while it uses the AWS Free Tier.
+    - The firewall has one rule: 10,000 requests in 5 minutes for each address. Reason: a first visit is up to 125 requests, and a school or a party may share one address.
     - The module is called `hosting.py`, because Python has a module `site` of its own that is always loaded first.
 
 ## Data model

@@ -281,18 +281,13 @@
       "Resource": "arn:aws:cloudfront::{account}:function/fairbuddy-{stack}-*"
     },
     {
-      "Sid": "HeadersOfTheSite",
+      "Sid": "AccessToTheFilesOfTheSite",
       "Effect": "Allow",
       "Action": [
-        "cloudfront:GetResponseHeadersPolicy",
-        "cloudfront:DeleteResponseHeadersPolicy",
         "cloudfront:GetOriginAccessControl",
         "cloudfront:UpdateOriginAccessControl"
       ],
-      "Resource": [
-        "arn:aws:cloudfront::{account}:response-headers-policy/{headers}",
-        "arn:aws:cloudfront::{account}:origin-access-control/{access}"
-      ]
+      "Resource": "arn:aws:cloudfront::{account}:origin-access-control/{access}"
     },
     {
       "Sid": "FirewallOfTheSite",
