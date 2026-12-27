@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import botocore.client
 import pytest
+from botocore.validate import ParamValidator
 from moto import mock_aws
 from moto.core import DEFAULT_ACCOUNT_ID as ACCOUNT_ID
 from moto.core import responses
@@ -28,6 +29,7 @@ from moto.s3.models import s3_backends
 # The local cloud comes before the API: it takes away every way to a real account.
 sys.path.insert(0, str(Path(__file__).parents[4]))
 from services.api.local import BUCKET, REGION, TABLE, cloud
+from services.api.local.cognito import Cognito, CognitoError
 
 # isort: split
 from fairbuddy_api import clock, entries, images, store
@@ -194,6 +196,7 @@ class World:
         self._numbers = count(1)
         self.table.clear()
         self.changes()
+        cloud.take_mails()
         s3_backends[ACCOUNT_ID]["aws"].buckets[BUCKET].keys.clear()
 
     @staticmethod
@@ -467,3 +470,59 @@ def sign_in_deleted(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     call = botocore.client.BaseClient._make_api_call  # noqa: SLF001
     monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", delete_user)
     return tokens
+
+
+class Site:
+    """A site with a limited number of accounts: Cognito, the emails to its owner, and what may fail."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Let the API and the gate talk to the stand-in instead of AWS."""
+        self._patch, self.cognito = monkeypatch, Cognito()
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        # For each operation how many seconds its client waits for an answer, and how often it asks.
+        self.patience: dict[str, tuple[int, int]] = {}
+        # An error for the next calls of an operation.
+        self.failing: dict[str, Exception] = {}
+        call = botocore.client.BaseClient._make_api_call  # noqa: SLF001
+
+        def answer(client: Any, operation: str, request: dict[str, Any]) -> dict[str, Any]:  # noqa: ANN401
+            config = client.meta.config
+            self.patience[operation] = (config.read_timeout, config.retries["total_max_attempts"])
+            if operation in self.failing:
+                raise self.failing[operation]
+            if client.meta.service_model.service_name != "cognito-idp":
+                return call(client, operation, request)
+            shape = client.meta.service_model.operation_model(operation).input_shape
+            assert not ParamValidator().validate(request, shape).has_errors()
+            self.calls.append((operation, request))
+            try:
+                return self.cognito.call(operation, request)
+            except CognitoError as error:
+                body = {"Error": {"Code": error.kind, "Message": str(error)}}
+                raise client.exceptions.from_code(error.kind)(body, operation) from error
+
+        monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", answer)
+        self.limit(100)
+
+    def limit(self, most: int | None) -> None:
+        """Allow so many accounts, or any number."""
+        if most is None:
+            self._patch.delenv("ACCOUNT_LIMIT")
+        else:
+            self._patch.setenv("ACCOUNT_LIMIT", str(most))
+
+    def fill(self, number: int) -> None:
+        """Create accounts."""
+        for k in range(number):
+            self.cognito.call("AdminCreateUser", {"Username": f"person.{k}@example.com"})
+
+    @staticmethod
+    def mails() -> list[dict[str, str]]:
+        """Return the new emails to the owner."""
+        return cloud.take_mails()
+
+
+@pytest.fixture
+def site(world: World, monkeypatch: pytest.MonkeyPatch) -> Site:  # noqa: ARG001
+    """Return a site with room for 100 accounts, and nobody there."""
+    return Site(monkeypatch)

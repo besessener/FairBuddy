@@ -14,7 +14,7 @@ from fairbuddy_api.domain.ids import is_id
 from fairbuddy_api.domain.payment_details import check_detail
 from fairbuddy_api.domain.problems import Code, InvalidValueError, Problem
 from fairbuddy_api.domain.schedule import parse_date
-from fairbuddy_api.domain.text import check_text
+from fairbuddy_api.domain.text import check_email, check_text
 from fairbuddy_api.errors import ApiError, Refusal
 
 if TYPE_CHECKING:  # pragma: no mutate
@@ -56,6 +56,7 @@ type Name = Annotated[str, AfterValidator(partial(check_text, "name"))]
 type Title = Annotated[str, AfterValidator(partial(check_text, "title"))]
 type ItemName = Annotated[str, AfterValidator(partial(check_text, "itemName"))]
 type Note = Annotated[str, AfterValidator(partial(check_text, "note"))]
+type Email = Annotated[str, AfterValidator(check_email)]
 type Emoji = Annotated[str, AfterValidator(partial(check_text, "emoji"))]
 
 
@@ -227,6 +228,13 @@ class JoinInput(Model):
         if bool(self.claim) == (self.new is not None):
             raise InvalidValueError(Code.REQUIRED)
         return self
+
+
+class AccessInput(Model):
+    """Somebody who asks for an account."""
+
+    email: Email
+    name: Name
 
 
 # ---------------------------------------------------------------- entries

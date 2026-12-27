@@ -3,23 +3,14 @@
 import pulumi
 import pulumi_aws as aws
 from buckets import policy_document
-from cognito import auth_url
+from cognito import auth_url, pool
 from dynamodb import INDEX, table
+from hosting import public_url
 from images import bucket
-from settings import config, prefix
+from roles import LOG_DAYS, ONLY_LAMBDA, ask_owner_and_pool, boundary, write_logs
+from settings import max_accounts, prefix
+from topic import topic
 from vapid import push_key
-
-# The most a role of this stack may ever do. GitHub deploys, and may make no role without it: see github/deploy.json.
-boundary = (
-    f"arn:aws:iam::{aws.get_caller_identity().account_id}:policy/{prefix}-boundary"
-    if config.get_bool("boundary")
-    else None
-)
-
-LOG_DAYS = 14
-ONLY_LAMBDA = policy_document(
-    {"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"},
-)
 
 role = aws.iam.Role(f"{prefix}-lambda", assume_role_policy=ONLY_LAMBDA, permissions_boundary=boundary)
 log_group = aws.cloudwatch.LogGroup(
@@ -30,14 +21,10 @@ log_group = aws.cloudwatch.LogGroup(
 
 
 def permissions(arns: list[str]) -> str:
-    """Return the policy for the log group, the table and the image bucket."""
-    logs, items, images = arns
+    """Return the policy for the log group, the table and the image bucket, and what a limit for accounts needs."""
+    logs, items, images, *access = arns
     return policy_document(
-        {
-            "Effect": "Allow",
-            "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
-            "Resource": f"{logs}:*",
-        },
+        write_logs(logs),
         {
             "Effect": "Allow",
             "Action": [
@@ -63,13 +50,35 @@ def permissions(arns: list[str]) -> str:
         },
         # Without it S3 answers 403 instead of 404 for an upload that never happened.
         {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": images},
+        *(allow_accounts(*access) if access else []),
     )
+
+
+def allow_accounts(pool_arn: str, topic_arn: str) -> list[dict[str, object]]:
+    """Return the statements for a request for access: the owner hears of it, and may then let somebody in."""
+    return [
+        {"Effect": "Allow", "Action": "cognito-idp:AdminCreateUser", "Resource": pool_arn},
+        *ask_owner_and_pool(pool_arn, topic_arn),
+    ]
+
+
+arns: list[pulumi.Input[str]] = [log_group.arn, table.arn, bucket.arn]
+access: dict[str, pulumi.Input[str]] = {}
+if max_accounts and topic:
+    arns += [pool.arn, topic.arn]
+    access = {
+        "ACCOUNT_LIMIT": str(max_accounts),
+        "TOPIC_ARN": topic.arn,
+        "USER_POOL_ID": pool.id,
+        # Where the link in the mail to the owner leads.
+        "SITE_URL": public_url,
+    }
 
 
 aws.iam.RolePolicy(
     f"{prefix}-lambda",
     role=role.id,
-    policy=pulumi.Output.all(log_group.arn, table.arn, bucket.arn).apply(permissions),
+    policy=pulumi.Output.all(*arns).apply(permissions),
 )
 
 function = aws.lambda_.Function(
@@ -89,6 +98,7 @@ function = aws.lambda_.Function(
             "AUTH_URL": auth_url,
             # Only the public one: it stays with each device, to tell which of them a new pair has cut off.
             "PUSH_PUBLIC_KEY": push_key,
+            **access,
         },
     ),
 )

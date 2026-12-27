@@ -794,6 +794,11 @@ export function createTrialApi(
     openInvite: needsAccount,
     joinInvite: needsAccount,
 
+    getAccess: needsAccount,
+    askForAccess: needsAccount,
+    getAccessRequest: needsAccount,
+    allowAccess: needsAccount,
+
     listEntries: (id, query) =>
       edit(id, async (_open, transaction) => {
         const page = await listEntries(transaction, id, query);

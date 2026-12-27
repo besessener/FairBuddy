@@ -1,5 +1,14 @@
 import { type BrowserContextOptions, expect } from "@playwright/test";
 
+import {
+  ask,
+  NO_ROOM,
+  playAccess,
+  playStartPassword,
+  refusal,
+  ROOM,
+  START_PASSWORD,
+} from "./access";
 import type { App } from "./app";
 import { demo, DEMO_ENTRY, DEMO_FLAT, entries, groupPath } from "./demo";
 import {
@@ -27,6 +36,8 @@ export interface Screen {
   /** Only this layout has it. */
   only?: Size;
   open(app: App): Promise<void>;
+  /** What the browser says about it, where that is not a refusal. */
+  reports?: RegExp;
 }
 
 const STORAGE = {
@@ -703,6 +714,97 @@ const PUSH_SCREENS: Screen[] = [
   },
 ];
 
+const ASKING = { email: newEmail("mia"), name: "Mia from the choir" };
+const REQUEST = { json: ASKING };
+const signUpWithout =
+  (answers: Parameters<typeof playAccess>[1]) => async (app: App) => {
+    await playAccess(app.page, answers);
+    await app.open("login/?mode=signup");
+  };
+const openAsOwner = async (app: App) => {
+  await playAccess(app.page, { GET: REQUEST });
+  await app.open("allow/#AAAAAAAAAAAAAAAAAAAAAA");
+};
+const allowed =
+  (POST: Parameters<typeof playAccess>[1]["POST"]) => async (app: App) => {
+    await openAsOwner(app);
+    await playAccess(app.page, { POST });
+    await app.press("Allow").click();
+  };
+
+/** Where the number of accounts is limited. */
+const ACCESS_SCREENS: Screen[] = [
+  {
+    name: "ask for access",
+    shows: "room for 100 people",
+    open: signUpWithout({ GET: ROOM }),
+  },
+  {
+    name: "ask for access with nothing filled in",
+    shows: "Tell us who you are.",
+    open: async (app) => {
+      await signUpWithout({ GET: ROOM })(app);
+      await app.press("Ask for access", app.page.getByRole("main")).click();
+    },
+  },
+  {
+    name: "asked for access",
+    shows: "We got your request",
+    open: async (app) => {
+      await signUpWithout({ GET: ROOM, POST: { status: 202, json: {} } })(app);
+      await ask(app, ASKING.email, ASKING.name);
+    },
+  },
+  {
+    name: "no room for another account",
+    shows: "All places are taken",
+    open: signUpWithout({ GET: NO_ROOM }),
+  },
+  {
+    name: "the first password",
+    shows: "Choose your password",
+    open: async (app) => {
+      await playStartPassword(app.page);
+      await app.open("login/");
+      await signInWithPassword(app, ASKING.email, START_PASSWORD);
+    },
+  },
+  {
+    name: "somebody asks for access",
+    shows: "Mia from the choir",
+    open: openAsOwner,
+  },
+  {
+    name: "somebody asks, and there is no room",
+    shows: "Raise the limit",
+    open: allowed(refusal(409, "limit_reached")),
+  },
+  {
+    name: "somebody is let in",
+    shows: "Done, Mia from the choir is in",
+    open: allowed({ json: { sent: true } }),
+  },
+  {
+    name: "somebody has an account already",
+    shows: "Mia from the choir already has an account",
+    open: allowed({ json: { sent: false } }),
+  },
+  {
+    name: "a request that cannot be loaded",
+    shows: "We couldn't load this request.",
+    reports: /status of 500/,
+    open: async (app) => {
+      await playAccess(app.page, { GET: { status: 500, json: {} } });
+      await app.open("allow/#AAAAAAAAAAAAAAAAAAAAAA");
+    },
+  },
+  {
+    name: "a request that is gone",
+    shows: "This link no longer works",
+    open: at("allow/"),
+  },
+];
+
 const VISITOR_SCREENS: Screen[] = (
   [
     { name: "landing", shows: "Try it without an account", open: at("./") },
@@ -865,6 +967,7 @@ const SCREENS: Screen[] = [
   ...GROUP_SCREENS,
   ...ENTRY_SCREENS,
   ...VISITOR_SCREENS,
+  ...ACCESS_SCREENS,
   ...PASSKEY_SCREENS,
   ...PUSH_SCREENS,
   ...EMPTY_SCREENS,

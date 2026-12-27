@@ -102,6 +102,7 @@ export const messages = defineMessages(
     understand: "I understand that this cannot be undone",
 
     version: "Version",
+    hobby: "A free hobby project, by invitation, with room for {limit} people.",
     support: "Help and feedback",
     privacyPage: "Privacy",
     legal: "Legal notice",
@@ -208,6 +209,8 @@ export const messages = defineMessages(
     understand: "Mir ist klar, dass das endgültig ist",
 
     version: "Version",
+    hobby:
+      "Ein kostenloses Hobbyprojekt, auf Einladung, mit Platz für {limit} Leute.",
     support: "Hilfe und Feedback",
     privacyPage: "Datenschutz",
     legal: "Impressum",

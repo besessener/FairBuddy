@@ -18,7 +18,7 @@ uv run aws logs filter-log-events --log-group-name "/aws/lambda/fairbuddy-$STACK
   --start-time "$(($(date +%s) - 3600))000" --filter-pattern ERROR --query "events[].message" --output text
 ```
 
-The log of the push messages ends in `-notify` instead of `-api`.
+The log of the push messages ends in `-notify` instead of `-api`, that of the [gate](infrastructure.md#the-gate) in `-gate`.
 
 The first log has the pattern of the route, never ids of invitations, tokens or bank details. A third one, `/aws/vendedlogs/fairbuddy-$STACK-access`, has one line per request with the account.
 
@@ -26,17 +26,19 @@ The first log has the pattern of the route, never ids of invitations, tokens or 
 
 They arrive by mail when `fairbuddy:alertEmail` is set. A second mail says when it is over.
 
-| Alarm           | Meaning                                                                                                                                     | Do                                                                                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `errors`        | The Lambda of the API failed or took longer than 10 seconds                                                                                 | Read the log. If it began with a deployment, [go back](#go-back-to-an-earlier-version)                                                                                           |
-| `notify-errors` | The Lambda for push messages failed before it sent anything. It tries twice more; what is then lost, people still see in the activity       | See [No push messages arrive](#no-push-messages-arrive)                                                                                                                          |
-| `throttles`     | More requests at once than the account allows; a new account has a low limit                                                                | [Ask AWS for more](deployment.md#more-than-10-requests-at-the-same-time). Is it an attack? See `4xx`                                                                             |
-| `5xx`           | Five or more server errors in five minutes                                                                                                  | Read the log, and look at the [AWS status page](https://health.aws.amazon.com). 503 without errors in the log: the table or Lambda is at its limit, see `writes` and `throttles` |
-| `4xx`           | 500 or more refused requests in five minutes                                                                                                | Mostly 401: somebody tries tokens, or the site has the wrong client id. Mostly 429: the limits do their work                                                                     |
-| `requests`      | 5,000 requests in five minutes, a third of what the API lets through                                                                        | [Find the account](#find-and-lock-out-an-account). If none sends that many, many people are there at once, and all is well                                                       |
-| `writes`        | 60,000 write units in five minutes, a fifth of [what the table takes](costs.md#the-worst-day). A whole day like that costs about 26 dollars | [Find the account](#find-and-lock-out-an-account). Somebody who restores a very large backup can cause it once, too                                                              |
-| `balance-drift` | The balances of a group do not add up to 0                                                                                                  | [Work out the balances again](#work-out-the-balances-of-a-group-again), and look for the cause: this must never happen                                                           |
-| Budget          | 80 % of the monthly amount is spent, or 100 % is expected                                                                                   | Open the Cost Explorer. [Costs](costs.md) says what is normal                                                                                                                    |
+| Alarm           | Meaning                                                                                                                                     | Do                                                                                                                                                                                                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `errors`        | The Lambda of the API failed or took longer than 10 seconds                                                                                 | Read the log. If it began with a deployment, [go back](#go-back-to-an-earlier-version)                                                                                                                                                                                                                                                            |
+| `notify-errors` | The Lambda for push messages failed before it sent anything. It tries twice more; what is then lost, people still see in the activity       | See [No push messages arrive](#no-push-messages-arrive)                                                                                                                                                                                                                                                                                           |
+| `throttles`     | More requests at once than the account allows; a new account has a low limit                                                                | [Ask AWS for more](deployment.md#more-than-10-requests-at-the-same-time). Is it an attack? See `4xx`                                                                                                                                                                                                                                              |
+| `gate-errors`   | Somebody wanted to sign up, and the gate failed instead of deciding. Whom it refuses on purpose does not count                              | See [Nobody can sign up](#nobody-can-sign-up-although-they-are-invited)                                                                                                                                                                                                                                                                           |
+| `gate-requests` | 500 or more tries to sign up in five minutes                                                                                                | Somebody tries invitations or fills the site with invented addresses. The gate refuses whoever has no valid invitation, and [it costs little](costs.md#the-worst-day). If the [log](#nobody-can-sign-up-although-they-are-invited) shows few refusals, they have an invitation: its owner can reset it. See [The site is full](#the-site-is-full) |
+| `5xx`           | Five or more server errors in five minutes                                                                                                  | Read the log, and look at the [AWS status page](https://health.aws.amazon.com). 503 without errors in the log: the table or Lambda is at its limit, see `writes` and `throttles`                                                                                                                                                                  |
+| `4xx`           | 500 or more refused requests in five minutes                                                                                                | Mostly 401: somebody tries tokens, or the site has the wrong client id. Mostly 429: the limits do their work                                                                                                                                                                                                                                      |
+| `requests`      | 5,000 requests in five minutes, a third of what the API lets through                                                                        | [Find the account](#find-and-lock-out-an-account). If none sends that many, many people are there at once, and all is well                                                                                                                                                                                                                        |
+| `writes`        | 60,000 write units in five minutes, a fifth of [what the table takes](costs.md#the-worst-day). A whole day like that costs about 26 dollars | [Find the account](#find-and-lock-out-an-account). Somebody who restores a very large backup can cause it once, too                                                                                                                                                                                                                               |
+| `balance-drift` | The balances of a group do not add up to 0                                                                                                  | [Work out the balances again](#work-out-the-balances-of-a-group-again), and look for the cause: this must never happen                                                                                                                                                                                                                            |
+| Budget          | 80 % of the monthly amount is spent, or 100 % is expected                                                                                   | Open the Cost Explorer. [Costs](costs.md) says what is normal                                                                                                                                                                                                                                                                                     |
 
 ## Stop everything
 
@@ -66,7 +68,7 @@ sleep 5
 uv run aws logs get-query-results --query-id "$query" --query "results[*][?field!='@ptr'].value" --output table
 ```
 
-An account of `-` means requests without a valid token, and previews of invitations. Those cannot be locked out one by one; the limits per second hold them back.
+An account of `-` means requests without a valid token, previews of invitations, and requests for access. Those cannot be locked out one by one; the limits per second hold them back.
 
 Lock the account out:
 
@@ -96,12 +98,85 @@ done
 
 ## No code mails arrive
 
-People see "We cannot send the email right now" when they sign up or reset a password. Without SES, Cognito sends at most 50 emails a day for the whole AWS account, and today's are used up.
+People see "We cannot send the email right now" when they sign up or reset a password, and you see something similar after **Allow**. That request stays, so tap again the next day. Without SES, Cognito sends at most 50 emails a day for the whole AWS account, and today's are used up. The next day begins at 9:00 UTC.
 
 - For one person who cannot wait, [create the account by hand](deployment.md#create-an-account-by-hand).
+- If strangers did it, [limit the accounts](deployment.md#only-people-you-know): then nobody without an invitation can sign up with invented addresses.
+- With that limit it can still happen that somebody asks for "Forgot password" again and again with the address of an account. Until 9:00 UTC nobody gets a code, but signing in and requests for access still work. If it goes on, set up SES.
 - For good, [set up SES](deployment.md#more-than-50-new-accounts-a-day).
 
 If only one person gets no mail, it is usually in their spam folder, or the address is wrong.
+
+## Somebody lost the start password
+
+Whoever you have let in gets a start password by email, which works for 30 days. If it is lost or too old, they ask for access again, and your **Allow** sends a new one. When the site is full, nobody can ask; then they write to you, and you send a new one by hand. "Forgot password" does not work before the first sign-in. By hand:
+
+```bash
+pool="$(cd infrastructure && pulumi stack output user_pool_id --stack "$STACK")"
+uv run aws cognito-idp admin-create-user --user-pool-id "$pool" --username ada@example.com \
+  --message-action RESEND --desired-delivery-mediums EMAIL
+```
+
+`UnsupportedUserStateException` means that the person has a password of their own: "Forgot password" helps. `UserNotFoundException`: there is no account.
+
+## Nobody can sign up, although they are invited
+
+This is about a stack with [`maxAccounts`](deployment.md#only-people-you-know). The alarm `gate-errors` goes off when the [gate](infrastructure.md#the-gate) fails instead of deciding. Everybody who has an account can go on.
+
+```bash
+uv run aws logs filter-log-events --log-group-name "/aws/lambda/fairbuddy-$STACK-gate" \
+  --start-time "$(($(date +%s) - 3600))000" --query "events[].message" --output text
+```
+
+| Line                                                  | Meaning                                                                                                   | Do                                                                                                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACCESS_INVITE`                                       | No invitation, or one that has expired or was reset                                                       | All is well. Somebody in the group sends the current link                                                                              |
+| `ACCESS_FULL`                                         | As many accounts as you allow                                                                             | See [The site is full](#the-site-is-full)                                                                                              |
+| `ACCESS_FAILED`, `AccessDeniedException`              | The role may not do what the code wants. After a deployment by GitHub the boundary is probably an old one | [Run `init-github` again](deployment.md#after-every-merge); nothing has to be deployed after that                                      |
+| `ACCESS_FAILED` with something else, `Task timed out` | Cognito or the table did not answer in time                                                               | Look at the [AWS status page](https://health.aws.amazon.com). If it began with a deployment, [go back](#go-back-to-an-earlier-version) |
+| Nothing at all                                        | Cognito cannot ask the gate                                                                               | Deploy again                                                                                                                           |
+
+For one person who cannot wait, [create the account by hand](deployment.md#create-an-account-by-hand). To let everybody in, take `maxAccounts` out of the settings and deploy.
+
+## No requests for access arrive
+
+People see that their request was sent, but you get no mail.
+
+1. Look into your spam folder.
+
+1. Has the address been confirmed? Each mail of this kind ends with a link that unsubscribes, and some mail programs open it by themselves. Then no alarm arrives either.
+
+    ```bash
+    topic="$(uv run aws sns list-topics --output text \
+      --query "Topics[?contains(TopicArn, ':fairbuddy-$STACK-alarms-')].TopicArn")"
+    uv run aws sns list-subscriptions-by-topic --topic-arn "$topic" --query "Subscriptions[].SubscriptionArn"
+    ```
+
+    It should name a subscription. `PendingConfirmation` waits for you to open the link in the mail from AWS. If there is none, or it says `Deleted`, deploy again: Pulumi makes a new one, and you confirm it.
+
+1. Did the same person ask before? Until you allow it, and for 30 days at most, a second request sends no second mail. [Create the account by hand](deployment.md#create-an-account-by-hand); the request ends by itself.
+
+1. Have 20 people asked today? More are not passed on, and they see that they should try again tomorrow. The next day begins at midnight UTC.
+
+## The site is full
+
+You get a mail when 80 % of [`maxAccounts`](deployment.md#only-people-you-know) are reached, at most once a week. Either allow more: set a higher number and deploy. Or make room. These accounts were never used:
+
+```bash
+pool="$(cd infrastructure && pulumi stack output user_pool_id --stack "$STACK")"
+for state in UNCONFIRMED FORCE_CHANGE_PASSWORD; do
+  uv run aws cognito-idp list-users --user-pool-id "$pool" --filter "cognito:user_status = \"$state\"" \
+    --query "Users[].[Username, UserStatus, UserCreateDate]" --output text
+done
+```
+
+`UNCONFIRMED` signed up and never entered the code. `FORCE_CHANGE_PASSWORD` was let in and never used the start password. Those that are more than 30 days old can go. Be sure of the name: this deletes any account at once.
+
+```bash
+uv run aws cognito-idp admin-delete-user --user-pool-id "$pool" --username "<username>"
+```
+
+Cognito only estimates the number, so it can take a while until somebody new gets in.
 
 ## No push messages arrive
 
@@ -232,7 +307,7 @@ Point-in-time recovery makes a **new** table with the state of any second in the
     ./buddy.sh pulumi deploy
     ```
 
-    The preview must show an update of the table, both Lambdas and their policies. A restored table has no stream and removes nothing by itself, so both are turned on again. The new stream has another address: the `EventSourceMapping` is the only `replace` that is allowed, because it holds no data. If something is wrong, import `before.json` again.
+    The preview must show an update of the table, all Lambdas and their policies. A restored table has no stream and removes nothing by itself, so both are turned on again. The new stream has another address: the `EventSourceMapping` is the only `replace` that is allowed, because it holds no data. If something is wrong, import `before.json` again.
 
 1. Start everything again and look at a group.
 
@@ -289,7 +364,7 @@ A table that you replaced after a restore stays: it is no longer part of the sta
 | `unexpected state 'FAILED'` or `'VALIDATION_TIMED_OUT'`                     | AWS has given up on the certificate. Correct the DNS entry (or the CAA entry that forbids Amazon), and make Pulumi ask for a new one: `pulumi state taint 'urn:pulumi:<stack>::fairbuddy::aws:acm/certificate:Certificate::fairbuddy-<stack>-site' --stack "$STACK"` in `infrastructure`. Then deploy again |
 | `the stack is currently locked`                                             | A deployment was stopped hard. If none is running, `pulumi cancel --stack "$STACK"` in `infrastructure`                                                                                                                                                                                                     |
 | `incorrect passphrase`                                                      | The passphrase does not fit the stack; see [Deployment](deployment.md#3-choose-a-name-and-a-passphrase), or [the random one](deployment.md#the-random-passphrase)                                                                                                                                           |
-| `ResourceAlreadyExistsException` for a log group                            | A log group of an earlier stack with the same name is left. Delete `/aws/lambda/fairbuddy-<stack>-api`, `/aws/lambda/fairbuddy-<stack>-notify` or `/aws/vendedlogs/fairbuddy-<stack>-access`                                                                                                                |
+| `ResourceAlreadyExistsException` for a log group                            | A log group of an earlier stack with the same name is left. Delete `/aws/lambda/fairbuddy-<stack>-api`, `/aws/lambda/fairbuddy-<stack>-notify`, `/aws/lambda/fairbuddy-<stack>-gate` or `/aws/vendedlogs/fairbuddy-<stack>-access`                                                                          |
 | `AccessDenied` for `CreateEventSourceMapping` or `UpdateTimeToLive`         | The account that deploys lacks [rights](deployment.md#with-aws)                                                                                                                                                                                                                                             |
 | `DeletionProtection modification must be the only operation in the request` | AWS turns the protection of a table on or off only by itself. Deploy with `protect` as it was, then change it and deploy again                                                                                                                                                                              |
 | `cannot be deleted because it is protected`                                 | Pulumi wants to replace something that holds data. Stop and find out why. Only the key of the push messages may go, see [earlier versions](#go-back-to-an-earlier-version)                                                                                                                                  |
@@ -304,6 +379,13 @@ Some things can only be seen on real AWS. Check them once, and again after large
 1. The API accepts the access token and answers 403 to the ID token.
 
 1. A preflight gets a 2xx answer although there is no `OPTIONS` route, and 401 and 429 carry CORS headers. `./buddy.sh test load` checks the first part.
+
+1. With `maxAccounts`, which only real Cognito can show:
+
+    - An existing account signs in, resets its password and uses its passkey as before.
+    - Without an invitation the site offers to ask for access, and the mail reaches you. Opening its link changes nothing, **Allow** does.
+    - The mail with the start password names the email address, not a long id, and its link leads to this site. The password is readable, also with characters such as `<` or `&`: the mail is HTML. The start password works once and leads to choosing one's own.
+    - With an invitation somebody new signs up at once. The log ending in `-gate` has no `AccessDeniedException`.
 
 1. Refreshing gives a new refresh token, and the old one fails after 30 seconds. "Forgot password" works for a confirmed, an unconfirmed and an unknown address.
 

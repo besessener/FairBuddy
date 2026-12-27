@@ -48,6 +48,8 @@ class FakeCognito {
 
   readonly api: Cognito = {
     // See passkey.test.ts.
+    askNewPassword: async () => "session",
+    answerNewPassword: async (email) => this.issue(email),
     askPasskey: async () => null,
     answerPasskey: async (email) => this.issue(email),
     startPasskey: async () => ({}) as PublicKeyCredentialCreationOptionsJSON,
@@ -365,6 +367,12 @@ describe("signing up", () => {
     );
     expect(session.getState()).toMatchObject({ user: "ben", stays: true });
     expect(JSON.stringify([...items])).not.toContain(PASSWORD);
+  });
+
+  it("takes the invite along", async () => {
+    const signUp = vi.spyOn(cognito.api, "signUp");
+    await open().signUp(NEW, PASSWORD, true, "the code");
+    expect(signUp).toHaveBeenCalledExactlyOnceWith(NEW, PASSWORD, "the code");
   });
 
   it("signs in at once when no code is needed", async () => {

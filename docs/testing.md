@@ -57,7 +57,7 @@ The last one needs `./buddy.sh frontend build local`, which puts source maps int
 STACK=home ./buddy.sh pulumi smoke
 ```
 
-It asks the site for its pages and the API for its refusals: no token, a wrong one, a stranger's origin, an unknown invitation. It creates nothing and needs no account. The addresses come from the stack, or from `SITE_URL`, `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID`, `IMAGES_URL` and `PUSH_KEY`; then it needs no AWS. It also looks for the key for push messages in the scripts of the site: with an old one the site looks fine, but no message ever arrives. With CloudFront it also checks what browsers may keep, and that files are compressed. The workflows **Deploy Pages** and **Go live** run it after they have published something.
+It asks the site for its pages and the API for its refusals: no token, a wrong one, a stranger's origin, an unknown invitation. It also asks whether sign-up is open: with [a limit for accounts](deployment.md#only-people-you-know) the API has to count them for that, so an outdated boundary shows here. It creates nothing and needs no account. The addresses come from the stack, or from `SITE_URL`, `API_URL`, `AUTH_URL`, `USER_POOL_CLIENT_ID`, `IMAGES_URL` and `PUSH_KEY`; then it needs no AWS. It also looks for the key for push messages in the scripts of the site: with an old one the site looks fine, but no message ever arrives. With CloudFront it also checks what browsers may keep, and that files are compressed. The workflows **Deploy Pages** and **Go live** run it after they have published something.
 
 ### Unused code and imports
 
@@ -117,6 +117,7 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 | `photo`                     | The profile photo: chosen, moved and zoomed with finger, mouse and keyboard, upright, removed; every way back                                        |
 | `swipe`                     | A group pushed aside in the list of a phone: archived with undo, deleted or left only after a question. An entry: changed, or deleted with undo      |
 | `fullstack`                 | Accounts, invitations and several people, against the local API                                                                                      |
+| `access`                    | Asking for an account, corrected or refused; the page of the owner; the first password; no room. Against a local API of its own with a limit         |
 | `push`                      | Notifications: on, off, blocked, offered once; from the expense of somebody else to the tap, with the push service of the browser played by the test |
 | `passkeys`                  | Adding, using, leaving and removing passkeys, with the device played by the browser                                                                  |
 | `decisions`                 | The buttons beside the usual way do what they say: "Use theirs", "Bring back", a new invite, signing out with something unsent                       |
@@ -128,7 +129,7 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 | `look`                      | Font and wordmark, and that the wrong theme or language is never seen                                                                                |
 | `performance`               | Response with 1,000 entries, layout shift while loading, no request when an entry is opened                                                          |
 
-`chromium` runs all of them; `mobile` runs `journeys`, `passkeys`, `photo`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad; `iphone` runs the same in WebKit, without `passkeys`. Firefox and WebKit leave out `fullstack`, `passkeys`, `push`, `offline`, `update` and `performance`.
+`chromium` runs all of them; `mobile` runs `journeys`, `passkeys`, `photo`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad; `iphone` runs the same in WebKit, without `passkeys`. Firefox and WebKit leave out `access`, `fullstack`, `passkeys`, `push`, `offline`, `update` and `performance`.
 
 `frontend/tests/support` holds what the specs share. Import `test` from `support/test`: it brings `app` (what people do, such as `app.addExpense("48.60", "Pizza")`) and `device()` for a second person. Wait for something to appear, never for a time or a quiet network: ESLint reports both. `support/screens.ts` lists every screen, dialog, empty state and error once. A new screen needs one line there, and `accessibility` and `reflow` check it.
 
@@ -149,7 +150,7 @@ A page scrolls only if it has to. Installed on Android, Chrome counts the bars o
 | Compressed size                                                    | Limit                                 |
 | ------------------------------------------------------------------ | ------------------------------------- |
 | JavaScript of the start page, privacy page and 404                 | 155 kB, of which the framework is 142 |
-| JavaScript of sign-in and join                                     | 165 kB                                |
+| JavaScript of sign-in, join and the page of the owner              | 165 kB                                |
 | JavaScript of a group; other pages                                 | 200 kB; 195 kB                        |
 | Added for desktop, all files together; any other file loaded later | 45 kB; 18 kB                          |
 | All CSS; one HTML file                                             | 14 kB; 12 kB                          |

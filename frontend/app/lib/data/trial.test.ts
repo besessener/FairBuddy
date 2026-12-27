@@ -473,13 +473,17 @@ describe("a group", () => {
     expect((await api.getHome()).deletedGroups).toEqual([]);
   });
 
-  it("needs an account to invite somebody", async () => {
+  it("needs an account to invite somebody, and asks for none", async () => {
     const code = "account_needed";
     for (const call of [
       api.getInvite(G, false),
       api.previewInvite("x"),
       api.openInvite("x"),
       api.joinInvite("x", {} as never),
+      api.getAccess(),
+      api.askForAccess({ email: "ada@example.com", name: "Ada" }),
+      api.getAccessRequest("x"),
+      api.allowAccess("x"),
     ]) {
       expect(await failure(call)).toMatchObject({ status: 403, code });
     }

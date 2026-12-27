@@ -15,6 +15,7 @@ from buckets import https_only, policy_document, private_bucket
 from certificate import certificate_arn
 from cname import cname
 from settings import app_origins, cloudflare_zone, domain, host_site, prefix
+from settings import site_url as other_url
 
 CACHING_OPTIMIZED = "658327ea-f89d-4fab-a63d-7e88639e58f6"
 TWO_YEARS = 63072000
@@ -171,3 +172,6 @@ if host_site:
         cname("site", domain, distribution.domain_name)
     elif domain:
         site_record = pulumi.Output.concat(domain, " CNAME ", distribution.domain_name)
+
+# The address that people use, whoever hosts it.
+public_url = pulumi.Output.from_input(site_url or other_url).apply(lambda url: url.rstrip("/"))

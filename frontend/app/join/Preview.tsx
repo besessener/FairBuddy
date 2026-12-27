@@ -3,28 +3,20 @@
 import { useEffect, useState } from "react";
 
 import { AppLink } from "../components/AppLink";
-import { SlabLink } from "../components/Slab";
 import { ErrorBlock } from "../components/ErrorBlock";
+import { SlabLink } from "../components/SlabLink";
 import { useT } from "../hooks/translate";
 import type { ApiErrorCode, InvitePreview } from "../lib/client";
+import { loadPublicApi } from "../lib/data/publicApi";
 import { ApiError } from "../lib/data/retry";
 import { joinUrl, loginUrl } from "../lib/urls";
 import { keepInvite } from "./invite";
 import { messages } from "./messages";
 import { InvalidInvite, InviteHead, JoinSkeleton } from "./Pieces";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
-
-/** The only request without an account. */
 async function load(code: string, signal: AbortSignal): Promise<InvitePreview> {
-  const { createHttpApi } = await import("../lib/data/http");
-  const client = createHttpApi({
-    baseUrl: API_URL,
-    getToken: () => Promise.reject(new ApiError(401, "unauthorized")),
-    onReach: () => undefined,
-    now: () => Date.now(),
-  });
-  return client.previewInvite(code, signal);
+  const api = await loadPublicApi();
+  return api.previewInvite(code, signal);
 }
 
 /** Who invites to what. Joining needs an account; the invite waits until there is one. */

@@ -9,7 +9,7 @@ from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response
 from botocore.exceptions import ClientError, HTTPClientError
 from botocore.exceptions import ConnectionError as NoConnectionError
 
-from fairbuddy_api import activity, devices, entries, groups, images, invites, members, profile, rules, schemas
+from fairbuddy_api import access, activity, devices, entries, groups, images, invites, members, profile, rules, schemas
 from fairbuddy_api.domain.ids import is_id
 from fairbuddy_api.errors import ApiError, Refusal
 from fairbuddy_api.ledger import load_group
@@ -27,11 +27,15 @@ _BODY_BYTES = 128 * 1024
 _IMPORT_BYTES = 512 * 1024
 _COMPRESS_FROM = 1024
 _OVERLOADED = {
+    # Cognito, when it cannot send an email, or has sent all of this day. AWS does not say which of them is for what.
+    "CodeDeliveryFailureException",
+    "LimitExceededException",
     "InternalServerError",
     "ProvisionedThroughputExceededException",
     "RequestLimitExceeded",
     "SlowDown",
     "ThrottlingException",
+    "TooManyRequestsException",
     "TransactionInProgressException",
 }
 
@@ -50,7 +54,11 @@ def _send(status: int, body: dict[str, Any] | None, headers: dict[str, str] | No
     )
 
 
-def _route(method: str, rule: str) -> Callable[[Callable[..., Answer]], Callable[..., Answer]]:
+def _route(
+    method: str,
+    rule: str,
+    success: HTTPStatus = HTTPStatus.OK,
+) -> Callable[[Callable[..., Answer]], Callable[..., Answer]]:
     """Register a function that gets the ids of the path. A malformed id is a thing that does not exist."""
 
     def register(answer: Callable[..., Answer]) -> Callable[..., Answer]:
@@ -61,7 +69,7 @@ def _route(method: str, rule: str) -> Callable[[Callable[..., Answer]], Callable
             if result is None:
                 return _send(HTTPStatus.NO_CONTENT, None)
             body, is_new = result if isinstance(result, tuple) else (result, False)
-            return _send(HTTPStatus.CREATED if is_new else HTTPStatus.OK, body)
+            return _send(HTTPStatus.CREATED if is_new else success, body)
 
         app.route(rule, method=method)(run)
         return answer
@@ -285,6 +293,29 @@ def _open_invite(code: str) -> Answer:
 @_route("POST", "/invites/<code>/join")
 def _join_invite(code: str) -> Answer:
     return invites.join_invite(code, _user(), _body(schemas.JoinInput))
+
+
+# ---------------------------------------------------------------- accounts by request
+
+
+@_route("GET", "/public/access")
+def _get_access() -> Answer:
+    return access.get_access()
+
+
+@_route("POST", "/public/access", HTTPStatus.ACCEPTED)
+def _ask_for_access() -> Answer:
+    return access.ask(_body(schemas.AccessInput))
+
+
+@_route("GET", "/public/access/<code>")
+def _get_access_request(code: str) -> Answer:
+    return access.get_request(code)
+
+
+@_route("POST", "/public/access/<code>")
+def _allow_access(code: str) -> Answer:
+    return access.allow(code)
 
 
 # ---------------------------------------------------------------- entries

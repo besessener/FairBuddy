@@ -10,7 +10,7 @@ import pytest
 from fairbuddy_api.domain import limits
 from fairbuddy_api.domain.payment_details import check_detail, needs_bic
 from fairbuddy_api.domain.problems import InvalidValueError
-from fairbuddy_api.domain.text import WHITE_SPACE, check_text
+from fairbuddy_api.domain.text import WHITE_SPACE, check_email, check_text
 
 from .test_golden_vectors import VECTORS
 
@@ -100,11 +100,82 @@ def test_limits_are_those_of_the_contract():
     assert contract["colors"] == [*limits.COLORS]
 
 
+@pytest.mark.parametrize(
+    ("text", "email"),
+    [
+        (" Ada.L+tag@Mail.Example.COM\n", "ada.l+tag@mail.example.com"),
+        ("o'neil_1-%@a-b.xn--p1ai", "o'neil_1-%@a-b.xn--p1ai"),
+        ("ada@" + "a" * 63 + ".Museum", "ada@" + "a" * 63 + ".museum"),
+        ("a" * 116 + "@example.com", "a" * 116 + "@example.com"),
+    ],
+)
+def test_email_addresses(text, email):
+    assert check_email(text) == email
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        (" ", "required"),
+        ("a" * 117 + "@example.com", "length"),
+        *(
+            (text, "format")
+            for text in (
+                "ada",
+                "@example.com",
+                "ada@",
+                "ada@example",
+                "ada@example.c",
+                "ada@127.0.0.1",
+                "ada@-example.com",
+                "ada@example-.com",
+                "ada@example..com",
+                ".ada@example.com",
+                "ada.@example.com",
+                "a..da@example.com",
+                "ada@ben@example.com",
+                "a da@example.com",
+                "ada@example.com\nx",
+                "ada\x00@example.com",
+                '"ada"@example.com',
+                "Ada <ada@example.com>",
+                "ada@example.com, ben@example.com",
+                "zoë@example.com",
+                # What a mail program could take for the address of a page.
+                "https://evil.example/ada@example.com",
+                "//evil.example@example.com",
+                "evil.example/ada@example.com",
+                "evil.example?a=b&c@example.com",
+                "evil.example#ada@example.com",
+                "evil.example:80@example.com",
+                "[evil](evil.example)@example.com",
+                "www.evil.example@example.com",
+                "WwW.evil.example%2flogin@example.com",
+                *(f"a{sign}da@example.com" for sign in "!#$&*/=?^`{|}~"),
+                "ada@example.com/free",
+                "ada@example.com:80",
+                "ada@example.com?a=b",
+                "ada@exa_mple.com",
+                "ada@example.c0m",
+                "ada@example.co-m",
+                "ada@example." + "a" * 64,
+                "ada@" + "a" * 64 + ".com",
+            )
+        ),
+    ],
+)
+def test_what_is_no_email_address(text, code):
+    with pytest.raises(InvalidValueError) as caught:
+        check_email(text)
+    assert caught.value.code == code
+
+
 @pytest.mark.parametrize("text", ["a" + " " * 200_000 + "b", " " * 200_000 + "a\n", "\u200b" * 200_000])
 def test_long_texts_are_refused_at_once(text):
     """The time for this must not grow with the square of the length: this one would take minutes."""
     end = time.perf_counter() + SECONDS
-    for check in (partial(check_text, "name"), partial(check_detail, "other"), partial(check_detail, "accountName")):
+    checks = (partial(check_text, "name"), partial(check_detail, "other"), partial(check_detail, "accountName"))
+    for check in (*checks, check_email):
         with contextlib.suppress(InvalidValueError):
             check(text)
     assert time.perf_counter() < end

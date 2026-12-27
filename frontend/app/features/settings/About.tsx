@@ -3,6 +3,7 @@
 import { AppLink } from "../../components/AppLink";
 import { Brand } from "../../components/Header";
 import { Icon } from "../../components/Icon";
+import { useResource } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { privacyUrl } from "../../lib/urls";
 import { messages } from "./messages";
@@ -13,6 +14,10 @@ const LINK =
 
 export function About() {
   const t = useT(messages);
+  // Without an account nothing is asked, and nothing is said about it.
+  const { data } = useResource("access", (client, signal) =>
+    client.getAccess(signal),
+  );
   return (
     <Section id="about">
       <div>
@@ -59,6 +64,11 @@ export function About() {
         <p className="text-meta text-muted">
           {t("version")} {process.env.NEXT_PUBLIC_VERSION}
         </p>
+        {data?.limit && (
+          <p className="text-meta text-muted">
+            {t("hobby", { limit: String(data.limit) })}
+          </p>
+        )}
       </div>
     </Section>
   );

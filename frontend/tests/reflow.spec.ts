@@ -76,7 +76,7 @@ for (const screen of screensFor("phone")) {
     device,
     watch,
   }) => {
-    watch.allow(/status of 404/);
+    watch.allow(screen.reports ?? /status of 40[49]/);
     const { page } = await show(screen, device, { viewport: NARROW });
     expect.soft(await tooWide(page), "320 x 640").toEqual([]);
     await page.setViewportSize(ZOOMED);
@@ -189,7 +189,7 @@ for (const screen of screensFor("phone")) {
     watch,
   }) => {
     test.skip(browserName !== "chromium", "It is about Chrome");
-    watch.allow(/status of 404/);
+    watch.allow(screen.reports ?? /status of 40[49]/);
     const { page } = await show(screen, asInstalledOnAndroid(device), {
       viewport: { width: 360, height: 780 },
     });

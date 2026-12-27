@@ -5,13 +5,14 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Slab } from "../components/Slab";
 import { CodeField } from "../components/CodeField";
 import { FormAlert } from "../components/FormAlert";
-import { TextField } from "../components/TextField";
 import { useAuthCall } from "../hooks/authCall";
 import { useT } from "../hooks/translate";
 import { focusInvalid } from "../hooks/invalid";
 import { isLongEnough, isWholeCode } from "../lib/auth/check";
 import type { Session } from "../lib/auth/session";
+import { HiddenEmail } from "./HiddenEmail";
 import { messages } from "./messages";
+import { NewPasswordField } from "./NewPasswordField";
 
 /** The code that was sent; with a new password when the old one is forgotten. */
 export function CodeForm({
@@ -35,7 +36,6 @@ export function CodeForm({
   const [password, setPassword] = useState("");
   const [wasSent, setWasSent] = useState(false);
   const isReset = step === "reset";
-  const isShort = wasSent && !isLongEnough(password);
 
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus(), []);
@@ -65,15 +65,7 @@ export function CodeForm({
 
   return (
     <form noValidate onSubmit={submit} className="stack-5">
-      {/* Tells password managers whose password it is. */}
-      <input
-        type="text"
-        name="username"
-        autoComplete="username"
-        value={email}
-        readOnly
-        hidden
-      />
+      <HiddenEmail email={email} />
       <CodeField
         ref={field}
         value={code}
@@ -88,18 +80,9 @@ export function CodeForm({
         isInvalid={wasSent && !isWholeCode(code)}
       />
       {isReset && (
-        <TextField
-          label={t("newPassword")}
-          name="new-password"
-          type="password"
-          autoComplete="new-password"
+        <NewPasswordField
           value={password}
-          hint={
-            isShort
-              ? undefined
-              : t(isLongEnough(password) ? "passwordGood" : "passwordHint")
-          }
-          error={isShort ? t("passwordShort") : undefined}
+          wasSent={wasSent}
           onChange={(value) => {
             setPassword(value);
             clear();

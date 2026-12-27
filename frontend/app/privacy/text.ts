@@ -31,6 +31,7 @@ export const SECTIONS: Record<Language, Section[]> = {
         "Your email address and password are kept by Amazon Cognito, the sign-in service. Nobody can read your password.",
         "If you sign in with a passkey, FairBuddy gets only its public key. Your face, your finger and your device code stay on your device. After you add or use a passkey, this browser remembers your email address, also when you sign out, until you choose “Another account” when you sign in. Where several sites share an address, such as github.io, the others could read it.",
         "Without an account, everything stays in this browser on this device. Nothing is sent to us.",
+        "If you ask for access, your email address and the name you enter are stored for 30 days, or until you are let in. The owner of this site sees both and gets your address by email.",
       ],
     },
     {
@@ -81,6 +82,7 @@ export const SECTIONS: Record<Language, Section[]> = {
         "E-Mail-Adresse und Passwort verwaltet Amazon Cognito, der Dienst für die Anmeldung. Dein Passwort kann niemand lesen.",
         "Meldest du dich mit einem Passkey an, bekommt FairBuddy nur dessen öffentlichen Schlüssel. Gesicht, Finger und Gerätecode bleiben auf deinem Gerät. Wenn du einen Passkey hinzufügst oder nutzt, merkt sich dieser Browser deine E-Mail-Adresse, auch nach dem Abmelden, bis du beim Anmelden „Anderes Konto“ wählst. Wo sich mehrere Seiten eine Adresse teilen, zum Beispiel github.io, könnten die anderen sie lesen.",
         "Ohne Konto bleibt alles in diesem Browser auf diesem Gerät. Nichts davon wird an uns gesendet.",
+        "Fragst du Zugang an, speichern wir deine E-Mail-Adresse und den Namen, den du eingibst, 30 Tage lang oder bis du dabei bist. Wem diese Seite gehört, sieht beides und bekommt deine Adresse per E-Mail.",
       ],
     },
     {

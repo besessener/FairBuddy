@@ -1,24 +1,14 @@
 """Invitations: one secret code per group, valid for 30 days."""
 
-import re
-import secrets
 from typing import TYPE_CHECKING, Any
 
-from fairbuddy_api import clock, members, profile, store
+from fairbuddy_api import clock, codes, members, profile, store
 from fairbuddy_api.errors import ApiError, Refusal
 from fairbuddy_api.ledger import Edit, Group, load_group, member_of
 
 if TYPE_CHECKING:  # pragma: no mutate
     from fairbuddy_api.schemas import JoinInput
-    from fairbuddy_api.store import Item, Key
-
-_BYTES = 16
-_CODE = re.compile("[A-Za-z0-9_-]{22}")
-_VALID_MS = 30 * 86_400_000
-
-
-def _is_valid(invite: dict[str, Any]) -> bool:
-    return invite["expiresAt"] > clock.now()
+    from fairbuddy_api.store import Item
 
 
 @store.until_unchanged
@@ -28,9 +18,9 @@ def get_invite(group_id: str, user: str, *, reset: bool) -> dict[str, str]:
     if reset and not group.is_owner:
         raise ApiError(Refusal.OWNER_ONLY)
     old = group.settings["invite"]
-    if reset or not old or not _is_valid(old):
-        code = secrets.token_urlsafe(_BYTES)
-        expires_at = clock.iso(clock.now_ms() + _VALID_MS)
+    if reset or not old or not codes.is_valid(old):
+        code = codes.new_code()
+        expires_at = clock.iso(clock.now_ms() + codes.VALID_S * 1000)
         edit = Edit(group)
         edit.settings["invite"] = {"code": code, "expiresAt": expires_at, "by": group.me}
         edit.actions.append(store.add_item(store.new_item(store.invite_key(code), groupId=group_id)))
@@ -39,16 +29,6 @@ def get_invite(group_id: str, user: str, *, reset: bool) -> dict[str, str]:
         group = edit.save()
     invite = group.settings["invite"]
     return {"code": invite["code"], "expiresAt": invite["expiresAt"]}
-
-
-def _open(code: str, *more: Key) -> tuple[Item, list[Item | None]]:
-    """Return the group behind a code and more items. Unknown, expired and reset codes look the same."""
-    pointer = store.get(store.invite_key(code)) if _CODE.fullmatch(code) else None
-    header, *items = store.batch_get([store.header_key(pointer["groupId"]), *more]) if pointer else (None,)
-    invite = header["data"]["invite"] if header and "deletedAt" not in header else None
-    if header is None or not invite or invite["code"] != code or not _is_valid(invite):
-        raise ApiError(Refusal.INVITE_INVALID)
-    return header, items
 
 
 def _preview(header: Item) -> dict[str, Any]:
@@ -60,13 +40,13 @@ def _preview(header: Item) -> dict[str, Any]:
 
 def preview_invite(code: str) -> dict[str, Any]:
     """Return what somebody without an account may see."""
-    header, _ = _open(code)
+    header, _ = codes.open_invite(code)
     return _preview(header)
 
 
 def open_invite(code: str, user: str) -> dict[str, Any]:
     """Return what somebody needs to join, above all the spots that wait for an account."""
-    header, (mine,) = _open(code, store.profile_key(user))
+    header, (mine,) = codes.open_invite(code, store.profile_key(user))
     profile.require_live(mine)
     spots = header["data"]["members"]
     return {
@@ -83,7 +63,7 @@ def join_invite(code: str, user: str, wanted: JoinInput) -> dict[str, str]:
 
     The write depends on the version of the group, so a code that is reset at this moment lets nobody in.
     """
-    header, (mine,) = _open(code, store.profile_key(user))
+    header, (mine,) = codes.open_invite(code, store.profile_key(user))
     profile.require_live(mine)
     group_id = store.id_of_group(header)
     if joined := member_of(header, user):

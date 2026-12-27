@@ -89,7 +89,13 @@ forbidden_modules = ["fairbuddy_api.*", "aws_lambda_powertools", "botocore", "py
 name = "Only the store talks to the table; images and accounts have services of their own"
 type = "protected"
 protected_modules = ["fairbuddy_api.aws"]
-allowed_importers = ["fairbuddy_api.images", "fairbuddy_api.profile", "fairbuddy_api.store"]
+allowed_importers = [
+  "fairbuddy_api.access",
+  "fairbuddy_api.accounts",
+  "fairbuddy_api.images",
+  "fairbuddy_api.profile",
+  "fairbuddy_api.store",
+]
 
 [[tool.importlinter.contracts]]
 name = "The function that sends push messages needs no images, and nothing that writes to groups"
@@ -101,6 +107,18 @@ forbidden_modules = [
   "fairbuddy_api.images",
   "fairbuddy_api.ledger",
   "fairbuddy_api.profile",
+]
+
+[[tool.importlinter.contracts]]
+name = "The gate of the sign-up starts fast: it needs no images, and nothing that writes to groups"
+type = "forbidden"
+source_modules = ["fairbuddy_api.gate"]
+forbidden_modules = [
+  "fairbuddy_api.images",
+  "fairbuddy_api.ledger",
+  "fairbuddy_api.profile",
+  "fairbuddy_api.schemas",
+  "pydantic",
 ]
 
 [[tool.importlinter.contracts]]

@@ -21,10 +21,12 @@ export interface Session {
   /** A token with more than a minute left, or a new one. */
   getAccessToken(force?: boolean): Promise<string>;
   signIn(email: string, password: string, stay: boolean): Promise<void>;
+  /** `invite`: the code of one, without which the site may refuse. */
   signUp(
     email: string,
     password: string,
     stay: boolean,
+    invite?: string,
   ): Promise<"confirm" | "signed-in">;
   /** "password-needed": after a reload, or in the flow for a forgotten password. */
   confirm(
@@ -272,10 +274,11 @@ export function createSession(ports: SessionPorts): Session {
     email: string,
     password: string,
     stay: boolean,
+    invite?: string,
   ): Promise<"confirm" | "signed-in"> {
     const address = clean(email);
     try {
-      const isConfirmed = await cognito.signUp(address, password);
+      const isConfirmed = await cognito.signUp(address, password, invite);
       waiting = { email: address, password, stay };
       if (!isConfirmed) return "confirm";
     } catch (error) {

@@ -11,11 +11,14 @@ import moto.core.botocore_stubber  # noqa: F401
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 
-PORT = 4174
+# A second one with other settings can run beside it, for tests.
+PORT = int(os.environ.get("LOCAL_API_PORT", "4174"))
 ORIGIN = f"http://localhost:{PORT}"
 REGION = "eu-central-1"
 TABLE = "fairbuddy-local"
 BUCKET = "fairbuddy-local-images"
+TOPIC = "fairbuddy-local"
+POOL = f"{REGION}_local"
 
 # Web push knows only this curve (RFC 8292).
 _push_key = ec.generate_private_key(ec.SECP256R1())  # nosemgrep: insufficient-ec-key-size
@@ -39,6 +42,9 @@ os.environ |= {
     "TABLE_NAME": TABLE,
     "IMAGES_BUCKET": BUCKET,
     "AUTH_URL": f"{ORIGIN}/auth",
+    # There is no ACCOUNT_LIMIT: everybody may sign up, until somebody sets one with `POST /_access`.
+    "USER_POOL_ID": POOL,
+    "TOPIC_ARN": f"arn:aws:sns:{REGION}:123456789012:{TOPIC}",
     "SITE_URL": "http://localhost:4173/FairBuddy",
     "PUSH_PUBLIC_KEY": base64.urlsafe_b64encode(_push_point).decode().rstrip("="),
     "PUSH_KEY": _push_key.private_bytes(Encoding.PEM, PrivateFormat.TraditionalOpenSSL, NoEncryption()).decode(),

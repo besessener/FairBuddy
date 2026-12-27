@@ -30,10 +30,6 @@ def _since_key(user: str) -> Key:
     return store.Key(f"PUSH#{user}", "SINCE")
 
 
-def _now() -> int:
-    return clock.now_ms() // 1000
-
-
 def key_id(public_key: str) -> str:
     """Return a short name for the key that a browser has allowed to send."""
     return hashlib.sha256(public_key.encode()).hexdigest()[:16]
@@ -46,7 +42,7 @@ def of(user: str) -> list[Item]:
 
 def is_usable(device: Item, public_key: str) -> bool:
     """Tell whether the sign-in behind a browser can still last, and whether it takes messages signed with this key."""
-    return device["until"] > _now() and device["data"]["key"] == key_id(public_key)
+    return device["until"] > clock.now_s() and device["data"]["key"] == key_id(public_key)
 
 
 def remove(device: Item) -> None:
@@ -89,7 +85,7 @@ def forget(user: str) -> None:
 
     Their tokens still work for up to half an hour. When the last of these sessions is over, nobody needs the mark.
     """
-    now = _now()
+    now = clock.now_s()
     mark = store.new_item(_since_key(user), until=now + _LIFE_S, data={"since": now})
     store.transact([store.put_item(mark)])
     store.remove_all([store.key_of(device) for device in of(user)])

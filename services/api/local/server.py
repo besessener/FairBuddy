@@ -3,6 +3,7 @@
 import base64
 import contextlib
 import json
+import os
 import re
 import sys
 import time
@@ -18,7 +19,7 @@ from . import BUCKET, ORIGIN, PORT, REGION, cloud
 
 # isort: split
 from botocore.exceptions import ClientError
-from fairbuddy_api import notify, webpush
+from fairbuddy_api import clock, gate, notify, store, webpush
 from fairbuddy_api.main import lambda_handler
 from moto import mock_aws
 
@@ -31,7 +32,8 @@ if TYPE_CHECKING:
 
 SITES = {"http://localhost:3000", "http://localhost:4173"}
 _BUCKET_URL = f"https://{BUCKET}.s3.{REGION}.amazonaws.com"
-_AUTH, _IMAGES, _PUSHES = {"/auth", "/auth/"}, "/images/", "/_pushes"
+_AUTH, _IMAGES = {"/auth", "/auth/"}, "/images/"
+_PUSHES, _MAILS, _ACCESS = "/_pushes", "/_mails", "/_access"
 
 
 @dataclass
@@ -80,7 +82,7 @@ class Cloud:
 
     def __init__(self) -> None:
         """Start empty."""
-        self.cognito = Cognito()
+        self.cognito = Cognito(pre_sign_up=self._ask_the_gate)
         self._pushes: list[dict[str, Any]] = []
         # Nothing may leave this machine, and tests can read what is not encrypted.
         setattr(webpush, "send", self._keep_push)  # noqa: B010
@@ -100,13 +102,36 @@ class Cloud:
                 if method == "POST":
                     return self._upload(headers, body)
                 return self._show(path, urlsplit(url).query)
-            if path == _PUSHES:
-                pushes, self._pushes = self._pushes, []
-                return Reply.json(HTTPStatus.OK, pushes)
+            if path in {_PUSHES, _MAILS, _ACCESS}:
+                return self._help_tests(path, body)
             reply = self._handle(method, url, headers, body)
             # In AWS the stream calls this Lambda, some seconds later.
             notify.lambda_handler({"Records": cloud.take_changes()}, cast("LambdaContext", Context()))
             return reply
+
+    @staticmethod
+    def _set_limit(limit: int | None) -> None:
+        """Limit the accounts like `fairbuddy:maxAccounts`, or let everybody in. The emails of today no longer count."""
+        os.environ.pop("ACCOUNT_LIMIT", None)
+        if limit:
+            os.environ["ACCOUNT_LIMIT"] = str(limit)
+        store.remove_all([store.mails_key(clock.today().isoformat()), store.warned_key()])
+
+    def _ask_the_gate(self, event: dict[str, Any]) -> None:
+        """Call the gate, which is there only when the accounts are limited."""
+        if "ACCOUNT_LIMIT" in os.environ:
+            with self._lock:
+                gate.lambda_handler(event, cast("LambdaContext", Context()))
+
+    def _help_tests(self, path: str, body: bytes) -> Reply:
+        """Say what would have left this machine since the last time somebody asked, or limit the accounts."""
+        if path == _ACCESS:
+            self._set_limit(json.loads(body)["limit"])
+            return Reply(HTTPStatus.NO_CONTENT)
+        if path == _MAILS:
+            return Reply.json(HTTPStatus.OK, cloud.take_mails())
+        pushes, self._pushes = self._pushes, []
+        return Reply.json(HTTPStatus.OK, pushes)
 
     def _keep_push(self, device: Mapping[str, str], text: bytes) -> int:
         self._pushes.append({"endpoint": device["endpoint"], "payload": json.loads(text)})

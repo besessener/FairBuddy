@@ -24,6 +24,12 @@ export const authErrors = defineMessages(
     passkeyExpired: "That took too long. Please try again.",
     passkeyUnsupported: "This device cannot make a passkey for FairBuddy.",
     passkeyOff: "Passkeys do not work here at the moment. Use your password.",
+    newPassword: "Choose a password of your own first.",
+    startPassword:
+      "Sign in with the start password from our email. If you no longer have it, or it is older than 30 days, ask for access again, or ask whoever let you in.",
+    inviteNeeded:
+      "That needs an invite that still works. Without one, ask for access here.",
+    accountsFull: "All places are taken.",
     passwordNeeded:
       "You signed in a while ago. Enter your password before you add a passkey.",
     offline: "No connection. Nothing was lost.",
@@ -53,6 +59,12 @@ export const authErrors = defineMessages(
     passkeyUnsupported:
       "Dieses Gerät kann keinen Passkey für FairBuddy erstellen.",
     passkeyOff: "Passkeys gehen hier gerade nicht. Nimm dein Passwort.",
+    newPassword: "Wähl zuerst ein eigenes Passwort.",
+    startPassword:
+      "Melde dich mit dem Startpasswort aus unserer E-Mail an. Hast du es nicht mehr oder ist es älter als 30 Tage, frag noch einmal an oder melde dich bei der Person, die dich hereingelassen hat.",
+    inviteNeeded:
+      "Dafür brauchst du eine Einladung, die noch gilt. Ohne kannst du hier anfragen.",
+    accountsFull: "Alle Plätze sind vergeben.",
     passwordNeeded:
       "Du hast dich vor einer Weile angemeldet. Gib dein Passwort ein, bevor du einen Passkey hinzufügst.",
     offline: "Keine Verbindung. Es ging nichts verloren.",

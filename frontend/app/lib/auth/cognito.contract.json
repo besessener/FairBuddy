@@ -24,6 +24,27 @@
     },
     {
       "operation": "InitiateAuth",
+      "name": "InitiateAuth with a start password",
+      "request": {
+        "AuthFlow": "USER_PASSWORD_AUTH",
+        "ClientId": "client",
+        "AuthParameters": {
+          "USERNAME": "ada@example.com",
+          "PASSWORD": "correct horse battery"
+        }
+      },
+      "response": {
+        "ChallengeName": "NEW_PASSWORD_REQUIRED",
+        "ChallengeParameters": {
+          "USER_ID_FOR_SRP": "sub",
+          "requiredAttributes": "[]",
+          "userAttributes": "{\"email_verified\":\"true\",\"email\":\"ada@example.com\"}"
+        },
+        "Session": "session-of-this-sign-in"
+      }
+    },
+    {
+      "operation": "InitiateAuth",
       "name": "InitiateAuth with a passkey",
       "request": {
         "AuthFlow": "USER_AUTH",
@@ -81,6 +102,29 @@
       }
     },
     {
+      "operation": "RespondToAuthChallenge",
+      "name": "RespondToAuthChallenge with a new password",
+      "request": {
+        "ChallengeName": "NEW_PASSWORD_REQUIRED",
+        "ClientId": "client",
+        "Session": "session-of-this-sign-in",
+        "ChallengeResponses": {
+          "USERNAME": "ada@example.com",
+          "NEW_PASSWORD": "correct horse battery"
+        }
+      },
+      "response": {
+        "AuthenticationResult": {
+          "AccessToken": "access",
+          "ExpiresIn": 1800,
+          "TokenType": "Bearer",
+          "RefreshToken": "refresh",
+          "IdToken": "id"
+        },
+        "ChallengeParameters": {}
+      }
+    },
+    {
       "operation": "GetTokensFromRefreshToken",
       "request": { "ClientId": "client", "RefreshToken": "refresh" },
       "response": {
@@ -100,6 +144,18 @@
         "Username": "ada@example.com",
         "Password": "correct horse battery",
         "UserAttributes": [{ "Name": "email", "Value": "ada@example.com" }]
+      },
+      "response": { "UserConfirmed": false, "UserSub": "sub" }
+    },
+    {
+      "operation": "SignUp",
+      "name": "SignUp with an invite",
+      "request": {
+        "ClientId": "client",
+        "Username": "ada@example.com",
+        "Password": "correct horse battery",
+        "UserAttributes": [{ "Name": "email", "Value": "ada@example.com" }],
+        "ClientMetadata": { "invite": "AAAAAAAAAAAAAAAAAAAAAA" }
       },
       "response": { "UserConfirmed": false, "UserSub": "sub" }
     },

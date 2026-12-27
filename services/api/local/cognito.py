@@ -1,7 +1,8 @@
 """A stand-in for Cognito: the operations that the site uses, with the settings of infrastructure/cognito.py.
 
-Users live in memory, the code in every email is 123456, and tokens are not signed. For the same reason the
-signature of a passkey is not checked, only what the browser says it signed: challenge, purpose and origin.
+Users live in memory. The code in every email is 123456, and the password in every welcome START_PASSWORD. Tokens are
+not signed. For the same reason the signature of a passkey is not checked, only what the browser says it signed:
+challenge, purpose and origin.
 """
 # ruff: noqa: EM101
 
@@ -15,10 +16,13 @@ from threading import Lock
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+from . import POOL, REGION
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 CODE = "123456"
+START_PASSWORD = "start-with-this-123"  # noqa: S105
 SCOPE = "aws.cognito.signin.user.admin"
 _ACCESS_SECONDS = 30 * 60
 _REFRESH_SECONDS = 90 * 86_400
@@ -46,6 +50,8 @@ class _User:
     password: str
     sub: str = field(default_factory=lambda: str(uuid.uuid4()))
     confirmed: bool = False
+    # Somebody else made the account, and nobody has chosen a password yet.
+    has_start_password: bool = False
     # For what a code was sent and not used yet: "signup", "reset", or the new address.
     codes: set[str] = field(default_factory=set)
     # What ListWebAuthnCredentials says about each passkey, by its id.
@@ -87,15 +93,20 @@ def read_token(token: str, now: float) -> _Json | None:
 class Cognito:
     """All users and sessions."""
 
-    def __init__(self, clock: Callable[[], float] = time.time) -> None:
-        """Start without users."""
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.time,
+        pre_sign_up: Callable[[_Json], object] = lambda _: None,
+    ) -> None:
+        """Start without users. `pre_sign_up` gets what Cognito sends to that trigger, and raises to refuse."""
         self._now = clock
+        self._pre_sign_up = pre_sign_up
         self._lock = Lock()
         self._users: dict[str, _User] = {}
         self._access: dict[str, _Session] = {}
         # A refresh token, and when it was replaced by a newer one.
         self._refresh: dict[str, tuple[_Session, float | None]] = {}
-        # Sign-ins that wait for a passkey: who, the challenge, and until when.
+        # Sign-ins that wait for a passkey or a new password: who, the challenge, and until when.
         self._waiting: dict[str, tuple[_User | None, str, float]] = {}
 
     def call(self, operation: str, request: _Json) -> _Json:
@@ -103,13 +114,47 @@ class Cognito:
         answer = self._OPERATIONS.get(operation)
         if answer is None:
             raise CognitoError("UnknownOperation", operation)
-        with self._lock:
-            try:
+        try:
+            if operation == "SignUp":
+                # Outside the lock, because the gate asks how many users there are.
+                self._ask_the_gate(request)
+            with self._lock:
                 return answer(self, request)
-            except KeyError as error:
-                raise CognitoError("InvalidParameter", f"Missing required parameter {error}") from error
+        except KeyError as error:
+            raise CognitoError("InvalidParameter", f"Missing required parameter {error}") from error
 
     # ------------------------------------------------------------ helpers
+
+    def _ask_the_gate(self, request: _Json) -> None:
+        """Call the trigger as Cognito does: with a password that is long enough, also for an address that is taken."""
+        self._email_of(request)
+        self._check_password(request["Password"])
+        event = {
+            "version": "1",
+            "triggerSource": "PreSignUp_SignUp",
+            "region": REGION,
+            "userPoolId": POOL,
+            "userName": str(uuid.uuid4()),
+            "callerContext": {"awsSdkVersion": "aws-sdk-unknown-unknown", "clientId": request["ClientId"]},
+            "request": {
+                "userAttributes": {item["Name"]: item["Value"] for item in request.get("UserAttributes", [])},
+                "validationData": None,
+                **({"clientMetadata": request["ClientMetadata"]} if "ClientMetadata" in request else {}),
+            },
+            "response": {"autoConfirmUser": False, "autoVerifyEmail": False, "autoVerifyPhone": False},
+        }
+        try:
+            self._pre_sign_up(event)
+        except Exception as error:
+            raise CognitoError("UserLambdaValidation", f"PreSignUp failed with error {error}.") from error
+
+    @staticmethod
+    def _email_of(request: _Json) -> str:
+        email = request["Username"].lower()
+        name, _, domain = email.partition("@")
+        if not name or not domain:
+            raise CognitoError("InvalidParameter", "Username should be an email.")
+        return email
 
     def _find(self, request: _Json) -> _User | None:
         return self._users.get(request["Username"].lower())
@@ -211,11 +256,7 @@ class Cognito:
     # ------------------------------------------------------------ operations
 
     def _sign_up(self, request: _Json) -> _Json:
-        email = request["Username"].lower()
-        name, _, domain = email.partition("@")
-        if not name or not domain:
-            raise CognitoError("InvalidParameter", "Username should be an email.")
-        self._check_password(request["Password"])
+        email = self._email_of(request)
         if email in self._users:
             raise CognitoError("UsernameExists", "User already exists")
         user = _User(email, request["Password"], codes={"signup"})
@@ -247,9 +288,35 @@ class Cognito:
             raise CognitoError("NotAuthorized", "Incorrect username or password.")
         if not user.confirmed:
             raise CognitoError("UserNotConfirmed", "User is not confirmed.")
+        if user.has_start_password:
+            return self._ask_for_password(user)
+        return self._new_session(user)
+
+    def _ask_for_password(self, user: _User) -> _Json:
+        session = secrets.token_urlsafe(32)
+        self._waiting[session] = (user, "", self._now() + _CHALLENGE_SECONDS)
+        parameters = {
+            "USER_ID_FOR_SRP": user.sub,
+            "requiredAttributes": "[]",
+            "userAttributes": json.dumps({"email_verified": "true", "email": user.email}),
+        }
+        return {"ChallengeName": "NEW_PASSWORD_REQUIRED", "Session": session, "ChallengeParameters": parameters}
+
+    def _take_password(self, request: _Json) -> _Json:
+        """Take the first password of somebody's own. One that is too short does not use up the session."""
+        given, now = request["ChallengeResponses"], self._now()
+        password = self._check_password(given["NEW_PASSWORD"])
+        user, _, ends = self._waiting.pop(request["Session"], (None, "", now))
+        if user is None or not user.has_start_password or ends <= now:
+            raise CognitoError("NotAuthorized", "Invalid session for the user, session is expired.")
+        if self._users.get(given["USERNAME"].lower()) is not user:
+            raise CognitoError("NotAuthorized", "Invalid session for the user.")
+        user.password, user.has_start_password = password, False
         return self._new_session(user)
 
     def _respond_to_auth_challenge(self, request: _Json) -> _Json:
+        if request["ChallengeName"] == "NEW_PASSWORD_REQUIRED":
+            return self._take_password(request)
         if request["ChallengeName"] != "WEB_AUTHN":
             raise CognitoError("InvalidParameter", f"{request['ChallengeName']} is not a challenge of this pool.")
         given, now = request["ChallengeResponses"], self._now()
@@ -288,6 +355,8 @@ class Cognito:
         if user and not user.confirmed:
             message = "Cannot reset password for the user as there is no registered/verified email or phone_number"
             raise CognitoError("InvalidParameter", message)
+        if user and user.has_start_password:
+            raise CognitoError("NotAuthorized", "User password cannot be reset in the current state.")
         if user:
             user.codes.add("reset")
         return self._sent(request["Username"])
@@ -397,6 +466,25 @@ class Cognito:
                 session.ended = True
         return {}
 
+    def _admin_create_user(self, request: _Json) -> _Json:
+        """Create an account with a start password. The gate lets this through without a look, so nobody asks it."""
+        email = self._email_of(request)
+        user = self._users.get(email)
+        if request.get("MessageAction") == "RESEND":
+            if user is None:
+                raise CognitoError("UserNotFound", "User does not exist.")
+            if not user.has_start_password:
+                raise CognitoError("UnsupportedUserState", "Resend not possible. The user has a password already.")
+        elif user:
+            raise CognitoError("UsernameExists", "User account already exists")
+        else:
+            user = _User(email, START_PASSWORD, confirmed=True, has_start_password=True)
+            self._users[email] = user
+        return {"User": {"Username": user.sub, "Enabled": True, "UserStatus": "FORCE_CHANGE_PASSWORD"}}
+
+    def _describe_user_pool(self, request: _Json) -> _Json:
+        return {"UserPool": {"Id": request["UserPoolId"], "EstimatedNumberOfUsers": len(self._users)}}
+
     def _delete_user(self, request: _Json) -> _Json:
         del self._users[self._signed_in(request).user.email]
         return {}
@@ -421,4 +509,6 @@ class Cognito:
         "RevokeToken": _revoke_token,
         "GlobalSignOut": _global_sign_out,
         "DeleteUser": _delete_user,
+        "AdminCreateUser": _admin_create_user,
+        "DescribeUserPool": _describe_user_pool,
     }

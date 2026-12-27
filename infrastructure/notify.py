@@ -9,9 +9,9 @@ import pulumi
 import pulumi_aws as aws
 from buckets import policy_document
 from dynamodb import table
-from function import LOG_DAYS, ONLY_LAMBDA, boundary
-from hosting import site_url as hosted_url
-from settings import prefix, site_url
+from hosting import public_url
+from roles import LOG_DAYS, ONLY_LAMBDA, boundary, keys_start_with, write_logs
+from settings import prefix
 from vapid import key
 
 NAME = f"{prefix}-notify"
@@ -23,20 +23,11 @@ role = aws.iam.Role(NAME, assume_role_policy=ONLY_LAMBDA, permissions_boundary=b
 log_group = aws.cloudwatch.LogGroup(NAME, name=f"/aws/lambda/{NAME}", retention_in_days=LOG_DAYS)
 
 
-def keys_start_with(start: str) -> dict[str, object]:
-    """Return the condition that every key of a request starts like this."""
-    return {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": [f"{start}*"]}}
-
-
 def permissions(arns: list[str]) -> str:
     """Return the policy for the log group, the stream and a part of the table."""
     logs, stream, items = arns
     return policy_document(
-        {
-            "Effect": "Allow",
-            "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
-            "Resource": f"{logs}:*",
-        },
+        write_logs(logs),
         {
             "Effect": "Allow",
             "Action": ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"],
@@ -89,8 +80,8 @@ notify = aws.lambda_.Function(
     environment=aws.lambda_.FunctionEnvironmentArgs(
         variables={
             "TABLE_NAME": table.name,
-            # Where a tap leads: the address that people use, whoever hosts it.
-            "SITE_URL": pulumi.Output.from_input(hosted_url or site_url).apply(lambda url: url.rstrip("/")),
+            # Where a tap leads.
+            "SITE_URL": public_url,
             "PUSH_KEY": pulumi.Output.secret(key.private_key_pem),
         },
     ),

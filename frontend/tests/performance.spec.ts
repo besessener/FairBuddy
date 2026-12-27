@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { playAccess, ROOM } from "./support/access";
 import { largeBackup } from "./support/backup";
 import { demo } from "./support/demo";
 import { complete, DESKTOP, expect, PHONE, test, TRIAL } from "./support/test";
@@ -194,12 +195,14 @@ for (const [size, viewport] of [
     insights: demo({ view: "insights" }),
     activity: "activity/?demo=1",
     "a wrong invite": "join/",
+    "asking for access": "login/?mode=signup",
   })) {
     test(`nothing jumps while ${name} loads on a ${size}`, async ({
       app,
       page,
     }) => {
       await page.setViewportSize(viewport);
+      await playAccess(page, { GET: ROOM });
       await app.open(path);
       // eslint-disable-next-line playwright/no-networkidle -- What comes late is what makes a page jump.
       await page.waitForLoadState("networkidle");

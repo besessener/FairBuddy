@@ -161,7 +161,8 @@ Set them with `pulumi config set fairbuddy:<name> <value> --stack "$STACK"` in t
 | `passkeyDomain`                 | `domain`, else the host of `siteUrl` | Where [passkeys](#passkeys) work. `PASSKEY_DOMAIN` sets it                                                                                                                                                                                               |
 | `boundary`                      | `false`                              | `true` limits every role of the stack, so that [GitHub can deploy it](#after-every-merge) and not give itself more. `init-github` sets it                                                                                                                |
 | `protect`                       | `false`                              | `true` for real data: [nothing important can be deleted](infrastructure.md#what-must-never-be-lost), and `http://localhost:3000` may no longer use the API. Needs `alertEmail`. On a stack that exists, [deploy it alone](runbook.md#a-deployment-fails) |
-| `alertEmail`                    | none                                 | Where alarms and budget warnings go. Set it with `--secret`; AWS sends a mail that you have to confirm                                                                                                                                                   |
+| `alertEmail`                    | none                                 | Where alarms, budget warnings and requests for access go. Set it with `--secret`; AWS sends a mail that you have to confirm                                                                                                                              |
+| `maxAccounts`                   | none: everybody can sign up          | [How many accounts there may be](#only-people-you-know), at least 1. New ones then need an invitation or your permission. Needs `alertEmail`                                                                                                             |
 | `monthlyBudgetUsd`              | `10`                                 | Limit for the budget warning                                                                                                                                                                                                                             |
 | `emailIdentityArn`, `emailFrom` | none                                 | Send code emails through your own SES sender                                                                                                                                                                                                             |
 
@@ -180,9 +181,40 @@ PASSKEY_DOMAIN=d111111abcdef8.cloudfront.net HOST_SITE=true ./buddy.sh pulumi de
 
 Choose the final address before people add passkeys. After a change [everybody has to add theirs again](runbook.md#the-address-of-the-site-changes). With a domain of your own, `example.com` also covers `money.example.com`.
 
+### Only people you know
+
+```bash
+cd infrastructure
+pulumi config set fairbuddy:maxAccounts 100 --stack "$STACK"
+```
+
+Then deploy, and publish the site again if it is older than this setting. From now on:
+
+- Whoever opens a valid invitation of a group can create an account at once.
+- Everybody else can ask for access. You get an email with a link, and tap **Allow** there, or do nothing. Whoever you let in gets an email with a start password, which works for 30 days.
+- Every account counts, invited or not. When there are as many as you allow, nobody new gets in, not even with an invitation. You get an email when 80 % are reached.
+- Accounts that exist are not touched, even if there are more than that.
+- Without an account the app works as before.
+
+You need to have confirmed the mail that AWS sent to `alertEmail`; without that no request reaches you. The number is [not exact](infrastructure.md#the-gate). Take the setting out to open the site again.
+
+If [GitHub deploys](#after-every-merge), run `init-github` before you merge this setting: the Lambdas need more rights than before, and until they have them nobody can sign up. The [smoke test](#6-check) notices it if you forget.
+
 ### More than 50 new accounts a day
 
-Cognito's built-in sender is limited to 50 emails a day for the whole AWS account. Sign-up and "Forgot password" need no account, so a stranger can use them up, and then nobody gets a code until the next day. For a few friends that is fine. Before you make the address public, use SES:
+Cognito's built-in sender is limited to 50 emails a day for the whole AWS account; a new day begins at 9:00 UTC. Each of these takes one:
+
+- a sign-up, and each new code for it
+- a start password, when you let somebody in
+- "Forgot password", and a new email address for an account
+
+Your own mails, with alarms and requests for access, do not count: another service sends them.
+
+**When everybody can sign up**, a stranger can use up the 50, and then nobody gets a code until the next day. For a few friends that is fine.
+
+**With [`maxAccounts`](#only-people-you-know)** strangers cannot do that with invented addresses: without an invitation Cognito refuses them before it sends anything, and asking for access sends mails only to you, at most 20 a day. So 50 a day are enough for 100 people, unless you invite most of them on the same day. Whoever knows the addresses of some accounts can still use up the 50 with "Forgot password", which takes 5 to 20 requests per person and hour. Then nobody gets a code until 9:00 UTC, but signing in and requests to you still work.
+
+If you need more, use SES:
 
 1. Verify a domain or an address in SES, in the region of the stack.
 1. Ask AWS to move the account out of the SES sandbox; before that, mail goes only to verified addresses.
@@ -240,6 +272,7 @@ With a [domain at Cloudflare](#a-domain-of-your-own) there is one secret, too: `
 GitHub may change the settings of the table and of the user pool, and which sites may use the bucket for pictures. It can neither read what is in the three nor delete them; with `protect` set to `true` AWS refuses the latter to everybody.
 
 - **A right is missing** for anything else, such as how long the bucket keeps old versions, or a new kind of resource: add it to [deploy.json](../infrastructure/github/deploy.json) in the same change, and run `init-github` before you merge. GitHub cannot give itself rights.
+- **The Lambdas need a new right:** [boundary.json](../infrastructure/github/boundary.json) says what they may do at most, and only `init-github` puts it into force. Run it before you merge, too.
 - Run `init-github` again, too, when the user pool, the API or the distribution was made anew.
 - **By hand, with your own login,** you only create the stack, remove it, or replace one of the three.
 
@@ -272,7 +305,7 @@ uv run aws cognito-idp admin-set-user-password --user-pool-id "$pool" --username
   --password 'at least 12 characters' --permanent
 ```
 
-Then sign in on the site. The profile is made at the first visit.
+Then sign in on the site. The profile is made at the first visit. This also works when [`maxAccounts`](#only-people-you-know) is reached, and the account counts, too.
 
 ## Update
 

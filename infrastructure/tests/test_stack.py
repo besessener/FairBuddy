@@ -75,9 +75,12 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2FIU7Vcvf0KsH8KQ2PJbiC96qwtq
 EzfCtEFA0D1vqf2/UF5oVdzTBlfpz85HrBOYHCc03L2bJycgNA3PmqLFCg==
 -----END PUBLIC KEY-----
 """
+POOL = "arn:aws:aws:cognito/userPool:UserPool:fairbuddy-test"
+TOPIC = "arn:aws:aws:sns/topic:Topic:fairbuddy-test-alarms"
 POINT = "BNhSFO1XL39CrB_CkNjyW4gveqsLahM3wrRBQNA9b6n9v1BeaFXc0wZX6c_OR6wTmBwnNNy9mycnIDQNz5qixQo"
 ALARMS = {"alertEmail": "alerts@example.com"}
 EVERYTHING = {"hostSite": "true", **ALARMS}
+LIMITED = {**EVERYTHING, "maxAccounts": "100"}
 AT_CLOUDFLARE = {**EVERYTHING, "domain": "fair.example.com", "cloudflareZone": "zone"}
 
 
@@ -191,9 +194,23 @@ def statements(stack: Stack, type_: str, name: str) -> list[dict]:
     return json.loads(stack.one(type_, name).inputs["policy"])["Statement"]
 
 
-@pytest.fixture(params=[{}, EVERYTHING, {**EVERYTHING, "protect": "true"}], ids=["plain", "everything", "protected"])
+UNLIMITED = {"plain": {}, "everything": EVERYTHING, "protected": {**EVERYTHING, "protect": "true"}}
+
+
+@pytest.fixture(params=UNLIMITED.values(), ids=[*UNLIMITED])
+def unlimited(request):
+    """Return a stack in which everybody can sign up."""
+    return build(**request.param)
+
+
+@pytest.fixture(params=[*UNLIMITED.values(), LIMITED], ids=[*UNLIMITED, "limited"])
 def stack(request):
     return build(**request.param)
+
+
+@pytest.fixture
+def limited():
+    return build(**LIMITED)
 
 
 # Protection
@@ -227,11 +244,12 @@ def test_data_can_always_be_restored(stack):
 # Several stacks in one account
 
 
-def test_all_names_come_from_the_stack_name(stack):
-    assert all(resource.name.startswith("fairbuddy-test") for resource in stack.resources)
-    explicit = {resource.inputs["name"] for resource in stack.resources if "name" in resource.inputs}
-    assert explicit - {"$default", "BalanceDrift"} == {
+def test_all_names_come_from_the_stack_name(limited):
+    assert all(resource.name.startswith("fairbuddy-test") for resource in limited.resources)
+    explicit = {resource.inputs["name"] for resource in limited.resources if "name" in resource.inputs}
+    assert explicit - {"$default"} == {
         "/aws/lambda/fairbuddy-test-api",
+        "/aws/lambda/fairbuddy-test-gate",
         "/aws/lambda/fairbuddy-test-notify",
         "/aws/vendedlogs/fairbuddy-test-access",
     }
@@ -328,19 +346,27 @@ def test_ses_is_used_only_when_both_settings_are_there():
 # API
 
 
-def test_only_the_invite_preview_works_without_a_token(stack):
+ALWAYS_PUBLIC = ["GET /public/invites/{code}", "GET /public/access"]
+PUBLIC_WITH_A_LIMIT = ["POST /public/access", "GET /public/access/{code}", "POST /public/access/{code}"]
+
+
+@pytest.mark.parametrize(
+    ("config", "public"),
+    [({}, ALWAYS_PUBLIC), (EVERYTHING, ALWAYS_PUBLIC), (LIMITED, ALWAYS_PUBLIC + PUBLIC_WITH_A_LIMIT)],
+    ids=["plain", "everything", "limited"],
+)
+def test_only_these_routes_work_without_a_token_and_slowly(config, public):
+    stack = build(**config)
     routes = {route.inputs["routeKey"]: route.inputs for route in stack.all("aws:apigatewayv2/route:Route")}
 
-    assert set(routes) == {
-        "GET /{proxy+}",
-        "POST /{proxy+}",
-        "PUT /{proxy+}",
-        "PATCH /{proxy+}",
-        "DELETE /{proxy+}",
-        "GET /public/invites/{code}",
-    }
-    assert routes.pop("GET /public/invites/{code}")["authorizationType"] == "NONE"
-    for route in routes.values():
+    assert set(routes) == {f"{method} /{{proxy+}}" for method in ("GET", "POST", "PUT", "PATCH", "DELETE")} | {*public}
+    assert {key for key, route in routes.items() if route["authorizationType"] == "NONE"} == {*public}
+    stage = stack.one("aws:apigatewayv2/stage:Stage").inputs
+    assert stage["defaultRouteSettings"] == {"throttlingRateLimit": 50, "throttlingBurstLimit": 100}
+    assert stage["routeSettings"] == [
+        {"routeKey": key, "throttlingRateLimit": 5, "throttlingBurstLimit": 10} for key in public
+    ]
+    for route in (routes[key] for key in routes.keys() - public):
         assert route["authorizationType"] == "JWT"
         assert route["authorizerId"] == "fairbuddy-test-cognito-id"
         assert route["authorizationScopes"] == ["aws.cognito.signin.user.admin"]
@@ -354,15 +380,6 @@ def test_authorizer_trusts_only_our_pool_and_client(stack):
         "issuer": "https://cognito-idp.eu-central-1.amazonaws.com/pool",
         "audiences": ["fairbuddy-test-web-id"],
     }
-
-
-def test_throttles(stack):
-    stage = stack.one("aws:apigatewayv2/stage:Stage").inputs
-
-    assert stage["defaultRouteSettings"] == {"throttlingRateLimit": 50, "throttlingBurstLimit": 100}
-    assert stage["routeSettings"] == [
-        {"routeKey": "GET /public/invites/{code}", "throttlingRateLimit": 5, "throttlingBurstLimit": 10},
-    ]
 
 
 def test_the_access_log_names_the_account_but_no_path_and_no_address(stack):
@@ -382,7 +399,7 @@ def test_the_access_log_names_the_account_but_no_path_and_no_address(stack):
 def test_logs_are_kept_for_two_weeks(stack):
     groups = stack.all("aws:cloudwatch/logGroup:LogGroup")
 
-    assert [group.inputs["retentionInDays"] for group in groups] == [14, 14, 14]
+    assert {group.inputs["retentionInDays"] for group in groups} == {14}
 
 
 # Table
@@ -425,8 +442,8 @@ def test_the_api_and_the_images_accept_exactly_the_site_origins(config, expected
 # Lambda and its rights
 
 
-def test_function(stack):
-    function = stack.one("aws:lambda/function:Function", "-lambda").inputs
+def test_function(unlimited):
+    function = unlimited.one("aws:lambda/function:Function", "-lambda").inputs
 
     assert function["runtime"] == "python3.14"
     assert function["architectures"] == ["arm64"]
@@ -440,12 +457,12 @@ def test_function(stack):
     }
 
 
-def test_the_role_may_do_exactly_this(stack):
+def test_the_role_may_do_exactly_this(unlimited):
     images = "arn:aws:s3:::fairbuddy-test-images"
     logs = "arn:aws:aws:cloudwatch/logGroup:LogGroup:fairbuddy-test-lambda:*"
     item_actions = "GetItem PutItem UpdateItem DeleteItem Query BatchGetItem BatchWriteItem ConditionCheckItem"
 
-    assert set(rights(stack, "-lambda")) == {
+    assert set(rights(unlimited, "-lambda")) == {
         ("logs:CreateLogStream", logs),
         ("logs:PutLogEvents", logs),
         *((f"dynamodb:{action}", TABLE) for action in item_actions.split()),
@@ -462,7 +479,7 @@ def test_the_role_may_do_exactly_this(stack):
 def test_github_can_only_make_roles_that_stay_within_the_boundary():
     boundary = "arn:aws:iam::123456789012:policy/fairbuddy-test-boundary"
 
-    roles = build(boundary="true", **EVERYTHING).all("aws:iam/role:Role")
+    roles = build(boundary="true", **LIMITED).all("aws:iam/role:Role")
 
     assert roles
     assert {role.inputs.get("permissionsBoundary") for role in roles} == {boundary}
@@ -485,8 +502,11 @@ def test_the_boundary_allows_what_the_roles_need(stack):
         (action, statement["Sid"]) for statement in github_policy("boundary") for action in as_set(statement["Action"])
     ]
 
+    kinds = {"logGroup": "Logs", ":s3:": "Images", "dynamodb": "Table", "userPool": "Accounts", "sns": "MailToTheOwner"}
+
     def service(resource: str) -> str:
-        return "Logs" if "logGroup" in resource else "Images" if ":s3:" in resource else "Table"
+        (sid,) = (sid for part, sid in kinds.items() if part in resource)
+        return sid
 
     needed = {
         (action, service(resource))
@@ -663,8 +683,10 @@ def test_the_sweep_runs_every_five_minutes(stack):
     assert json.loads(target["input"]) == {"job": "sweep"}
 
 
-def test_only_our_api_and_our_rule_may_invoke_the_function(stack):
-    permissions = {p.inputs["principal"]: p.inputs["sourceArn"] for p in stack.all("aws:lambda/permission:Permission")}
+def test_only_our_api_and_our_rule_may_invoke_the_function(unlimited):
+    permissions = {
+        p.inputs["principal"]: p.inputs["sourceArn"] for p in unlimited.all("aws:lambda/permission:Permission")
+    }
 
     assert permissions == {
         "apigateway.amazonaws.com": "arn:aws:execute-api:eu-central-1:123456789012:api/*/*",
@@ -791,6 +813,165 @@ def test_abandoned_uploads_and_old_versions_expire(stack):
     assert versions["filter"] == {"prefix": ""}
     assert versions["expiration"] == {"expiredObjectDeleteMarker": True}
     assert versions["noncurrentVersionExpiration"] == {"noncurrentDays": 30}
+
+
+# A limit for the accounts
+
+
+def test_a_limit_takes_no_resource_away():
+    """Pulumi would delete it and make another one: above all the pool."""
+    before, after = (
+        {(resource.type, resource.name) for resource in build(**config).resources} for config in (EVERYTHING, LIMITED)
+    )
+
+    assert before < after
+
+
+def test_the_topic_keeps_its_name_whatever_module_makes_it(limited):
+    """AWS would send nothing before the owner has confirmed the address of a new one."""
+    topic = limited.one("aws:sns/topic:Topic")
+    subscription = limited.one("aws:sns/topicSubscription:TopicSubscription")
+
+    assert (topic.name, topic.inputs) == ("fairbuddy-test-alarms", {})
+    assert subscription.name == "fairbuddy-test-alarms"
+    assert (subscription.inputs["topic"], subscription.inputs["protocol"]) == (TOPIC, "email")
+    assert rpc.unwrap_rpc_secret(subscription.inputs["endpoint"]) == ALARMS["alertEmail"]
+
+
+def test_cognito_asks_the_gate_before_each_sign_up(limited):
+    pool = limited.one("aws:cognito/userPool:UserPool").inputs
+    gate = limited.one("aws:lambda/function:Function", "-gate").inputs
+
+    assert pool["lambdaConfig"] == {"preSignUp": "arn:aws:aws:lambda/function:Function:fairbuddy-test-gate"}
+    assert gate["runtime"] == "python3.14"
+    assert gate["architectures"] == ["arm64"]
+    assert gate["handler"] == "fairbuddy_api.gate.lambda_handler"
+    # Cognito waits no longer than that.
+    assert (gate["memorySize"], gate["timeout"]) == (1024, 5)
+    assert gate["role"] == "arn:aws:aws:iam/role:Role:fairbuddy-test-gate"
+    assert gate["loggingConfig"] == {"logFormat": "Text", "logGroup": "/aws/lambda/fairbuddy-test-gate"}
+    assert gate["environment"]["variables"] == {
+        "TABLE_NAME": "fairbuddy-test",
+        "ACCOUNT_LIMIT": "100",
+        "TOPIC_ARN": TOPIC,
+    }
+
+
+def test_only_our_pool_may_ask_the_gate(limited):
+    permission = limited.one("aws:lambda/permission:Permission", "-gate").inputs
+
+    assert permission == {
+        "action": "lambda:InvokeFunction",
+        "function": "fairbuddy-test-gate",
+        "principal": "cognito-idp.amazonaws.com",
+        "sourceArn": POOL,
+    }
+
+
+def test_the_gate_reads_invitations_counts_accounts_and_writes_to_the_owner(limited):
+    logs = "arn:aws:aws:cloudwatch/logGroup:LogGroup:fairbuddy-test-gate:*"
+
+    def only(start: str) -> list[dict]:
+        return [{"ForAllValues:StringLike": {"dynamodb:LeadingKeys": [f"{start}#*"]}}]
+
+    assert rights(limited, "-gate") == {
+        ("logs:CreateLogStream", logs): [{}],
+        ("logs:PutLogEvents", logs): [{}],
+        ("dynamodb:GetItem", TABLE): only("INVITE"),
+        ("dynamodb:BatchGetItem", TABLE): only("GROUP"),
+        ("dynamodb:PutItem", TABLE): only("ACCESS"),
+        ("cognito-idp:DescribeUserPool", POOL): [{}],
+        ("sns:Publish", TOPIC): [{}],
+    }
+
+
+def test_with_a_limit_the_api_lets_people_in_and_writes_to_the_owner(limited):
+    unlimited = build(**EVERYTHING)
+    name = "aws:lambda/function:Function"
+    before, after = (s.one(name, "-lambda").inputs["environment"]["variables"] for s in (unlimited, limited))
+
+    assert after == before | {
+        "ACCOUNT_LIMIT": "100",
+        "TOPIC_ARN": TOPIC,
+        "USER_POOL_ID": "fairbuddy-test-id",
+        "SITE_URL": CLOUDFRONT,
+    }
+    assert rights(limited, "-lambda") == rights(unlimited, "-lambda") | {
+        ("cognito-idp:AdminCreateUser", POOL): [{}],
+        ("cognito-idp:DescribeUserPool", POOL): [{}],
+        ("sns:Publish", TOPIC): [{}],
+    }
+
+
+@pytest.mark.parametrize("name", ["lambda", "gate"])
+def test_a_function_gets_every_variable_that_its_code_reads(limited, name):
+    function = limited.one("aws:lambda/function:Function", f"-{name}").inputs
+    variables = function["environment"]["variables"]
+    script = f"""
+import pathlib, re, sys, {function["handler"].rpartition(".")[0]}
+files = [module.__file__ for name, module in sys.modules.items() if name.startswith("fairbuddy_api.")]
+print(*(name for file in files for name in re.findall(r'environ\\["(\\w+)"\\]', pathlib.Path(file).read_text())))
+"""
+
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", script],
+        env={**variables, "AWS_DEFAULT_REGION": "eu-central-1"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert {"TABLE_NAME", "ACCOUNT_LIMIT"} <= set(done.stdout.split()) <= set(variables)
+
+
+def test_whoever_is_let_in_gets_a_start_password_for_as_long_as_a_request_waits():
+    pool = build(**LIMITED, domain="fair.example.com").one("aws:cognito/userPool:UserPool").inputs
+    mail = pool["adminCreateUserConfig"]["inviteMessageTemplate"]
+
+    # Whoever has an invitation still signs up without the owner.
+    assert pool["adminCreateUserConfig"]["allowAdminCreateUserOnly"] is False
+    assert pool["passwordPolicy"]["temporaryPasswordValidityDays"] == 30  # noqa: PLR2004
+    assert mail["emailSubject"] == "Welcome to FairBuddy / Willkommen bei FairBuddy"
+    # Without one of the two Cognito sends a text of its own, or nothing.
+    assert mail["emailMessage"].count("{username}") == mail["emailMessage"].count("{####}") == 1
+    assert '<a href="https://fair.example.com/login/">https://fair.example.com/login/</a>' in mail["emailMessage"]
+    assert "for 30 days" in mail["emailMessage"]
+    assert "30 Tage" in mail["emailMessage"]
+
+
+def test_without_a_limit_everybody_can_sign_up(unlimited):
+    pool = unlimited.one("aws:cognito/userPool:UserPool").inputs
+
+    assert not {"lambdaConfig", "adminCreateUserConfig"} & set(pool)
+    assert pool["passwordPolicy"]["temporaryPasswordValidityDays"] == 7  # noqa: PLR2004
+    assert not [resource for resource in unlimited.resources if "gate" in resource.name]
+
+
+@pytest.mark.parametrize("limit", ["0", "-1"])
+def test_a_limit_lets_at_least_one_person_in(limit):
+    with pytest.raises(ValueError, match="at least 1"):
+        build(**ALARMS, maxAccounts=limit)
+
+
+def test_the_gate_counts_as_broken_only_when_it_did_not_mean_to_refuse(limited):
+    """Whoever it refuses gets an exception, too, so the metric Errors says nothing."""
+    alarm = limited.one("aws:cloudwatch/metricAlarm:MetricAlarm", "-gate-errors").inputs
+    filters = [f.inputs for f in limited.all("aws:cloudwatch/logMetricFilter:LogMetricFilter") if "gate" in f.name]
+
+    assert (alarm["namespace"], alarm["metricName"]) == ("fairbuddy-test", "GateFailures")
+    assert (alarm["threshold"], alarm["alarmActions"]) == (1, [TOPIC])
+    assert {f["pattern"] for f in filters} == {'ERROR -"ACCESS_INVITE" -"ACCESS_FULL"', '"Task timed out"'}
+    for f in filters:
+        assert f["logGroupName"] == "/aws/lambda/fairbuddy-test-gate"
+        assert f["metricTransformation"] == {"namespace": "fairbuddy-test", "name": "GateFailures", "value": "1"}
+
+
+def test_a_flood_of_sign_ups_sets_off_an_alarm(limited):
+    alarm = limited.one("aws:cloudwatch/metricAlarm:MetricAlarm", "-gate-requests").inputs
+
+    assert (alarm["namespace"], alarm["metricName"], alarm["statistic"]) == ("AWS/Lambda", "Invocations", "Sum")
+    assert alarm["dimensions"] == {"FunctionName": "fairbuddy-test-gate"}
+    assert (alarm["threshold"], alarm["period"], alarm["alarmActions"]) == (500, 300, [TOPIC])
 
 
 # Alarms
@@ -936,6 +1117,7 @@ def test_the_stack_makes_the_dns_entries_at_cloudflare():
         ({"domain": "fair.example.com"}, "hostSite"),
         ({**EVERYTHING, "cloudflareZone": "zone"}, "domain"),
         ({"hostSite": "true", "protect": "true"}, "alertEmail"),
+        ({"maxAccounts": "100"}, "alertEmail"),
     ],
 )
 def test_some_settings_need_another(config, missing):

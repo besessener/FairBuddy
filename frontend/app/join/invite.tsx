@@ -30,6 +30,11 @@ export function useInvite(): ReturnType<typeof parseInvite> {
   return parseInvite(useSyncExternalStore(subscribe, current));
 }
 
+/** The code that waits, which opens the door to an account. */
+export function keptInvite(): string | undefined {
+  return parseInvite(stored())?.code;
+}
+
 /** The name of the group that waits, for the page where people sign in. Empty when nobody knows. */
 export function invitedTo(): string {
   return stored(GROUP_KEY);

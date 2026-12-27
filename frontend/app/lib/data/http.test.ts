@@ -89,6 +89,7 @@ describe("the routes", () => {
     language: "de" as const,
   };
   const join = { memberId: null, id: M, name: "Ben" } as never;
+  const asking = { email: "ada@example.com", name: "Ada" };
   const calls: [
     string,
     string,
@@ -180,6 +181,15 @@ describe("the routes", () => {
     ["GET", "/public/invites/a%2Fb", undefined, (c) => c.previewInvite("a/b")],
     ["GET", "/invites/a%2Fb", undefined, (c) => c.openInvite("a/b")],
     ["POST", "/invites/code/join", join, (c) => c.joinInvite("code", join)],
+    ["GET", "/public/access", undefined, (c) => c.getAccess()],
+    ["POST", "/public/access", asking, (c) => c.askForAccess(asking)],
+    [
+      "GET",
+      "/public/access/a%2Fb",
+      undefined,
+      (c) => c.getAccessRequest("a/b"),
+    ],
+    ["POST", "/public/access/a%2Fb", undefined, (c) => c.allowAccess("a/b")],
     [
       "GET",
       `/groups/${G}/entries?before=2026-06-01_${E}&limit=20`,

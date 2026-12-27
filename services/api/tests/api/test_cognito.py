@@ -10,7 +10,7 @@ import pytest
 from botocore.validate import ParamValidator
 
 from services.api.local import cognito
-from services.api.local.cognito import Cognito, CognitoError, read_token
+from services.api.local.cognito import START_PASSWORD, Cognito, CognitoError, read_token
 
 CONTRACT = Path(__file__).parents[4] / "frontend" / "app" / "lib" / "auth" / "cognito.contract.json"
 CALLS = json.loads(CONTRACT.read_text())["operations"]
@@ -403,3 +403,94 @@ def test_twenty_passkeys_are_enough(pool, access):
     assert pool.refused("StartWebAuthnRegistration", **access) == "LimitExceededException"
     pool("DeleteWebAuthnCredential", **access, CredentialId="key 0")
     pool.add_passkey(access)
+
+
+def welcome(pool, email=EMAIL, **more):
+    return pool("AdminCreateUser", UserPoolId="p", Username=email, **more)["User"]
+
+
+def choose(asked, chosen="another long password", email=EMAIL):
+    return {
+        "ChallengeName": "NEW_PASSWORD_REQUIRED",
+        "ClientId": "c",
+        "Session": asked["Session"],
+        "ChallengeResponses": {"USERNAME": email, "NEW_PASSWORD": chosen},
+    }
+
+
+def test_from_the_start_password_to_one_of_their_own(pool):
+    user = welcome(pool, "Ada@Example.com")
+    assert user["UserStatus"] == "FORCE_CHANGE_PASSWORD"
+    asked = pool("InitiateAuth", **pool.credentials(password=START_PASSWORD))
+    real = next(call["response"] for call in CALLS if call.get("name") == "InitiateAuth with a start password")
+    assert asked.keys() == real.keys()
+    assert asked["ChallengeParameters"].keys() == real["ChallengeParameters"].keys()
+    assert json.loads(asked["ChallengeParameters"]["userAttributes"])["email"] == EMAIL
+    assert pool.refused("RespondToAuthChallenge", **choose(asked, "x" * 11)) == "InvalidPasswordException"
+    tokens = pool("RespondToAuthChallenge", **choose(asked))["AuthenticationResult"]
+    claims = read_token(tokens["AccessToken"], pool.now)
+    assert claims
+    assert claims["sub"] == user["Username"]
+    assert pool.refused("RespondToAuthChallenge", **choose(asked)) == "NotAuthorizedException"
+    old = pool.credentials(password=START_PASSWORD)
+    assert pool.refused("InitiateAuth", **old) == "NotAuthorizedException"
+    assert pool.sign_in(password="another long password")
+    pool("ForgotPassword", ClientId="c", Username=EMAIL)
+
+
+def test_a_first_password_that_does_not_fit(pool):
+    welcome(pool)
+    welcome(pool, "ben@example.com")
+    start = pool.credentials(password=START_PASSWORD)
+    asked = pool("InitiateAuth", **start)
+    assert pool.refused("RespondToAuthChallenge", **choose(asked, email="ben@example.com")) == "NotAuthorizedException"
+    asked = pool("InitiateAuth", **start)
+    pool.now += 180
+    assert pool.refused("RespondToAuthChallenge", **choose(asked)) == "NotAuthorizedException"
+    # What waits for a passkey is no way to a new password.
+    pool.sign_up("mia@example.com")
+    pool.confirm("mia@example.com")
+    access = {"AccessToken": pool.sign_in("mia@example.com")["AccessToken"]}
+    pool.add_passkey(access)
+    waiting, _ = pool.ask("mia@example.com")
+    chosen = choose(waiting, email="mia@example.com")
+    assert pool.refused("RespondToAuthChallenge", **chosen) == "NotAuthorizedException"
+    assert pool("InitiateAuth", **start)["ChallengeName"] == "NEW_PASSWORD_REQUIRED"
+
+
+def test_nobody_resets_a_start_password(pool):
+    welcome(pool)
+    assert pool.refused("ForgotPassword", ClientId="c", Username=EMAIL) == "NotAuthorizedException"
+
+
+def test_accounts_that_the_owner_creates(pool):
+    who = {"UserPoolId": "p", "Username": EMAIL}
+    assert pool.refused("AdminCreateUser", **who, MessageAction="RESEND") == "UserNotFoundException"
+    first = welcome(pool)
+    assert pool.refused("AdminCreateUser", **who) == "UsernameExistsException"
+    assert welcome(pool, MessageAction="RESEND") == first
+    pool.sign_up("ben@example.com")
+    ben = {**who, "Username": "ben@example.com", "MessageAction": "RESEND"}
+    assert pool.refused("AdminCreateUser", **ben) == "UnsupportedUserStateException"
+    assert pool("DescribeUserPool", UserPoolId="p")["UserPool"] == {"Id": "p", "EstimatedNumberOfUsers": 2}
+
+
+def test_what_the_trigger_gets():
+    events = []
+    cognito = Cognito(pre_sign_up=events.append)
+    account = {
+        "ClientId": "c",
+        "Username": EMAIL,
+        "Password": PASSWORD,
+        "UserAttributes": [{"Name": "email", "Value": EMAIL}],
+    }
+    cognito.call("SignUp", {**account, "ClientMetadata": {"invite": "x"}})
+    for wrong in ({"Password": "x"}, {"Username": "ada"}):
+        with pytest.raises(CognitoError):
+            cognito.call("SignUp", {**account, **wrong})
+    # Taken or not: the trigger comes first.
+    with pytest.raises(CognitoError, match="already exists"):
+        cognito.call("SignUp", account)
+    assert [event["triggerSource"] for event in events] == ["PreSignUp_SignUp"] * 2
+    assert [event["request"].get("clientMetadata") for event in events] == [{"invite": "x"}, None]
+    assert events[0]["request"]["userAttributes"] == {"email": EMAIL}
