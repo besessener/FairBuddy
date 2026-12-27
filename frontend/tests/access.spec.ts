@@ -221,24 +221,31 @@ test.describe("with a limit", () => {
     await expect(heading(app, "Ask for access")).toBeVisible();
   });
 
-  test("an invite that ended is nothing to go back to after signing in", async ({
-    app,
-    page,
-    watch,
-  }) => {
-    watch.allow(/status of 400/);
-    const { ada, id, code } = await newInvite();
-    await setLimit(100);
-    await followInvite(app, code);
-    await ada.api.getInvite(id, true);
-    await createAccount(app, newEmail("ben"));
-    await expect(heading(app, "Ask for access")).toBeFocused();
-    await app.press("Sign in", page.getByRole("main")).click();
-    await expect(heading(app, "Sign in")).toBeFocused();
-    await expect(page.getByText("Back to the invite")).toHaveCount(0);
-    await signInWithPassword(app, ada.email);
-    await expect(page).toHaveURL(/\/groups\//);
-  });
+  for (const asksFirst of [false, true]) {
+    test(`an invite that ended is nothing to go back to after signing in${asksFirst ? ", also after asking" : ""}`, async ({
+      app,
+      page,
+      watch,
+    }) => {
+      watch.allow(/status of 400/);
+      const { ada, id, code } = await newInvite();
+      await setLimit(100);
+      await followInvite(app, code);
+      await ada.api.getInvite(id, true);
+      const email = newEmail("ben");
+      await createAccount(app, email);
+      await expect(heading(app, "Ask for access")).toBeFocused();
+      if (asksFirst) {
+        await ask(app, email, "Ben");
+        await expect(heading(app, "We got your request")).toBeVisible();
+      }
+      await app.press("Sign in", page.getByRole("main")).click();
+      await expect(heading(app, "Sign in")).toBeFocused();
+      await expect(page.getByText("Back to the invite")).toHaveCount(0);
+      await signInWithPassword(app, ada.email);
+      await expect(page).toHaveURL(/\/groups\//);
+    });
+  }
 
   test("an invite that ended, and there is no room", async ({
     app,
