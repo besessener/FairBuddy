@@ -18,7 +18,8 @@ from settings import app_origins, cloudflare_zone, domain, host_site, prefix
 from settings import site_url as other_url
 
 CACHING_OPTIMIZED = "658327ea-f89d-4fab-a63d-7e88639e58f6"
-TWO_YEARS = 63072000
+# Headers that AWS adds by itself: the free plan of CloudFront allows no policy of our own.
+SECURITY_HEADERS = "67f7725c-6f97-4210-82d7-5512b31e9d03"
 ORIGIN_ID = "site"
 
 site_url: pulumi.Output[str] | None = None
@@ -42,39 +43,11 @@ if host_site:
         comment="Maps directory URLs to index.html",
         code=(Path(__file__).parent / "directory-index.js").read_text(encoding="utf-8"),
     )
-    headers = aws.cloudfront.ResponseHeadersPolicy(
-        f"{prefix}-site",
-        security_headers_config=aws.cloudfront.ResponseHeadersPolicySecurityHeadersConfigArgs(
-            strict_transport_security=aws.cloudfront.ResponseHeadersPolicySecurityHeadersConfigStrictTransportSecurityArgs(
-                access_control_max_age_sec=TWO_YEARS,
-                include_subdomains=True,
-                override=True,
-            ),
-            content_type_options=aws.cloudfront.ResponseHeadersPolicySecurityHeadersConfigContentTypeOptionsArgs(
-                override=True,
-            ),
-            frame_options=aws.cloudfront.ResponseHeadersPolicySecurityHeadersConfigFrameOptionsArgs(
-                frame_option="DENY",
-                override=True,
-            ),
-            referrer_policy=aws.cloudfront.ResponseHeadersPolicySecurityHeadersConfigReferrerPolicyArgs(
-                referrer_policy="strict-origin-when-cross-origin",
-                override=True,
-            ),
-            content_security_policy=aws.cloudfront.ResponseHeadersPolicySecurityHeadersConfigContentSecurityPolicyArgs(
-                content_security_policy="frame-ancestors 'none'",
-                override=True,
-            ),
-        ),
-        custom_headers_config=aws.cloudfront.ResponseHeadersPolicyCustomHeadersConfigArgs(
-            items=[
-                aws.cloudfront.ResponseHeadersPolicyCustomHeadersConfigItemArgs(header=name, value=value, override=True)
-                for name, value in {
-                    "Cross-Origin-Opener-Policy": "same-origin",
-                    "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
-                }.items()
-            ],
-        ),
+    headers = aws.cloudfront.Function(
+        f"{prefix}-headers",
+        runtime="cloudfront-js-2.0",
+        comment="Adds the security headers that AWS does not add by itself",
+        code=(Path(__file__).parent / "security-headers.js").read_text(encoding="utf-8"),
     )
 
     distribution = aws.cloudfront.Distribution(
@@ -101,11 +74,15 @@ if host_site:
             cached_methods=["GET", "HEAD"],
             compress=True,
             cache_policy_id=CACHING_OPTIMIZED,
-            response_headers_policy_id=headers.id,
+            response_headers_policy_id=SECURITY_HEADERS,
             function_associations=[
                 aws.cloudfront.DistributionDefaultCacheBehaviorFunctionAssociationArgs(
                     event_type="viewer-request",
                     function_arn=index.arn,
+                ),
+                aws.cloudfront.DistributionDefaultCacheBehaviorFunctionAssociationArgs(
+                    event_type="viewer-response",
+                    function_arn=headers.arn,
                 ),
             ],
         ),
@@ -118,7 +95,7 @@ if host_site:
                 cached_methods=["GET", "HEAD"],
                 compress=True,
                 cache_policy_id=CACHING_OPTIMIZED,
-                response_headers_policy_id=headers.id,
+                response_headers_policy_id=SECURITY_HEADERS,
             ),
         ],
         # S3 answers 403 for a missing file, because CloudFront may read objects but not list the bucket.

@@ -81,7 +81,7 @@ check_site() {
   if [ -n "${api:-}" ]; then has body "$api" "the page was built for this API"; fi
   # GitHub Pages does not let us set these. CloudFront names itself in its answers, whatever the domain.
   if grep --quiet --ignore-case '^x-amz-cf-id:' "$work/headers"; then
-    for header in "strict-transport-security: max-age=63072000" "x-frame-options: DENY" \
+    for header in "strict-transport-security: max-age=31536000" "x-frame-options: DENY" \
       "x-content-type-options: nosniff" "content-security-policy: frame-ancestors 'none'" "permissions-policy: camera=()"; do
       has headers "$header" "site sends $header"
     done

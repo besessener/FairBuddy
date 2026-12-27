@@ -285,7 +285,7 @@
       "Effect": "Allow",
       "Action": [
         "cloudfront:GetResponseHeadersPolicy",
-        "cloudfront:UpdateResponseHeadersPolicy",
+        "cloudfront:DeleteResponseHeadersPolicy",
         "cloudfront:GetOriginAccessControl",
         "cloudfront:UpdateOriginAccessControl"
       ],
@@ -295,10 +295,25 @@
       ]
     },
     {
+      "Sid": "FirewallOfTheSite",
+      "Effect": "Allow",
+      "Action": [
+        "wafv2:CreateWebACL",
+        "wafv2:GetWebACL",
+        "wafv2:UpdateWebACL",
+        "wafv2:DeleteWebACL",
+        "wafv2:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:wafv2:us-east-1:{account}:global/webacl/fairbuddy-{stack}-*/*"
+    },
+    {
       "Sid": "WithoutNames",
       "Effect": "Allow",
       "Action": [
+        "cloudfront:CreateFunction",
         "cloudfront:ListTagsForResource",
+        "cloudwatch:GetMetricData",
+        "freetier:GetAccountPlanState",
         "lambda:GetEventSourceMapping",
         "lambda:ListEventSourceMappings",
         "lambda:ListTags",
@@ -310,6 +325,11 @@
         "logs:ListLogDeliveries",
         "logs:PutResourcePolicy",
         "logs:DescribeResourcePolicies",
+        "pricingplanmanager:CancelSubscription",
+        "pricingplanmanager:CreateSubscription",
+        "pricingplanmanager:GetSubscription",
+        "pricingplanmanager:ListSubscriptions",
+        "shield:ListProtections",
         "sns:GetSubscriptionAttributes",
         "sns:Unsubscribe"
       ],
