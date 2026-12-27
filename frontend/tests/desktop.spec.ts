@@ -362,6 +362,8 @@ test.describe("in the list of groups", () => {
   }) => {
     const row = at(page);
     const button = app.press(`Delete ${NAME}`, row);
+    // It comes a moment after the row.
+    await expect(button).toBeAttached();
     await row.getByRole("link").focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
