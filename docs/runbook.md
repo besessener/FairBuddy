@@ -270,6 +270,17 @@ If that version has no push messages yet, and this one has, Pulumi wants to dele
 
 If that version has no [domain](deployment.md#a-domain-of-your-own) yet, and this one has one at Cloudflare, do not revert everything at once: the older workflow has no key for Cloudflare and cannot remove the DNS entries. First merge a change that only takes `domain` and `cloudflareZone` out of `Pulumi.<stack>.yaml` and sets `passkeyDomain` again. Once that is live, revert the rest, but keep `protect: true`. By hand, set `CLOUDFLARE_API_TOKEN` first.
 
+If that version has no `freePlan` yet, and this one is on the plan, cancel it first. That takes effect at once, and CloudFront lets go of the firewall only then:
+
+```bash
+export AWS_DEFAULT_REGION=us-east-1
+uv run aws pricing-plan-manager list-subscriptions
+uv run aws pricing-plan-manager get-subscription --arn "<arn>"
+uv run aws pricing-plan-manager cancel-subscription --arn "<arn>" --if-match "<etag>"
+```
+
+The same goes for taking `freePlan` out of the settings.
+
 If that version still has a headers policy of its own at CloudFront, GitHub may not make it: deploy it once with your own login, run its `init-github`, and only then revert on `main`.
 
 The site: start the workflow **Deploy Pages** for that tag, or run `./buddy.sh pulumi publish-site`. If the user pool, the table or the bucket shows `replace` in the preview, say no.
@@ -384,6 +395,7 @@ A table that you replaced after a restore stays: it is no longer part of the sta
 | `DeletionProtection modification must be the only operation in the request` | AWS turns the protection of a table on or off only by itself. Deploy with `protect` as it was, then change it and deploy again                                                                                                                                                                              |
 | `cannot be deleted because it is protected`                                 | Pulumi wants to replace something that holds data. Stop and find out why. Only the key of the push messages may go, see [earlier versions](#go-back-to-an-earlier-version)                                                                                                                                  |
 | `Your account must be verified` for CloudFront                              | Write to AWS support, and deploy without `HOST_SITE` until they answer                                                                                                                                                                                                                                      |
+| An error for `aws:pricingplanmanager`                                       | The site works, but the firewall now costs about 20 cents a day. If the message names something that can be put right, do so and repeat the deployment. Otherwise take `fairbuddy:freePlan` out of `Pulumi.<stack>.yaml` and deploy                                                                         |
 
 ## After the first deployment
 
@@ -429,4 +441,4 @@ Some things can only be seen on real AWS. Check them once, and again after large
 
 1. Two banking apps read the bank QR code (cancel before you approve), and your own PayPal link opens with the right cents.
 
-1. With `hostSite`: `/groups/` opens directly, an unknown address shows the 404 page with status 404, and the installed app starts offline.
+1. With `hostSite`: `/groups/` opens directly, an unknown address shows the 404 page with status 404, and the installed app starts offline. With `freePlan` the console of CloudFront names the plan. If several people at one place get the 404 page although their link is right, the firewall has stopped their address; that ends some minutes after the requests do.

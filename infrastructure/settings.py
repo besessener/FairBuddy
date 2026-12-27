@@ -39,6 +39,10 @@ cloudflare_zone = config.get("cloudflareZone")
 if cloudflare_zone and not domain:
     msg = "fairbuddy:cloudflareZone is for the DNS entries of a domain: set fairbuddy:domain, too."
     raise ValueError(msg)
+free_plan = config.get_bool("freePlan") or False
+if free_plan and not host_site:
+    msg = "fairbuddy:freePlan is for a site that the stack hosts itself: set fairbuddy:hostSite, too."
+    raise ValueError(msg)
 # Passkeys belong to this host name for good: after a change everybody has to add theirs again.
 passkey_domain = config.get("passkeyDomain") or domain or urlsplit(site_url).hostname
 app_origins = [

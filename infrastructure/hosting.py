@@ -14,6 +14,7 @@ import pulumi_aws as aws
 from buckets import https_only, policy_document, private_bucket
 from certificate import certificate_arn
 from cname import cname
+from firewall import firewall_arn
 from settings import app_origins, cloudflare_zone, domain, host_site, prefix
 from settings import site_url as other_url
 
@@ -57,7 +58,9 @@ if host_site:
         enabled=True,
         is_ipv6_enabled=True,
         http_version="http2and3",
-        price_class="PriceClass_100",
+        # The free plan costs the same everywhere. Without it the far continents are dearer.
+        price_class="PriceClass_All" if firewall_arn else "PriceClass_100",
+        web_acl_id=firewall_arn,
         default_root_object="index.html",
         origins=[
             aws.cloudfront.DistributionOriginArgs(
@@ -118,6 +121,16 @@ if host_site:
         if domain
         else aws.cloudfront.DistributionViewerCertificateArgs(cloudfront_default_certificate=True),
     )
+
+    if firewall_arn:
+        aws.pricingplanmanager.Subscription(
+            f"{prefix}-site",
+            plan_family="CloudFront",
+            plan_tier="FREE",
+            resource_arns=[distribution.arn, firewall_arn],
+            # Gives up before GitHub stops the job: that would leave the stack locked.
+            timeouts=aws.pricingplanmanager.SubscriptionTimeoutsArgs(create="15m"),
+        )
 
     aws.s3.BucketPolicy(
         f"{prefix}-site",

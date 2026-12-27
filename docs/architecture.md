@@ -53,7 +53,7 @@ flowchart LR
 | Gate                     | Optional: lets only people with an invitation sign up, and only while there is room | `services/api/`, `infrastructure/gate.py`   |
 | DynamoDB                 | Everything except pictures                                                          | `infrastructure/dynamodb.py`                |
 | S3                       | Photos of receipts, groups and people, private                                      | `infrastructure/images.py`                  |
-| CloudFront and S3        | Optional: the site on an address of its own                                         | `infrastructure/hosting.py`                 |
+| CloudFront and S3        | Optional: the site on an address of its own                                         | `infrastructure/hosting.py`, `firewall.py`  |
 
 The browser knows nothing about AWS beyond four addresses and the public key for push messages, which are built in. Without them the site still works, with all data on the device.
 
