@@ -76,7 +76,9 @@ test.describe("with the worker", () => {
       lang: "en",
       tag: dinner.id,
     });
-    for (const picture of [shown.options.icon, shown.options.badge]) {
+    const { icon, badge } = shown.options;
+    // The last one is for Android.
+    for (const picture of [icon, badge, icon?.replace(/[^/]+$/, "clear.png")]) {
       const { ok, headers } = await fetch(picture!);
       expect([ok, headers.get("content-type")]).toEqual([true, "image/png"]);
     }

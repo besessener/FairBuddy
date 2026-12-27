@@ -14,6 +14,8 @@ const code = readFileSync(
 let stored: Map<string, Map<string, Response>>;
 let load: ReturnType<typeof vi.fn<(request: Request) => Promise<Response>>>;
 let listeners: Map<string, (event: object) => void>;
+let navigator: { userAgent: string };
+let show: ReturnType<typeof vi.fn>;
 
 const addressOf = (request: Request | string) =>
   typeof request === "string" ? request : request.url;
@@ -47,8 +49,10 @@ beforeEach(() => {
   stored = new Map();
   listeners = new Map();
   load = vi.fn(async () => new Response("new"));
+  navigator = { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" };
+  show = vi.fn();
   const self = {
-    registration: { scope: SCOPE },
+    registration: { scope: SCOPE, showNotification: show },
     clients: { claim: async () => undefined },
     addEventListener: (type: string, listener: (event: object) => void) =>
       listeners.set(type, listener),
@@ -58,7 +62,15 @@ beforeEach(() => {
     keys: async () => [...stored.keys()],
     delete: async (name: string) => stored.delete(name),
   };
-  const globals = { self, caches, fetch: load, Request, Response, URL };
+  const globals = {
+    self,
+    navigator,
+    caches,
+    fetch: load,
+    Request,
+    Response,
+    URL,
+  };
   runInContext(
     `const VERSION = "2", FILES = ["", "group/"];${code}`,
     createContext(globals),
@@ -107,4 +119,25 @@ it("keeps the other files when one is missing", async () => {
   );
   await send("message", { data: { keep: [SCRIPT, `${SCOPE}b.js`] } });
   expect([...stored.get("fairbuddy-2")!.keys()]).toEqual([`${SCOPE}b.js`]);
+});
+
+it.each([
+  ["Android, which has the logo in front already", "Android 16", "clear.png"],
+  ["a computer", "X11; Linux x86_64", "icon-192.png"],
+])("shows the logo once on %s", async (_, system, icon) => {
+  navigator.userAgent = `Mozilla/5.0 (${system}) Chrome/150.0.0.0`;
+  const notification = {
+    title: "Cabin",
+    body: "Ben added Dinner, €48.00",
+    navigate: `${SCOPE}group/?g=1`,
+    icon: `${SCOPE}icon-192.png`,
+    badge: `${SCOPE}badge.png`,
+  };
+  await send("push", { data: { json: () => ({ notification }) } });
+  expect(show).toHaveBeenCalledExactlyOnceWith("Cabin", {
+    body: notification.body,
+    icon: SCOPE + icon,
+    badge: notification.badge,
+    data: notification.navigate,
+  });
 });
