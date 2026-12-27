@@ -159,6 +159,11 @@ class Cognito:
     def _find(self, request: _Json) -> _User | None:
         return self._users.get(request["Username"].lower())
 
+    def _named(self, name: str) -> _User | None:
+        """Find who signs in: by the address, or by the id, which is what a passkey knows."""
+        by_id = (user for user in self._users.values() if user.sub == name)
+        return self._users.get(name.lower()) or next(by_id, None)
+
     def _signed_in(self, request: _Json) -> _Session:
         token = request["AccessToken"]
         if read_token(token, self._now()) is None:
@@ -281,7 +286,7 @@ class Cognito:
         if request["AuthFlow"] not in {"USER_AUTH", "USER_PASSWORD_AUTH"}:
             raise CognitoError("InvalidParameter", f"{request['AuthFlow']} is not enabled for the client.")
         given = request["AuthParameters"]
-        user = self._users.get(given["USERNAME"].lower())
+        user = self._named(given["USERNAME"])
         if request["AuthFlow"] == "USER_AUTH":
             return self._ask_for_passkey(user, given.get("PREFERRED_CHALLENGE", ""))
         if user is None or user.password != given["PASSWORD"]:
@@ -309,7 +314,7 @@ class Cognito:
         user, _, ends = self._waiting.pop(request["Session"], (None, "", now))
         if user is None or not user.has_start_password or ends <= now:
             raise CognitoError("NotAuthorized", "Invalid session for the user, session is expired.")
-        if self._users.get(given["USERNAME"].lower()) is not user:
+        if self._named(given["USERNAME"]) is not user:
             raise CognitoError("NotAuthorized", "Invalid session for the user.")
         user.password, user.has_start_password = password, False
         return self._new_session(user)
@@ -330,7 +335,7 @@ class Cognito:
         signed = self._signed_data(credential) == ("webauthn.get", challenge, True)
         if (
             user is None
-            or self._users.get(given["USERNAME"].lower()) is not user
+            or self._named(given["USERNAME"]) is not user
             or credential["id"] not in user.passkeys
             or not signed
         ):

@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import type { App } from "./support/app";
 import {
   Authenticator,
@@ -47,6 +49,20 @@ async function onOperation(
   });
   return goOn;
 }
+
+/** From here on, until the page is left by a new load. */
+const countQuestions = (page: Page) =>
+  page.evaluate(() => {
+    const real = navigator.credentials.get.bind(navigator.credentials);
+    const counted = window as Window & { questions?: number };
+    counted.questions = 0;
+    navigator.credentials.get = (options) => {
+      counted.questions! += 1;
+      return real(options);
+    };
+  });
+const questions = (page: Page) =>
+  page.evaluate(() => (window as Window & { questions?: number }).questions);
 
 /** On from the start, as on the live site. */
 const stay = ({ page }: App) =>
@@ -238,7 +254,7 @@ test("the password wins over a passkey that takes long", async ({
   await app.press("Sign in with passkey").click();
   await app.press("Use password").click();
   // The first question has ended, or the browser would refuse this one.
-  await app.press("Sign in with a passkey").click();
+  await app.press("Sign in with passkey").click();
   await complete(page);
   await expect(main(app).getByRole("alert")).toHaveText("");
   await signInWithPassword(app, ada.email);
@@ -317,11 +333,90 @@ test("a borrowed device needs the password for a new passkey", async ({
   expect(await device.stored()).toBe(1);
 });
 
+/** What a new browser is like: the device still has the passkey, the site knows nothing. */
+async function forgetHere(app: App): Promise<void> {
+  await app.page.evaluate(() => localStorage.clear());
+  await app.open("login/");
+}
+
+test("in a new browser the passkey says whose it is, so nobody types an email", async ({
+  app,
+  page,
+}) => {
+  await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await newGroup(ada, "Cabin");
+  await addPasskey(app, ada);
+  await app.press("Close", app.dialog).click();
+  await signOut(app);
+  await forgetHere(app);
+
+  await expect(page.getByLabel("Email")).toHaveValue("");
+  await app.press("Sign in with passkey").click();
+  await expect(main(app).getByRole("link", { name: /^Cabin/ })).toBeVisible();
+  // From now on this browser knows, and one question is enough.
+  expect(await known(app)).toContain(ada.email);
+  await expect(page.getByText(OFFER)).toBeHidden();
+  await signOut(app);
+  await app.open("login/");
+  await expect(main(app)).toContainText(ada.email);
+});
+
+test("whoever says no to the second question needs only one more", async ({
+  app,
+  page,
+}) => {
+  const device = await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await addPasskey(app, ada);
+  await app.press("Close", app.dialog).click();
+  await signOut(app);
+  await forgetHere(app);
+
+  const answer = await onOperation(app, "InitiateAuth", "wait");
+  const asked = page.waitForRequest((request) =>
+    Boolean(request.headers()["x-amz-target"]?.endsWith(".InitiateAuth")),
+  );
+  await app.press("Sign in with passkey").click();
+  await asked;
+  await device.recognises(false);
+  answer();
+  await expect(app.message).toContainText("Please confirm once more.");
+  await expect(main(app)).toContainText("Not signed in.");
+  await expect(main(app).getByRole("alert")).toHaveText("");
+
+  await device.recognises(true);
+  await countQuestions(page);
+  await app.press("Sign in with passkey").click();
+  await expect(page).toHaveURL(/\/groups\//);
+  expect(await questions(page)).toBe(1);
+});
+
+test("a passkey that the account no longer has opens nothing", async ({
+  app,
+  page,
+}) => {
+  await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await addPasskey(app, ada);
+  const [passkey] = await ada.cognito.listPasskeys(ada.accessToken);
+  await ada.cognito.removePasskey(ada.accessToken, passkey!.id);
+  await app.press("Close", app.dialog).click();
+  await signOut(app);
+  await forgetHere(app);
+  await app.press("Sign in with passkey").click();
+  await expect(main(app).getByRole("alert").last()).toContainText(
+    "That didn't work with the passkey.",
+  );
+  await expect(page).toHaveURL(/login/);
+});
+
 test("an address without a passkey is told so", async ({ app, page }) => {
   await Authenticator.plugInto(page);
   const ada = await newPerson("Ada");
   await app.open("login/");
-  const ask = app.press("Sign in with a passkey");
+  const ask = app.press("Sign in with passkey");
+  await page.getByLabel("Email").fill("ada");
   await ask.click();
   await expect(page.getByLabel("Email")).toBeFocused();
   await expect(main(app)).toContainText("Enter an email address");
@@ -345,7 +440,7 @@ test("whoever has no passkey any more can still create an account", async ({
   await app.open("login/?mode=signup");
   await app.press("Sign in", main(app)).click();
   await page.getByLabel("Email").fill(ada.email);
-  await app.press("Sign in with a passkey").click();
+  await app.press("Sign in with passkey").click();
   await expect(main(app).getByRole("alert").last()).toContainText(
     "No passkey for this address on this device.",
   );

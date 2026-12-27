@@ -164,6 +164,137 @@ describe("signing in", () => {
   });
 });
 
+describe("signing in without an address", () => {
+  const SUB = "0f8b-ada";
+  const HANDLE = btoa(SUB);
+  /** What the browser gives when somebody has chosen that passkey. */
+  const chosen = (id: string, userHandle: string | undefined = HANDLE) => ({
+    id,
+    toJSON: () => ({
+      id,
+      authenticatorAttachment: "platform",
+      response: { userHandle },
+    }),
+  });
+  const questionOf = (call: number) =>
+    credentials.get.mock.calls[call]![0].publicKey;
+
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_PASSKEY_DOMAIN", "fair.example.org");
+    credentials.get.mockResolvedValue(chosen("AAEC"));
+    cognito.askPasskey.mockResolvedValue({
+      session: "once",
+      options: {
+        ...request,
+        allowCredentials: [
+          { type: "public-key", id: "BBBB" },
+          { type: "public-key", id: "AAEC" },
+        ],
+      },
+    });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("asks the passkey whose it is, then for that one, and remembers the address", async () => {
+    const onAgain = vi.fn(() => expect(credentials.get).toHaveBeenCalledOnce());
+    const { signal } = new AbortController();
+    await open().signIn(" ", true, signal, onAgain);
+    expect(questionOf(0)).toEqual({
+      challenge: expect.any(Uint8Array),
+      rpId: "fair.example.org",
+      userVerification: "discouraged",
+    });
+    expect(questionOf(0).challenge).toHaveLength(32);
+    expect(credentials.get.mock.calls[0]![0].signal).toBe(signal);
+    expect(onAgain).toHaveBeenCalledOnce();
+    expect(cognito.askPasskey).toHaveBeenCalledWith(SUB);
+    expect(questionOf(1)).toMatchObject({
+      allowCredentials: [{ id: bytes(0, 1, 2) }],
+      userVerification: "required",
+    });
+    expect(questionOf(1).allowCredentials).toHaveLength(1);
+    expect(cognito.answerPasskey.mock.lastCall!.slice(0, 2)).toEqual([
+      SUB,
+      "once",
+    ]);
+    expect(cognito.getEmail).toHaveBeenCalledWith(TOKENS.accessToken);
+    expect(knownPasskey()).toMatchObject({ user: "ada", email: EMAIL });
+  });
+
+  it("is signed in also when the address cannot be asked for", async () => {
+    cognito.getEmail.mockRejectedValue(new AuthError("offline"));
+    await open().signIn("", true);
+    expect(cognito.answerPasskey).toHaveBeenCalledOnce();
+    expect(knownPasskey()).toBeNull();
+  });
+
+  it("goes straight to the second question after a no to it, but only once", async () => {
+    const passkeys = open();
+    const onAgain = vi.fn();
+    const signIn = () => passkeys.signIn("", true, undefined, onAgain);
+    const no = new DOMException("", "NotAllowedError");
+    credentials.get
+      .mockResolvedValueOnce(chosen("AAEC"))
+      .mockRejectedValueOnce(no);
+    expect(await codeOf(signIn())).toBe("cancelled");
+    expect(credentials.get).toHaveBeenCalledTimes(2);
+    credentials.get.mockRejectedValueOnce(no);
+    expect(await codeOf(signIn())).toBe("cancelled");
+    expect(credentials.get).toHaveBeenCalledTimes(3);
+    expect(questionOf(2).userVerification).toBe("required");
+    expect(onAgain).toHaveBeenCalledOnce();
+    // Perhaps it was the wrong one, so there is a choice again.
+    await signIn();
+    expect(credentials.get).toHaveBeenCalledTimes(5);
+    expect(questionOf(3).userVerification).toBe("discouraged");
+    // That is over now.
+    await signIn();
+    expect(credentials.get).toHaveBeenCalledTimes(7);
+  });
+
+  it("takes an address that was typed after all", async () => {
+    const passkeys = open();
+    credentials.get
+      .mockResolvedValueOnce(chosen("AAEC"))
+      .mockRejectedValueOnce(new DOMException("", "NotAllowedError"));
+    expect(await codeOf(passkeys.signIn("", true))).toBe("cancelled");
+    await passkeys.signIn(EMAIL, true);
+    expect(cognito.askPasskey).toHaveBeenLastCalledWith(EMAIL);
+    expect(questionOf(2).allowCredentials).toHaveLength(2);
+    expect(cognito.getEmail).not.toHaveBeenCalled();
+  });
+
+  it("asks nobody when somebody chooses none", async () => {
+    credentials.get.mockRejectedValue(new DOMException("", "NotAllowedError"));
+    expect(await codeOf(open().signIn("", true))).toBe("cancelled");
+    expect(cognito.askPasskey).not.toHaveBeenCalled();
+  });
+
+  it("refuses a passkey that does not say whose it is", async () => {
+    credentials.get.mockResolvedValue({
+      id: "AAEC",
+      toJSON: () => ({ id: "AAEC", response: {} }),
+    });
+    expect(await codeOf(open().signIn("", true))).toBe("passkeyRefused");
+    expect(cognito.askPasskey).not.toHaveBeenCalled();
+  });
+
+  it("refuses one that the account no longer has, and forgets nobody", async () => {
+    rememberPasskey("ben", "");
+    credentials.get.mockResolvedValue(chosen("gone"));
+    expect(await codeOf(open().signIn("", true))).toBe("passkeyRefused");
+    cognito.askPasskey.mockResolvedValue({
+      session: "once",
+      options: { challenge: "-_8", rpId: "localhost" },
+    });
+    expect(await codeOf(open().signIn("", true))).toBe("passkeyRefused");
+    cognito.askPasskey.mockResolvedValue(null);
+    expect(await codeOf(open().signIn("", true))).toBe("passkeyRefused");
+    expect(credentials.get).toHaveBeenCalledTimes(3);
+    expect(cognito.answerPasskey).not.toHaveBeenCalled();
+  });
+});
+
 describe("what the browser says", () => {
   it.each<[string, AuthErrorCode]>([
     ["NotAllowedError", "cancelled"],

@@ -10,9 +10,13 @@ it("signs in, and has no connection when the code cannot be loaded", async () =>
   const passkeysOf = vi.fn(() => ({ signIn }));
   vi.doMock("../lib/auth/passkey", () => ({ passkeysOf }));
   const { signInWithPasskey } = await import("./passkey");
-  await signInWithPasskey(session, "ada@example.com", true, signal);
-  expect(passkeysOf).toHaveBeenCalledWith(session);
-  expect(signIn).toHaveBeenCalledWith("ada@example.com", true, signal);
+  const onAgain = () => undefined;
+  await signInWithPasskey(session, "", true, signal, onAgain);
+  await signInWithPasskey(session, "", true, signal, onAgain);
+  // The same one, because it knows what was chosen the first time.
+  expect(passkeysOf).toHaveBeenCalledExactlyOnceWith(session);
+  expect(signIn).toHaveBeenCalledTimes(2);
+  expect(signIn).toHaveBeenLastCalledWith("", true, signal, onAgain);
 
   vi.resetModules();
   vi.doMock("../lib/auth/passkey", () => {

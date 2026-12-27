@@ -293,6 +293,16 @@ def test_sign_in_with_a_passkey(pool, access):
     assert pool.refused("RespondToAuthChallenge", **answer) == "NotAuthorizedException"
 
 
+def test_the_passkey_says_whose_it_is(pool, access):
+    """The site needs no address: the id in the passkey is a name to sign in with. The real one does the same."""
+    handle = pool.add_passkey(access)["user"]["id"]
+    sub = base64.urlsafe_b64decode(handle + "=" * (-len(handle) % 4)).decode()
+    asked, options = pool.ask(sub)
+    answer = pool.answer(asked, passkey(options, "webauthn.get"), sub)
+    tokens = pool("RespondToAuthChallenge", **answer)["AuthenticationResult"]
+    assert read_token(tokens["AccessToken"], pool.now)
+
+
 def test_who_has_no_passkey_can_only_choose(pool, access):
     asked, options = pool.ask()
     assert (asked["ChallengeName"], options) == ("SELECT_CHALLENGE", None)

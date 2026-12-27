@@ -566,7 +566,7 @@ const PASSKEY_SCREENS: Screen[] = [
       await pretendSensor(app.page);
       await app.open("login/");
       await app.page.getByLabel("Email").fill(email);
-      await app.press("Sign in with a passkey").click();
+      await app.press("Sign in with passkey").click();
     },
   },
   {
