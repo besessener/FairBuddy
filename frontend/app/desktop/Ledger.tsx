@@ -11,6 +11,7 @@ import {
 
 import { Icon } from "../components/Icon";
 import { useFormat, useT } from "../hooks/i18n";
+import { useShown } from "../hooks/shown";
 import type { Entry, EntryId, Group } from "../lib/client";
 import { byMonth, type Section, sectionsOf, type Sort } from "../lib/ledger";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
@@ -156,16 +157,6 @@ export function LedgerFrame({
       <div className="-mr-[calc(var(--room)*2)]">{children}</div>
     </div>
   );
-}
-
-/** All that the rows show of a group. New balances alone leave it as it was, and so all rows but the saved one. */
-function useShown(group: Group): Group {
-  const [shown, setShown] = useState(group);
-  const isSame = (["id", "me", "members", "currency"] as const).every(
-    (key) => shown[key] === group[key],
-  );
-  if (!isSame) setShown(group);
-  return isSame ? shown : group;
 }
 
 /** Many rows: it renders only when something about them changes, whatever else happens on the page. */

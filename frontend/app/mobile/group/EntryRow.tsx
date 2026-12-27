@@ -1,11 +1,13 @@
 "use client";
 
+import { memo } from "react";
+
 import { CategoryIcon } from "../../components/CategoryIcon";
 import { Icon } from "../../components/Icon";
 import { Money } from "../../components/Money";
 import { useEntryWords } from "../../features/entry/words/useEntryWords";
 import { useFormat, useT } from "../../hooks/i18n";
-import type { Entry, Group } from "../../lib/client";
+import type { Entry, EntryId, Group } from "../../lib/client";
 import { common, kinds } from "../../lib/i18n/messages";
 import { myEffect } from "../../lib/ledger";
 import { SwipeRow } from "../swipe/SwipeRow";
@@ -16,7 +18,6 @@ const WORDS = "order-2 mt-0.5 ml-auto text-meta";
 
 /** What the entry did to my balance: words at the end of the second line, read first, and the amount above them. Whether that is still open, only the balance says. */
 function Effect({ group, entry }: { group: Group; entry: Entry }) {
-  "use memo";
   const t = useT(messages);
   const c = useT(common);
   const effect = myEffect(entry, group.me);
@@ -62,11 +63,13 @@ function Paid({ text, name }: { text: string; name: string }) {
   );
 }
 
-export function EntryRow({
+/** Hundreds of them, so each renders only when it changes itself: `group` comes from `useShown`. */
+export const EntryRow = memo(function EntryRow({
   group,
   entry,
   href,
   day,
+  isFirst,
   isNew,
   isWaiting,
   onEdit,
@@ -75,17 +78,17 @@ export function EntryRow({
   group: Group;
   entry: Entry;
   href: string;
-  /** Stands in the margin of the first entry of its day. Null: not in order of time, so each row says its date. */
-  day: { number: number; name: string; isFirst: boolean } | null;
+  /** The day of the week. Without one the list is not in order of time, so each row says its date. */
+  day: string | null;
+  /** Of its day, which then stands in the margin. */
+  isFirst: boolean;
   /** Just saved here, so it lights up once. */
   isNew: boolean;
   isWaiting: boolean;
-  onEdit: () => void;
-  /** Asks first if the entry repeats. */
-  /** With what to say about it. */
-  onDelete: (text: string) => void;
+  onEdit: (id: EntryId) => void;
+  /** Asks first if the entry repeats. With what to say about it. */
+  onDelete: (entry: Entry, text: string) => void;
 }) {
-  "use memo";
   const c = useT(common);
   const kind = useT(kinds);
   const format = useFormat();
@@ -101,23 +104,25 @@ export function EntryRow({
       href={href}
       overlay="push"
       data-entry={entry.id}
-      className={`${isNew ? "row-new" : ""} ${!day || day.isFirst ? "border-t" : ""}`}
+      className={`${isNew ? "row-new" : ""} ${isFirst ? "border-t" : ""}`}
       // The browser skips what is not on the screen: with 1,000 rows every way back took a second. Two lines without the padding are 2.57rem high; any other guess makes the page jump.
       linkClass={`min-h-14 [content-visibility:auto] [contain-intrinsic-size:auto_2.57rem] scroll-mb-24 gap-2.5 py-2 ${day ? "pl-[calc(var(--m)+2.75rem)]" : ""}`}
       right={
-        isPayment ? undefined : { icon: "edit", colour: "bg-ink", act: onEdit }
+        isPayment
+          ? undefined
+          : { icon: "edit", colour: "bg-ink", act: () => onEdit(entry.id) }
       }
       left={{
         icon: "trash",
         colour: "bg-error",
-        act: () => onDelete(words.deleted(entry)),
+        act: () => onDelete(entry, words.deleted(entry)),
         leaves: !entry.ruleId,
       }}
     >
-      {day?.isFirst && (
+      {day && isFirst && (
         <span aria-hidden="true" className="absolute top-2 left-(--m)">
-          <span className="block text-go">{day.number}</span>
-          <span className="mt-0.5 block text-meta text-muted">{day.name}</span>
+          <span className="block text-go">{Number(entry.date.slice(8))}</span>
+          <span className="mt-0.5 block text-meta text-muted">{day}</span>
         </span>
       )}
       {/* On a narrow phone it stands in the line of the title, so that the line below has room. */}
@@ -162,4 +167,4 @@ export function EntryRow({
       </span>
     </SwipeRow>
   );
-}
+});
