@@ -9,6 +9,7 @@ import { TextField } from "../../components/TextField";
 import { useT } from "../../hooks/i18n";
 import { focusInvalid } from "../../hooks/invalid";
 import { isLongEnough } from "../../lib/auth/check";
+import { authErrors } from "../../lib/auth/messages";
 import type { Session } from "../../lib/auth/session";
 import { showToast } from "../../lib/toast";
 import { countPasskeys } from "../passkeys/count";
@@ -30,6 +31,7 @@ export function PasswordDialog({
   onClose: () => void;
 }) {
   const t = useT(messages);
+  const e = useT(authErrors);
   const form = useId();
   const { call, isBusy, error } = useAuthCall();
   const [current, setCurrent] = useState("");
@@ -92,7 +94,7 @@ export function PasswordDialog({
           autoComplete="new-password"
           value={next}
           hint={isShort ? undefined : t("nextHint")}
-          error={isShort ? t("nextShort") : undefined}
+          error={isShort ? e("passwordWeak") : undefined}
           onChange={setNext}
         />
         <FormAlert text={error} />

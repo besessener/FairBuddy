@@ -161,6 +161,7 @@ test("the text of a receipt becomes items and the total", async ({ app }) => {
   );
   await split.getByRole("button", { name: "Paste a receipt" }).click();
   const receipt = split.getByRole("textbox", { name: "Text of the receipt" });
+  await expect(receipt).toHaveAttribute("placeholder", /7\.00.*11\.50/s);
   await receipt.fill("Thank you");
   await split.getByRole("button", { name: "Add the items" }).click();
   await expect(receipt).toHaveAccessibleDescription(

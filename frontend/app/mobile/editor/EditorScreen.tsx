@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 
-import { Button } from "../../components/Button";
 import { Value } from "../../components/Value";
 import { Slab } from "../../components/Slab";
 import { EmptyState } from "../../components/EmptyState";
@@ -40,6 +39,7 @@ import { categories, CATEGORY_EMOJI, common } from "../../lib/i18n/messages";
 import { closeOverlay, isDirect, moveOverlay } from "../../lib/navigate";
 import { closeToast, getToast } from "../../lib/toast";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../../lib/urls";
+import { Bar } from "../Bar";
 import { loadSheet } from "../loadEditor";
 import { AmountField } from "./AmountField";
 import { EditorBar } from "./EditorBar";
@@ -406,7 +406,6 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
 /** A new expense, a copy of one, or changing one. The list below stays as it was. */
 export function EditorScreen() {
   const t = useT(messages);
-  const c = useT(common);
   const url = useGroupUrl()!;
   const { group, entries, complete } = useGroup(url.g);
   useEffect(() => {
@@ -419,13 +418,10 @@ export function EditorScreen() {
   if (source === "loading") return <EditorBones />;
   if (source === "gone")
     return (
-      <EmptyState heading="h1" title={t("notThere")}>
-        <Button
-          onClick={() => void closeOverlay(groupUrl(withoutOverlay(url)))}
-        >
-          {c("back")}
-        </Button>
-      </EmptyState>
+      <>
+        <Bar onBack={() => void closeOverlay(groupUrl(withoutOverlay(url)))} />
+        <EmptyState heading="h1" title={t("notThere")} />
+      </>
     );
   return <Editor key={`${url.g} ${id}`} group={group} url={url} />;
 }

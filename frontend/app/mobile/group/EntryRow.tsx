@@ -82,7 +82,8 @@ export function EntryRow({
   isWaiting: boolean;
   onEdit: () => void;
   /** Asks first if the entry repeats. */
-  onDelete: () => void;
+  /** With what to say about it. */
+  onDelete: (text: string) => void;
 }) {
   "use memo";
   const c = useT(common);
@@ -109,7 +110,7 @@ export function EntryRow({
       left={{
         icon: "trash",
         colour: "bg-error",
-        act: onDelete,
+        act: () => onDelete(words.deleted(entry)),
         leaves: !entry.ruleId,
       }}
     >

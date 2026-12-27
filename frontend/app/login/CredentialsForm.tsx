@@ -18,6 +18,7 @@ import { useT } from "../hooks/translate";
 import { focusInvalid } from "../hooks/invalid";
 import { usePrefs } from "../hooks/prefs";
 import { authCodeOf, isEmail, isLongEnough } from "../lib/auth/check";
+import { authErrors } from "../lib/auth/messages";
 import { canUsePasskeys } from "../lib/auth/passkeyMemory";
 import type { Session } from "../lib/auth/session";
 import { setPrefs } from "../lib/prefs";
@@ -57,6 +58,7 @@ export function CredentialsForm({
   onRefused: (reason: "inviteNeeded" | "accountsFull") => void;
 }) {
   const t = useT(messages);
+  const e = useT(authErrors);
   const { stay } = usePrefs();
   const { call, stop, isBusy, error, wasCancelled, clear } = useAuthCall();
   const [password, setPassword] = useState("");
@@ -140,7 +142,11 @@ export function CredentialsForm({
             : undefined
         }
         error={
-          isMissing ? t(isNew ? "passwordShort" : "passwordMissing") : undefined
+          isMissing
+            ? isNew
+              ? e("passwordWeak")
+              : t("passwordMissing")
+            : undefined
         }
         onChange={(value) => {
           setPassword(value);

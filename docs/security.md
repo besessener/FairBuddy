@@ -93,7 +93,7 @@ A page on GitHub Pages cannot forbid being shown inside a frame, because that ne
 
 ## In AWS
 
-- The Lambda of the API may use [exactly its own table, bucket and log group](infrastructure.md#who-may-do-what). It reads no secrets; it has none. The other Lambda has one, the key for [push messages](#push-messages).
+- The Lambda of the API may use [exactly its own table, bucket and log group](infrastructure.md#who-may-do-what). It reads no secrets; it has none. Only the Lambda for [push messages](#push-messages) has one, its key.
 - All buckets block public access and refuse plain HTTP. Pictures are reached through signed addresses that end after an hour.
 - Data is encrypted at rest with keys of AWS, and always on the way.
 - A stack with real data is [protected against deletion](infrastructure.md#what-must-never-be-lost).
@@ -135,5 +135,6 @@ There is no tracking and no advertising.
 - One account can use up the limits for everybody, because they count for the whole API. The log says which one it is.
 - Without [SES](deployment.md#more-than-50-new-accounts-a-day), all codes and start passwords come out of 50 emails a day. A stranger who signs up 50 times with invented addresses uses them up, and until the next day nobody can sign up or reset a password. With a limit of accounts, invented addresses need a valid invitation, because the gate refuses everybody else before Cognito sends anything. But whoever knows the addresses of some accounts can still use up the 50 with "Forgot password": Cognito takes [5 to 20 such requests per person and hour](https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html). Then nobody gets a code or a start password until 9:00 UTC. Signing in still works, and so do requests to the owner, which come from SNS.
 - "Forgot password" has another answer for somebody who was let in and has not used the start password yet. So a stranger can find out that such an address has an account, until its owner signs in for the first time. Cognito gives us no way to change that.
+- When deleting an account fails halfway and nobody tries again, the [sweep](architecture.md) removes what is left in the table two days later. The sign-in at Cognito stays, because only the person can delete it, but nothing hangs on it any more.
 - The limit of accounts is not exact, because Cognito only estimates their number. An address that never typed in its code counts, too, so whoever has an invitation can fill the places with invented ones. The owner hears of it at 80 %, and can delete them and reset the invitation.
 - A stranger can use up the 20 requests of a day, and then nobody else can ask until the next one. Invitations still work.

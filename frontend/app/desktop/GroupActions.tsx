@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { IconButton } from "../components/IconButton";
 import { EndDialog } from "../features/groupSettings/EndDialog";
@@ -10,6 +10,7 @@ import { useT } from "../hooks/i18n";
 import { useOnlineOnly } from "../hooks/online";
 import type { Group } from "../lib/client";
 import { isOwner } from "../lib/groupList";
+import { leavePanel } from "./focus";
 import { SMALL_ICON } from "./looks";
 
 /** What a finger does on a phone by pushing the row aside. */
@@ -18,6 +19,8 @@ export function GroupActions({ group }: { group: Group }) {
   const archive = useArchive();
   const { blocked, guard } = useOnlineOnly();
   const [isEnding, setIsEnding] = useState(false);
+  // The row takes the button along that had the focus.
+  useEffect(() => () => leavePanel(null), []);
   const { name } = group;
   const isMine = isOwner(group);
   return (

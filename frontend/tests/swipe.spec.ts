@@ -111,7 +111,7 @@ test("to the left a group is deleted, but only after a question", async ({
 
   await swipe(row, -200);
   await app.press("Delete group", app.dialog).click();
-  await expect(app.message).toContainText(`${NAME} deleted`);
+  await expect(app.message).toContainText(`“${NAME}” deleted`);
   await expect(app.dialog).toBeHidden();
   await expect(row).toBeHidden();
   await expect(page).toHaveURL(/\/groups\/$/);
@@ -240,6 +240,22 @@ test("on a desktop a button takes the place of the finger", async ({
   expect((await ada.api.getGroup(id))!.group.members).toHaveLength(1);
 });
 
+test("on a desktop the focus is not lost with the row", async ({ app }) => {
+  await app.page.setViewportSize(DESKTOP);
+  await app.open("groups/?demo=1");
+  for (const button of ["Archive", "Delete"]) {
+    const row = app.press(new RegExp(`^${button} `)).first();
+    await row.focus();
+    await app.page.keyboard.press("Enter");
+    if (button === "Delete")
+      await app.press("Delete group", app.dialog).click();
+    await expect(app.message).toContainText(
+      button === "Delete" ? "deleted" : "archive",
+    );
+    await expect(app.page.locator("main h1")).toBeFocused();
+  }
+});
+
 test("a group that has changed meanwhile can still be deleted", async ({
   browserName,
   device,
@@ -259,7 +275,7 @@ test("a group that has changed meanwhile can still be deleted", async ({
 
   await swipe(row, -200);
   await host.press("Delete group", host.dialog).click();
-  await expect(host.message).toContainText("Cabin deleted");
+  await expect(host.message).toContainText("“Cabin” deleted");
   await expect(row).toBeHidden();
 });
 

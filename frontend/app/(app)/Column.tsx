@@ -13,7 +13,7 @@ export function Column({
 }) {
   return (
     <div
-      className={`mx-auto w-full max-w-176 px-(--m) ${isTask ? "flex flex-1 flex-col" : "pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-12"}`}
+      className={`mx-auto w-full max-w-176 px-(--m) ${isTask ? "flex flex-1 flex-col" : "pb-[calc(6rem+var(--safe))] md:pb-12"}`}
     >
       {children}
     </div>

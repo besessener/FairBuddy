@@ -355,6 +355,37 @@ def test_every_list_of_what_the_site_knows_about_its_stack_is_the_same():
     assert "NEXT_PUBLIC_PASSKEY_DOMAIN" in used
     assert names(ROOT / "scripts/pulumi/site-settings.sh") - others == used
     assert names(ROOT / ".github/workflows/pages-deploy.yml") - others == used
+    # What it prints is copied into the settings of a repository, without the prefix.
+    [printed] = re.findall(
+        r"^for name in (.+); do$",
+        (ROOT / "scripts/pulumi/publish-outputs.sh").read_text(),
+        re.MULTILINE,
+    )
+    assert {f"NEXT_PUBLIC_{name.upper()}" for name in printed.split()} == used
+
+
+def test_every_page_folder_has_its_rule_against_desktop_code_and_is_on_the_map():
+    """A folder that ESLint does not know could load the desktop part on phones."""
+    # The shared folders have layers of their own.
+    shared = {"components", "desktop", "features", "fonts", "hooks", "lib", "mobile"}
+    pages = {path.name for path in (ROOT / "frontend/app").iterdir() if path.is_dir()} - shared
+    config = (ROOT / "frontend/eslint.config.mjs").read_text()
+    [listed] = re.findall(r"\[([^\]]+)\]\.map\(\s*\(page\)", config)
+    assert set(re.findall(r'"([^"]+)"', listed)) == pages
+    [row] = [line for line in (ROOT / "docs/architecture.md").read_text().splitlines() if line.startswith("| `(app)`")]
+    assert set(re.findall(r"`([^`]+)`", row.split("|")[1])) == pages
+
+
+def test_the_shortest_password_is_the_same_everywhere():
+    """The site would call a password long enough that Cognito refuses, or the other way round."""
+
+    def number(path: str, pattern: str) -> set[str]:
+        return set(re.findall(pattern, (ROOT / path).read_text()))
+
+    [length] = number("infrastructure/cognito.py", r"minimum_length=(\d+)")
+    assert number("frontend/app/lib/auth/check.ts", r"PASSWORD_LENGTH = (\d+)") == {length}
+    assert number("services/api/local/cognito.py", r"PASSWORD_LENGTH = (\d+)") == {length}
+    assert number("frontend/app/lib/auth/messages.ts", r"passwordWeak: \"\D*(\d+)\D*\"") == {length}
 
 
 def test_a_deployment_forgets_what_the_shell_says_about_another_stack():

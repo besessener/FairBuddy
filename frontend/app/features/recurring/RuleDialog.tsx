@@ -40,7 +40,13 @@ export function RuleDialog({
   const [end, setEnd] = useState(rule.end ?? "");
   const [wasSent, setWasSent] = useState(false);
   const isOrphan = rule.status === "paused" && rule.reason !== null;
-  const [payer, setPayer] = useState(group.me);
+  // Whoever pays now, unless they have left.
+  const [payer, setPayer] = useState(
+    () =>
+      group.members.find(
+        ({ id, archived }) => !archived && rule.template.payers[id],
+      )?.id ?? group.me,
+  );
   const { entries } = useHeldGroup(group.id);
   const hasMade = entries.some(({ ruleId }) => ruleId === rule.id);
 

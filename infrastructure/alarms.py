@@ -74,7 +74,9 @@ if topic and alert_email:
             dimensions=dimensions,
             statistic="Sum",
             period=FIVE_MINUTES,
-            evaluation_periods=1,
+            # Over only after a quiet hour. Otherwise a stranger could send a mail every five minutes.
+            evaluation_periods=12,
+            datapoints_to_alarm=1,
             comparison_operator="GreaterThanOrEqualToThreshold",
             threshold=threshold,
             treat_missing_data="notBreaching",

@@ -123,6 +123,7 @@ function Head({ group, onInvite }: { group: Group; onInvite: () => void }) {
 
 /** Brings the payments into view, after the tab with them has opened. */
 function usePayments(group: Group) {
+  "use memo";
   const isWanted = useRef(false);
   const show = () => {
     const heading = document.getElementById("fewest");

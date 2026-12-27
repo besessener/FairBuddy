@@ -113,7 +113,7 @@ Sign up with email and password, change both, reset the password, sign out here 
 | 72  | Delete user from group                   | Without entries the spot goes; settled it is archived; otherwise it stays open                                            |
 | 73  | Edit group                               | Settings of the group, with a check for changes at the same time                                                          |
 | 74  | Edit user                                | Profile, name per group, payment details                                                                                  |
-| 75  | Create API Gateway with Pulumi           | [API](api.md); only the preview of an invitation is public                                                                |
+| 75  | Create API Gateway with Pulumi           | [API](api.md); only what is below `/public/` works without signing in                                                     |
 | 76  | Create Cognito authorizer with Pulumi    | Only access tokens of our own client are accepted                                                                         |
 | 77  | Add /auth or /login                      | `/login/` with all steps; [an account by hand](deployment.md#create-an-account-by-hand)                                   |
 | 79  | Use Infracost                            | It does not support Pulumi: [costs](costs.md) and a budget instead                                                        |

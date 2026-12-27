@@ -19,7 +19,6 @@ export const messages = defineMessages(
     passwordMissing: "Enter your password.",
     passwordHint: "At least 12 characters. A few words in a row work well.",
     passwordGood: "Long enough",
-    passwordShort: "Use at least 12 characters.",
     stay: "Stay signed in on this device",
     stayHint:
       "Without it you sign in again after every reload. Not for shared devices.",
@@ -93,7 +92,6 @@ export const messages = defineMessages(
     passwordHint:
       "Mindestens 12 Zeichen. Ein paar Wörter hintereinander sind gut.",
     passwordGood: "Lang genug",
-    passwordShort: "Nimm mindestens 12 Zeichen.",
     stay: "Auf diesem Gerät angemeldet bleiben",
     stayHint:
       "Sonst meldest du dich nach jedem Neuladen neu an. Nicht für geteilte Geräte.",

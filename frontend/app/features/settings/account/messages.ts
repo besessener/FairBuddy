@@ -16,7 +16,6 @@ export const messages = defineMessages(
     currentMissing: "Enter your current password.",
     next: "New password",
     nextHint: "At least 12 characters. A few words in a row work well.",
-    nextShort: "Use at least 12 characters.",
     setPassword: "Change password",
     passwordDone: "Your password is changed.",
 
@@ -45,7 +44,6 @@ export const messages = defineMessages(
     currentMissing: "Gib dein aktuelles Passwort ein.",
     next: "Neues Passwort",
     nextHint: "Mindestens 12 Zeichen. Ein paar Wörter hintereinander sind gut.",
-    nextShort: "Nimm mindestens 12 Zeichen.",
     setPassword: "Passwort ändern",
     passwordDone: "Dein Passwort ist geändert.",
 

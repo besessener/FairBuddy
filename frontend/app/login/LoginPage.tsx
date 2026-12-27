@@ -112,6 +112,12 @@ function Note({
   return text && <p className="mb-5 text-body wrap-anywhere">{text}</p>;
 }
 
+/** An invite that has ended is nothing to go back to. */
+function nextOf(params: URLSearchParams, invite: string | undefined) {
+  const next = params.get("next");
+  return !invite && safeNext(next) === joinUrl() ? null : next;
+}
+
 function Steps({
   session,
   onReset,
@@ -123,8 +129,6 @@ function Steps({
   const e = useT(authErrors);
   const params = useSearchParams();
   const mode = modeOf(params);
-  const next = params.get("next");
-  const isJoining = safeNext(next) === joinUrl();
   const { ended } = useSyncExternalStore(session.subscribe, session.getState);
   const [email, setEmail] = useState("");
   /** Of the passkey on this device, until somebody wants to sign in another way. */
@@ -152,6 +156,8 @@ function Steps({
     wanted === "signup",
   );
   const step = wanted === "signup" ? found : wanted;
+  const next = nextOf(params, invite);
+  const isJoining = safeNext(next) === joinUrl();
   // After a code the password is what is asked for.
   const withPasskey = step === "signin" && !place ? known : null;
   const isCode = step === "confirm" || step === "reset";
@@ -198,10 +204,7 @@ function Steps({
           {ended === "reload" ? t("reloaded") : e("sessionEnded")}
         </p>
       )}
-      {/* An invite that has ended is nothing to go back to. */}
-      {isJoining && MODES.includes(step) && note !== "inviteNeeded" && (
-        <Joining />
-      )}
+      {isJoining && MODES.includes(step) && <Joining />}
       <Note note={note} step={step} email={email} />
       {step === "forgot" && (
         <ForgotForm
@@ -292,7 +295,10 @@ function Steps({
         hasPasskey={withPasskey !== null}
         isJoining={isJoining}
         onBack={() => setPlace(null)}
-        onSignUp={() => setIsBack(false)}
+        onSignUp={() => {
+          setIsBack(false);
+          setPlace(null);
+        }}
       />
     </>
   );

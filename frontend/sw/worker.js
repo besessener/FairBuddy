@@ -74,6 +74,9 @@ self.addEventListener("fetch", (event) => {
 // it. A message without a notification would cost us the permission.
 self.addEventListener("push", (event) => {
   const { title, navigate, ...options } = event.data.json().notification;
+  // Android puts the logo in front by itself. Without a picture of ours it would add a letter in a grey circle.
+  if (navigator.userAgent.includes("Android"))
+    options.icon = new URL("clear.png", self.registration.scope).href;
   event.waitUntil(
     self.registration.showNotification(title, { ...options, data: navigate }),
   );

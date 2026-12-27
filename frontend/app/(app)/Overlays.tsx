@@ -20,7 +20,8 @@ function Conflict() {
   const { queue } = useSync();
   const host = useSyncExternalStore(subscribeHost, getHost, () => null);
   const [shown, setShown] = useState<string | null>(null);
-  const next = queue.find(
+  // The latest: an older one that somebody has closed must not hide it.
+  const next = queue.findLast(
     ({ state, error }) =>
       state === "failed" &&
       (error === "version_conflict" || error === "entry_deleted"),

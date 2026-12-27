@@ -12,7 +12,6 @@ import {
 import { Button } from "../../components/Button";
 import { Money } from "../../components/Money";
 import { Spinner } from "../../components/Spinner";
-import { useEntryWords } from "../../features/entry/words/useEntryWords";
 import { useActions, useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Entry, EntryId, Group } from "../../lib/client";
@@ -72,7 +71,6 @@ export function EntryList({
   const saved = useSyncExternalStore(subscribeSaved, getSaved, () => null);
   const [limit, setLimit] = useState(FIRST_ROWS);
   const c = useT(common);
-  const words = useEntryWords(group);
   const { deleteEntries } = useActions();
   const [asked, setAsked] = useState<
     | (Awaited<ReturnType<typeof loadEntry>> & { entry: Entry; time: number })
@@ -82,7 +80,7 @@ export function EntryList({
   const edit = (id: EntryId) =>
     online ? openOverlay(hrefOf(id, true)) : sayOffline();
   /** At once, so that the row is gone before it could come back. Only a series needs more code, for its question. */
-  const remove = (entry: Entry) => {
+  const remove = (entry: Entry, text: string) => {
     if (!online) return sayOffline();
     if (entry.ruleId)
       return void loadEntry().then(
@@ -91,7 +89,7 @@ export function EntryList({
         sayOffline,
       );
     const { undo } = deleteEntries(group.id, [entry.id]);
-    showToast({ text: words.deleted(entry), undo: undo ?? undefined });
+    showToast({ text, undo: undo ?? undefined });
   };
   const today = todayLocal();
   const rows = rowsFor(limit, entries, saved);
@@ -138,7 +136,7 @@ export function EntryList({
                 isNew={entry.id === saved}
                 isWaiting={waiting.has(entry.id)}
                 onEdit={() => edit(entry.id)}
-                onDelete={() => remove(entry)}
+                onDelete={(text) => remove(entry, text)}
               />
             ))}
           </ul>

@@ -71,54 +71,56 @@ function GroupRow({ group }: { group: Group }) {
     />
   );
   return (
-    <li className="group/row bleed flex items-center hover:bg-wash">
-      <AppLink
-        href={groupUrl({ g: group.id })}
-        className="flex min-h-15 min-w-0 flex-1 items-center gap-3.5 px-(--m) py-2 focus-visible:-outline-offset-3 @min-[44rem]/main:grid @min-[44rem]/main:grid-cols-[2.25rem_minmax(0,1fr)_7.5rem_11rem] compact:min-h-13 compact:py-1"
-      >
-        <GroupMark group={group} size={36} />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate font-medium">{group.name}</span>
-            {group.unread > 0 && (
-              <>
-                {/* The payment to confirm has a mark of its own. */}
-                {group.toConfirm === 0 && mark}
-                <span className="sr-only">{c("new")}</span>
-              </>
-            )}
-            {group.pinned && (
-              <span className="flex-none text-muted">
-                <Icon name="pin" size={16} />
-              </span>
-            )}
-          </span>
-          <span className="block text-meta text-muted">
-            {t("people", { count: people.length })}
-            {group.toConfirm > 0 && (
-              <>
-                {" · "}
-                <span className="font-medium text-ink">
-                  <span className="mr-1.5 ml-0.5">{mark}</span>
-                  {t("toConfirm", { count: group.toConfirm })}
+    <li>
+      <div className="group/row bleed flex items-center hover:bg-wash">
+        <AppLink
+          href={groupUrl({ g: group.id })}
+          className="flex min-h-15 min-w-0 flex-1 items-center gap-3.5 px-(--m) py-2 focus-visible:-outline-offset-3 @min-[44rem]/main:grid @min-[44rem]/main:grid-cols-[2.25rem_minmax(0,1fr)_7.5rem_11rem] compact:min-h-13 compact:py-1"
+        >
+          <GroupMark group={group} size={36} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="truncate font-medium">{group.name}</span>
+              {group.unread > 0 && (
+                <>
+                  {/* The payment to confirm has a mark of its own. */}
+                  {group.toConfirm === 0 && mark}
+                  <span className="sr-only">{c("new")}</span>
+                </>
+              )}
+              {group.pinned && (
+                <span className="flex-none text-muted">
+                  <Icon name="pin" size={16} />
                 </span>
-              </>
-            )}
+              )}
+            </span>
+            <span className="block text-meta text-muted">
+              {t("people", { count: people.length })}
+              {group.toConfirm > 0 && (
+                <>
+                  {" · "}
+                  <span className="font-medium text-ink">
+                    <span className="mr-1.5 ml-0.5">{mark}</span>
+                    {t("toConfirm", { count: group.toConfirm })}
+                  </span>
+                </>
+              )}
+            </span>
           </span>
+          <span className="hidden @min-[44rem]/main:block">
+            <FaceRow members={people} max={people.length > 4 ? 3 : 4} />
+          </span>
+          <span className="min-w-32 text-right">
+            <BalanceText
+              amount={balanceOf(group, group.me)}
+              currency={group.currency}
+            />
+          </span>
+        </AppLink>
+        <span className={`flex ${QUIET_ROW}`}>
+          <GroupActions group={group} />
         </span>
-        <span className="hidden @min-[44rem]/main:block">
-          <FaceRow members={people} max={people.length > 4 ? 3 : 4} />
-        </span>
-        <span className="min-w-32 text-right">
-          <BalanceText
-            amount={balanceOf(group, group.me)}
-            currency={group.currency}
-          />
-        </span>
-      </AppLink>
-      <span className={`flex ${QUIET_ROW}`}>
-        <GroupActions group={group} />
-      </span>
+      </div>
     </li>
   );
 }

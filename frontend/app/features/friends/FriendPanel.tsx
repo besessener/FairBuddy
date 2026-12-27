@@ -18,6 +18,7 @@ import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import { useGo } from "../../hooks/screen";
 import type { Group } from "../../lib/client";
+import { errors } from "../../lib/i18n/errors";
 import { common } from "../../lib/i18n/messages";
 import type { Person } from "../../lib/people";
 import { showToast } from "../../lib/toast";
@@ -88,6 +89,7 @@ function Shared({
 
 function Actions({ person, groups }: { person: Person; groups: Group[] }) {
   const t = useT(messages);
+  const e = useT(errors);
   const go = useGo();
   const actions = useActions();
   const { guard, blocked } = useOnlineOnly();
@@ -105,10 +107,9 @@ function Actions({ person, groups }: { person: Person; groups: Group[] }) {
     showToast({
       text: t("added", { name, group: group.name }),
       undo: () =>
-        void actions.run(
-          (client) => client.removeMember(group.id, member.id),
-          group.id,
-        ),
+        void actions
+          .run((client) => client.removeMember(group.id, member.id), group.id)
+          .catch(() => showToast({ text: e("failed"), tone: "error" })),
     });
   };
   const hide = () => {

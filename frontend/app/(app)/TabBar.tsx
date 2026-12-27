@@ -50,7 +50,7 @@ function Bar({ add }: { add: AddLink }) {
       aria-label="FairBuddy"
       className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-ground md:hidden print:hidden"
     >
-      <div className="flex h-16 min-w-0 flex-1 items-stretch mb-[env(safe-area-inset-bottom)]">
+      <div className="flex h-16 min-w-0 flex-1 items-stretch mb-(--safe)">
         <Tab place={PLACES.groups} />
         <Tab place={PLACES.activity}>
           <News className="absolute top-2 left-1/2 ml-1" />
@@ -61,7 +61,7 @@ function Bar({ add }: { add: AddLink }) {
       {/* Covers the line of the bar, and reaches down to the edge of the screen. */}
       <AppLink
         {...add}
-        className="plus -mt-px w-[min(4.5rem,20vw)] pb-[env(safe-area-inset-bottom)]"
+        className="plus -mt-px w-[min(4.5rem,20vw)] pb-(--safe)"
       >
         <Icon name="plus" size={28} />
         <span className="sr-only">

@@ -181,14 +181,14 @@ The service worker stores the app pages with everything they and a group can ope
 
 ## Code of the site
 
-| Folder                       | Job                                                                          | May use                                               |
-| ---------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `lib/domain`, `lib/payments` | The rules of money, as in Python                                             | each other, `client.ts`                               |
-| `lib`                        | Store, queue, API client, sign-in, formats; no React                         | `lib`                                                 |
-| `hooks`, `components`        | React building blocks                                                        | `lib`                                                 |
-| `features`                   | One folder per topic, used by phone and desktop                              | the above                                             |
-| `mobile`, `desktop`          | The two layouts; the desktop part is loaded from 64rem on                    | the above, never each other                           |
-| `(app)`, `login`, `join`     | The pages, with what only they need; parts of the home page are in `landing` | all of these; `desktop` only through `lib/layouts.ts` |
+| Folder                                                  | Job                                                             | May use                                               |
+| ------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------- |
+| `lib/domain`, `lib/payments`                            | The rules of money, as in Python                                | each other, `client.ts`                               |
+| `lib`                                                   | Store, queue, API client, sign-in, formats; no React            | `lib`                                                 |
+| `hooks`, `components`                                   | React building blocks                                           | `lib`                                                 |
+| `features`                                              | One folder per topic, used by phone and desktop                 | the above                                             |
+| `mobile`, `desktop`                                     | The two layouts; the desktop part is loaded from 64rem on       | the above, never each other                           |
+| `(app)`, `allow`, `join`, `landing`, `login`, `privacy` | The pages, with what only they need; `landing` is the home page | all of these; `desktop` only through `lib/layouts.ts` |
 
 ESLint enforces the right-hand column, also for `import()`.
 

@@ -12,7 +12,7 @@ export function Foot({
     <>
       {words && (
         <div
-          className={`flex min-h-14 flex-wrap items-center justify-between gap-x-6 border-t px-(--m) ${children ? "" : "pb-[env(safe-area-inset-bottom)]"}`}
+          className={`flex min-h-14 flex-wrap items-center justify-between gap-x-6 border-t px-(--m) ${children ? "" : "pb-(--safe)"}`}
         >
           {words}
         </div>
