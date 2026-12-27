@@ -13,6 +13,14 @@ uv run aws s3api put-bucket-versioning \
   --bucket "$bucket" \
   --versioning-configuration Status=Enabled
 
+# Pulumi writes the whole state again with every step. This never deletes what is current.
+uv run aws s3api put-bucket-lifecycle-configuration \
+  --bucket "$bucket" \
+  --lifecycle-configuration \
+  '{"Rules": [{"ID": "old-versions", "Status": "Enabled", "Filter": {},
+    "NoncurrentVersionExpiration": {"NoncurrentDays": 30},
+    "Expiration": {"ExpiredObjectDeleteMarker": true}}]}'
+
 uv run aws s3api put-bucket-encryption \
   --bucket "$bucket" \
   --server-side-encryption-configuration \
