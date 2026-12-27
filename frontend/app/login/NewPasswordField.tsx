@@ -3,6 +3,7 @@
 import { TextField } from "../components/TextField";
 import { useT } from "../hooks/translate";
 import { isLongEnough } from "../lib/auth/check";
+import { authErrors } from "../lib/auth/messages";
 import { messages } from "./messages";
 
 export function NewPasswordField({
@@ -16,6 +17,7 @@ export function NewPasswordField({
   onChange: (value: string) => void;
 }) {
   const t = useT(messages);
+  const e = useT(authErrors);
   const isEnough = isLongEnough(value);
   const isShort = wasSent && !isEnough;
   return (
@@ -26,7 +28,7 @@ export function NewPasswordField({
       autoComplete="new-password"
       value={value}
       hint={isShort ? undefined : t(isEnough ? "passwordGood" : "passwordHint")}
-      error={isShort ? t("passwordShort") : undefined}
+      error={isShort ? e("passwordWeak") : undefined}
       onChange={onChange}
     />
   );

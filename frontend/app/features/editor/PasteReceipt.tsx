@@ -51,6 +51,7 @@ export function PasteReceipt({
 }) {
   const t = useT(messages);
   const c = useT(common);
+  const { separator } = useFormat();
   const { text, count, set, add } = useReceipt(api);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => field.current?.focus(), []);
@@ -67,7 +68,7 @@ export function PasteReceipt({
         data-field="split"
         multiline
         value={text}
-        placeholder={"2 x Cola 7,00\nPizza 11,50"}
+        placeholder={`2 x Cola 7${separator}00\nPizza 11${separator}50`}
         hint={hint()}
         onChange={set}
       />

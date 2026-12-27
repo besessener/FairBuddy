@@ -288,11 +288,14 @@ function Steps({
 
       <Below
         step={step}
-        next={next}
+        next={note === "inviteNeeded" ? null : next}
         hasPasskey={withPasskey !== null}
         isJoining={isJoining}
         onBack={() => setPlace(null)}
-        onSignUp={() => setIsBack(false)}
+        onSignUp={() => {
+          setIsBack(false);
+          setPlace(null);
+        }}
       />
     </>
   );

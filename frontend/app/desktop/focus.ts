@@ -52,7 +52,7 @@ export function enterPanel(takesFocus: boolean): void {
   isQuiet = false;
 }
 
-/** When a panel closes, the focus goes back to its row, or at least not to the top of the page. */
+/** When a panel closes or a row goes away, the focus goes to the given row, or at least not to the top of the page. */
 export function leavePanel(row: EntryId | null | undefined): void {
   const { activeElement } = document;
   const isLost = !activeElement || activeElement === document.body;

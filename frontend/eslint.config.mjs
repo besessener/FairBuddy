@@ -122,7 +122,14 @@ export default defineConfig([
             layer(["desktop"], [...SHARED, "desktop"]),
             // The pages get the desktop part through `lib/layouts.ts`, or phones would load it.
             {
-              target: ["(app)", "login", "join"].map((page) => `./app/${page}`),
+              target: [
+                "(app)",
+                "allow",
+                "join",
+                "landing",
+                "login",
+                "privacy",
+              ].map((page) => `./app/${page}`),
               from: "./app/desktop",
             },
           ],

@@ -1,3 +1,5 @@
+import { inputOf } from "../app/features/entry/entry";
+import type { Rule } from "../app/lib/client";
 import type { App } from "./support/app";
 import { groupPath, money } from "./support/demo";
 import { signInWithPassword } from "./support/passkeys";
@@ -13,7 +15,14 @@ import {
 } from "./support/people";
 import { picture, smallPhoto } from "./support/picture";
 import { readQr } from "./support/qr";
-import { DESKTOP, expect, PHONE, test, TRIAL } from "./support/test";
+import {
+  DESKTOP,
+  expect,
+  PHONE,
+  test,
+  TRIAL,
+  UNANSWERED,
+} from "./support/test";
 
 const PAYPAL = "RobinExample";
 
@@ -137,6 +146,128 @@ test("two people change the same entry, and nothing is lost in silence", async (
 
   await second.page.reload();
   await expect(second.page.getByText(money(6000)).first()).toBeVisible();
+});
+
+for (const [reason, name] of [
+  ["nobody_left", "Ben"],
+  ["payer_left", "You"],
+] as const) {
+  test(`a repeating expense that stopped goes on with ${name} (${reason})`, async ({
+    device,
+  }) => {
+    const ada = await newPerson("Ada");
+    const { id, me, members } = await newGroup(ada, "Flat", ["Ben", "Mia"]);
+    const [ben, mia] = ["Ben", "Mia"].map(
+      (known) => members.find((member) => member.name === known)!.id,
+    );
+    const payer = reason === "nobody_left" ? ben! : mia!;
+    const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+    // It takes a month until the server stops one.
+    const rule: Rule = {
+      id: "01JGRENT000000000000000001",
+      version: 1,
+      every: "month",
+      start: "2026-01-01",
+      end: null,
+      next: null,
+      status: "paused",
+      reason,
+      template: {
+        title: "Rent",
+        note: "",
+        category: "home",
+        amount: 9000,
+        payers: { [payer]: 9000 },
+        split: { mode: "equal", members: [me, ben!] },
+      },
+    };
+    await app.page.route(`**/groups/${id}/rules`, (route) =>
+      route.fulfill({ json: { items: [rule] } }),
+    );
+    if (payer === mia) await ada.api.removeMember(id, mia!);
+    await app.open(groupPath({ g: id, view: "recurring" }));
+    await app.press("Choose who pays").click();
+    await expect(
+      app.dialog.getByLabel("Paid by").locator("option:checked"),
+    ).toHaveText(name);
+  });
+}
+
+test("Undo says when a friend could not be taken out of the group again", async ({
+  device,
+  watch,
+}) => {
+  watch.allow(UNANSWERED);
+  const ada = await newPerson("Ada");
+  const ben = await newPerson("Ben");
+  await joinGroup(ben, ada, (await newGroup(ada, "Cabin")).id);
+  await newGroup(ada, "Flat");
+  const app = await device({ storageState: ada.signedIn, viewport: PHONE });
+  await app.open("friends/");
+  await app.page.getByRole("main").getByRole("link", { name: /^Ben/ }).click();
+  await app.press("Add to a group").click();
+  await app.dialog.getByRole("button", { name: "Flat" }).click();
+  await expect(app.message).toContainText("Ben is now in Flat.");
+  await app.page.route(/\/members\//, (route) => route.abort());
+  await app.press("Undo").click();
+  await expect(app.message).toContainText("That didn't work");
+});
+
+test("a conflict that was closed does not hide the next one", async ({
+  device,
+  watch,
+}) => {
+  watch.allow(/status of 409/);
+  const ada = await newPerson("Ada");
+  const ben = await newPerson("Ben");
+  const { id } = await newGroup(ada, "Cabin");
+  await joinGroup(ben, ada, id);
+  const app = await device({ storageState: ada.signedIn, viewport: DESKTOP });
+  const [pizza, taxi] = [
+    await newExpense(ada, id, 4000, "Pizza"),
+    await newExpense(ada, id, 4000, "Taxi"),
+  ];
+  await app.open(groupPath({ g: id }));
+  for (const entry of [pizza, taxi]) {
+    await app.entry(entry.title).getByRole("link").first().click();
+    await app.press("Edit").click();
+    await app.amount.fill("60");
+    await ben.api.updateEntry(id, entry.id, {
+      ...inputOf(entry),
+      version: entry.version,
+      note: "For two",
+    });
+    await app.save.click();
+    await expect(app.dialog).toContainText(entry.title);
+    await expect(app.dialog).toContainText(
+      "Ben changed this while you were editing.",
+    );
+    await app.page.keyboard.press("Escape");
+    await expect(app.dialog).toBeHidden();
+  }
+});
+
+test("a message on a tablet does not lie on the button to save", async ({
+  device,
+}) => {
+  const ada = await newPerson("Ada");
+  const { id } = await newGroup(ada, "Cabin");
+  const { id: e } = await newExpense(ada, id, 4000, "Firewood");
+  const app = await device({
+    storageState: ada.signedIn,
+    viewport: { width: 820, height: 1000 },
+  });
+  await app.open(groupPath({ g: id, e, edit: true }));
+  await app.amount.fill("60");
+  await app.loadedAhead();
+  await app.page.context().setOffline(true);
+  await app.save.click();
+  await expect(app.message).toContainText("Needs a connection");
+  const [message, save] = [
+    (await app.message.boundingBox())!,
+    (await app.save.boundingBox())!,
+  ];
+  expect(message.y + message.height).toBeLessThanOrEqual(save.y);
 });
 
 test("payment details reach only those who owe, with the exact amount in the link", async ({

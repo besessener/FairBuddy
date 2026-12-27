@@ -80,6 +80,17 @@ test("an entry opens beside the list, with the one before and after", async ({
   await expect(app.entry("Castle tickets")).toBeVisible();
 });
 
+test("the lines between groups are as wide as the page", async ({
+  app,
+  page,
+}) => {
+  await app.open("groups/?demo=1");
+  const row = page.getByRole("main").getByRole("listitem").nth(1);
+  await expect(row).toBeVisible();
+  const left = (element: Element) => element.getBoundingClientRect().left;
+  expect(await row.evaluate(left)).toBe(await app.heading.evaluate(left));
+});
+
 test("the line between the columns reaches the bottom, and a short page does not scroll", async ({
   app,
   page,
@@ -364,7 +375,7 @@ test.describe("in the list of groups", () => {
 
     await page.keyboard.press("Enter");
     await app.press("Delete group", app.dialog).click();
-    await expect(app.message).toContainText(`${NAME} deleted`);
+    await expect(app.message).toContainText(`“${NAME}” deleted`);
     await expect(app.dialog).toBeHidden();
     await expect(row).toBeHidden();
     await app.press("Undo", app.message).click();

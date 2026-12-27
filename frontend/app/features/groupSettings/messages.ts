@@ -99,7 +99,7 @@ export const messages = defineMessages(
       other:
         "{count} entries go with it, for everybody. You can restore it for 30 days in Settings.",
     },
-    deleted: "{group} deleted",
+    deleted: "“{group}” deleted",
   },
   {
     offline: "Diese Einstellungen kannst du ändern, sobald du online bist.",
@@ -202,6 +202,6 @@ export const messages = defineMessages(
       other:
         "{count} Einträge werden für alle mitgelöscht. Du kannst die Gruppe 30 Tage lang in den Einstellungen wiederherstellen.",
     },
-    deleted: "{group} gelöscht",
+    deleted: "„{group}“ gelöscht",
   },
 );

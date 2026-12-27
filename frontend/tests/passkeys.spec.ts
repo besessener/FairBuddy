@@ -336,6 +336,23 @@ test("an address without a passkey is told so", async ({ app, page }) => {
   await expect(page).toHaveURL(/\/groups\//);
 });
 
+test("whoever has no passkey any more can still create an account", async ({
+  app,
+  page,
+}) => {
+  await Authenticator.plugInto(page);
+  const ada = await newPerson("Ada");
+  await app.open("login/?mode=signup");
+  await app.press("Sign in", main(app)).click();
+  await page.getByLabel("Email").fill(ada.email);
+  await app.press("Sign in with a passkey").click();
+  await expect(main(app).getByRole("alert").last()).toContainText(
+    "No passkey for this address on this device.",
+  );
+  await app.press("Create account", main(app)).click();
+  await expect(app.heading).toHaveText("Create account");
+});
+
 test("a passkey is offered once after a password", async ({ app, page }) => {
   const device = await Authenticator.plugInto(page);
   const ada = await newPerson("Ada");
