@@ -21,6 +21,13 @@ alert_email = config.get_secret("alertEmail")
 if protect and not alert_email:
     msg = "fairbuddy:protect is for real data, so somebody has to get the alarms: set fairbuddy:alertEmail, too."
     raise ValueError(msg)
+max_accounts = config.get_int("maxAccounts")
+if max_accounts is not None and max_accounts < 1:
+    msg = "fairbuddy:maxAccounts is how many accounts there may be: at least 1, or leave it out for no limit."
+    raise ValueError(msg)
+if max_accounts and not alert_email:
+    msg = "fairbuddy:maxAccounts makes people ask the owner for access: set fairbuddy:alertEmail, too."
+    raise ValueError(msg)
 
 site_url = config.get("siteUrl") or "https://nobuddy.org/FairBuddy"
 host_site = config.get_bool("hostSite") or False

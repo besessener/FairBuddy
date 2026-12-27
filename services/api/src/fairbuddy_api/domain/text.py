@@ -27,6 +27,13 @@ _LONGEST: dict[TextField, int] = {
 }
 _REQUIRED = {"groupName", "name", "emoji"}
 _NAMES = {"groupName", "name"}
+# Stricter than the standard, because it ends up in an email to somebody else: nothing in it may look like the path of a
+# web address, nor like its beginning. After the @ comes what DNS allows.
+_WORD = r"[A-Za-z0-9_%+'-]+"
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_EMAIL = re.compile(rf"(?!(?i:www)\.){_WORD}(?:\.{_WORD})*@(?:{_LABEL}\.)+(?:[A-Za-z]{{2,63}}|(?i:xn--){_LABEL})")
+# Cognito takes no longer name for a user.
+_LONGEST_EMAIL = 128
 # Letters and symbols that show nothing: the fillers of Hangul and the empty Braille cell.
 _BLANK = "\u115f\u1160\u2800\u3164\uffa0"
 
@@ -64,3 +71,12 @@ def check_text(field: TextField, text: str) -> str:
     if value or field in _REQUIRED:
         check_length(value, _LONGEST[field])
     return value
+
+
+def check_email(text: str) -> str:
+    """Return an email address as it is compared, or raise InvalidValueError."""
+    value = trim(text)
+    check_length(value, _LONGEST_EMAIL)
+    if not _EMAIL.fullmatch(value):
+        raise InvalidValueError(Code.FORMAT)
+    return value.lower()

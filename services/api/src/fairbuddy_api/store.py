@@ -4,6 +4,7 @@ An item is a dict with "pk", "sk", a few attributes that conditions and counters
 `add_item`, `update_item` and `delete_item` describe a write; `transact` runs one or several of them, all or none.
 """
 
+import hashlib
 import json
 import os
 import random
@@ -86,6 +87,26 @@ def activity_key(group_id: str, activity_id: str) -> Key:
 def invite_key(code: str) -> Key:
     """Return the key of an invitation."""
     return Key(f"INVITE#{code}", "META")
+
+
+def request_key(code: str) -> Key:
+    """Return the key of what somebody wrote who asks for an account."""
+    return Key(f"ACCESS#{code}", "META")
+
+
+def asked_key(address: str) -> Key:
+    """Return the key that tells whether an address has asked for an account. The address itself is not in it."""
+    return Key(f"ACCESS#{hashlib.sha256(address.encode()).hexdigest()[:32]}", "ASKED")
+
+
+def mails_key(day: str) -> Key:
+    """Return the key of the number of emails that strangers have caused on a day."""
+    return Key(f"ACCESS#{day}", "MAILS")
+
+
+def warned_key() -> Key:
+    """Return the key that tells whether the owner knows that there is little room left."""
+    return Key("ACCESS#WARNED", "META")
 
 
 def new_item(key: Key, **attributes: Any) -> Item:  # noqa: ANN401
@@ -181,6 +202,12 @@ class Below(NamedTuple):
     limit: int
 
 
+class Ended(NamedTuple):
+    """A condition for a time that is over or was never set. DynamoDB can take days to remove what is over."""
+
+    now: int
+
+
 class _Expressions:
     """Collects the names and values that expressions refer to."""
 
@@ -202,6 +229,8 @@ class _Expressions:
             return f"attribute_not_exists({name})"
         if isinstance(seen, Below):
             return f"{name} < {self.value(seen.limit)}"
+        if isinstance(seen, Ended):
+            return f"(attribute_not_exists({name}) OR {name} <= {self.value(seen.now)})"
         if seen == 0 and seen is not False:
             return f"(attribute_not_exists({name}) OR {name} = {self.value(0)})"
         return f"{name} = {self.value(seen)}"

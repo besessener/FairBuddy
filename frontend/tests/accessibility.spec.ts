@@ -42,8 +42,8 @@ for (const [size, viewport] of [
 
     for (const screen of screensFor(size)) {
       test(screen.name, async ({ device, browserName, watch }) => {
-        // A wrong address and a group that is not there.
-        watch.allow(/status of 404/);
+        // A wrong address, a group that is not there, and no room for another account.
+        watch.allow(screen.reports ?? /status of 40[49]/);
         // The other engines render the same markup: light and dark in one size and language will do.
         test.skip(browserName !== "chromium" && size !== "phone", "Chromium");
         const app = await show(screen, device, {

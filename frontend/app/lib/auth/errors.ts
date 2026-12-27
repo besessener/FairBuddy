@@ -19,6 +19,12 @@ export type AuthErrorCode =
   | "passkeyExpired"
   | "passkeyUnsupported"
   | "passkeyOff"
+  /** Signed in with the password from the email of the site, so a new one has to be chosen first. */
+  | "newPassword"
+  /** That password has expired, or was forgotten before it was used. */
+  | "startPassword"
+  | "inviteNeeded"
+  | "accountsFull"
   /** Before something that opens the account for good, when the last sign-in was a while ago. */
   | "passwordNeeded"
   | "offline"

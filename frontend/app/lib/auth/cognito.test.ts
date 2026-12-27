@@ -24,12 +24,17 @@ type Client = ReturnType<typeof createCognito>;
 const PASSKEY = "9wjjTTm8VPNMX_qSpP0MfP62FCndwRh4mH3e5QyaStU";
 const requestOf = (name: string) =>
   contract.operations.find(({ operation }) => operation === name)!.request;
-const ANSWER = requestOf("RespondToAuthChallenge").ChallengeResponses!;
+const ANSWER = requestOf("RespondToAuthChallenge").ChallengeResponses!
+  .CREDENTIAL!;
 const NEW_PASSKEY = requestOf("CompleteWebAuthnRegistration").Credential!;
 
 /** What each operation of the contract is for, and what the app gets from its sample answer. */
 const uses: Record<string, [(client: Client) => Promise<unknown>, unknown]> = {
   InitiateAuth: [(client) => client.signIn(EMAIL, PASSWORD), TOKENS],
+  "InitiateAuth with a start password": [
+    (client) => client.askNewPassword(EMAIL, PASSWORD),
+    "session-of-this-sign-in",
+  ],
   "InitiateAuth with a passkey": [
     (client) => client.askPasskey(EMAIL),
     {
@@ -54,12 +59,21 @@ const uses: Record<string, [(client: Client) => Promise<unknown>, unknown]> = {
       client.answerPasskey(
         EMAIL,
         "session-of-this-sign-in",
-        JSON.parse(ANSWER.CREDENTIAL),
+        JSON.parse(ANSWER),
       ),
+    TOKENS,
+  ],
+  "RespondToAuthChallenge with a new password": [
+    (client) =>
+      client.answerNewPassword(EMAIL, "session-of-this-sign-in", PASSWORD),
     TOKENS,
   ],
   GetTokensFromRefreshToken: [(client) => client.refresh("refresh"), TOKENS],
   SignUp: [(client) => client.signUp(EMAIL, PASSWORD), false],
+  "SignUp with an invite": [
+    (client) => client.signUp(EMAIL, PASSWORD, "AAAAAAAAAAAAAAAAAAAAAA"),
+    false,
+  ],
   ConfirmSignUp: [(client) => client.confirm(EMAIL, "123456"), {}],
   ResendConfirmationCode: [(client) => client.resend(EMAIL), {}],
   ForgotPassword: [(client) => client.forgot(EMAIL), {}],
@@ -255,7 +269,32 @@ describe("errors", () => {
     expect(await codeOf(signIn, hotel)).toBe("offline");
   });
 
-  it("does not know challenges", async () => {
+  it.each<[string, AuthErrorCode]>([
+    ["PreSignUp failed with error ACCESS_INVITE.", "inviteNeeded"],
+    ["PreSignUp failed with error ACCESS_FULL.", "accountsFull"],
+    ["PreSignUp failed with error Task timed out.", "unknown"],
+  ])("tells why there is no account: %s", async (message, code) => {
+    const signUp = (client: Client) => client.signUp(EMAIL, PASSWORD);
+    const fetch = refusal("UserLambdaValidationException", message);
+    expect(await codeOf(signUp, fetch)).toBe(code);
+  });
+
+  it("helps whoever still has the password from our email", async () => {
+    const type = "NotAuthorizedException";
+    const expired =
+      "Temporary password has expired and must be reset by an administrator.";
+    expect(await codeOf(signIn, refusal(type, expired))).toBe("startPassword");
+    const unused = "User password cannot be reset in the current state.";
+    const forgot = (client: Client) => client.forgot(EMAIL);
+    expect(await codeOf(forgot, refusal(type, unused))).toBe("startPassword");
+  });
+
+  it("wants a new password in the place of that one", async () => {
+    const challenge = answer({ ChallengeName: "NEW_PASSWORD_REQUIRED" });
+    expect(await codeOf(signIn, challenge)).toBe("newPassword");
+  });
+
+  it("does not know other challenges", async () => {
     const challenge = answer({ ChallengeName: "SMS_MFA" });
     expect(await codeOf(signIn, challenge)).toBe("unknown");
   });

@@ -1,6 +1,6 @@
 # Architecture
 
-A static site, two Lambdas, one table. Nothing runs when nobody uses it, except a short sweep every five minutes.
+A static site, two Lambdas (three with [a limit for accounts](deployment.md#only-people-you-know)), one table. Nothing runs when nobody uses it, except a short sweep every five minutes.
 
 ```mermaid
 flowchart LR
@@ -18,6 +18,7 @@ flowchart LR
     lambda[Lambda of the API<br>Python, arm64]
     table[(DynamoDB<br>one table)]
     notify[Lambda for<br>push messages]
+    gate[Gate<br>optional Lambda]
     images[(S3<br>photos)]
     timer[EventBridge<br>every 5 minutes]
   end
@@ -26,11 +27,13 @@ flowchart LR
   site -->|password or passkey| cognito
   site -->|access token| gateway
   gateway -->|checks the token| cognito
+  cognito -->|may this one sign up?| gate
+  gate -->|invitation| table
   gateway --> lambda
   timer -->|sweep| lambda
   lambda --> table
   lambda --> images
-  lambda -->|delete account| cognito
+  lambda -->|delete account, let somebody in| cognito
   site <-->|signed URLs| images
   site --> rates
   table -->|stream of keys| notify
@@ -40,16 +43,17 @@ flowchart LR
 
 ## The parts
 
-| Part                     | Job                                                                   | Code                                        |
-| ------------------------ | --------------------------------------------------------------------- | ------------------------------------------- |
-| Site                     | All screens, all calculation for display, the queue of unsent changes | `frontend/`                                 |
-| Cognito                  | Accounts, passwords, public keys of passkeys, code emails, tokens     | `infrastructure/cognito.py`                 |
-| API Gateway              | Checks tokens, answers CORS preflights, limits the rate               | `infrastructure/api.py`                     |
-| Lambda of the API        | Permissions, validation, money, writing; also the sweep               | `services/api/`                             |
-| Lambda for push messages | Tells people that somebody has changed their balance                  | `services/api/`, `infrastructure/notify.py` |
-| DynamoDB                 | Everything except pictures                                            | `infrastructure/dynamodb.py`                |
-| S3                       | Photos of receipts, groups and people, private                        | `infrastructure/images.py`                  |
-| CloudFront and S3        | Optional: the site on an address of its own                           | `infrastructure/hosting.py`                 |
+| Part                     | Job                                                                                 | Code                                        |
+| ------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------- |
+| Site                     | All screens, all calculation for display, the queue of unsent changes               | `frontend/`                                 |
+| Cognito                  | Accounts, passwords, public keys of passkeys, code emails, tokens                   | `infrastructure/cognito.py`                 |
+| API Gateway              | Checks tokens, answers CORS preflights, limits the rate                             | `infrastructure/api.py`                     |
+| Lambda of the API        | Permissions, validation, money, writing; also the sweep                             | `services/api/`                             |
+| Lambda for push messages | Tells people that somebody has changed their balance                                | `services/api/`, `infrastructure/notify.py` |
+| Gate                     | Optional: lets only people with an invitation sign up, and only while there is room | `services/api/`, `infrastructure/gate.py`   |
+| DynamoDB                 | Everything except pictures                                                          | `infrastructure/dynamodb.py`                |
+| S3                       | Photos of receipts, groups and people, private                                      | `infrastructure/images.py`                  |
+| CloudFront and S3        | Optional: the site on an address of its own                                         | `infrastructure/hosting.py`                 |
 
 The browser knows nothing about AWS beyond four addresses and the public key for push messages, which are built in. Without them the site still works, with all data on the device.
 
@@ -166,6 +170,8 @@ The service worker stores the app pages with everything they and a group can ope
 | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `main.py`                                                                                                                            | Entry point for requests and for jobs                                                                                                  |
 | `notify.py`, `notices.py`, `webpush.py`                                                                                              | Entry point, texts and sending of push messages                                                                                        |
+| `gate.py`                                                                                                                            | Entry point for Cognito, which asks it before a sign-up when the number of accounts is limited                                         |
+| `access.py`, `accounts.py`, `codes.py`                                                                                               | Asking for an account; how many there may be, and emails to the owner of the site; the secret codes in links                           |
 | `routes.py`, `schemas.py`, `errors.py`                                                                                               | HTTP: parse, call, answer                                                                                                              |
 | `groups.py`, `members.py`, `entries.py`, `rules.py`, `invites.py`, `profile.py`, `devices.py`, `activity.py`, `images.py`, `jobs.py` | What each operation does                                                                                                               |
 | `ledger.py`                                                                                                                          | One group: the only way in, what each member sees of it, and the transaction with balances and activity                                |

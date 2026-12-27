@@ -73,6 +73,8 @@ None of them is secret: all of them end up in the site.
 - Sign up with any address, for example `ada@example.com`. The code is always `123456`; no email is sent.
 - Passkeys work at `localhost`, also with the virtual authenticator in the developer tools of Chromium. The stand-in checks what the browser signed, but not the signature.
 - Push messages never leave your machine. `curl localhost:4174/_pushes` shows what has been sent since the last call, readable, and empties the list. To see one in Chrome, use the built site: `./buddy.sh frontend build local`, then `npm run serve` in `frontend/`. Turn notifications on at <http://localhost:4173/FairBuddy/settings/>, and paste a `payload` into the developer tools under **Application, Service workers, Push**.
+- Everybody may sign up. To limit the accounts, as `fairbuddy:maxAccounts` does: `curl localhost:4174/_access --data '{"limit": 100}'`, and `null` instead of `100` to open it again. Then the emails to the owner are at `localhost:4174/_mails`, with the link that lets somebody in. The start password is always `start-with-this-123`. A limit starts the count of emails for the day anew.
+- `LOCAL_API_PORT` starts it on another port. The browser tests run a second one on 4175 with a limit.
 - All data is in memory and gone after a restart.
 - It is never part of the Lambda package.
 
@@ -87,7 +89,7 @@ The browser tests use the same server, together with a real build:
 
 | Folder            | Content                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------- |
-| `services/api/`   | Both Lambdas; `domain/` holds money, splits and schedules without any AWS code        |
+| `services/api/`   | The Lambdas; `domain/` holds money, splits and schedules without any AWS code         |
 | `frontend/`       | The site; `app/lib/` is logic, `app/components/` and `app/features/` are what you see |
 | `tests/vectors/`  | Examples that Python and TypeScript both have to solve in the same way                |
 | `infrastructure/` | The Pulumi program and its tests                                                      |

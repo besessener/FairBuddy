@@ -9,6 +9,11 @@ def now_ms() -> int:
     return time.time_ns() // 1_000_000
 
 
+def now_s() -> int:
+    """Return the seconds since 1970, in which DynamoDB counts until when it keeps an item."""
+    return now_ms() // 1000
+
+
 def iso(ms: int) -> str:
     """Return a time as YYYY-MM-DDTHH:MM:SSZ."""
     return datetime.fromtimestamp(ms // 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

@@ -70,7 +70,7 @@ check_push_key() {
 
 check_site() {
   local page header
-  for page in login/ groups/ group/ activity/ friends/ settings/ join/ privacy/ sw.js manifest.webmanifest; do
+  for page in login/ groups/ group/ activity/ friends/ settings/ join/ allow/ privacy/ sw.js manifest.webmanifest; do
     answers 200 "site /$page" "$site/$page"
   done
   answers 404 "site, a page that does not exist" "$site/there-is-no-such-page/"
@@ -104,6 +104,9 @@ check_api() {
   answers 404 "API, an invitation that does not exist" "$api/public/invites/there-is-no-such-code"
   has body '"invite_invalid"' "the function answers"
   has headers "cache-control: no-store" "nobody keeps the answer"
+  # With a limit it counts the accounts, which fails when the boundary of the roles is an old one.
+  answers 200 "API, whether sign-up is open" "$api/public/access"
+  has body '"limit"' "it says how many accounts there may be"
 
   preflight=(--request OPTIONS --header "Access-Control-Request-Method: PUT"
     --header "Access-Control-Request-Headers: authorization,content-type")

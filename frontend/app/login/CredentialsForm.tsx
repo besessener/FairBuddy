@@ -32,17 +32,29 @@ export function CredentialsForm({
   mode,
   email,
   startAt,
+  invite,
   onEmail,
   onCode,
+  onStart,
+  onStartEnded,
+  onRefused,
 }: {
   session: Session;
   mode: "signin" | "signup";
   email: string;
   /** The field that takes the focus, when this form takes the place of another. */
   startAt?: "email" | "password";
+  /** The code of the one that waits in this tab. */
+  invite?: string;
   onEmail: (email: string) => void;
   /** A code is on its way. Being signed in needs no answer: the page follows the session. */
   onCode: () => void;
+  /** This is the password from our email, and wants another one. */
+  onStart: (password: string) => void;
+  /** That password is too old. */
+  onStartEnded: () => void;
+  /** There is no account for this person at the moment. */
+  onRefused: (reason: "inviteNeeded" | "accountsFull") => void;
 }) {
   const t = useT(messages);
   const { stay } = usePrefs();
@@ -71,16 +83,21 @@ export function CredentialsForm({
   }, [hasPasskeys]);
 
   const enter = async () => {
-    if (isNew) {
-      const result = await session.signUp(email, password, stay);
-      if (result === "confirm") onCode();
-      return;
-    }
     try {
-      await session.signIn(email, password, stay);
+      if (isNew) {
+        const result = await session.signUp(email, password, stay, invite);
+        if (result === "confirm") onCode();
+      } else await session.signIn(email, password, stay);
     } catch (reason) {
-      if (authCodeOf(reason) !== "unconfirmed") throw reason;
-      onCode();
+      const code = authCodeOf(reason);
+      if (code === "unconfirmed") onCode();
+      else if (code === "newPassword") onStart(password);
+      else if (code === "inviteNeeded" || code === "accountsFull") {
+        onRefused(code);
+      } else {
+        if (code === "startPassword") onStartEnded();
+        throw reason;
+      }
     }
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {

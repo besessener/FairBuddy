@@ -66,6 +66,8 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 
 Sign up with email and password, change both, reset the password, sign out here or everywhere, delete the account.
 
+**By invitation**: where the owner of the site [limits the accounts](deployment.md#only-people-you-know), whoever opens an invite to a group signs up right away. Everybody else asks with email and name; the owner gets an email with a link and lets them in with one tap. Then a password for the start arrives by email, and the first sign-in asks for one of their own. Whoever has an account already gets no email, and only the owner is told so; who has lost the start password asks once more. The page to sign up and the end of Settings say how many people there is room for. When all places are taken, trying it without an account still works.
+
 **Passkeys**: after the first sign-in add one, and from then on sign in with face, finger or device code. Settings lists them and removes them, also in a browser that cannot use them. The password stays as the way back.
 
 ## What it does not do, and why

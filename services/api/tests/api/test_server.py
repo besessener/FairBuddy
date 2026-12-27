@@ -2,6 +2,7 @@
 # ruff: noqa: PLR2004, S106
 
 import json
+import re
 from http.client import HTTPConnection
 from threading import Thread
 from urllib.parse import urlsplit
@@ -10,6 +11,7 @@ import pytest
 from fairbuddy_api import webpush
 
 from services.api.local import ORIGIN
+from services.api.local.cognito import START_PASSWORD
 from services.api.local.server import Cloud, Handler, Server
 
 from .conftest import draw_jpeg
@@ -116,6 +118,44 @@ def test_messages_stay_on_this_machine(world, send, token):
     assert one["payload"]["notification"]["body"] == "Ada added Dinner, €30.00\nFor you: −€15.00"  # noqa: RUF001
     assert one["payload"]["notification"]["tag"] == entry["id"]
     assert send("GET", "/_pushes")[1] == []
+
+
+def test_a_limited_number_of_accounts(world, send, monkeypatch):
+    """All of it over HTTP: the gate and the API ask the stand-in while it is answering."""
+    monkeypatch.setenv("ACCOUNT_LIMIT", "")  # Puts back what the requests below change.
+    eve = {"email": f"eve.{id(world)}@example.com", "name": "Eve"}
+
+    def sign_up(email, **more):
+        account = {"ClientId": "local", "Username": email, "Password": "correct horse battery", **more}
+        return send("POST", "/auth/", account, x_amz_target="X.SignUp")[1]
+
+    assert send("POST", "/_access", {"limit": 100})[0] == 204
+    assert send("GET", "/public/access", **SITE)[1] == {"limit": 100, "isFull": False}
+    assert sign_up(eve["email"])["message"] == "PreSignUp failed with error ACCESS_INVITE."
+    team = world.group(world.person("Ada"), "Ben")
+    code = team.owner.post(f"{team.path}/invite", {"reset": False}, 200)["code"]
+    invited = {"ClientMetadata": {"invite": code}}
+    assert "UserSub" in sign_up(f"ben.{id(world)}@example.com", **invited)
+
+    assert send("POST", "/public/access", eve)[:2] == (202, {})
+    (mail,) = send("GET", "/_mails")[1]
+    assert send("GET", "/_mails")[1] == []
+    assert mail.keys() == {"subject", "text"}
+    (code,) = re.findall("/allow/#(.*)", mail["text"])
+    assert send("POST", f"/public/access/{code}")[:2] == (200, {"sent": True})
+    given = {"USERNAME": eve["email"], "PASSWORD": START_PASSWORD}
+    start = {"AuthFlow": "USER_PASSWORD_AUTH", "ClientId": "local", "AuthParameters": given}
+    asked = send("POST", "/auth/", start, x_amz_target="X.InitiateAuth")[1]
+    assert asked["ChallengeName"] == "NEW_PASSWORD_REQUIRED"
+
+    assert send("POST", "/_access", {"limit": 1})[0] == 204
+    # A new limit is a new day: the emails so far no longer count.
+    assert world.items("ACCESS#") == []
+    assert send("GET", "/public/access")[1] == {"limit": 1, "isFull": True}
+    assert sign_up(f"mia.{id(world)}@example.com", **invited)["message"] == "PreSignUp failed with error ACCESS_FULL."
+    assert send("POST", "/_access", {"limit": None})[0] == 204
+    assert send("GET", "/public/access")[1] == {"limit": None, "isFull": False}
+    assert "UserSub" in sign_up(f"mia.{id(world)}@example.com")
 
 
 def test_photos_and_the_end_of_an_account(world, send, token):

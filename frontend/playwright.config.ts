@@ -8,7 +8,7 @@ import type { Options } from "./tests/support/test";
  * on Linux, so what it says about offline, updates and push would not hold for an app installed on an iPhone.
  */
 const CHROMIUM_ONLY =
-  /(fullstack|passkeys|performance|push|offline|update)\.spec\.ts/;
+  /(access|fullstack|passkeys|performance|push|offline|update)\.spec\.ts/;
 /** What also has to work with a finger, on the layout of a phone. The rest sets its own sizes. */
 const ON_PHONES =
   /(journeys|passkeys|photo|split|settle|views|resilience)\.spec\.ts/;
@@ -27,6 +27,14 @@ export default defineConfig<Options>({
       command: "./buddy.sh service start",
       cwd: "..",
       port: 4174,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // Another one for the tests that limit the number of accounts, see `tests/support/access.ts`.
+      command: "./buddy.sh service start",
+      cwd: "..",
+      env: { LOCAL_API_PORT: "4175" },
+      port: 4175,
       reuseExistingServer: !process.env.CI,
     },
   ],

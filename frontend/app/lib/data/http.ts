@@ -253,6 +253,15 @@ export function createHttpApi({
     joinInvite: (code, body) =>
       send("POST", path`/invites/${code}/join`, { body }),
 
+    getAccess: (signal) =>
+      send("GET", "/public/access", { signal, isPublic: true }),
+    askForAccess: (body) =>
+      send("POST", "/public/access", { body, isPublic: true }),
+    getAccessRequest: (code, signal) =>
+      send("GET", path`/public/access/${code}`, { signal, isPublic: true }),
+    allowAccess: (code) =>
+      send("POST", path`/public/access/${code}`, { isPublic: true }),
+
     listEntries: (group, query, signal) =>
       send("GET", path`/groups/${group}/entries`, {
         query: { ...query },

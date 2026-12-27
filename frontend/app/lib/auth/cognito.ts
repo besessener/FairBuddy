@@ -23,6 +23,8 @@ export interface Passkey {
 }
 
 const TIMEOUT_MS = 10_000;
+/** The answer to a password that this site has sent by email. */
+const NEW_PASSWORD = "NEW_PASSWORD_REQUIRED";
 /** The most that Cognito keeps for one person, and gives at once. */
 export const MAX_PASSKEYS = 20;
 
@@ -50,7 +52,14 @@ const NOT_AUTHORIZED: Record<string, AuthErrorCode> = {
   InitiateAuth: "credentials",
   ChangePassword: "currentPassword",
   RespondToAuthChallenge: "passkeyRefused",
+  // Nothing can be reset before the start password was used.
+  ForgotPassword: "startPassword",
 };
+/** What our own check of a sign-up says, in the middle of a sentence of Cognito. */
+const REFUSED: [text: RegExp, code: AuthErrorCode][] = [
+  [/\bACCESS_INVITE\b/, "inviteNeeded"],
+  [/\bACCESS_FULL\b/, "accountsFull"],
+];
 const SESSION_OVER = [
   "NotAuthorizedException",
   "RefreshTokenReuseException",
@@ -75,8 +84,12 @@ function codeOf(
   if (type === "LimitExceededException" && /email limit/i.test(message)) {
     return "mailFailed";
   }
+  if (type === "UserLambdaValidationException") {
+    return REFUSED.find(([text]) => text.test(message))?.[1] ?? "unknown";
+  }
   if (type !== "NotAuthorizedException") return CODES[type] ?? "unknown";
   if (/attempts exceeded/i.test(message)) return "locked";
+  if (/temporary password has expired/i.test(message)) return "startPassword";
   return NOT_AUTHORIZED[operation] ?? "sessionEnded";
 }
 
@@ -123,9 +136,13 @@ export function createCognito(
         RefreshToken: string;
         ExpiresIn: number;
       };
+      ChallengeName?: string;
     };
     const result = answer.AuthenticationResult;
-    if (!result) throw new AuthError("unknown"); // one more challenge, which we never ask for
+    if (!result) {
+      const isNew = answer.ChallengeName === NEW_PASSWORD;
+      throw new AuthError(isNew ? "newPassword" : "unknown"); // we never ask for the other challenges
+    }
     return {
       accessToken: result.AccessToken,
       refreshToken: result.RefreshToken,
@@ -133,12 +150,26 @@ export function createCognito(
     };
   }
 
+  const withPassword = (email: string, password: string) => ({
+    AuthFlow: "USER_PASSWORD_AUTH",
+    ClientId: clientId,
+    AuthParameters: { USERNAME: email, PASSWORD: password },
+  });
+
   return {
     signIn: (email: string, password: string) =>
-      tokens("InitiateAuth", {
-        AuthFlow: "USER_PASSWORD_AUTH",
+      tokens("InitiateAuth", withPassword(email, password)),
+    /** The sign-in with the start password that `answerNewPassword` goes on with. */
+    async askNewPassword(email: string, start: string): Promise<string> {
+      const answer = await call("InitiateAuth", withPassword(email, start));
+      return (answer as { Session: string }).Session;
+    },
+    answerNewPassword: (email: string, session: string, password: string) =>
+      tokens("RespondToAuthChallenge", {
+        ChallengeName: NEW_PASSWORD,
         ClientId: clientId,
-        AuthParameters: { USERNAME: email, PASSWORD: password },
+        Session: session,
+        ChallengeResponses: { USERNAME: email, NEW_PASSWORD: password },
       }),
     /** Null: this address has no passkey. For one without an account Cognito makes up a challenge. */
     async askPasskey(email: string): Promise<PasskeyChallenge | null> {
@@ -179,12 +210,18 @@ export function createCognito(
         RefreshToken: refreshToken,
       }),
     /** Whether the address can sign in without a code. */
-    async signUp(email: string, password: string): Promise<boolean> {
+    async signUp(
+      email: string,
+      password: string,
+      invite?: string,
+    ): Promise<boolean> {
       const answer = await call("SignUp", {
         ClientId: clientId,
         Username: email,
         Password: password,
         UserAttributes: [{ Name: "email", Value: email }],
+        // Cognito hands it to our check and keeps nothing of it.
+        ...(invite && { ClientMetadata: { invite } }),
       });
       return (answer as { UserConfirmed: boolean }).UserConfirmed;
     },

@@ -3,12 +3,17 @@
 import pulumi_aws as aws
 from api import REQUESTS_PER_SECOND, api
 from dynamodb import WRITE_UNITS, table
-from function import function, log_group
+from function import function
+from function import log_group as api_log
+from gate import gate
+from gate import log_group as gate_log
 from notify import notify
 from settings import alert_email, config, prefix
+from topic import topic
 
 FIVE_MINUTES = 300
 DRIFT_METRIC = "BalanceDrift"
+GATE_METRIC = "GateFailures"
 # A fifth of what the table takes. At the limit itself the API answers with 503, and the alarm "5xx" sees that.
 MANY_WRITES = WRITE_UNITS * FIVE_MINUTES // 5
 # A third of what the API lets through. None of the other alarms sees somebody who only reads.
@@ -16,20 +21,32 @@ MANY_REQUESTS = REQUESTS_PER_SECOND * FIVE_MINUTES // 3
 
 budget_usd = config.get_int("monthlyBudgetUsd") or 10
 
-if alert_email:
-    topic = aws.sns.Topic(f"{prefix}-alarms")
-    aws.sns.TopicSubscription(f"{prefix}-alarms", topic=topic.arn, protocol="email", endpoint=alert_email)
+filters = [("balance-drift", api_log, '"balance_drift"', DRIFT_METRIC)]
+gate_alarms = []
+if gate and gate_log:
+    # The metric Errors would not do: the gate refuses somebody by raising an exception, and that is all in order.
+    filters += [
+        ("gate-errors", gate_log, 'ERROR -"ACCESS_INVITE" -"ACCESS_FULL"', GATE_METRIC),
+        ("gate-timeouts", gate_log, '"Task timed out"', GATE_METRIC),
+    ]
+    gate_alarms = [
+        ("gate-errors", prefix, GATE_METRIC, None, 1, "The gate failed, so an invitation did not help."),
+        # Sign-ups go to Cognito and not through our API, so no other alarm sees a flood of them.
+        ("gate-requests", "AWS/Lambda", "Invocations", {"FunctionName": gate.name}, 500, "Many tries to sign up."),
+    ]
 
-    aws.cloudwatch.LogMetricFilter(
-        f"{prefix}-balance-drift",
-        log_group_name=log_group.name,
-        pattern='"balance_drift"',
-        metric_transformation=aws.cloudwatch.LogMetricFilterMetricTransformationArgs(
-            namespace=prefix,
-            name=DRIFT_METRIC,
-            value="1",
-        ),
-    )
+if topic and alert_email:
+    for name, log_group, pattern, metric in filters:
+        aws.cloudwatch.LogMetricFilter(
+            f"{prefix}-{name}",
+            log_group_name=log_group.name,
+            pattern=pattern,
+            metric_transformation=aws.cloudwatch.LogMetricFilterMetricTransformationArgs(
+                namespace=prefix,
+                name=metric,
+                value="1",
+            ),
+        )
 
     for name, namespace, metric, dimensions, threshold, meaning in (
         ("errors", "AWS/Lambda", "Errors", {"FunctionName": function.name}, 1, "The Lambda failed or timed out."),
@@ -47,6 +64,7 @@ if alert_email:
             "Somebody writes a lot, which costs money.",
         ),
         ("balance-drift", prefix, DRIFT_METRIC, None, 1, "The balances of a group do not add up to 0."),
+        *gate_alarms,
     ):
         aws.cloudwatch.MetricAlarm(
             f"{prefix}-{name}",

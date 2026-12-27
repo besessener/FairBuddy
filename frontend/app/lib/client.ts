@@ -485,6 +485,24 @@ interface JoinResult {
   memberId: MemberId;
 }
 
+// ---------------------------------------------------------------- access
+
+/** Who may get an account. */
+export interface Access {
+  /** The most accounts there can be. Null: everybody may sign up. */
+  limit: number | null;
+  isFull: boolean;
+}
+/** Somebody without an invite, as they call themselves. */
+export interface AccessRequest {
+  email: string;
+  name: string;
+}
+interface AllowResult {
+  /** Whether a start password is on its way. Not to somebody who has an account already. */
+  sent: boolean;
+}
+
 // ---------------------------------------------------------------- errors
 
 export type ApiErrorCode =
@@ -506,6 +524,8 @@ export type ApiErrorCode =
   | "already_member"
   | "currency_locked"
   | "limit_reached"
+  /** Requests for access, today. */
+  | "too_many"
   | "image_missing"
   | "account_deleted"
   | "too_large"
@@ -614,6 +634,13 @@ export interface ApiClient {
   previewInvite(code: string, signal?: AbortSignal): Promise<InvitePreview>;
   openInvite(code: string, signal?: AbortSignal): Promise<InviteDetails>;
   joinInvite(code: string, input: JoinInput): Promise<JoinResult>;
+
+  getAccess(signal?: AbortSignal): Promise<Access>;
+  /** Says the same for every address, so nobody learns who has an account. */
+  askForAccess(request: AccessRequest): Promise<unknown>;
+  /** For the owner of this site, who got the code by email. */
+  getAccessRequest(code: string, signal?: AbortSignal): Promise<AccessRequest>;
+  allowAccess(code: string): Promise<AllowResult>;
 
   listEntries(
     group: GroupId,

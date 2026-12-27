@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Description: Build the packages of both Lambdas (arm64, Python 3.14) into build/lambda/api and build/lambda/notify.
+# Description: Build the packages of all Lambdas (arm64, Python 3.14) into build/lambda/api and build/lambda/notify.
 
 set -euo pipefail
 

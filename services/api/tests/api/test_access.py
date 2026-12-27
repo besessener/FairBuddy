@@ -89,7 +89,13 @@ OTHER_ROUTES = {
     ("POST", "/invites/<code>/join"): (JOIN,),
     ("GET", "/activity"): {},
 }
-PUBLIC_ROUTES = {("GET", "/public/invites/<code>")}
+PUBLIC_ROUTES = {
+    ("GET", "/public/invites/<code>"),
+    ("GET", "/public/access"),
+    ("POST", "/public/access"),
+    ("GET", "/public/access/<code>"),
+    ("POST", "/public/access/<code>"),
+}
 
 
 def ask(person, method, path, sent):

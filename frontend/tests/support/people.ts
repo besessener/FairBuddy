@@ -6,12 +6,10 @@ import { createHttpApi } from "../../app/lib/data/http";
 import { ulid } from "../../app/lib/ulid";
 import { stored } from "./test";
 
-const API = "http://localhost:4174";
+export const API = "http://localhost:4174";
 /** The local service takes this one for every address. */
 export const CODE = "123456";
 export const PASSWORD = "violet harbour tram 42";
-
-const cognito = createCognito(`${API}/auth`, "tests");
 
 export const newEmail = (name: string) =>
   `${name.toLowerCase()}-${randomUUID()}@example.com`;
@@ -27,7 +25,8 @@ export interface Person {
 }
 
 /** Somebody with an account and a profile, made without the interface. */
-export async function newPerson(name: string): Promise<Person> {
+export async function newPerson(name: string, baseUrl = API): Promise<Person> {
+  const cognito = createCognito(`${baseUrl}/auth`, "tests");
   const email = newEmail(name);
   await cognito.signUp(email, PASSWORD);
   await cognito.confirm(email, CODE);
@@ -37,7 +36,7 @@ export async function newPerson(name: string): Promise<Person> {
     cognito.signIn(email, PASSWORD),
   ]);
   const api = createHttpApi({
-    baseUrl: API,
+    baseUrl,
     getToken: async () => mine.accessToken,
     onReach: () => undefined,
     now: Date.now,

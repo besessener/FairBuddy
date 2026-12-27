@@ -1,6 +1,7 @@
 """The pulumi entrypoint. All infrastructure components are imported and used here."""
 
 import alarms  # noqa: F401
+import gate_rights  # noqa: F401
 import jobs  # noqa: F401
 import pulumi
 from api import api_url

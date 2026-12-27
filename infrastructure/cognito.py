@@ -1,6 +1,8 @@
 """Defines the Cognito user pool and the public web client: email with a password or a passkey, from our own form."""
 
 import pulumi_aws as aws
+from gate import gate
+from hosting import public_url
 from settings import config, passkey_domain, prefix, protect, stateful
 
 CODE_MAIL = """\
@@ -8,6 +10,21 @@ CODE_MAIL = """\
 <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{####}</p>
 <p>Enter it in FairBuddy to go on. If you did not ask for it, ignore this email.</p>
 <p>Gib ihn in FairBuddy in, um weiterzumachen. Wenn du ihn nicht angefordert hast, ignoriere diese E-Mail.</p>
+"""
+# As long as a request for access waits, so nobody has to hurry.
+START_PASSWORD_DAYS = 30
+
+
+def welcome_mail(site: str) -> str:
+    """Return the mail for somebody whom the owner has let in. Cognito wants both placeholders in it."""
+    login = f'<a href="{site}/login/">{site}/login/</a>'
+    return f"""\
+<p>You're in! Sign in at {login} with this start password, and choose your own there.</p>
+<p>Du bist dabei! Melde dich unter {login} mit diesem Startpasswort an und w&auml;hle dort dein eigenes.</p>
+<p>{{username}}</p>
+<p style="font-size:22px;font-weight:bold">{{####}}</p>
+<p>It works for {START_PASSWORD_DAYS} days. If you did not ask for it, ignore this email.</p>
+<p>Es gilt {START_PASSWORD_DAYS} Tage. Wenn du nicht darum gebeten hast, ignoriere diese E-Mail.</p>
 """
 
 
@@ -41,7 +58,7 @@ pool = aws.cognito.UserPool(
         require_uppercase=False,
         require_numbers=False,
         require_symbols=False,
-        temporary_password_validity_days=7,
+        temporary_password_validity_days=START_PASSWORD_DAYS if gate else 7,
     ),
     sign_in_policy=aws.cognito.UserPoolSignInPolicyArgs(allowed_first_auth_factors=["PASSWORD", "WEB_AUTHN"]),
     # A finger, a face or the code of the device every time: with that a passkey is two factors in one.
@@ -54,6 +71,16 @@ pool = aws.cognito.UserPool(
         email_subject="Your FairBuddy code / Dein FairBuddy-Code",
         email_message=CODE_MAIL,
     ),
+    admin_create_user_config=aws.cognito.UserPoolAdminCreateUserConfigArgs(
+        allow_admin_create_user_only=False,
+        invite_message_template=aws.cognito.UserPoolAdminCreateUserConfigInviteMessageTemplateArgs(
+            email_subject="Welcome to FairBuddy / Willkommen bei FairBuddy",
+            email_message=public_url.apply(welcome_mail),
+        ),
+    )
+    if gate
+    else None,
+    lambda_config=aws.cognito.UserPoolLambdaConfigArgs(pre_sign_up=gate.arn) if gate else None,
     account_recovery_setting=aws.cognito.UserPoolAccountRecoverySettingArgs(
         recovery_mechanisms=[
             aws.cognito.UserPoolAccountRecoverySettingRecoveryMechanismArgs(name="verified_email", priority=1),

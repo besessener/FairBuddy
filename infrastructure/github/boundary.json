@@ -33,6 +33,21 @@
         "s3:ListBucket"
       ],
       "Resource": "arn:aws:s3:::fairbuddy-{stack}-images-*"
+    },
+    {
+      "Sid": "Accounts",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:AdminCreateUser",
+        "cognito-idp:DescribeUserPool"
+      ],
+      "Resource": "arn:aws:cognito-idp:{region}:{account}:userpool/{pool}"
+    },
+    {
+      "Sid": "MailToTheOwner",
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "arn:aws:sns:{region}:{account}:fairbuddy-{stack}-alarms-*"
     }
   ]
 }

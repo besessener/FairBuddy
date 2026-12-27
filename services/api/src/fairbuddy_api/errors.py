@@ -33,6 +33,7 @@ class Refusal(StrEnum):
     ACCOUNT_DELETED = "account_deleted"
     TOO_LARGE = "too_large"
     INVALID = "invalid"
+    TOO_MANY = "too_many"
     INTERNAL = "internal"
     BUSY = "busy"
 
@@ -60,6 +61,7 @@ _ANSWERS = {
     Refusal.ACCOUNT_DELETED: (410, "This account has been deleted."),
     Refusal.TOO_LARGE: (413, "The body is too large."),
     Refusal.INVALID: (422, "Some fields are not valid. See fields."),
+    Refusal.TOO_MANY: (429, "Enough people have asked today. Try again tomorrow."),
     Refusal.INTERNAL: (500, "Something went wrong on our side."),
     Refusal.BUSY: (503, "Too much is going on. Try again in a moment."),
 }

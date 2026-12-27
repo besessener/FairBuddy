@@ -26,28 +26,35 @@ import {
 } from "../lib/auth/passkeyMemory";
 import { type Session, session } from "../lib/auth/session";
 import { pushLayer } from "../lib/navigate";
-import { joinUrl, loginUrl, safeNext } from "../lib/urls";
+import { joinUrl, safeNext } from "../lib/urls";
 import { invitedTo } from "../join/invite";
 import type { AfterReset as AfterResetType } from "./AfterReset";
+import { Below } from "./Below";
 import { CredentialsForm } from "./CredentialsForm";
 import { LoginSkeleton } from "./LoginSkeleton";
 import { messages } from "./messages";
+import { NoInvite } from "./NoInvite";
 import { PasskeyForm } from "./PasskeyForm";
 import {
   afterConfirm,
   afterForgot,
-  type Mode,
   modeOf,
+  MODES,
   type Place,
+  type Step,
 } from "./steps";
 import { TrialLink } from "./TrialLink";
+import { useSignUp } from "./useSignUp";
 
 const loadCodeForm = () =>
   import("./CodeForm").then((module) => module.CodeForm);
 const loadForgotForm = () =>
   import("./ForgotForm").then((module) => module.ForgotForm);
+const loadChooseForm = () =>
+  import("./ChooseForm").then((module) => module.ChooseForm);
 const CodeForm = dynamic(loadCodeForm, { ssr: false });
 const ForgotForm = dynamic(loadForgotForm, { ssr: false });
+const ChooseForm = dynamic(loadChooseForm, { ssr: false });
 
 /** The password is changed by now, so a part that cannot be loaded must not stop anybody. */
 function GoOn({ onDone }: { onDone: () => void }) {
@@ -65,28 +72,6 @@ const AfterReset = dynamic<ComponentProps<typeof AfterResetType>>(
   { ssr: false, loading: () => <LoginSkeleton /> },
 );
 
-function ModeLink({
-  mode,
-  next,
-  onClick,
-}: {
-  mode: Mode;
-  next: string | null;
-  onClick?: () => void;
-}) {
-  const t = useT(messages);
-  return (
-    <AppLink
-      href={loginUrl(mode, next ?? undefined)}
-      overlay="replace"
-      onClick={onClick}
-      className="word"
-    >
-      {t(mode)}
-    </AppLink>
-  );
-}
-
 const NOTE = "bleed mb-5 bg-wash px-(--m) py-3";
 
 /** What the account is for, after "Continue with email" in an invite. */
@@ -103,6 +88,28 @@ function Joining() {
       </AppLink>
     </div>
   );
+}
+
+/** What has just happened, or why somebody is here again. */
+function Note({
+  note,
+  step,
+  email,
+}: Pick<Place, "note" | "step"> & { email: string }) {
+  const t = useT(messages);
+  const e = useT(authErrors);
+  const say = () => {
+    // What helps without an invite depends on where that leads. The usual text needs a form to ask with.
+    if (note === "inviteNeeded" && step === "full") return t("inviteFull");
+    if (note === "inviteNeeded" && step === "signup") return t("inviteUnknown");
+    if (note === "noPasskey" || note === "inviteNeeded") return e(note);
+    return note && t(note, { email });
+  };
+  const text = say();
+  useEffect(() => {
+    if (text) announce(text);
+  }, [text]);
+  return text && <p className="mb-5 text-body wrap-anywhere">{text}</p>;
 }
 
 function Steps({
@@ -135,46 +142,52 @@ function Steps({
     setPlace(null);
     setIsBack(false);
   }
-  const { step, note } = place ?? {
+  /** The password from our email, until it is replaced by one of their own. */
+  const [start, setStart] = useState("");
+  const { step: wanted, note } = place ?? {
     step: isBack ? "signin" : mode,
     note: null,
   };
+  const { found, invite, limit, askAgain, dropInvite, passOver } = useSignUp(
+    wanted === "signup",
+  );
+  const step = wanted === "signup" ? found : wanted;
   // After a code the password is what is asked for.
   const withPasskey = step === "signin" && !place ? known : null;
   const isCode = step === "confirm" || step === "reset";
-  useTitle(t(step));
+  const isBehind = isCode || step === "choose";
+  useTitle(t(step ?? mode));
 
   // They are there before anybody needs them.
   useEffect(() => {
-    Promise.all([loadCodeForm(), loadForgotForm()]).catch(() => undefined);
+    Promise.all([loadCodeForm(), loadForgotForm(), loadChooseForm()]).catch(
+      () => undefined,
+    );
   }, []);
   useEffect(() => {
     if (mode === "forgot") void loadAfterReset();
   }, [mode]);
 
-  // Back returns from the code to the form before it.
-  const leaveCode = useEffectEvent(() =>
-    setPlace((now) =>
-      now?.step === "confirm" || now?.step === "reset" ? null : now,
-    ),
-  );
+  // Back returns to the form before it.
+  const leave = useEffectEvent(() => {
+    if (isBehind) setPlace(null);
+  });
   useEffect(() => {
-    if (isCode) return pushLayer(() => leaveCode());
-  }, [isCode]);
+    if (isBehind) return pushLayer(() => leave());
+  }, [isBehind]);
 
   const heading = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(step);
+  const shown = useRef<Step | "gone" | null>(step);
   useEffect(() => {
-    if (shown.current === step) return;
+    // What had the focus is gone, too, even if the same step comes back.
+    if (!step && shown.current) shown.current = "gone";
+    if (!step || shown.current === step) return;
+    // The field for the code takes the focus itself, and nothing moves it when the page opens.
+    if (shown.current && !isCode) heading.current?.focus();
     shown.current = step;
-    // The field for the code takes the focus itself.
-    if (!isCode) heading.current?.focus();
   }, [step, isCode]);
-  const text = note && (note === "noPasskey" ? e(note) : t(note, { email }));
-  useEffect(() => {
-    if (text) announce(text);
-  }, [text]);
 
+  if (!step) return <LoginSkeleton />;
   return (
     <>
       <h1 ref={heading} tabIndex={-1} className="mb-5 text-title">
@@ -185,14 +198,18 @@ function Steps({
           {ended === "reload" ? t("reloaded") : e("sessionEnded")}
         </p>
       )}
-      {isJoining && !isCode && <Joining />}
-      {text && <p className="mb-5 text-body wrap-anywhere">{text}</p>}
+      {/* An invite that has ended is nothing to go back to. */}
+      {isJoining && MODES.includes(step) && note !== "inviteNeeded" && (
+        <Joining />
+      )}
+      <Note note={note} step={step} email={email} />
       {step === "forgot" && (
         <ForgotForm
           session={session}
           email={email}
           onEmail={setEmail}
           onSent={(result) => setPlace(afterForgot(result))}
+          onStartPassword={passOver}
         />
       )}
       {withPasskey && (
@@ -224,9 +241,35 @@ function Steps({
           mode={step}
           email={email}
           startAt={step === "signin" ? startAt : undefined}
+          invite={invite}
           onEmail={setEmail}
           onCode={() => setPlace({ step: "confirm", note: "sent" })}
+          onStart={(password) => {
+            setStart(password);
+            setPlace({ step: "choose", note: null });
+          }}
+          onStartEnded={passOver}
+          onRefused={(reason) => {
+            if (reason === "accountsFull") {
+              return setPlace({ step: "full", note: null });
+            }
+            dropInvite();
+            setPlace({ step: "signup", note: reason });
+          }}
         />
+      )}
+      {(step === "ask" || step === "asked" || step === "full") && (
+        <NoInvite
+          step={step}
+          limit={limit}
+          email={email}
+          onEmail={setEmail}
+          onAsked={() => setPlace({ step: "asked", note: null })}
+          onChanged={askAgain}
+        />
+      )}
+      {step === "choose" && (
+        <ChooseForm session={session} email={email} start={start} />
       )}
       {isCode && (
         <CodeForm
@@ -243,46 +286,14 @@ function Steps({
         />
       )}
 
-      <div className="mt-4">
-        {isCode ? (
-          <>
-            <p className="text-meta text-muted">{t("spam")}</p>
-            <button
-              type="button"
-              onClick={() => setPlace(null)}
-              className="word"
-            >
-              {t("wrongAddress")}
-            </button>
-          </>
-        ) : step === "signin" ? (
-          <div>
-            {!withPasskey && (
-              <p>
-                <ModeLink mode="forgot" next={next} />
-              </p>
-            )}
-            <p>
-              {t("noAccount")}{" "}
-              <ModeLink
-                mode="signup"
-                next={next}
-                onClick={() => setIsBack(false)}
-              />
-            </p>
-          </div>
-        ) : (
-          <p>
-            {step === "signup" && t("hasAccount")}{" "}
-            <ModeLink mode="signin" next={next} />
-          </p>
-        )}
-      </div>
-      {step !== "forgot" && !isCode && !isJoining && (
-        <div className="mt-3">
-          <TrialLink />
-        </div>
-      )}
+      <Below
+        step={step}
+        next={next}
+        hasPasskey={withPasskey !== null}
+        isJoining={isJoining}
+        onBack={() => setPlace(null)}
+        onSignUp={() => setIsBack(false)}
+      />
     </>
   );
 }

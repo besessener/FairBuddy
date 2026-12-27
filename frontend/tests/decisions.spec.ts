@@ -161,7 +161,7 @@ test("a spot that somebody else took is gone from the list", async ({
 }) => {
   watch.allow(/status of 4\d\d/);
   const [ada, ben, kim] = await Promise.all(
-    ["Ada", "Ben", "Kim"].map(newPerson),
+    ["Ada", "Ben", "Kim"].map((name) => newPerson(name)),
   );
   const { id, members } = await newGroup(ada!, "Cabin", ["Tom", "Mia"]);
   const { code } = await ada!.api.getInvite(id, false);

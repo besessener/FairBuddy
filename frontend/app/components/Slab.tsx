@@ -1,9 +1,8 @@
 "use client";
 
-import type { ButtonHTMLAttributes, ComponentProps, Ref } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 
 import { useT } from "../hooks/translate";
-import { AppLink } from "./AppLink";
 import { Icon, type IconName } from "./Icon";
 import { messages } from "./messages";
 import { Spinner } from "./Spinner";
@@ -47,19 +46,5 @@ export function Slab({
         !rest["aria-disabled"] && <Icon name={icon} size={24} />
       )}
     </button>
-  );
-}
-
-export function SlabLink({
-  icon = "arrow",
-  className = "",
-  children,
-  ...rest
-}: { icon?: IconName } & ComponentProps<typeof AppLink>) {
-  return (
-    <AppLink {...rest} className={`slab ${className}`}>
-      <span className="min-w-0">{children}</span>
-      <Icon name={icon} size={24} />
-    </AppLink>
   );
 }

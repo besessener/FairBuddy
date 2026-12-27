@@ -11,6 +11,7 @@ const SCRIPTS = {
   "404.html": 155,
   "login/index.html": 165,
   "join/index.html": 165,
+  "allow/index.html": 165,
   "group/index.html": 200,
 };
 /** Framework 142, data layer 25, frame 17; the rest is for the screen. */

@@ -18,18 +18,22 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 - One DynamoDB table with generic keys `pk`/`sk` and one index `gsi1` (`gsi1pk`/`gsi1sk`).
 
-    | Item                          | `pk`            | `sk`                           | `gsi1pk`                                | `gsi1sk`                                            |
-    | ----------------------------- | --------------- | ------------------------------ | --------------------------------------- | --------------------------------------------------- |
-    | Group header                  | `GROUP#<id>`    | `META`                         | `DUE` once deleted                      | `<purge date>#GROUP#<id>`                           |
-    | Entry                         | `GROUP#<id>`    | `EXP#<ulid>`                   | `GROUP#<id>`; `DUE` once deleted        | `EXP#<date>#<ulid>`; `<purge date>#EXP#<id>#<ulid>` |
-    | Rule                          | `GROUP#<id>`    | `RULE#<ulid>`                  |                                         |                                                     |
-    | Activity                      | `GROUP#<id>`    | `ACT#<ulid>`                   | `ENTRY#<id>#<entry>` if it is about one | `ACT#<ulid>`                                        |
-    | Profile                       | `USER#<sub>`    | `PROFILE`                      | `DUE` once deleted                      | `<purge date>#USER#<sub>`                           |
-    | Payment details               | `USER#<sub>`    | `PAYMENT`                      |                                         |                                                     |
-    | Link to a group               | `USER#<sub>`    | `GROUP#<id>`                   |                                         |                                                     |
-    | Invitation                    | `INVITE#<code>` | `META`                         |                                         |                                                     |
-    | Device for push messages      | `PUSH#<sub>`    | `DEVICE#<hash of the address>` |                                         |                                                     |
-    | When all devices were removed | `PUSH#<sub>`    | `SINCE`                        |                                         |                                                     |
+    | Item                          | `pk`                           | `sk`                           | `gsi1pk`                                | `gsi1sk`                                            |
+    | ----------------------------- | ------------------------------ | ------------------------------ | --------------------------------------- | --------------------------------------------------- |
+    | Group header                  | `GROUP#<id>`                   | `META`                         | `DUE` once deleted                      | `<purge date>#GROUP#<id>`                           |
+    | Entry                         | `GROUP#<id>`                   | `EXP#<ulid>`                   | `GROUP#<id>`; `DUE` once deleted        | `EXP#<date>#<ulid>`; `<purge date>#EXP#<id>#<ulid>` |
+    | Rule                          | `GROUP#<id>`                   | `RULE#<ulid>`                  |                                         |                                                     |
+    | Activity                      | `GROUP#<id>`                   | `ACT#<ulid>`                   | `ENTRY#<id>#<entry>` if it is about one | `ACT#<ulid>`                                        |
+    | Profile                       | `USER#<sub>`                   | `PROFILE`                      | `DUE` once deleted                      | `<purge date>#USER#<sub>`                           |
+    | Payment details               | `USER#<sub>`                   | `PAYMENT`                      |                                         |                                                     |
+    | Link to a group               | `USER#<sub>`                   | `GROUP#<id>`                   |                                         |                                                     |
+    | Invitation                    | `INVITE#<code>`                | `META`                         |                                         |                                                     |
+    | Device for push messages      | `PUSH#<sub>`                   | `DEVICE#<hash of the address>` |                                         |                                                     |
+    | When all devices were removed | `PUSH#<sub>`                   | `SINCE`                        |                                         |                                                     |
+    | Request for access            | `ACCESS#<code>`                | `META`                         |                                         |                                                     |
+    | Address that has asked        | `ACCESS#<hash of the address>` | `ASKED`                        |                                         |                                                     |
+    | Emails to the owner that day  | `ACCESS#<day>`                 | `MAILS`                        |                                         |                                                     |
+    | The owner knows it gets full  | `ACCESS#WARNED`                | `META`                         |                                         |                                                     |
 
 - **Members and balances live in the group header.** Before: one item `MEMBER#<user>` per membership. Reasons: members do not need an account, so there is no user to put into a key; every request needs all names and balances, and gets them with one read; one condition on the header protects all of them.
 
@@ -55,6 +59,8 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 - **Devices for push messages have a partition of their own, and DynamoDB removes them by itself** (TTL on `until`). Before: only the sweep removed anything. Reasons: the start page reads all of `USER#<sub>`, and the address of a phone that nobody uses any more must not stay.
 
+- **What belongs to [requests for access](#who-gets-an-account) goes away by itself, too**, with the same `until`: a request after 30 days, the count of a day after two, the note for the owner after a week. DynamoDB can be days late, so the code looks at `until` itself where that matters.
+
 - **Requests and stored records only gain optional fields.** Something is removed only one release after the site has stopped sending it. Reason: an installed site can stay open for days and sends later what was entered offline, so after a deployment an old site meets the new API, and after [going back](runbook.md#go-back-to-an-earlier-version) old code reads new records. An activity of a type that the site does not know reads "changed something". Any other new value that needs a text, such as a category, gets it one release before somebody can choose it.
 
 - Point-in-time recovery is always on. Deletion protection follows `fairbuddy:protect`.
@@ -65,11 +71,11 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 - API Gateway HTTP API with a Cognito JWT authorizer on `GET`, `POST`, `PUT`, `PATCH` and `DELETE /{proxy+}`. It asks for the scope `aws.cognito.signin.user.admin`, which only access tokens have.
 - **API Gateway answers preflights itself.** Before: a route `OPTIONS /{proxy+}` to the Lambda. Reason: without an `ANY` or `OPTIONS` route it does so for nothing, and faster.
-- `GET /public/invites/{code}` is the only route without sign-in, with a limit of its own.
+- Everything without sign-in is below `/public/`, route by route and each with a limit of its own: the preview of an invitation, and [asking for an account](#who-gets-an-account). Before: only the preview. Reason: whoever asks has no account yet, and the owner should not have to sign in to let somebody in.
 - One Lambda (Python 3.14, arm64, 10 s) in `services/api` answers all requests, routed with Powertools. Domain logic (money, splits, balances) stays free of AWS code; data access goes through one module, `store.py`.
 - **1024 MB** for it. Before: 512 MB. Reason: more memory is more CPU, which shortens cold starts, and at our size the price is a few cents.
 - **50 requests per second, bursts of 100.** Before: 10 and 20. Reason: one page load makes several requests, and our own load test sends more than 10 per second.
-- The roles of both Lambdas list each action and resource, without a managed policy.
+- The roles of all Lambdas list each action and resource, without a managed policy.
 - Logs are kept 14 days.
 - **API Gateway writes one line per request: account, route, status, duration and size.** Before: only errors were logged, and without the account. Reason: nobody could find out which account causes load or cost, and so nobody could stop it. The path is left out because it can hold the code of an invitation, the address because nobody needs it.
 - One rule calls it every five minutes. It purges, and as a side effect the first visitor rarely meets a cold start.
@@ -77,7 +83,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 ## Identity
 
-- Cognito user pool with email sign-in and self sign-up. The Cognito `sub` is the user id. With `fairbuddy:protect` the pool has deletion protection, because a new pool means new ids.
+- Cognito user pool with email sign-in and self sign-up, which a stack [can limit](#who-gets-an-account). The Cognito `sub` is the user id. With `fairbuddy:protect` the pool has deletion protection, because a new pool means new ids.
 - **Our own form talks to Cognito directly, with email and password.** Before: authorization code flow with PKCE and the hosted page. Reasons: the hosted page looks foreign, and leaving the site can lose an invitation on the way. There is no other provider that would need redirects. It also needs a domain name that is unique in the whole region, which gets in the way of several stacks. The password goes over HTTPS to Cognito only and is never stored.
 - **Essentials tier.** It has the rotation of refresh tokens and the same free amount as Lite.
 - **Passkeys, and no MFA.** Before: only a password. A passkey needs the device and, every time, a face, a finger or the device code (`user_verification` is `required`), so it is two factors in one step, and a fake site cannot ask for it. A code after the password would cost more taps every time and an email or an app.
@@ -94,6 +100,23 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - **Passwords have at least 12 characters and no other rules.** Length helps; rules lead to `Passwort1!`.
 - **Tokens stay in memory, unless a person chooses "Stay signed in".** Before: always in memory. Reason: an installed app that asks for the password after every reload is not usable. All Pages sites of the org share the `nobuddy.org` origin and can read its storage, so this is off at first, the refresh token rotates and can be revoked, and [Security](security.md#the-shared-origin) names the remaining risk.
 - **When a stack hosts the site itself, "Stay signed in" is on at first.** Before: off everywhere. Reason: nobody else shares that origin, and being signed out after each reload surprises people. The last choice of a person counts more than either default.
+
+## Who gets an account
+
+- **A stack can limit its accounts** (`fairbuddy:maxAccounts`, not set by default). Then somebody needs an invitation to a group, or asks, and the owner of the site lets them in with a tap. Before: everybody could sign up. Reason: a hobby project has one person who pays and answers, and strangers should not decide how much. Forks stay open unless they choose otherwise, and existing accounts notice nothing.
+- **Cognito asks a Lambda of ours before each sign-up**, the gate. Reason: the browser signs up at Cognito and not at the API, so a check in the site or in the API would stop nobody who calls Cognito directly.
+    - Not only accounts that the API creates (`AdminCreateUserConfig` can turn sign-up off): then everybody with an invitation would have to wait for an email with a start password, too, and the API would have to handle passwords or codes.
+    - It is a Lambda of its own, because Cognito waits only 5 seconds and the API needs longer to start. It comes in the same package, so there is one check for an invitation, not two.
+    - Whatever goes wrong in it keeps people out. An open door that nobody notices would be worse than a closed one, which sets off an alarm.
+- **The limit is soft.** The gate reads Cognito's own estimate of the number of accounts, so a few more can get in at the same moment. Reason: an exact number needs a counter of ours that every sign-up, every deletion and every account removed by hand would have to move, and that would be wrong for good after one mistake. Nobody is hurt by account 101.
+- **Every account counts, invited or not**, and when all places are taken an invitation does not help either. Reason: one number that means what it says.
+- **No SES.** Cognito's own sender stays, with [50 emails a day](deployment.md#more-than-50-new-accounts-a-day) for codes and start passwords, and SNS writes to the owner, because it already sends the alarms. Reasons: SES needs a verified domain with DNS entries, and AWS has to be asked before it writes to strangers. For 100 people 50 a day are enough, and since the gate refuses before Cognito sends anything, strangers can no longer use them up with invented addresses. Whoever knows the address of an account still can, with "Forgot password"; we [accept that](security.md#what-we-accept). Who needs more can still turn it on.
+    - Asking sends at most 20 emails a day to the owner. After that it is closed until the next day, so that nobody can flood the mailbox. The answer is 429 and not 503, because 503 would set off an alarm although nothing is broken.
+    - The email names the address and not the name. Before: both. Reason: a mail program makes a link of a name like `evil.example`, right beside ours.
+- **The link in the email to the owner is all it takes to let somebody in.** No sign-in, because then a stack would need to know which account is its owner. The page behind it shows who asks and changes nothing until the button is pressed: mail programs open links by themselves.
+- **Cognito makes the start password and sends it** (`AdminCreateUser`). Reason: so the password never passes through our code, and the email also proves that the address is right. The first sign-in replaces it.
+    - **Allow** first asks for a new start password and creates an account only if there is none. So somebody who has a place and lost the email gets a new one without taking up another place, and the owner can repeat an **Allow** that broke off.
+- **Asking has the same answer for every address**, so nobody learns who has an account.
 
 ## Pictures
 

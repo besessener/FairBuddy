@@ -1,6 +1,6 @@
 # API
 
-JSON over HTTPS, on one HTTP API in front of one Lambda. A second one [tells people about changes](#push-messages); no route leads to it. The exact shape of every body is in [`frontend/app/lib/client.ts`](../frontend/app/lib/client.ts); the operation names below are the methods of `ApiClient` there. `services/api/src/fairbuddy_api/schemas.py` checks the same shapes on the server.
+JSON over HTTPS, on one HTTP API in front of one Lambda. A second one [tells people about changes](#push-messages), and a third [may refuse a sign-up](#the-gate); no route leads to them. The exact shape of every body is in [`frontend/app/lib/client.ts`](../frontend/app/lib/client.ts); the operation names below are the methods of `ApiClient` there. `services/api/src/fairbuddy_api/schemas.py` checks the same shapes on the server.
 
 ## Basics
 
@@ -99,6 +99,36 @@ If the owner leaves, the member who joined first takes over. If the last account
 | `joinInvite`    | `POST /invites/{code}/join`  | `JoinResult`    | `{"claim": memberId}` or `{"new": {"id", "name"}}`                             |
 
 A code has 128 random bits and is valid for 30 days. Links are `<site>/join/#<code>`; what follows `#` is never sent to a server.
+
+### Access
+
+How somebody new gets an account. All of these work **without sign-in**, at most 5 requests per second each. With [`fairbuddy:maxAccounts`](deployment.md#only-people-you-know) a stack limits the accounts. Then an account needs an invitation to a group, or the owner of the site, who gets an email for each request and lets people in with a tap. Without the setting everybody may sign up, and only the first route does something.
+
+| Route                        | Answer            | Notes                                                                                                                                                                                                                                                         |
+| ---------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /public/access`         | `{limit, isFull}` | `limit: null`: everybody may sign up. How many accounts there are is not in it                                                                                                                                                                                |
+| `POST /public/access`        | 202 `{}`          | `{email, name}`. The same answer for every address, whether it has an account, has asked before or is new. Only the first request sends an email                                                                                                              |
+| `GET /public/access/{code}`  | `{email, name}`   | For the owner. Changes nothing, because mail scanners open every link                                                                                                                                                                                         |
+| `POST /public/access/{code}` | `{sent}`          | Creates the account; Cognito sends the start password. Who has an account and has never used theirs gets a new one, also when all accounts are taken. `sent: false`: they have a password of their own, so there is no email. A second time: `invite_invalid` |
+
+The email names the address, but not the name: that is only on the page, so that a stranger cannot put the address of a page into the email. The address may have only letters, digits and `. _ % + ' -` before the `@`, and must not begin with `www.`. The link in the email is `<site>/allow/#<code>`, with a code like that of an invitation. A request ends after 30 days, or when it is allowed. Then the same address may ask again.
+
+- `not_found`: everybody may sign up, so there is nothing to ask for.
+- `limit_reached`, without `fields`: all accounts are taken. The request stays, so the owner can make room and tap again.
+- `too_many`: 20 emails have gone to the owner today. The next day begins at midnight UTC.
+- `busy`: Cognito cannot send the start password, for example because [all its emails](deployment.md#more-than-50-new-accounts-a-day) of the day are used up.
+
+#### The gate
+
+The site signs up at Cognito and not here, so with a limit Cognito asks a Lambda first (`gate.py`). It needs the code of a valid invitation as `ClientMetadata: {"invite": "<code>"}` of `SignUp`. Otherwise Cognito answers `UserLambdaValidationException`, and its `message` has one of these words:
+
+| Word            | Meaning                                                                     |
+| --------------- | --------------------------------------------------------------------------- |
+| `ACCESS_INVITE` | No invitation, or one that is unknown, expired, reset or of a deleted group |
+| `ACCESS_FULL`   | The invitation is fine, but all accounts are taken                          |
+| `ACCESS_FAILED` | Something else went wrong. Nobody gets in then                              |
+
+Cognito only estimates how many accounts there are, so a few more than allowed can get in. When 80 % are taken, the owner gets an email, at most once a week and only when somebody wants to get in.
 
 ### Entries
 
@@ -220,12 +250,12 @@ The reference is `services/api/src/fairbuddy_api/domain/`; `tests/vectors/` has 
 | 400    | `bad_json`                                                                                                                                                                                       |
 | 401    | No valid access token; answered by API Gateway in its own format. `unauthorized` from `PUT /me/push`: the session is older than the last `DELETE /me/push`                                       |
 | 403    | `owner_only`, `not_yours`, `not_owing`, `not_opened`                                                                                                                                             |
-| 404    | `not_found`, `invite_invalid` (unknown, expired and reset codes look the same)                                                                                                                   |
+| 404    | `not_found`, `invite_invalid` (unknown, expired, reset and used codes look the same)                                                                                                             |
 | 409    | `version_conflict` and `entry_deleted` (both with `current`), `id_taken`, `profile_required`, `spot_taken`, `spot_in_use`, `already_member`, `currency_locked`, `limit_reached`, `image_missing` |
 | 410    | `account_deleted`                                                                                                                                                                                |
 | 413    | `too_large`                                                                                                                                                                                      |
 | 422    | `invalid`, with `fields`                                                                                                                                                                         |
-| 429    | Too many requests; answered by API Gateway                                                                                                                                                       |
+| 429    | Too many requests; answered by API Gateway in its own format. `too_many`: 20 people have [asked for access](#access) today                                                                       |
 | 500    | `internal`                                                                                                                                                                                       |
 | 503    | `busy`; wait as long as `Retry-After` says and repeat                                                                                                                                            |
 
@@ -254,6 +284,9 @@ The reference is `services/api/src/fairbuddy_api/domain/`; `tests/vectors/` has 
 | Body                                                                | 128 KB; import 512 KB                                   |
 | Picture of a receipt; of a group                                    | JPEG, 1 MiB, 1600 × 1600; 512 × 512 pixels              |
 | Photo of a person                                                   | JPEG, 64 kB, 256 × 256 pixels                           |
+| Accounts                                                            | `fairbuddy:maxAccounts`, else none                      |
+| Requests for access                                                 | 20 emails to the owner per day, 1 per address           |
+| Email address                                                       | 128 characters, like the names of users at Cognito      |
 | Requests                                                            | 50 per second, bursts of 100, for the whole API         |
 
 A backup or a trial group is restored with everybody in it, also those who have left. With more than 50 people that is refused, because they count as active until the end.

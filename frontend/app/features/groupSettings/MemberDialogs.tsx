@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-import { Slab, SlabLink } from "../../components/Slab";
+import { Slab } from "../../components/Slab";
+import { SlabLink } from "../../components/SlabLink";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
