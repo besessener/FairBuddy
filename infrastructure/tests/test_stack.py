@@ -1020,6 +1020,11 @@ def test_alarms():
         ("writes", "AWS/DynamoDB", "ConsumedWriteCapacityUnits", 60_000, 300),
         ("balance-drift", "fairbuddy-test", "BalanceDrift", 1, 300),
     }
+    # At once, and over only after a quiet hour: whoever comes and goes cannot send a mail every five minutes.
+    assert {
+        (a.inputs["datapointsToAlarm"], a.inputs["evaluationPeriods"])
+        for a in stack.all("aws:cloudwatch/metricAlarm:MetricAlarm")
+    } == {(1, 12)}
     failing = {
         name: stack.one("aws:cloudwatch/metricAlarm:MetricAlarm", name).inputs["dimensions"]
         for name in ("test-errors", "test-notify-errors")

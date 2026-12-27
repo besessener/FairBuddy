@@ -1,7 +1,7 @@
 """What runs without anybody waiting."""
 
 import pytest
-from fairbuddy_api import store
+from fairbuddy_api import members, store
 
 SWEEP = {"job": "sweep"}
 
@@ -108,6 +108,29 @@ def test_the_mark_of_a_deleted_account_goes_after_two_days(world, ada):
     world.pass_days(1)
     assert world.run(SWEEP) == {"purged": 1, "failed": 0}
     assert world.items() == []
+
+
+@pytest.mark.usefixtures("sign_in_deleted")
+def test_the_sweep_finishes_a_deletion_that_stopped_halfway(world, team, monkeypatch):
+    """Nobody can sign in to repeat it. Without this the account would be back in its groups after the mark is gone."""
+    ben = team.join("Ben")
+    team.add()
+    alone = world.group(ben)
+
+    def fail(*_):
+        raise RuntimeError
+
+    with monkeypatch.context() as broken:
+        broken.setattr(members, "forget_account", fail)
+        assert ben.call("DELETE", "/me").code == "internal"
+    assert ben.call("GET", "/home").code == "account_deleted"
+    assert team.member("Ben")["account"] is True
+    world.pass_days(3)
+    assert world.run(SWEEP)["failed"] == 0
+    spot = team.member("Ben")
+    assert (spot["account"], spot["balance"]) == (False, -1000)
+    assert world.items(f"USER#{ben.user}") == []
+    assert world.stored(store.header_key(alone.id))["gsi1pk"] == "DUE"
 
 
 def test_one_failure_does_not_stop_the_sweep(world, team, monkeypatch, caplog):

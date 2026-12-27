@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from aws_lambda_powertools import Logger
 
-from fairbuddy_api import clock, entries, images, store
+from fairbuddy_api import clock, entries, images, members, store
 
 if TYPE_CHECKING:  # pragma: no mutate
     from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -56,8 +56,12 @@ def _purge(found: Item) -> None:
     elif key.sk.startswith("EXP#"):
         _purge_entry(item, seen)
     else:
+        user = key.pk.removeprefix("USER#")
+        # The deletion may have stopped halfway, and nobody can sign in to repeat it.
+        for link in members.links_of(user):
+            members.forget_account(user, link)
         # Once more: a photo that was set at the moment of the deletion can have arrived after it.
-        images.delete_all(images.face_folder(key.pk.removeprefix("USER#")))
+        images.delete_all(images.face_folder(user))
         store.transact([store.remove_item(key, seen)])
 
 

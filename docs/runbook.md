@@ -20,11 +20,11 @@ uv run aws logs filter-log-events --log-group-name "/aws/lambda/fairbuddy-$STACK
 
 The log of the push messages ends in `-notify` instead of `-api`, that of the [gate](infrastructure.md#the-gate) in `-gate`.
 
-The first log has the pattern of the route, never ids of invitations, tokens or bank details. A third one, `/aws/vendedlogs/fairbuddy-$STACK-access`, has one line per request with the account.
+The first log has the pattern of the route, never ids of invitations, tokens or bank details. Another one, `/aws/vendedlogs/fairbuddy-$STACK-access`, has one line per request with the account.
 
 ## Alarms
 
-They arrive by mail when `fairbuddy:alertEmail` is set. A second mail says when it is over.
+They arrive by mail when `fairbuddy:alertEmail` is set. A second mail says that it is over, after a quiet hour. If it starts again within that hour, no new mail comes.
 
 | Alarm           | Meaning                                                                                                                                     | Do                                                                                                                                                                                                                                                                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
