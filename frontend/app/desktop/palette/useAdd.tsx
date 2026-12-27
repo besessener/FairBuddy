@@ -14,7 +14,7 @@ import { handOver } from "../../lib/forms/handoff";
 import { completions, parseQuickAdd } from "../../lib/forms/quickAdd";
 import { markSaved } from "../../lib/forms/saved";
 import { groupForNewEntry } from "../../lib/groupList";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { categories, CATEGORY_EMOJI, common } from "../../lib/i18n/messages";
 import { moveOverlay, openOverlay } from "../../lib/navigate";
 import { showToast } from "../../lib/toast";

@@ -10,7 +10,7 @@ import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import { useSend } from "../../hooks/send";
 import type { Entry, Group, Rule } from "../../lib/client";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { showToast } from "../../lib/toast";
 import { bringBack, canComeBack } from "../recurring/schedule";
 import { messages } from "./messages";
@@ -18,11 +18,11 @@ import { useEntryWords } from "./words/useEntryWords";
 
 /**
  * Deletes at once and offers Undo. Only for an entry of a rule it asks first; render `dialog` for that.
- * `done` runs when the entry is gone.
+ * `done` runs when the entry is gone: whoever shows it leaves.
  */
 export function useDeleteEntry(
   group: Group,
-  done: () => void,
+  done?: (() => void) | undefined,
 ): { remove: (entry: Entry) => void; dialog: ReactNode } {
   const t = useT(messages);
   const words = useEntryWords(group);
@@ -40,11 +40,13 @@ export function useDeleteEntry(
     };
     const canUndo = undo && (!rule || canComeBack(rule, group));
     showToast({
-      text: t(rule ? "deletedAll" : "deleted", { title: words.title(entry) }),
+      text: rule
+        ? t("deletedAll", { title: words.title(entry) })
+        : words.deleted(entry),
       undo: canUndo ? undoAll : undefined,
     });
     setAsked(null);
-    done();
+    done?.();
   };
   /** The rule first: if that fails, everything is still there. */
   const removeAll = async (entry: Entry) => {

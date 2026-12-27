@@ -83,6 +83,19 @@ describe("overlays", () => {
     expect(page.index).toBe(0);
   });
 
+  it("know whether they were opened with the address they have", async () => {
+    expect(nav.isDirect()).toBe(false);
+    nav.openOverlay("/entry");
+    expect(nav.isDirect()).toBe(true);
+    // A dialog above it changes nothing.
+    const remove = nav.pushLayer(() => {});
+    remove();
+    await settle();
+    expect(nav.isDirect()).toBe(true);
+    nav.moveOverlay("/edit");
+    expect(nav.isDirect()).toBe(false);
+  });
+
   it("opened by a link from outside close by replacing the address", async () => {
     page.entries = [{ state: null, url: "/entry" }];
     nav.moveOverlay("/entry2");

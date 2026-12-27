@@ -12,12 +12,17 @@ import {
 import { Button } from "../../components/Button";
 import { Money } from "../../components/Money";
 import { Spinner } from "../../components/Spinner";
-import { useSync } from "../../hooks/data";
+import { useEntryWords } from "../../features/entry/words/useEntryWords";
+import { useActions, useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import type { Entry, EntryId, Group } from "../../lib/client";
 import { todayLocal } from "../../lib/clock";
 import { getSaved, subscribeSaved } from "../../lib/forms/saved";
 import type { Sort } from "../../lib/ledger";
+import { openOverlay } from "../../lib/navigate";
+import { common } from "../../lib/i18n/messages";
+import { showToast } from "../../lib/toast";
+import { loadEntry } from "../preload";
 import { messages } from "./messages";
 import { EntryRow } from "./EntryRow";
 import { sectionsOf } from "../../lib/ledger";
@@ -56,7 +61,7 @@ export function EntryList({
   sort: Sort;
   /** False while older entries are still on their way. */
   complete: boolean;
-  hrefOf: (id: EntryId) => string;
+  hrefOf: (id: EntryId, edit?: true) => string;
 }) {
   "use memo";
   const t = useT(messages);
@@ -66,6 +71,28 @@ export function EntryList({
   const { online, queue } = useSync();
   const saved = useSyncExternalStore(subscribeSaved, getSaved, () => null);
   const [limit, setLimit] = useState(FIRST_ROWS);
+  const c = useT(common);
+  const words = useEntryWords(group);
+  const { deleteEntries } = useActions();
+  const [asked, setAsked] = useState<
+    | (Awaited<ReturnType<typeof loadEntry>> & { entry: Entry; time: number })
+    | null
+  >(null);
+  const sayOffline = () => showToast({ text: c("needsConnection") });
+  const edit = (id: EntryId) =>
+    online ? openOverlay(hrefOf(id, true)) : sayOffline();
+  /** At once, so that the row is gone before it could come back. Only a series needs more code, for its question. */
+  const remove = (entry: Entry) => {
+    if (!online) return sayOffline();
+    if (entry.ruleId)
+      return void loadEntry().then(
+        (code) =>
+          setAsked((last) => ({ ...code, entry, time: (last?.time ?? 0) + 1 })),
+        sayOffline,
+      );
+    const { undo } = deleteEntries(group.id, [entry.id]);
+    showToast({ text: words.deleted(entry), undo: undo ?? undefined });
+  };
   const today = todayLocal();
   const rows = rowsFor(limit, entries, saved);
   const waiting = new Set(online ? [] : queue.map(({ entryId }) => entryId));
@@ -88,7 +115,8 @@ export function EntryList({
               </span>
             </div>
           )}
-          <ul>
+          {/* A row that is pushed aside leaves at the edge of the page. */}
+          <ul className="bleed overflow-x-clip px-(--m)">
             {entries.map((entry, index) => (
               <EntryRow
                 key={entry.id}
@@ -109,6 +137,8 @@ export function EntryList({
                 }
                 isNew={entry.id === saved}
                 isWaiting={waiting.has(entry.id)}
+                onEdit={() => edit(entry.id)}
+                onDelete={() => remove(entry)}
               />
             ))}
           </ul>
@@ -122,6 +152,9 @@ export function EntryList({
           <Spinner />
           {t("loadingOlder")}
         </p>
+      )}
+      {asked && (
+        <asked.DeleteEntry key={asked.time} group={group} entry={asked.entry} />
       )}
     </div>
   );

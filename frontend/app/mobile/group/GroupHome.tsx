@@ -226,7 +226,7 @@ function Main({
         }
         sort="-date"
         complete={complete}
-        hrefOf={(e) => groupUrl({ g: group.id, e })}
+        hrefOf={(e, edit) => groupUrl({ g: group.id, e, edit })}
       />
     );
   };

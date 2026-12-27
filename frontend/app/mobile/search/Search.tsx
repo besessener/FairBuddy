@@ -265,7 +265,7 @@ export function Search({
           entries={found}
           sort={sort}
           complete={complete}
-          hrefOf={(e) => groupUrl({ ...url, q: query, e })}
+          hrefOf={(e, edit) => groupUrl({ ...url, q: query, e, edit })}
         />
       )}
       {isFiltering && (

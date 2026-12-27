@@ -8,7 +8,7 @@ import { useActions } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useOnlineOnly } from "../../hooks/online";
 import type { Group } from "../../lib/client";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { common } from "../../lib/i18n/messages";
 import { showToast } from "../../lib/toast";
 import { LookPicker } from "../newGroup/LookPicker";

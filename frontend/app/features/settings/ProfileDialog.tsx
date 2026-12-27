@@ -21,7 +21,7 @@ import { useSend } from "../../hooks/send";
 import type { ImageId } from "../../lib/client";
 import type { Crop } from "../../lib/crop";
 import { COLORS, LIMITS } from "../../lib/domain/limits";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { MAX_INPUT_BYTES, measure, prepareImage } from "../../lib/image";
 import { common } from "../../lib/i18n/messages";
 import { newProfile } from "../../lib/newProfile";

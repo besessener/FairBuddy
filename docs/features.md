@@ -14,6 +14,7 @@ FairBuddy splits what a group spends. Adding an expense takes seconds, nobody el
 - **Other currencies** with the rate of the day, which is then frozen, or with the amount that your bank charged. A group has one main currency.
 - **Repeat** weekly, monthly or yearly.
 - **Ten categories, a note and a photo** per entry.
+- **Swipe an entry** in the list on a phone: to the right you change it, to the left you delete it, with "Undo". A payment can only be deleted. Opening the entry offers both too.
 
 ### People and groups
 

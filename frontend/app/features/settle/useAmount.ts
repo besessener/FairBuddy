@@ -6,7 +6,7 @@ import { useFormat, useT } from "../../hooks/i18n";
 import { announce } from "../../lib/announce";
 import type { CurrencyCode, Minor } from "../../lib/client";
 import { parseAmount } from "../../lib/forms/amount";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { messages } from "./messages";
 
 /** The field for the amount. It follows what is open until somebody types. */

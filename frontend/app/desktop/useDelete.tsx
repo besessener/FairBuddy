@@ -6,19 +6,19 @@ import { useActions } from "../hooks/data";
 import { useT } from "../hooks/i18n";
 import { useOnlineOnly } from "../hooks/online";
 import type { Entry, EntryId, Group } from "../lib/client";
-import { haptic } from "../lib/haptics";
+import { haptic } from "../lib/prefs";
 import { closeOverlay } from "../lib/navigate";
 import { showToast } from "../lib/toast";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { focusRow } from "./focus";
 import { messages } from "./messages";
 import { onDemand } from "./onDemand";
-import { loadRepeating } from "./preload";
+import { loadDelete } from "./preload";
 import { neighbour } from "./selection";
 import { useEntryWords } from "../features/entry/words/useEntryWords";
 
-const DeleteRepeating = onDemand(() =>
-  loadRepeating().then((module) => module.DeleteRepeating),
+const DeleteEntry = onDemand(() =>
+  loadDelete().then((module) => module.DeleteEntry),
 );
 
 /**
@@ -61,7 +61,7 @@ export function useDelete(
       showToast({
         text:
           others.length === 0
-            ? t("deleted", { title: words.title(first) })
+            ? words.deleted(first)
             : t("deletedMany", { count: gone.length }),
         undo: undo ?? undefined,
       });
@@ -71,7 +71,7 @@ export function useDelete(
   return {
     remove,
     dialog: asked && (
-      <DeleteRepeating
+      <DeleteEntry
         key={asked.time}
         group={group}
         entry={asked.entry}

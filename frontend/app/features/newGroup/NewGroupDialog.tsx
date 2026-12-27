@@ -15,7 +15,7 @@ import { useGo } from "../../hooks/screen";
 import type { Color } from "../../lib/client";
 import { currencyOfLocales } from "../../lib/domain/regions";
 import { defaultColor, LIMITS } from "../../lib/domain/limits";
-import { haptic } from "../../lib/haptics";
+import { haptic } from "../../lib/prefs";
 import { common } from "../../lib/i18n/messages";
 import { closeOverlay } from "../../lib/navigate";
 import { newProfile } from "../../lib/newProfile";

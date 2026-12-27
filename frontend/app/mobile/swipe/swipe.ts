@@ -21,6 +21,8 @@ export class Swipe {
   constructor(
     private readonly start: Point,
     private readonly width: number,
+    /** Where something waits. To the other side the row does not go. */
+    private readonly sides: Record<Side, boolean>,
   ) {}
 
   /** How far the row goes along, or null while it stays where it is. */
@@ -30,7 +32,9 @@ export class Swipe {
     if (this.isSideways === undefined && Math.hypot(x, y) > SLOP)
       this.isSideways = Math.abs(x) > Math.abs(y);
     if (!this.isSideways) return null;
-    this.by = Math.sign(x) * Math.max(0, Math.abs(x) - SLOP);
+    this.by = this.sides[x > 0 ? "right" : "left"]
+      ? Math.sign(x) * Math.max(0, Math.abs(x) - SLOP)
+      : 0;
     return this.by;
   }
 
