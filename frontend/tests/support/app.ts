@@ -98,6 +98,14 @@ export class App {
       .first();
   }
 
+  /** Says yes in a dialog that first asks the server how things stand: until then its button ignores every press. */
+  async confirm(name: string): Promise<void> {
+    const button = this.press(name, this.dialog);
+    await expect(button).toBeVisible();
+    await expect(button).not.toHaveAttribute("aria-busy");
+    await button.click();
+  }
+
   /** For a button that says it is disabled: a click still leads to what is missing. */
   async pressAnyway(button: Locator): Promise<void> {
     // eslint-disable-next-line playwright/no-force-option -- Playwright would wait until it is enabled.
