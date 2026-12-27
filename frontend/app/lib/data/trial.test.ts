@@ -253,6 +253,18 @@ describe("payment details", () => {
     });
   });
 
+  it("warn of another way that comes later, not of the first ones", async () => {
+    const both = { ...none, paypal: { handle: "AdaExample" }, bank };
+    const first = await api.putMyPaymentDetails(both);
+    expect(first).toMatchObject({
+      paypal: { changed: false },
+      bank: { changed: false },
+    });
+    const other = { text: "Cash" };
+    const second = await api.putMyPaymentDetails({ ...both, other });
+    expect(second).toMatchObject({ ...first, other: { changed: true } });
+  });
+
   it("are checked", async () => {
     const wrong = api.putMyPaymentDetails({
       paypal: { handle: "a b" },

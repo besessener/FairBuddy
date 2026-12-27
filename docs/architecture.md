@@ -157,7 +157,7 @@ The photo of a person goes the same way, through `/me/images` and `/me/image`, a
 
 Nothing is scheduled per person or group.
 
-- **Recurring expenses** are created when somebody opens the group or the home screen. Their ids follow from the rule and the date, so two people who do it at the same moment create one entry.
+- **Recurring expenses** are created when somebody opens the group or the home screen. The home screen leaves out groups that this person has never opened, because others can put them into those and leave a lot to create there. Their ids follow from the rule and the date, so two people who do it at the same moment create one entry.
 - **The sweep** runs every five minutes. It removes what was deleted 30 days ago and keeps one instance of the Lambda warm.
 
 ## Offline

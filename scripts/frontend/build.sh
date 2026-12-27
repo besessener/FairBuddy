@@ -26,4 +26,9 @@ fi
 NEXT_PUBLIC_VERSION="${NEXT_PUBLIC_VERSION:-$(git describe --tags --always)}"
 export NEXT_PUBLIC_VERSION
 
-npm run build
+# Not through npm, which looks for programs in node_modules/.bin first: any package could bring a "node" of its own.
+node node_modules/next/dist/bin/next build
+node scripts/build-csp.mjs
+node scripts/build-maps.mjs
+node scripts/build-sw.mjs
+node scripts/budget.mjs

@@ -169,7 +169,7 @@ def test_a_deployment_first_learns_what_is_there(tmp_path, failing):
     assert (done.returncode == 0) == (not failing)
 
 
-def test_updates_that_merge_themselves_cannot_reach_the_lambda():
+def test_updates_that_merge_themselves_cannot_reach_the_lambda_or_the_deployment():
     packages = {package["name"]: package for package in tomllib.loads((ROOT / "uv.lock").read_text())["package"]}
 
     def needs(name: str) -> set[str]:
@@ -186,11 +186,11 @@ def test_updates_that_merge_themselves_cannot_reach_the_lambda():
 
     updates = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())["updates"]
     [tools] = [update["groups"]["tools"]["patterns"] for update in updates if update["package-ecosystem"] == "uv"]
-    in_the_lambda = needs("fairbuddy-api")
+    # What the jobs install that may sign in to AWS.
+    trusted = needs("fairbuddy-api") | needs("fairbuddy-infrastructure") | needs("awscli")
 
-    assert "pydantic" in in_the_lambda
-    assert "cryptography" in in_the_lambda
-    assert {tool: needs(tool) & in_the_lambda for tool in tools if needs(tool) & in_the_lambda} == {}
+    assert {"pydantic", "cryptography", "pulumi", "pyyaml"} <= trusted
+    assert {tool: shared for tool in tools if (shared := needs(tool) & trusted)} == {}
 
 
 def test_updates_that_merge_themselves_cannot_reach_the_site():
@@ -206,6 +206,9 @@ def test_updates_that_merge_themselves_cannot_reach_the_site():
                 return None
             parent = parent.rpartition("node_modules/")[0].rstrip("/")
 
+    def optional_peers(path: str) -> set[str]:
+        return {name for name, meta in packages[path].get("peerDependenciesMeta", {}).items() if meta["optional"]}
+
     def needs(name: str) -> set[str]:
         found: set[str] = set()
         waiting = [find(name, "")]
@@ -214,8 +217,7 @@ def test_updates_that_merge_themselves_cannot_reach_the_site():
             if (path := waiting.pop()) and path not in found:
                 found.add(path)
                 package = packages[path]
-                optional = {name for name, meta in package.get("peerDependenciesMeta", {}).items() if meta["optional"]}
-                peers = set(package.get("peerDependencies", {})) - optional
+                peers = set(package.get("peerDependencies", {})) - optional_peers(path)
                 needed = {**package.get("dependencies", {}), **package.get("optionalDependencies", {})}
                 waiting += [find(other, path) for other in {*needed, *peers}]
         return found
@@ -233,6 +235,60 @@ def test_updates_that_merge_themselves_cannot_reach_the_site():
     assert {
         tool: shared for tool in set(packages[""]["devDependencies"]) - waits if (shared := needs(tool) & in_the_build)
     } == {}
+
+    # What a package of the build uses only if it is there, so any tool could bring it. These are for the test mode of
+    # Next.js, for types and for Babel, and the build needs none of the three.
+    optional = {(name, find(name, path)) for path in in_the_build for name in optional_peers(path)}
+    assert {name for name, there in optional if there and there not in in_the_build} == {
+        "@babel/core",
+        "@playwright/test",
+        "@types/node",
+    }
+
+
+def test_the_build_runs_no_program_that_a_package_brings(tmp_path):
+    """npm looks in node_modules/.bin first. A tool could bring a "node", which would then make the site."""
+    script = tmp_path / "scripts/frontend/build.sh"
+    script.parent.mkdir(parents=True)
+    shutil.copy(ROOT / "scripts/frontend/build.sh", script)
+    (tmp_path / "frontend").mkdir()
+    for name in ("node", "npm", "npx"):
+        (tmp_path / name).write_text(f'#!/bin/sh\necho "{name} $*" >> {tmp_path}/calls\n')
+        (tmp_path / name).chmod(0o755)
+
+    environment = {"PATH": f"{tmp_path}:{os.environ['PATH']}", "NEXT_PUBLIC_VERSION": "v1"}
+    subprocess.run([script], env=environment, check=True)  # noqa: S603
+
+    first, *rest = (tmp_path / "calls").read_text().splitlines()
+    assert first == "node node_modules/next/dist/bin/next build"
+    assert rest
+    assert all(call.startswith("node scripts/") for call in rest)
+
+
+def test_no_package_calls_a_program_like_one_that_we_trust():
+    """For whatever still runs through npm."""
+    packages = json.loads((ROOT / "frontend/package-lock.json").read_text())["packages"]
+    programs = {(name, path) for path, package in packages.items() for name in package.get("bin", {})}
+    trusted = {"bash", "env", "git", "next", "node", "npm", "npx", "sh"}
+
+    assert {(name, path) for name, path in programs if name in trusted} == {("next", "node_modules/next")}
+
+
+@pytest.mark.parametrize("is_on", ["true", "false"])
+def test_no_update_merges_itself_after_somebody_has_added_a_commit(tmp_path, is_on):
+    [job] = WORKFLOWS["auto-merge.yml"]["jobs"].values()
+    merge, stop = (step for step in job["steps"] if "gh pr merge" in step.get("run", ""))
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\necho "$*" >> {tmp_path}/calls\n[ "$2" = merge ] || echo {is_on}\n')
+    gh.chmod(0o755)
+
+    environment = {"PATH": f"{tmp_path}:{os.environ['PATH']}", "PULL_REQUEST": "url"}
+    subprocess.run(["bash", "-ec", stop["run"]], env=environment, check=True)  # noqa: S603, S607
+
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert "github.event.pull_request.commits == 1 &&" in merge["if"]
+    assert stop["if"] == "${{ failure() || github.event.pull_request.commits != 1 }}"
+    assert ("pr merge --disable-auto url" in calls) == (is_on == "true")
 
 
 def test_no_package_of_the_site_runs_while_it_is_installed():

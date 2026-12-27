@@ -34,11 +34,15 @@ const subscriptionHere = async () =>
 
 /**
  * The push service refuses everything for it from now on, and the server then deletes it. Signing out does not wait for
- * `exclusive`: that call can take long, and ends its own subscription when it finds nobody signed in.
+ * `exclusive`: that call can take long, and ends its own subscription when it finds nobody signed in. What is already
+ * on display goes, too, because the next person with this device could read it.
  */
 export async function endPush(): Promise<void> {
   await (await subscriptionHere())?.unsubscribe();
   writeMark(null);
+  // It has ended, so nobody needs to hear when this part fails.
+  const shown = (await workerHere())?.getNotifications().catch(() => []);
+  (await shown)?.forEach((notification) => notification.close());
 }
 
 /** Always a new address: messages for whoever was here before still go to the old one. */

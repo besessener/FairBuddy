@@ -113,6 +113,22 @@ it("keeps a script it was asked for, but not the page that says it is missing", 
   expect(load).toHaveBeenCalledTimes(2);
 });
 
+it("answers with the script itself from the cache, but with a new response for a page", async () => {
+  const page = `${SCOPE}group/?g=1`;
+  const cached = new Map(
+    [SCRIPT, page].map((url) => [url, new Response("stored")]),
+  );
+  stored.set("fairbuddy-2", cached);
+  const ask = (url: string, destination: string) =>
+    send("fetch", { request: { url, method: "GET", destination } });
+  // Chromium keeps the compiled code only with this very object.
+  expect(await ask(SCRIPT, "script")).toBe(cached.get(SCRIPT));
+  const answer = (await ask(page, "document")) as Response;
+  expect(answer).not.toBe(cached.get(page));
+  expect(await answer.text()).toBe("stored");
+  expect(load).not.toHaveBeenCalled();
+});
+
 it("keeps the other files when one is missing", async () => {
   load.mockImplementation(async ({ url }) =>
     url === SCRIPT ? Response.error() : new Response("new"),

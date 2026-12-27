@@ -458,17 +458,18 @@ def team(world: World, ada: Person, first_team: dict[str, Any]) -> Team:
 
 @pytest.fixture
 def sign_in_deleted(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Let Cognito delete users, and return the tokens it got."""
+    """Let Cognito know every token and delete users, and return the tokens it got for that."""
     tokens = []
 
-    def delete_user(self: object, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        if operation != "DeleteUser":
+    def answer(self: object, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if operation not in {"GetUser", "DeleteUser"}:
             return call(self, operation, arguments)
-        tokens.append(arguments["AccessToken"])
+        if operation == "DeleteUser":
+            tokens.append(arguments["AccessToken"])
         return {}
 
     call = botocore.client.BaseClient._make_api_call  # noqa: SLF001
-    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", delete_user)
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", answer)
     return tokens
 
 

@@ -224,8 +224,10 @@ test.describe("with the worker", () => {
 
     await app.go("Settings");
     await app.press("Sign out").click();
+    const gone = page.waitForEvent("load");
     await app.press("Sign out", app.dialog).click();
-    await page.waitForURL(/FairBuddy\/$/);
+    await gone;
+    await expect(page).toHaveURL(/FairBuddy\/$/);
     expect(await endpointOf(page)).toBeNull();
     const kept = await page.evaluate(() => Object.keys(localStorage));
     expect(kept.join()).not.toContain("fairbuddy.cloud");
@@ -247,16 +249,16 @@ test.describe("with the worker", () => {
     await app.choose("Deutsch");
     await asked;
     await app.press("Abmelden").click();
+    // Well before the call gives up.
+    const gone = page.waitForEvent("load", { timeout: 5000 });
     await app.press("Abmelden", app.dialog).click();
+    await gone;
     const left = () =>
       page.evaluate(async () => ({
         mark: localStorage.getItem("fairbuddy.cloud:push"),
         data: (await indexedDB.databases()).map(({ name }) => name),
       }));
-    // Well before the call gives up.
-    await expect
-      .poll(left, { timeout: 5000 })
-      .toEqual({ mark: null, data: [] });
+    expect(await left()).toEqual({ mark: null, data: [] });
     expect(await endpointOf(page)).toBeNull();
 
     // As if the browser had been closed before it was done.

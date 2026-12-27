@@ -531,6 +531,19 @@ describe("an account", () => {
     expect(await first.server.titles()).toEqual(["Pizza"]);
   });
 
+  it("reads the group on the screen before home when it starts", async () => {
+    const first = await openCloud({ stays: true });
+    device.close(first);
+    first.server.calls.length = 0;
+    const starting = device.open();
+    const { app } = device.tabs.at(-1)!;
+    // The page opens the group as soon as it can draw it.
+    while (app.getHome().status === "loading") await settle(1);
+    app.openGroup(G);
+    await starting;
+    expect(first.server.calls).toEqual(["getGroup", "getHome"]);
+  });
+
   it("shows what is stored when it starts without a connection", async () => {
     const first = await openCloud({ stays: true });
     first.app.createEntry(G, entry({ title: "Pizza" }));
@@ -927,6 +940,26 @@ describe("photos", () => {
     // Without a download, as it is still here.
     await app.getClient()!.getImageUrl(G, image);
     expect(server.calls).not.toContain("getImageUrl");
+  });
+
+  it("loads the one of somebody else once, and keeps it only in this tab", async () => {
+    const { app, server } = await openCloud({ stays: true });
+    const pizza = entry({ title: "Pizza" });
+    await server.api.createEntry(G, pizza);
+    const image = await server.api.uploadImage(G, JPEG);
+    await server.api.setEntryImage(G, pizza.id, image);
+    const client = app.getClient()!;
+    device.lost = 1;
+    await expect(client.getImageUrl(G, image)).rejects.toThrow("picture");
+    const { url } = await client.getImageUrl(G, image);
+    expect(url).toMatch(/^blob:/);
+    expect((await client.getImageUrl(G, image)).url).toBe(url);
+    expect(device.downloads).toHaveLength(2);
+
+    // Nothing of it is on the disk.
+    const second = await device.open();
+    await second.app.getClient()!.getImageUrl(G, image);
+    expect(device.downloads).toHaveLength(3);
   });
 
   it("removes both when adding is undone", async () => {
@@ -1330,6 +1363,21 @@ describe("a page that is gone right after saving", () => {
     expect(await onDisk("fairbuddy.cloud")).toBe("[[],[],[],[]]");
     // The next page would cut it off.
     expect(isLeft).toBe(false);
+  });
+
+  it("waits for the end of the notifications also when the session has told of the sign-out before", async () => {
+    const { app, session } = await openCloud({ stays: true });
+    device.local.items.set(PUSH_MARK, "mark");
+    let end = () => {};
+    device.endPush = () => new Promise((resolve) => (end = resolve));
+    await session.asSession().signOut();
+    let isLeft = false;
+    const leaving = app.signedOut().then(() => (isLeft = true));
+    await settle();
+    expect(isLeft).toBe(false);
+    end();
+    await leaving;
+    expect(device.pushesEnded).toHaveLength(1);
   });
 
   it("leaves the notifications on when a trial ends", async () => {

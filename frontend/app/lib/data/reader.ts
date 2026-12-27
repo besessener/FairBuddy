@@ -165,6 +165,10 @@ export class Reader {
     const { base, cursors } = this.store.getStored();
     // Home can know a newer revision than the entries that are here.
     const isBehind = base.groups[id]?.revision !== cursors[id]?.known;
+    // What is on its way mostly brings all of it.
+    const running = this.running.get(id);
+    if (isBehind && running && !force)
+      return running.then(() => this.group(id));
     return this.read(id, force || isBehind, () => this.readGroup(id));
   }
 

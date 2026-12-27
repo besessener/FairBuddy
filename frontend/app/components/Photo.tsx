@@ -8,7 +8,7 @@ import { common } from "../lib/i18n/messages";
 import { Button } from "./Button";
 import { messages } from "./photo/messages";
 
-/** Asks for a signed address. It expires, so a picture that fails can be loaded again. */
+/** A picture that fails can be loaded again. */
 export function Photo({
   groupId,
   imageId,

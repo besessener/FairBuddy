@@ -12,7 +12,7 @@ import { isLongEnough } from "../../lib/auth/check";
 import { authErrors } from "../../lib/auth/messages";
 import type { Session } from "../../lib/auth/session";
 import { showToast } from "../../lib/toast";
-import { countPasskeys } from "../passkeys/count";
+import { countPasskeys, type Others } from "../passkeys/count";
 import { PasswordChanged } from "../passkeys/PasswordChanged";
 import { messages } from "./account/messages";
 import { useAuthCall } from "../../hooks/authCall";
@@ -38,8 +38,8 @@ export function PasswordDialog({
   const [next, setNext] = useState("");
   const [wasSent, setWasSent] = useState(false);
 
-  /** Not 0 once the password is changed and passkeys still open the account. Null: nobody can tell. */
-  const [passkeys, setPasskeys] = useState<number | null>(0);
+  /** Set once the password is changed, if they may still be in the account. */
+  const [others, setOthers] = useState<Others | null>(null);
 
   const isShort = wasSent && !isLongEnough(next);
 
@@ -49,21 +49,21 @@ export function PasswordDialog({
     if (!current || !isLongEnough(next)) {
       return focusInvalid(event.currentTarget);
     }
-    let count: number | null = 0;
+    let found: Others = { count: 0, isAlone: true };
     const change = async () => {
-      await session.changePassword(current, next);
-      count = await countPasskeys(session);
+      const isAlone = await session.changePassword(current, next);
+      found = { count: await countPasskeys(session), isAlone };
     };
     if (!(await call(change))) return;
-    if (count !== 0) return setPasskeys(count);
+    if (found.count !== 0 || !found.isAlone) return setOthers(found);
     onClose();
     showToast({ text: t("passwordDone") });
   };
 
-  if (passkeys !== 0) {
+  if (others) {
     return (
       <PasswordChanged
-        count={passkeys}
+        {...others}
         onShow={() => onPasskeys(next)}
         onClose={onClose}
       />

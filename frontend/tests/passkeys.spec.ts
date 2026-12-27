@@ -1,15 +1,19 @@
 import type { Page } from "@playwright/test";
 
+import { type Cognito, createCognito } from "../app/lib/auth/cognito";
 import type { App } from "./support/app";
 import {
   Authenticator,
   givePasskey,
+  signInWithPasskey,
   signInWithPassword,
   withoutPasskeys,
 } from "./support/passkeys";
 import {
+  API,
   CODE,
   joinGroup,
+  newEmail,
   newGroup,
   newPayment,
   newPerson,
@@ -68,15 +72,21 @@ const questions = (page: Page) =>
 const stay = ({ page }: App) =>
   page.getByRole("checkbox", { name: /^Stay signed in/ });
 
-/** "Forgot password?" up to the new one. */
-async function resetPassword(app: App, email: string): Promise<void> {
-  const { page } = app;
+async function forgetPassword(app: App, email: string): Promise<void> {
   await app.open("login/?mode=forgot");
-  await page.getByLabel("Email").fill(email);
+  await app.page.getByLabel("Email").fill(email);
   await app.press("Send code").click();
+}
+async function enterNewPassword(app: App): Promise<void> {
+  const { page } = app;
   await page.getByLabel("Code from the email").fill(CODE);
   await page.getByLabel("New password").fill(`${PASSWORD} 2`);
   await app.press("Set new password").click();
+}
+/** "Forgot password?" up to the new one. */
+async function resetPassword(app: App, email: string): Promise<void> {
+  await forgetPassword(app, email);
+  await enterNewPassword(app);
 }
 
 async function signOut(app: App): Promise<void> {
@@ -538,6 +548,121 @@ test("a new password tells about the passkeys", async ({ app, page }) => {
   await expect(app.dialog).toContainText("You also have 1 passkey.");
   await app.press("Continue", app.dialog).click();
   await expect(app.dialog).toBeHidden();
+  await expect(app.press("Change: Password")).toBeFocused();
+});
+
+/** Vic asks for a new password, but somebody else has signed up with the address and never confirmed it. */
+async function takeBack(app: App) {
+  const vic = newEmail("Vic");
+  const cognito = createCognito(`${API}/auth`, "tests");
+  await cognito.signUp(vic, PASSWORD);
+  await forgetPassword(app, vic);
+  await app.page.getByLabel("Code from the email").fill(CODE);
+  await expect(app.heading).toHaveText("Set a new password");
+  return { vic, cognito };
+}
+
+/** Somebody signs in with a passkey after the new password, just before the site counts them. */
+async function expectThiefToBeOut(
+  app: App,
+  meanwhile: (cognito: Cognito, accessToken: string) => Promise<unknown>,
+) {
+  const { page } = app;
+  const { vic, cognito } = await takeBack(app);
+  // From the first code to the new password their own password works.
+  const { accessToken } = await cognito.signIn(vic, PASSWORD);
+  await givePasskey({ cognito, accessToken }, "stranger");
+  const counted = page.waitForRequest((request) =>
+    Boolean(
+      request.headers()["x-amz-target"]?.endsWith(".ListWebAuthnCredentials"),
+    ),
+  );
+  const goOn = await onOperation(app, "ListWebAuthnCredentials", "wait");
+  await enterNewPassword(app);
+  await counted;
+  const stranger = await signInWithPasskey(cognito, vic, "stranger");
+  await meanwhile(cognito, stranger.accessToken);
+  goOn();
+  await expect(page).toHaveURL(/\/groups\//);
+  await expect(cognito.refresh(stranger.refreshToken)).rejects.toMatchObject({
+    code: "sessionEnded",
+  });
+  const own = await cognito.signIn(vic, `${PASSWORD} 2`);
+  expect(await cognito.listPasskeys(own.accessToken)).toEqual([]);
+}
+
+test("whoever signed up with the address of somebody else loses it, passkey and all", async ({
+  app,
+  watch,
+}) => {
+  // This is how Cognito says that nobody has confirmed the address.
+  watch.allow(/status of 400/);
+  await expectThiefToBeOut(app, async () => undefined);
+});
+
+test("and also when they take the passkey away before it is counted", async ({
+  app,
+  watch,
+}) => {
+  watch.allow(/status of 400/);
+  await expectThiefToBeOut(app, (cognito, accessToken) =>
+    cognito.removePasskey(accessToken, "stranger"),
+  );
+});
+
+test("the next one to sign in keeps their passkeys", async ({
+  app,
+  page,
+  watch,
+}) => {
+  watch.allow(/status of 400/);
+  const ben = await newPerson("Ben");
+  await givePasskey(ben, "own");
+  await takeBack(app);
+  await onOperation(app, "GlobalSignOut", "refuse");
+  await enterNewPassword(app);
+  await expect(app.dialog).toContainText("Other devices may still");
+  // Somebody signs out in another tab.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.evaluate(() =>
+    new BroadcastChannel("fairbuddy.auth").postMessage({ type: "signed-out" }),
+  );
+  await expect(app.dialog).toBeHidden();
+  await page.unrouteAll();
+  await app.press("Sign in").first().click();
+  await page.getByLabel("Email").fill(ben.email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await app.press("Sign in", page.getByRole("main")).click();
+  await expect(page).toHaveURL(/\/groups\//);
+  expect(await ben.cognito.listPasskeys(ben.accessToken)).toHaveLength(1);
+});
+
+test("a new password says when other devices may still be signed in", async ({
+  app,
+  page,
+  watch,
+}) => {
+  watch.allow(/status of 400/);
+  const ada = await newPerson("Ada");
+  const isTold = () =>
+    expect(app.dialog).toContainText(
+      "Other devices may still be signed in. “Sign out everywhere” in Settings ends that.",
+    );
+  await onOperation(app, "GlobalSignOut", "refuse");
+  await resetPassword(app, ada.email);
+  await isTold();
+  await expect(app.dialog).not.toContainText("passkey");
+  await app.press("Continue", app.dialog).click();
+  await expect(page).toHaveURL(/\/groups\//);
+
+  await app.go("Settings");
+  await app.press("Change: Password").click();
+  await app.dialog.getByLabel("Current password").fill(`${PASSWORD} 2`);
+  await app.dialog.getByLabel("New password").fill(`${PASSWORD} 3`);
+  await app.press("Change password", app.dialog).click();
+  await isTold();
+  await app.press("Continue", app.dialog).click();
   await expect(app.press("Change: Password")).toBeFocused();
 });
 

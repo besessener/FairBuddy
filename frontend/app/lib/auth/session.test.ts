@@ -518,10 +518,19 @@ describe("a forgotten password", () => {
     expect(session.getState().status).toBe("signed-in");
   });
 
-  it("ends the other sessions also when their notifications go on", async () => {
+  it("says when the other sessions could not be ended", async () => {
+    const session = open();
+    cognito.fail("signOutEverywhere", "tooMany");
+    cognito.fail("signOutEverywhere", "tooMany");
+    expect(await session.reset(EMAIL, "123456", OTHER)).toBe(false);
+    expect(session.getState().status).toBe("signed-in");
+    expect(await session.reset(EMAIL, "123456", PASSWORD)).toBe(true);
+  });
+
+  it("ends the other sessions also when their notifications go on, and says so", async () => {
     isApiDown = true;
     const session = open();
-    await session.reset(EMAIL, "123456", OTHER);
+    expect(await session.reset(EMAIL, "123456", OTHER)).toBe(false);
     expect(countOf("removePushes")).toBe(1);
     expect(countOf("signOutEverywhere")).toBe(1);
     expect(session.getState().status).toBe("signed-in");
@@ -570,9 +579,30 @@ describe("the account", () => {
     const session = open();
     await session.signIn(EMAIL, PASSWORD, false);
     cognito.fail("signIn", "offline");
-    await session.changePassword(PASSWORD, OTHER);
+    expect(await session.changePassword(PASSWORD, OTHER)).toBe(false);
     expect(cognito.accounts.get(EMAIL)?.password).toBe(OTHER);
   });
+
+  it.each([
+    [1, true],
+    [2, false],
+  ])(
+    "tries twice to end the other sessions: after %i failures it is %s",
+    async (failures, isAlone) => {
+      const other = open();
+      await other.signIn(EMAIL, PASSWORD, false);
+      const session = open();
+      await session.signIn(EMAIL, PASSWORD, false);
+      for (let count = 0; count < failures; count += 1) {
+        cognito.fail("signOutEverywhere", "offline");
+      }
+      expect(await session.changePassword(PASSWORD, OTHER)).toBe(isAlone);
+      expect(countOf("signOutEverywhere")).toBe(2);
+      expect(session.getState().status).toBe("signed-in");
+      const rest = other.getAccessToken(true).then(() => null, authCodeOf);
+      expect(await rest).toBe(isAlone ? "sessionEnded" : null);
+    },
+  );
 
   it("tells and changes the address", async () => {
     const session = open();

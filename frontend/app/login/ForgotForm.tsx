@@ -10,7 +10,7 @@ import { focusInvalid } from "../hooks/invalid";
 import { authCodeOf, isEmail } from "../lib/auth/check";
 import type { Session } from "../lib/auth/session";
 import { EmailField } from "./EmailField";
-import { messages } from "./messages";
+import { messages } from "./later/messages";
 
 export function ForgotForm({
   session,

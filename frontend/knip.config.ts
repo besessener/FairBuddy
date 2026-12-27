@@ -4,8 +4,12 @@ import type { KnipConfig } from "knip";
 const strict = process.argv.includes("--strict");
 
 const config: KnipConfig = {
-  // Playwright gets it as text, and only when it counts.
-  entry: ["tests/support/coverage.ts"],
+  entry: [
+    // Playwright gets it as text, and only when it counts.
+    "tests/support/coverage.ts",
+    // What `scripts/frontend/build.sh` calls.
+    "scripts/{budget,build-csp,build-maps,build-sw}.mjs",
+  ],
   project: [
     "**/*.{js,mjs,ts,mts,tsx,css}!",
     "!app/**/*.{test.ts,mts}!",

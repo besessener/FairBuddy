@@ -88,7 +88,7 @@ def test_invalid_profiles(ada, changes, fields):
 # ---------------------------------------------------------------- payment details
 
 
-def test_changed_means_it_ever_held_another_value(world, ada):
+def test_changed_means_there_was_something_else_before(world, ada):
     path = "/me/payment-details"
     assert ada.get(path) == NOTHING
     first = ada.put(path, {**NOTHING, "paypal": {"handle": "AdaExample"}})
@@ -99,12 +99,21 @@ def test_changed_means_it_ever_held_another_value(world, ada):
     assert world.dump() == before
     second = ada.put(path, {"paypal": {"handle": "AdaOther"}, "bank": BANK, "other": {"text": "Cash"}})
     assert (second["paypal"]["changed"], second["paypal"]["updatedAt"]) == (True, clock.now())
-    assert second["bank"] == {**BANK, "iban": "DE89370400440532013000", "updatedAt": clock.now(), "changed": False}
+    assert second["bank"] == {**BANK, "iban": "DE89370400440532013000", "updatedAt": clock.now(), "changed": True}
     ada.put(path, NOTHING)
     assert ada.get(path) == NOTHING
     third = ada.put(path, {**NOTHING, "paypal": {"handle": "AdaExample"}, "bank": BANK})
     assert (third["paypal"]["changed"], third["bank"]["changed"]) == (True, True)
     assert ada.get(path) == third
+
+
+def test_another_way_to_get_paid_is_a_change_too(ada):
+    """Whoever holds the phone of somebody could add their own PayPal name beside the bank account."""
+    path = "/me/payment-details"
+    first = ada.put(path, {**NOTHING, "paypal": {"handle": "AdaExample"}, "bank": BANK})
+    assert (first["paypal"]["changed"], first["bank"]["changed"]) == (False, False)
+    second = ada.put(path, {"paypal": {"handle": "AdaExample"}, "bank": BANK, "other": {"text": "Cash"}})
+    assert second == {**first, "other": {"text": "Cash", "updatedAt": clock.now(), "changed": True}}
 
 
 @pytest.mark.parametrize(
@@ -305,28 +314,52 @@ def test_a_link_without_a_group(world, team):
     assert not world.items(f"USER#{ben.user} GROUP#")
 
 
+@pytest.fixture
+def refuse(monkeypatch, sign_in_deleted):  # noqa: ARG001
+    """Return a function that lets one operation of Cognito fail, without a name because it does not answer."""
+
+    def start(operation: str, failure: str | None) -> None:
+        call = profile.aws.client
+
+        def client(service: str, *args: str, **options: object) -> object:
+            cognito = call(service, *args, **options)
+            error = (
+                getattr(cognito.exceptions, failure)({"Error": {"Code": failure, "Message": ""}}, operation)
+                if failure
+                else ReadTimeoutError(endpoint_url="x")
+            )
+
+            def fail(**_: object) -> None:
+                raise error
+
+            setattr(cognito, operation, fail)
+            return cognito
+
+        monkeypatch.setattr(profile.aws, "client", client)
+
+    return start
+
+
 @pytest.mark.parametrize(
     ("failure", "status"),
     [("UserNotFoundException", 204), ("NotAuthorizedException", 503), (None, 503)],
 )
-def test_when_cognito_says_no(world, ada, monkeypatch, failure, status):
-    call = profile.aws.client
-
-    def client(service: str, *args: str, **options: object) -> object:
-        cognito = call(service, *args, **options)
-        error = (
-            getattr(cognito.exceptions, failure)({"Error": {"Code": failure, "Message": ""}}, "DeleteUser")
-            if failure
-            else ReadTimeoutError(endpoint_url="x")
-        )
-
-        def fail(**_: object) -> None:
-            raise error
-
-        cognito.delete_user = fail
-        return cognito
-
-    monkeypatch.setattr(profile.aws, "client", client)
+def test_when_cognito_says_no(world, ada, refuse, failure, status):
+    refuse("delete_user", failure)
     answer = ada.call("DELETE", "/me")
     assert answer.status == status
+    assert world.items() == [f"USER#{ada.user} PROFILE"]
+
+
+@pytest.mark.parametrize(("failure", "code"), [("NotAuthorizedException", "unauthorized"), (None, "busy")])
+def test_nothing_is_gone_when_cognito_does_not_know_the_token(world, team, refuse, failure, code):
+    before = world.dump()
+    refuse("get_user", failure)
+    assert team.owner.call("DELETE", "/me").code == code
+    assert world.dump() == before
+
+
+def test_an_attempt_that_got_as_far_as_the_sign_in_can_be_repeated(world, ada, refuse):
+    refuse("get_user", "UserNotFoundException")
+    ada.delete("/me", 204)
     assert world.items() == [f"USER#{ada.user} PROFILE"]

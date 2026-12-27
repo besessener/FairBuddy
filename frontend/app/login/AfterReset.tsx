@@ -2,46 +2,46 @@
 
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { countPasskeys } from "../features/passkeys/count";
+import type { Others } from "../features/passkeys/count";
 import { PasskeysDialog } from "../features/passkeys/PasskeysDialog";
 import { PasswordChanged } from "../features/passkeys/PasswordChanged";
 import type { Session } from "../lib/auth/session";
 import { LoginSkeleton } from "./LoginSkeleton";
+import { othersAfter, type Reset } from "./others";
 
-/** Signed in with a new password: a word about the passkeys that still open the account, if there are any. */
+/** Signed in with a new password: a word about whoever may still be in the account, if there is anybody. */
 export function AfterReset({
   session,
-  password,
+  reset,
   onDone,
 }: {
   session: Session;
-  /** The new one. */
-  password: string;
+  reset: Reset;
   onDone: () => void;
 }) {
-  const [count, setCount] = useState<number | null>(0);
+  const [others, setOthers] = useState<Others | null>(null);
   const [isListed, setIsListed] = useState(false);
-  const tell = useEffectEvent((found: number | null) => {
-    if (found === 0) onDone();
-    else setCount(found);
+  const tell = useEffectEvent((found: Others) => {
+    if (found.count === 0 && found.isAlone) onDone();
+    else setOthers(found);
   });
   useEffect(() => {
-    void countPasskeys(session).then((found) => tell(found));
-  }, [session]);
+    void othersAfter(session, reset).then((found) => tell(found));
+  }, [session, reset]);
 
   return (
     <>
       <LoginSkeleton />
-      {count !== 0 &&
+      {others &&
         (isListed ? (
           <PasskeysDialog
             session={session}
-            password={password}
+            password={reset.password}
             onClose={onDone}
           />
         ) : (
           <PasswordChanged
-            count={count}
+            {...others}
             onShow={() => setIsListed(true)}
             onClose={onDone}
           />

@@ -52,20 +52,37 @@ def send(world, port, monkeypatch):  # noqa: ARG001
 
 
 @pytest.fixture
-def token(send, world):
-    """Sign somebody up and in."""
-    email = f"ada.{id(world)}@example.com"
+def cognito(send):
+    """Return a function that asks Cognito for something, as the site does."""
 
     def call(operation, **request):
         target = f"AWSCognitoIdentityProviderService.{operation}"
         return send("POST", "/auth/", request, x_amz_target=target)[1]
 
-    call("SignUp", ClientId="local", Username=email, Password="correct horse battery")
-    call("ConfirmSignUp", ClientId="local", Username=email, ConfirmationCode="123456")
+    return call
+
+
+@pytest.fixture
+def sign_in(cognito, world):
+    """Sign somebody up, and return a function that signs them in and returns the token."""
+    email = f"ada.{id(world)}@example.com"
+    cognito("SignUp", ClientId="local", Username=email, Password="correct horse battery")
+    cognito("ConfirmSignUp", ClientId="local", Username=email, ConfirmationCode="123456")
     given = {"USERNAME": email, "PASSWORD": "correct horse battery"}
-    result = call("InitiateAuth", AuthFlow="USER_PASSWORD_AUTH", ClientId="local", AuthParameters=given)
-    yield f"Bearer {result['AuthenticationResult']['AccessToken']}"
-    call("DeleteUser", AccessToken=result["AuthenticationResult"]["AccessToken"])
+
+    def start():
+        answer = cognito("InitiateAuth", AuthFlow="USER_PASSWORD_AUTH", ClientId="local", AuthParameters=given)
+        return answer.get("AuthenticationResult", {}).get("AccessToken")
+
+    yield start
+    if left := start():
+        cognito("DeleteUser", AccessToken=left)
+
+
+@pytest.fixture
+def token(sign_in):
+    """Sign somebody up and in."""
+    return f"Bearer {sign_in()}"
 
 
 def multipart(fields, content):
@@ -156,6 +173,18 @@ def test_a_limited_number_of_accounts(world, send, monkeypatch):
     assert send("POST", "/_access", {"limit": None})[0] == 204
     assert send("GET", "/public/access")[1] == {"limit": None, "isFull": False}
     assert "UserSub" in sign_up(f"mia.{id(world)}@example.com")
+
+
+def test_a_session_that_was_ended_cannot_delete_the_account(world, send, cognito, sign_in):
+    """Its token still passes API Gateway. Were Cognito asked only at the end, everything else would be gone."""
+    old = sign_in()
+    mine = send("PUT", "/me", PROFILE, authorization=f"Bearer {old}")[1]
+    cognito("GlobalSignOut", AccessToken=old)
+    before = world.dump()
+    status, body, _ = send("DELETE", "/me", authorization=f"Bearer {old}")
+    assert (status, body["error"]["code"]) == (401, "unauthorized")
+    assert world.dump() == before
+    assert send("GET", "/home", authorization=f"Bearer {sign_in()}")[1]["profile"] == mine
 
 
 def test_photos_and_the_end_of_an_account(world, send, token):

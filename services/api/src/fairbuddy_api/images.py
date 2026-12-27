@@ -23,6 +23,8 @@ _BUCKET = os.environ["IMAGES_BUCKET"]
 _TYPE = "image/jpeg"
 _UPLOAD_SECONDS = 300
 _VIEW_SECONDS = 3600
+# The browser would keep a copy that signing out does not delete.
+_NO_COPY = "no-store"
 # Whose a picture is. That of a receipt belongs to the id of its entry.
 FACE = "face"
 GROUP = "group"
@@ -66,7 +68,7 @@ def request_upload(folder: str, most: int = limits.IMAGE_BYTES) -> dict[str, Any
 
 def url(folder: str, image_id: str) -> str:
     """Return an address that shows an image for one hour. The folder is part of the key, so no other one can match."""
-    params = {"Bucket": _BUCKET, "Key": _kept(folder, image_id)}
+    params = {"Bucket": _BUCKET, "Key": _kept(folder, image_id), "ResponseCacheControl": _NO_COPY}
     return client().generate_presigned_url("get_object", Params=params, ExpiresIn=_VIEW_SECONDS)
 
 
@@ -126,8 +128,7 @@ def keep(folder: str, image_id: str, owner: str) -> None:
         MetadataDirective="REPLACE",
         Metadata={"owner": owner},
         ContentType=_TYPE,
-        # The site keeps a face by its id until somebody signs out. The browser would keep it longer.
-        CacheControl="no-store" if owner == FACE else f"private, max-age={_VIEW_SECONDS}",
+        CacheControl=_NO_COPY,
     )
 
 

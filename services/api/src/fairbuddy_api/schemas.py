@@ -248,11 +248,15 @@ class Item(Model):
     units: dict[str, int]
 
 
+# Without a limit, each of the many wrong lines of a long list would become a problem of its own.
+type Spots = Annotated[list[str], Field(max_length=limits.SPOTS)]
+
+
 class EqualSplit(Model):
     """Everybody pays the same."""
 
     mode: Literal["equal"]
-    members: list[str]
+    members: Spots
 
 
 class ValuesSplit(Model):
@@ -266,8 +270,8 @@ class ItemsSplit(Model):
     """An itemised bill."""
 
     mode: Literal["items"]
-    members: list[str]
-    items: list[Item]
+    members: Spots
+    items: Annotated[list[Item], Field(max_length=limits.ITEMS)]
 
 
 type Split = Annotated[EqualSplit | ValuesSplit | ItemsSplit, Field(discriminator="mode")]

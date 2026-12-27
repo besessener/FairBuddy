@@ -135,6 +135,8 @@ def create_due(group: Group, most: int = MOST_AT_ONCE, first_of: str | None = No
 
     `first_of` is the rule that this very request adds.
     """
+    if group.header["entries"] >= limits.ENTRIES:
+        return group
     if first_of is None and group.header.get("nextDue", "~") > clock.today().isoformat():
         return group
     try:

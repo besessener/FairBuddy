@@ -57,7 +57,7 @@ export interface Profile {
 
 interface DetailsMeta {
   updatedAt: IsoTime;
-  /** True when this method ever held another value. Drives the "details changed" warning. */
+  /** False only for what was entered first. Drives the "details changed" warning. */
   changed: boolean;
 }
 interface PaypalDetails {

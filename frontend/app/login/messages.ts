@@ -48,13 +48,6 @@ export const messages = defineMessages(
       "That needs an invite that still works. Open the link of a new one, or try again in a moment.",
     fullBody:
       "FairBuddy is a small hobby project, so there is not always room. Without an account you can start right away: everything stays on this device.",
-    chooseBody: "The one from our email was only for the start.",
-    chooseNow: "Save and sign in",
-
-    sendCode: "Send code",
-    confirmNow: "Confirm",
-    resetNow: "Set new password",
-    forgotBody: "Tell us your email, and we send you a code for a new one.",
 
     sent: "We sent a code to {email}.",
     maybeSent: "If there is an account for {email}, a code is on its way.",
@@ -119,14 +112,6 @@ export const messages = defineMessages(
       "Dafür brauchst du eine Einladung, die noch gilt. Öffne den Link einer neuen oder versuche es gleich noch einmal.",
     fullBody:
       "FairBuddy ist ein kleines Hobbyprojekt, deshalb ist nicht immer Platz. Ohne Konto kannst du sofort loslegen: Alles bleibt auf diesem Gerät.",
-    chooseBody: "Das aus unserer E-Mail war nur für den Start.",
-    chooseNow: "Speichern und anmelden",
-
-    sendCode: "Code senden",
-    confirmNow: "Bestätigen",
-    resetNow: "Neues Passwort setzen",
-    forgotBody:
-      "Sag uns deine E-Mail, dann schicken wir dir einen Code für ein neues.",
 
     sent: "Wir haben einen Code an {email} geschickt.",
     maybeSent: "Falls es zu {email} ein Konto gibt, ist ein Code unterwegs.",

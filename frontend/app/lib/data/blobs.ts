@@ -84,7 +84,7 @@ export class LocalImages implements Blobs {
   }
 
   async get(id: Ulid): Promise<Blob | null> {
-    return this.shown.get(id) ?? this.show(id, await this.read(id));
+    return this.shown.get(id) ?? this.found(id, await this.read(id));
   }
 
   /** Many at once: one by one takes several times as long. */
@@ -98,12 +98,12 @@ export class LocalImages implements Blobs {
           ),
         ),
       );
-      missing.forEach((id, index) => this.show(id, found?.[index]));
+      missing.forEach((id, index) => this.found(id, found?.[index]));
     }
     return ids.map((id) => this.shown.get(id) ?? null);
   }
 
-  private show(id: Ulid, saved: Saved | undefined): Blob | null {
+  private found(id: Ulid, saved: Saved | undefined): Blob | null {
     if (!saved) return null;
     const jpeg = new Blob([saved.jpeg], { type: "image/jpeg" });
     this.shown.set(id, jpeg);
@@ -140,6 +140,12 @@ export class LocalImages implements Blobs {
     const url = URL.createObjectURL(jpeg);
     this.urls.set(id, url);
     return url;
+  }
+
+  /** Only for as long as this tab is open: what others have added does not go on the disk. */
+  show(id: string, jpeg: Blob): string {
+    if (!this.shown.has(id)) this.shown.set(id, jpeg);
+    return this.url(id)!;
   }
 
   /** Removes what nobody has asked for since yesterday. */

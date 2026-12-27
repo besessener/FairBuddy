@@ -11,7 +11,7 @@ import { useT } from "../hooks/translate";
 import { isLongEnough } from "../lib/auth/check";
 import type { Session } from "../lib/auth/session";
 import { HiddenEmail } from "./HiddenEmail";
-import { messages } from "./messages";
+import { messages } from "./later/messages";
 import { NewPasswordField } from "./NewPasswordField";
 import { choosePassword } from "./startPassword";
 

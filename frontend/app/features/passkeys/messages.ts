@@ -44,6 +44,8 @@ export const messages = defineMessages(
     },
     mayHave:
       "If you have passkeys, they still sign you in. Check whether you know them all.",
+    othersMayStay:
+      "Other devices may still be signed in. “Sign out everywhere” in Settings ends that.",
     show: "Show passkeys",
     goOn: "Continue",
   },
@@ -92,6 +94,8 @@ export const messages = defineMessages(
     },
     mayHave:
       "Falls du Passkeys hast, kann man sich damit weiter anmelden. Prüfe, ob du alle kennst.",
+    othersMayStay:
+      "Andere Geräte sind vielleicht noch angemeldet. „Überall abmelden“ in den Einstellungen beendet das.",
     show: "Passkeys ansehen",
     goOn: "Weiter",
   },

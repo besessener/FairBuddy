@@ -44,12 +44,12 @@ A second stack in the same account uses up the free alarms; then each one costs 
 
 ## Hosting with CloudFront
 
-|                    | Price                                       | Free each month |
-| ------------------ | ------------------------------------------- | --------------- |
-| Data to Europe     | 0.085 per GB                                | 1 TB            |
-| Requests           | 0.012 per 10,000                            | 10 million      |
-| Address rewriting  | 0.10 per million                            | 2 million       |
-| Clearing the cache | 0.005 per path; one publication is one path | 1,000 paths     |
+|                                                | Price                                       | Free each month |
+| ---------------------------------------------- | ------------------------------------------- | --------------- |
+| Data to Europe                                 | 0.085 per GB                                | 1 TB            |
+| Requests                                       | 0.012 per 10,000                            | 10 million      |
+| Two small functions, for addresses and headers | 0.10 per million                            | 2 million       |
+| Clearing the cache                             | 0.005 per path; one publication is one path | 1,000 paths     |
 
 A first visit loads at most about 0.6 MB, later ones nearly nothing. 1,000 people stay far below the free amounts.
 

@@ -41,7 +41,6 @@ STATELESS = {
     "aws:cloudfront/distribution:Distribution",
     "aws:cloudfront/function:Function",
     "aws:cloudfront/originAccessControl:OriginAccessControl",
-    "aws:cloudfront/responseHeadersPolicy:ResponseHeadersPolicy",
     "aws:cloudwatch/eventRule:EventRule",
     "aws:cloudwatch/eventTarget:EventTarget",
     "aws:cloudwatch/logGroup:LogGroup",
@@ -539,6 +538,7 @@ SETTINGS = {
     "s3:PutBucketCORS",
 }
 WITHOUT_NAMES = {
+    "cloudfront:CreateFunction",
     "cloudfront:ListTagsForResource",
     "lambda:GetEventSourceMapping",
     "lambda:ListEventSourceMappings",
@@ -551,6 +551,14 @@ WITHOUT_NAMES = {
     "logs:ListLogDeliveries",
     "logs:PutResourcePolicy",
     "logs:DescribeResourcePolicies",
+    "pricingplanmanager:CancelSubscription",
+    "pricingplanmanager:CreateSubscription",
+    "pricingplanmanager:GetSubscription",
+    "pricingplanmanager:ListSubscriptions",
+    # What AWS looks at before it allows a plan.
+    "cloudwatch:GetMetricData",
+    "freetier:GetAccountPlanState",
+    "shield:ListProtections",
     # AWS decides about these two without looking at the topic.
     "sns:GetSubscriptionAttributes",
     "sns:Unsubscribe",
@@ -1074,13 +1082,17 @@ def test_distribution():
     (static,) = site["orderedCacheBehaviors"]
     assert static["pathPattern"] == "/_next/static/*"
     assert "functionAssociations" not in static
-    (function,) = site["defaultCacheBehavior"]["functionAssociations"]
-    assert function["eventType"] == "viewer-request"
+    functions = {f["eventType"]: f["functionArn"] for f in site["defaultCacheBehavior"]["functionAssociations"]}
+    assert functions == {
+        "viewer-request": "arn:aws:aws:cloudfront/function:Function:fairbuddy-test-index",
+        "viewer-response": "arn:aws:aws:cloudfront/function:Function:fairbuddy-test-headers",
+    }
     for behavior in (static, site["defaultCacheBehavior"]):
         assert behavior["viewerProtocolPolicy"] == "redirect-to-https"
         assert behavior["compress"] is True
         assert behavior["allowedMethods"] == ["GET", "HEAD"]
-        assert behavior["responseHeadersPolicyId"] == "fairbuddy-test-site-id"
+        # The free plan of CloudFront allows only policies of AWS. This one is called SecurityHeadersPolicy.
+        assert behavior["responseHeadersPolicyId"] == "67f7725c-6f97-4210-82d7-5512b31e9d03"
     (missing,) = site["customErrorResponses"]
     assert (missing["errorCode"], missing["responseCode"], missing["responsePagePath"]) == (403, 404, "/404.html")
 
@@ -1165,19 +1177,26 @@ def test_only_our_distribution_reads_the_site_bucket():
     }
 
 
-def test_security_headers():
-    policy = build(**EVERYTHING).one("aws:cloudfront/responseHeadersPolicy:ResponseHeadersPolicy").inputs
-    headers = policy["securityHeadersConfig"]
+def run(function, event):
+    """Return what a CloudFront function makes of an event."""
+    code = build(**EVERYTHING).one("aws:cloudfront/function:Function", function).inputs["code"]
+    script = f"{code}\nconsole.log(JSON.stringify(handler({json.dumps(event)})))"
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)  # noqa: S603, S607
+    return json.loads(done.stdout)
 
-    assert headers["contentSecurityPolicy"]["contentSecurityPolicy"] == "frame-ancestors 'none'"
-    assert headers["frameOptions"]["frameOption"] == "DENY"
-    assert headers["strictTransportSecurity"]["accessControlMaxAgeSec"] == 63072000  # noqa: PLR2004
-    assert headers["referrerPolicy"]["referrerPolicy"] == "strict-origin-when-cross-origin"
-    assert "contentTypeOptions" in headers
-    assert all(header["override"] for header in headers.values())
-    assert {item["header"]: (item["value"], item["override"]) for item in policy["customHeadersConfig"]["items"]} == {
-        "Cross-Origin-Opener-Policy": ("same-origin", True),
-        "Permissions-Policy": ("camera=(), geolocation=(), microphone=()", True),
+
+def test_security_headers():
+    response = {"statusCode": 200, "headers": {"etag": {"value": "1"}, "x-frame-options": {"value": "SAMEORIGIN"}}}
+
+    assert run("-headers", {"response": response}) == {
+        "statusCode": 200,
+        "headers": {
+            "etag": {"value": "1"},
+            "content-security-policy": {"value": "frame-ancestors 'none'"},
+            "cross-origin-opener-policy": {"value": "same-origin"},
+            "permissions-policy": {"value": "camera=(), geolocation=(), microphone=()"},
+            "x-frame-options": {"value": "DENY"},
+        },
     }
 
 
@@ -1193,12 +1212,7 @@ def test_security_headers():
     ],
 )
 def test_directory_urls_get_their_index_file(uri, expected):
-    code = build(**EVERYTHING).one("aws:cloudfront/function:Function").inputs["code"]
-    script = f"{code}\nconsole.log(handler({json.dumps({'request': {'uri': uri}})}).uri)"
-
-    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)  # noqa: S603, S607
-
-    assert done.stdout.strip() == expected
+    assert run("-index", {"request": {"uri": uri}}) == {"uri": expected}
 
 
 # Outputs
