@@ -132,7 +132,7 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 
 `chromium` runs all of them but `performance`, which is in `speed`: it measures time, so nothing may run beside it, neither here nor in CI. `mobile` runs `journeys`, `passkeys`, `photo`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad; `iphone` runs the same in WebKit, without `passkeys`. Firefox and WebKit leave out `access`, `fullstack`, `passkeys`, `push`, `offline` and `update`.
 
-`frontend/tests/support` holds what the specs share. Import `test` from `support/test`: it brings `app` (what people do, such as `app.addExpense("48.60", "Pizza")`) and `device()` for a second person. Wait for something to appear, never for a time or a quiet network: ESLint reports both. `support/screens.ts` lists every screen, dialog, empty state and error once. A new screen needs one line there, and `accessibility` and `reflow` check it.
+`frontend/tests/support` holds what the specs share. Import `test` from `support/test`: it brings `app` (what people do, such as `app.addExpense("48.60", "Pizza")`) and `device()` for a second person. Wait for something to appear, never for a time or a quiet network: ESLint reports both. `support/screens.ts` lists every screen, dialog, empty state and error once. A new screen needs one line there, and `accessibility` and `reflow` check it. `accessibility` also compares its look with the other screens: titles, slabs, arrows, menus, corners, red for what deletes, and the side of Back and Close (`support/look.ts`).
 
 The example group forgets its changes when the page is loaded again, so tests move inside the app with `app.go` and `app.goToGroup`.
 

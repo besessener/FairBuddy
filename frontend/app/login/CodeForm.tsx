@@ -77,7 +77,7 @@ export function CodeForm({
         onResend={() =>
           call(() => (isReset ? session.forgot(email) : session.resend(email)))
         }
-        isInvalid={wasSent && !isWholeCode(code)}
+        isMissing={wasSent && !isWholeCode(code)}
       />
       {isReset && (
         <NewPasswordField
@@ -89,11 +89,7 @@ export function CodeForm({
           }}
         />
       )}
-      <FormAlert
-        text={
-          error ?? (wasSent && !isWholeCode(code) ? t("codeMissing") : null)
-        }
-      />
+      <FormAlert text={error} />
       <Slab type="submit" busy={isBusy}>
         {t(isReset ? "resetNow" : "confirmNow")}
       </Slab>

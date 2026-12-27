@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 
+import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { Value } from "../../components/Value";
 import { Slab } from "../../components/Slab";
 import { EmptyState } from "../../components/EmptyState";
@@ -107,9 +109,12 @@ function TitleField({
           aria-label={t("category", { name: names(category) })}
           title={names(category)}
           onClick={onCategory}
-          className="-ml-2 grid w-11 flex-none place-items-center text-[1.5rem] leading-none"
+          className="flex min-w-11 flex-none items-center gap-1.5"
         >
-          <span aria-hidden="true">{CATEGORY_EMOJI[category]}</span>
+          <span aria-hidden="true" className="text-[1.5rem] leading-none">
+            {CATEGORY_EMOJI[category]}
+          </span>
+          <Icon name="down" size={16} />
         </button>
         <input
           data-field="title"
@@ -329,7 +334,7 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
       <EditorBar
         group={group}
         api={api}
-        onClose={leave}
+        onBack={leave}
         onCurrency={() => setSheet("currency")}
       />
       <AmountField
@@ -406,6 +411,7 @@ function Editor({ group, url }: { group: Group; url: GroupUrl }) {
 /** A new expense, a copy of one, or changing one. The list below stays as it was. */
 export function EditorScreen() {
   const t = useT(messages);
+  const c = useT(common);
   const url = useGroupUrl()!;
   const { group, entries, complete } = useGroup(url.g);
   useEffect(() => {
@@ -416,12 +422,18 @@ export function EditorScreen() {
   const id = url.edit ? url.e : url.copy;
   const source = sourceOf(url, entries, complete);
   if (source === "loading") return <EditorBones />;
-  if (source === "gone")
+  if (source === "gone") {
+    const leave = () => void closeOverlay(groupUrl(withoutOverlay(url)));
     return (
       <>
-        <Bar onBack={() => void closeOverlay(groupUrl(withoutOverlay(url)))} />
-        <EmptyState heading="h1" title={t("notThere")} />
+        <Bar onBack={leave} />
+        <EmptyState heading="h1" title={t("notThere")}>
+          <Button variant="main" onClick={leave}>
+            {c("back")}
+          </Button>
+        </EmptyState>
       </>
     );
+  }
   return <Editor key={`${url.g} ${id}`} group={group} url={url} />;
 }

@@ -15,7 +15,7 @@ export function SkeletonRows({
           className={`flex items-center gap-3 ${dense ? "h-10" : "h-16 compact:h-13"}`}
         >
           <span
-            className={`bone flex-none ${dense ? "mr-2 h-4 w-11" : "size-9"}`}
+            className={`bone flex-none ${dense ? "mr-1 h-4 w-16" : "size-9"}`}
           />
           <span className="flex-1 stack-2">
             <span className="bone block h-3.5 w-2/5" />

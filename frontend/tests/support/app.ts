@@ -182,7 +182,7 @@ export class App {
   /** The button that saves: it names the amount, or what is missing. While it saves, it says so. */
   get save(): Locator {
     return this.page.getByRole("button", {
-      name: /^(Add .\d.*|Save changes|Enter an amount|One moment…)$/,
+      name: /^(Add .\d.*|Save|Enter an amount\.|One moment…)$/,
     });
   }
 

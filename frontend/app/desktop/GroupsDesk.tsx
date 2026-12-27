@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
@@ -24,16 +23,12 @@ import { sortGroups } from "../lib/groupList";
 import { common } from "../lib/i18n/messages";
 import { closeOverlay } from "../lib/navigate";
 import { groupsUrl, groupUrl } from "../lib/urls";
+import { ActivityFeed } from "./ActivityFeed";
 import { Desk, Lead } from "./Desk";
 import { messages } from "./messages";
 import { QUIET_ROW, SMALL_ICON } from "./looks";
 import { onDemand } from "./onDemand";
-import {
-  loadActivity,
-  loadGroupActions,
-  loadNewGroup,
-  loadSettleNext,
-} from "./preload";
+import { loadGroupActions, loadNewGroup, loadSettleNext } from "./preload";
 
 const SettleNext = onDemand(
   () => loadSettleNext().then((module) => module.SettleNext),
@@ -42,13 +37,9 @@ const SettleNext = onDemand(
     <div style={{ height: `${2.0625 + next.length * 4.0625}rem` }} />
   ),
 );
-const ActivityFeed = dynamic(
-  () => loadActivity().then((module) => module.ActivityFeed),
-  { ssr: false, loading: () => <SkeletonRows rows={5} /> },
-);
 const GroupActions = onDemand(
   () => loadGroupActions().then((module) => module.GroupActions),
-  // The room for both, or the amounts would jump.
+  // The room for both, or with a finger the amounts would jump.
   () => (
     <>
       <span className={SMALL_ICON} />
@@ -72,14 +63,14 @@ function GroupRow({ group }: { group: Group }) {
   );
   return (
     <li>
-      <div className="group/row bleed flex items-center hover:bg-wash">
+      <div className="group/row bleed relative flex items-center hover:bg-wash focus-within:bg-wash">
         <AppLink
           href={groupUrl({ g: group.id })}
-          className="flex min-h-15 min-w-0 flex-1 items-center gap-3.5 px-(--m) py-2 focus-visible:-outline-offset-3 @min-[44rem]/main:grid @min-[44rem]/main:grid-cols-[2.25rem_minmax(0,1fr)_7.5rem_11rem] compact:min-h-13 compact:py-1"
+          className="flex min-h-15 min-w-0 flex-1 items-center gap-3.5 px-(--m) py-2 focus-visible:-outline-offset-3 @min-[44rem]/main:grid @min-[44rem]/main:grid-cols-[2.25rem_minmax(0,1fr)_7.5rem_13rem] compact:min-h-13 compact:py-1"
         >
           <GroupMark group={group} size={36} />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2">
+            <span className="row-name flex items-center gap-2">
               <span className="truncate font-medium">{group.name}</span>
               {group.unread > 0 && (
                 <>
@@ -110,14 +101,15 @@ function GroupRow({ group }: { group: Group }) {
           <span className="hidden @min-[44rem]/main:block">
             <FaceRow members={people} max={people.length > 4 ? 3 : 4} />
           </span>
-          <span className="min-w-32 text-right">
+          <span className="min-w-32 text-right *:flex *:flex-col-reverse *:items-end">
             <BalanceText
               amount={balanceOf(group, group.me)}
               currency={group.currency}
             />
           </span>
         </AppLink>
-        <span className={`flex ${QUIET_ROW}`}>
+        {/* For the mouse they lie beside the amount, in its column, which ends at the margin. */}
+        <span className={`flex row-tools ${QUIET_ROW}`}>
           <GroupActions group={group} />
         </span>
       </div>
@@ -140,11 +132,11 @@ function FirstGroup({ onPick }: { onPick: (preset: Preset | null) => void }) {
     { emoji: "💑", name: t("couple") },
   ];
   const row = (mark: ReactNode, name: string, preset: Preset | null) => (
-    <li key={name}>
+    <li key={name} className="flex">
       <button
         type="button"
         onClick={() => onPick(preset)}
-        className="flex min-h-15 w-full items-center gap-4 text-left hover:bg-wash focus-visible:-outline-offset-3"
+        className="bleed flex min-h-15 flex-1 items-center gap-3 px-(--m) text-left hover:bg-wash focus-visible:-outline-offset-3"
       >
         <span
           aria-hidden="true"
@@ -153,17 +145,17 @@ function FirstGroup({ onPick }: { onPick: (preset: Preset | null) => void }) {
           {mark}
         </span>
         <span className="flex-1 font-medium">{name}</span>
-        <Icon name="forward" size={16} />
+        <Icon name="forward" />
       </button>
     </li>
   );
   return (
-    <section className="max-w-2xl py-8">
+    <section className="max-w-2xl pt-3 pb-8">
       <h2 className="mb-2 text-title">{t("firstTitle")}</h2>
       <p className="mb-6 text-muted">{t("firstBody")}</p>
-      <ul className="divide-y border-y">
+      <ul className="divide-y">
         {ideas.map((idea) => row(idea.emoji, idea.name, idea))}
-        {row(<Icon name="plus" />, t("otherGroup"), null)}
+        {row(<Icon name="plus" size={24} />, t("otherGroup"), null)}
       </ul>
     </section>
   );
@@ -242,7 +234,7 @@ export function GroupsDesk() {
         </div>
       }
     >
-      <div className="max-w-5xl">
+      <div className="max-w-5xl [--m:var(--gutter)]">
         <PageBar
           title={t("groups")}
           actions={

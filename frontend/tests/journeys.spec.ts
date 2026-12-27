@@ -173,7 +173,7 @@ test("a draft waits for whoever closes the editor", async ({ app, page }) => {
   await app.newExpense.click();
   await app.typeAmount("48.60");
   await app.title.fill("Pizza");
-  await app.press("Close").click();
+  await app.press(app.isPhone ? "Back" : "Close").click();
   await expect(app.amount).toBeHidden();
 
   await app.newExpense.click();

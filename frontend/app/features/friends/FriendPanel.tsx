@@ -221,7 +221,7 @@ export function FriendPanel({ person: key }: { person: string }) {
       {!account && (
         <p className="pt-2 text-meta text-muted">{t("noAccountLong")}</p>
       )}
-      <h2 className="mt-6 text-head">{t("shared")}</h2>
+      <h2 className="mt-6 mb-1 text-head">{t("shared")}</h2>
       <ul className="divide-y">
         {shared.map((place) => (
           <Shared key={place.memberId} place={place} isNext={place === next} />

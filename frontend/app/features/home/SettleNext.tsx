@@ -25,7 +25,7 @@ function List({ next }: { next: NextPayment[] }) {
                 payer: iPay ? group.me : person.id,
                 payee: iPay ? person.id : group.me,
               })}
-              className="flex min-h-15 items-center gap-3 py-2 focus-visible:-outline-offset-3 hover:bg-wash active:bg-wash"
+              className="bleed flex min-h-15 items-center gap-3 px-(--m) py-2 focus-visible:-outline-offset-3 hover:bg-wash active:bg-wash"
             >
               <Avatar {...person} />
               <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 wrap-anywhere">

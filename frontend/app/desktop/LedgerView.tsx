@@ -98,7 +98,7 @@ function Nobody({ group }: { group: Group }) {
   const [adding, setAdding] = useState(false);
   return (
     <EmptyState title={t("alone")} body={t("aloneBody")}>
-      <Button icon="plus" onClick={() => setAdding(true)}>
+      <Button variant="main" onClick={() => setAdding(true)}>
         {t("addPeople")}
       </Button>
       {adding && (

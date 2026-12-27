@@ -1,10 +1,11 @@
-import { DeskBone, RowsBone, Skeleton, TitleBone } from "../skeletons";
+import { FeedBones } from "../../components/FeedBones";
+import { DeskBone, Skeleton, TitleBone } from "../skeletons";
 
 export function ActivitySkeleton() {
   const list = (
     <>
       <TitleBone />
-      <RowsBone rows={6} />
+      <FeedBones />
     </>
   );
   return <Skeleton phone={list} desk={<DeskBone main={list} />} />;

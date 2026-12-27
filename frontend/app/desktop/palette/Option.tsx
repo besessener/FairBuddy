@@ -67,7 +67,7 @@ export function Option({
       {item.amount && (
         <span
           aria-hidden={item.title ? true : undefined}
-          className="flex-none font-bold figures"
+          className="flex-none font-medium figures"
         >
           {item.amount}
         </span>

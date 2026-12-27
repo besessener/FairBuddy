@@ -51,7 +51,7 @@ function Turn({ group, entries }: { group: Group; entries: Entry[] }) {
       overlay="push"
       className="flex min-h-15 items-center gap-3 border-y py-2"
     >
-      <Avatar {...member} size={36} />
+      <Avatar {...member} size={28} />
       <span className="min-w-0 flex-1">
         <span className="block font-medium wrap-anywhere">
           {member.id === group.me
@@ -62,7 +62,7 @@ function Turn({ group, entries }: { group: Group; entries: Entry[] }) {
           {t(member.id === group.me ? "turnHintYou" : "turnHint")}
         </span>
       </span>
-      <Icon name="forward" size={16} />
+      <Icon name="forward" />
     </AppLink>
   );
 }

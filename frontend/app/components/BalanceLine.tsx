@@ -76,8 +76,8 @@ export function BalanceLine({
           <Balance member={member} mine={mine} currency={group.currency} />
         );
         const chevron = onSelect && (
-          <span className="flex-none text-muted @max-xs:hidden">
-            <Icon name="forward" size={16} />
+          <span className="flex-none @max-xs:hidden">
+            <Icon name="forward" />
           </span>
         );
         const row = (
@@ -112,13 +112,15 @@ export function BalanceLine({
         return (
           <li key={member.id}>
             {onSelect ? (
-              <button
-                type="button"
-                onClick={() => onSelect(member.id)}
-                className="-mx-2 flex w-[calc(100%+1rem)] px-2 focus-visible:-outline-offset-3"
-              >
-                {row}
-              </button>
+              <div className="bleed flex hover:bg-wash">
+                <button
+                  type="button"
+                  onClick={() => onSelect(member.id)}
+                  className="flex min-w-0 flex-1 px-(--m) focus-visible:-outline-offset-3"
+                >
+                  {row}
+                </button>
+              </div>
             ) : (
               <span className="flex">{row}</span>
             )}

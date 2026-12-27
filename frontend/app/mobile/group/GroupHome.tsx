@@ -271,7 +271,7 @@ function Main({
       {isEmpty ? (
         <>
           {news}
-          <EmptyGroup group={group} onAsk={(next) => void ask(next)} />
+          <EmptyGroup group={group} onAdd={() => void ask("people")} />
         </>
       ) : (
         <>

@@ -64,11 +64,16 @@ describe("date", () => {
     expect(en.date("2026-06-15", "long")).toBe("15 June 2026");
     expect(de.date("2026-03-14", "long")).toBe("14. März 2026");
     expect(en.date("2026-06-01", "month")).toBe("June 2026");
-    expect(en.date("2026-06-15", "weekday")).toBe("Mon");
     expect(en.date("2025-06-01", "day")).toBe(
       en.date("2025-06-01").replace(/,? 2025/, ""),
     );
     expect(de.date("2025-03-31", "month")).toBe("März 2025");
+  });
+
+  it("writes the day of the week, and only today by its name", () => {
+    expect(en.date("2026-06-15", "weekday")).toBe("Today");
+    expect(de.date("2026-06-15", "weekday")).toBe("Heute");
+    expect(en.date("2026-06-14", "weekday")).toBe("Sun");
     expect(de.date("2025-03-31", "weekday")).toBe("Mo");
   });
 });

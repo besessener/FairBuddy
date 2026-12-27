@@ -4,6 +4,8 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -328,7 +330,7 @@ function Settle({
       className={step === "ask" ? "word word-main" : "slab"}
     >
       {t("openPaypal", { amount: money(amount!) })}
-      {step !== "ask" && <Icon name="arrow" />}
+      {step !== "ask" && <Icon name="arrow" size={24} />}
     </a>
   );
   const parties = { group, payer, payee };
@@ -425,19 +427,40 @@ function Settle({
   );
 }
 
+/** The title of what has taken the place of the panel, and the way back to it. */
+export interface Step {
+  title: string;
+  onBack: () => void;
+}
+
 /** On the desktop the panel is in a dialog already, so the reminder takes its place. */
-function ReminderPanel(props: Parameters<typeof useReminder>[0]): ReactNode {
-  const c = useT(common);
+function ReminderPanel({
+  onStep,
+  ...props
+}: Parameters<typeof useReminder>[0] & {
+  onStep: ((step: Step | null) => void) | undefined;
+}): ReactNode {
   const { title, fields, send } = useReminder(props);
+  const enter = useEffectEvent(() =>
+    onStep?.({ title, onBack: props.onClose }),
+  );
+  const leave = useEffectEvent(() => onStep?.(null));
+  useLayoutEffect(() => {
+    enter();
+    return () => leave();
+  }, []);
   return (
     <>
-      <h3 ref={useOverlayFocus()} tabIndex={-1} className="mb-5 text-title">
-        {title}
-      </h3>
-      <div className="grid grid-cols-2 gap-x-10">{fields}</div>
-      <StickyFoot words={<Button onClick={props.onClose}>{c("back")}</Button>}>
-        {send}
-      </StickyFoot>
+      <div
+        ref={useOverlayFocus()}
+        tabIndex={-1}
+        role="group"
+        aria-label={title}
+        className="grid grid-cols-2 gap-x-10"
+      >
+        {fields}
+      </div>
+      <StickyFoot>{send}</StickyFoot>
     </>
   );
 }
@@ -448,6 +471,8 @@ interface PanelProps {
   payee: MemberId | null;
   /** Two columns, for the dialog of the desktop, which brings the title. Else this is a whole screen. */
   wide: boolean;
+  /** For that dialog: what its bar says while the reminder is open. */
+  onStep?: (step: Step | null) => void;
   onClose: () => void;
 }
 
@@ -457,7 +482,7 @@ export function SettlePanel(props: PanelProps) {
   return <Panel key={`${props.payer}-${props.payee}`} {...props} />;
 }
 
-function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
+function Panel({ group, payer, payee, wide, onStep, onClose }: PanelProps) {
   const focus = useOverlayFocus();
   const t = useT(messages);
   const c = useT(common);
@@ -516,7 +541,7 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
           <h1
             ref={focus}
             tabIndex={-1}
-            className="min-w-0 flex-1 py-1 font-bold wrap-anywhere"
+            className="min-w-0 flex-1 py-1 text-head wrap-anywhere"
           >
             {t(fixed ? "settleUp" : "another")}
           </h1>
@@ -527,6 +552,7 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
           group={group}
           member={from}
           amount={reminder}
+          onStep={onStep}
           onClose={closeReminder}
         />
       )}
@@ -539,7 +565,7 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
         }
       >
         {!fixed && (
-          <div className={`stack-4 pb-6 ${from && to ? "" : "flex-1"}`}>
+          <div className={`stack-5 pb-6 ${from && to ? "" : "flex-1"}`}>
             <div>
               {wide ? (
                 <h3 className="text-title">{t("who")}</h3>
@@ -549,7 +575,7 @@ function Panel({ group, payer, payee, wide, onClose }: PanelProps) {
               <p className="mt-1 text-meta text-muted">{t("whoHint")}</p>
             </div>
             <div
-              className={`grid gap-3 ${wide ? "grid-cols-3" : "grid-cols-2 *:last:col-span-2"}`}
+              className={`grid gap-x-4 gap-y-5 ${wide ? "grid-cols-3" : "grid-cols-2 *:last:col-span-2"}`}
             >
               <SelectField
                 label={t("from")}

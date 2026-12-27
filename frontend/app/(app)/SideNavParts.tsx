@@ -125,7 +125,7 @@ export function Account() {
             ? [
                 {
                   label: t("signOut"),
-                  icon: "back" as const,
+                  icon: "leave" as const,
                   onSelect: () => setLeaving(true),
                 },
               ]

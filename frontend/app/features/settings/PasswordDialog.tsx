@@ -71,6 +71,7 @@ export function PasswordDialog({
   }
   return (
     <Dialog
+      size="ask"
       title={t("passwordTitle")}
       onClose={onClose}
       footer={

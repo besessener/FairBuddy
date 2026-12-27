@@ -96,14 +96,18 @@ export function Menu({
           const shared = {
             role: "menuitem",
             tabIndex: -1,
-            className: `flex min-h-12 w-full items-center gap-3 px-4 text-left hover:bg-wash focus-visible:-outline-offset-3 ${item.danger ? "text-error" : ""}`,
+            className: `flex min-h-12 w-full items-center gap-3 px-4 text-left hover:bg-wash focus-visible:-outline-offset-3 pointer-fine:min-h-9 ${item.danger ? "text-error" : ""}`,
             onClick: () => {
               close();
               item.onSelect?.();
             },
             children: (
               <>
-                {item.icon && <Icon name={item.icon} />}
+                {item.icon ? (
+                  <Icon name={item.icon} />
+                ) : (
+                  <span className="size-5 flex-none" />
+                )}
                 <span className="min-w-0 wrap-anywhere">{item.label}</span>
               </>
             ),

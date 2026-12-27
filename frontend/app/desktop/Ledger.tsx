@@ -242,7 +242,7 @@ export const Ledger = memo(function Ledger({
               column="date"
               sort={sort}
               onSort={onSort}
-              className={`${isDated ? "w-16" : "w-24"} text-left`}
+              className={`${isDated ? "w-20" : "w-24"} text-left`}
             >
               {t("date")}
             </SortHead>

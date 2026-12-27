@@ -35,7 +35,7 @@ export function TrialLink({ isPrimary = false }: { isPrimary?: boolean }) {
         className={isPrimary ? "slab" : "word"}
       >
         {t(hasTrial() ? "toTrial" : "tryIt")}
-        {isPrimary && <Icon name="arrow" />}
+        {isPrimary && <Icon name="arrow" size={24} />}
       </a>
       {!isPrimary && <p className="text-meta text-muted">{t("tryHint")}</p>}
     </>

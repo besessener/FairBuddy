@@ -60,6 +60,7 @@ export function AddPeopleDialog({
       onClose={onClose}
       footer={
         <Slab
+          icon="plus"
           aria-disabled={blocked ?? (isEmpty || undefined)}
           onClick={() => guard(submit)}
         >

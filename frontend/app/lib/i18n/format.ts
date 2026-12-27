@@ -9,7 +9,7 @@ export interface Format {
   plain(amount: Minor, currency: CurrencyCode): string;
   /**
    * `short` says Today and Yesterday, `long` is always the full date for use inside a sentence,
-   * `day` leaves the year out, `month` is month and year, `weekday` two or three letters.
+   * `day` leaves the year out, `month` is month and year, `weekday` two or three letters or Today.
    */
   date(
     date: IsoDate,
@@ -93,9 +93,10 @@ export function createFormat(locale: string): Format {
       exact(amount, currency).replace(".", others.separator()),
     date(date, style = "short") {
       const day = new Date(date);
-      if (style !== "short") return dates(style).format(day);
-
       const today = todayLocal();
+      if (style !== "short" && !(style === "weekday" && date === today))
+        return dates(style).format(day);
+
       const distance = (Date.parse(date) - Date.parse(today)) / DAY;
       if (distance === 0 || distance === -1) {
         const text = others.relative().format(distance, "day");

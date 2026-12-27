@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
+import { TextField } from "../../components/TextField";
 import { useT } from "../../hooks/i18n";
 import type { Group, Member } from "../../lib/client";
 import { fold } from "../../lib/fold";
@@ -30,22 +31,32 @@ export function usePeopleSearch(
     people,
     search: (
       <div className="py-2">
-        <div className="flex items-center gap-x-4">
-          <input
-            type="search"
-            aria-label={t("searchPeople")}
-            placeholder={t("searchPeople")}
-            autoComplete="off"
-            enterKeyHint="search"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
+        <div className="flex flex-wrap items-center gap-x-4">
+          {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Only listens to the field in it. */}
+          <div
+            className="min-w-[min(100%,8rem)] flex-1"
             onKeyDown={(event) => {
-              // Never saves the form around it.
-              if (event.key === "Enter" && !event.metaKey && !event.ctrlKey)
+              // Never saves the form around it. On the cross Enter is a click.
+              if (
+                event.key === "Enter" &&
+                !event.metaKey &&
+                !event.ctrlKey &&
+                event.target instanceof HTMLInputElement
+              )
                 event.preventDefault();
             }}
-            className="field min-w-0 flex-1"
-          />
+          >
+            <TextField
+              label={t("searchPeople")}
+              hideLabel
+              name="people"
+              type="search"
+              autoComplete="off"
+              placeholder={t("searchPeople")}
+              value={text}
+              onChange={setText}
+            />
+          </div>
           {action}
         </div>
         <p role="status" className="text-muted">

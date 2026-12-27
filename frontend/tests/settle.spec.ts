@@ -210,7 +210,11 @@ test.describe("when friends owe me", () => {
     await expect(message).toHaveValue(/my wallet misses \$12\.50/);
     await app.choose("Deutsch");
     await expect(message).toHaveValue(/^Hallo Kim, mein Geldbeutel vermisst/);
-    await app.press("Back").or(app.press("Close", app.dialog)).last().click();
+    await expect(
+      app.dialog.getByRole("heading", { name: "Reminder for Kim" }),
+    ).toBeVisible();
+    // On a phone it is a dialog of its own.
+    await app.press(app.isPhone ? "Close" : "Back", app.dialog).click();
 
     await app.press("Got the money").click();
     await expect(app.message).toContainText("Marked as paid");

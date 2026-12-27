@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { AppLink } from "../components/AppLink";
 import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Slab } from "../components/Slab";
@@ -10,6 +11,7 @@ import { Dialog } from "../components/Dialog";
 import { EmptyState } from "../components/EmptyState";
 import { fitNumber } from "../components/fit";
 import { FieldError, FieldFrame } from "../components/FieldFrame";
+import { Foot } from "../components/Foot";
 import { SelectField } from "../components/SelectField";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { TextField } from "../components/TextField";
@@ -40,7 +42,7 @@ import { categories, CATEGORY_EMOJI, common } from "../lib/i18n/messages";
 import { modKey } from "../lib/keys";
 import { openOverlay } from "../lib/navigate";
 import { showToast } from "../lib/toast";
-import { type GroupUrl, groupUrl } from "../lib/urls";
+import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
 import { Panel } from "./Desk";
 import { DraftPicture } from "./DraftPicture";
 import { takeKeys } from "./early";
@@ -343,17 +345,23 @@ function Editor({
       title={t(isNew ? "new" : "editTitle")}
       onClose={onClose}
       footer={
-        <>
-          <div className="flex flex-wrap justify-between gap-x-6 px-(--m)">
-            <Button onClick={cancel}>{c("cancel")}</Button>
-            {isNew && (
-              <Button title={`(${mod}+Shift+Enter)`} onClick={() => save(true)}>
-                {t("saveNew")}
-              </Button>
-            )}
-          </div>
+        <Foot
+          words={
+            <>
+              <Button onClick={cancel}>{c("cancel")}</Button>
+              {isNew && (
+                <Button
+                  title={`(${mod}+Shift+Enter)`}
+                  onClick={() => save(true)}
+                >
+                  {t("saveNew")}
+                </Button>
+              )}
+            </>
+          }
+        >
           <Slab
-            icon="check"
+            icon={isNew ? "plus" : "check"}
             title={`(${mod}+Enter)`}
             busy={api.isSaving}
             // It can still be pressed: that shows where it is missing.
@@ -370,7 +378,7 @@ function Editor({
                   })
                 : t("saveChanges"))}
           </Slab>
-        </>
+        </Foot>
       }
     >
       <form
@@ -389,7 +397,7 @@ function Editor({
           aria-label={t("split")}
           className="relative pointer-fine:[&_.min-h-14]:min-h-11"
         >
-          <h3 className="text-meta text-muted">{t("split")}</h3>
+          <h3 className="text-meta font-medium">{t("split")}</h3>
           <SplitRows group={group} api={api} />
           {api.problem?.field === "split" && api.problemText && (
             <Problem text={api.problemText} />
@@ -409,18 +417,21 @@ function Editor({
           size="ask"
           title={t("futureTitle")}
           onClose={() => setAsking(null)}
-        >
-          <p className="mb-2">{t("futureBody")}</p>
-          <div className="flex flex-wrap gap-x-6">
-            <Button variant="main" onClick={() => void saveNow(asking)}>
-              {t("onlyThis")}
-            </Button>
-            <Button
-              onClick={() => void saveNow({ ...asking, allFuture: true })}
+          footer={
+            <Foot
+              words={
+                <Button
+                  onClick={() => void saveNow({ ...asking, allFuture: true })}
+                >
+                  {t("allFuture")}
+                </Button>
+              }
             >
-              {t("allFuture")}
-            </Button>
-          </div>
+              <Slab onClick={() => void saveNow(asking)}>{t("onlyThis")}</Slab>
+            </Foot>
+          }
+        >
+          <p>{t("futureBody")}</p>
         </Dialog>
       )}
     </Panel>
@@ -434,6 +445,7 @@ export function EditorPanel(props: {
   onClose: () => void;
 }) {
   const t = useT(editorMessages);
+  const c = useT(common);
   const { group, url, onClose } = props;
   const { entries, complete } = useHeldGroup(group.id);
   const source = sourceOf(url, entries, complete);
@@ -441,7 +453,15 @@ export function EditorPanel(props: {
   return (
     <Panel title={t(url.edit ? "editTitle" : "new")} onClose={onClose}>
       {source === "gone" ? (
-        <EmptyState title={t("notThere")} />
+        <EmptyState title={t("notThere")}>
+          <AppLink
+            href={groupUrl(withoutOverlay(url))}
+            overlay="replace"
+            className="word word-main"
+          >
+            {c("back")}
+          </AppLink>
+        </EmptyState>
       ) : (
         <SkeletonRows rows={5} />
       )}

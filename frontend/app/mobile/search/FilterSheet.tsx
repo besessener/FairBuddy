@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "../../components/Button";
+import { Foot } from "../../components/Foot";
 import { Icon } from "../../components/Icon";
 import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
@@ -28,6 +29,10 @@ const SORT_WORDS = {
   amount: "lowest",
 } as const;
 
+/** The same for every row, so that the second column has one edge. */
+const COLUMNS =
+  "grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-4";
+
 function Choices<V extends string>({
   legend,
   options,
@@ -35,6 +40,7 @@ function Choices<V extends string>({
   onChange,
 }: {
   legend: string;
+  /** With a mark there is no box: a tick at the end says what is chosen. */
   options: { value: V; label: string; mark?: string }[];
   chosen?: V[];
   onChange: (chosen: V[] | undefined) => void;
@@ -42,35 +48,25 @@ function Choices<V extends string>({
   return (
     <fieldset>
       <legend className="text-meta font-medium">{legend}</legend>
-      <div
-        className={
-          options[0]!.mark
-            ? "grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-4"
-            : "flex flex-wrap gap-x-6"
-        }
-      >
+      <div className={COLUMNS}>
         {options.map(({ value, label, mark }) => (
           <label
             key={value}
-            className={`focus-box relative cursor-pointer select-none has-checked:font-medium ${mark ? "flex min-h-11 items-center gap-2.5" : `word ${chosen.includes(value) ? "word-main" : ""}`}`}
+            className={`relative flex min-h-11 cursor-pointer items-center gap-2.5 select-none ${mark ? "focus-box has-checked:font-medium" : ""}`}
           >
             <input
               type="checkbox"
               checked={chosen.includes(value)}
               onChange={() => onChange(flip(chosen, value))}
-              className="sr-only"
+              className={mark ? "sr-only" : "check"}
             />
-            {mark ? (
-              <>
-                <span aria-hidden="true" className="text-[1.375rem]">
-                  {mark}
-                </span>
-                <span className="min-w-0 flex-1">{label}</span>
-                {chosen.includes(value) && <Icon name="check" />}
-              </>
-            ) : (
-              label
+            {mark && (
+              <span aria-hidden="true" className="text-[1.375rem]">
+                {mark}
+              </span>
             )}
+            <span className="min-w-0 flex-1">{label}</span>
+            {mark && chosen.includes(value) && <Icon name="check" />}
           </label>
         ))}
       </div>
@@ -110,12 +106,9 @@ export function FilterSheet({
       title={t("filter")}
       onClose={onClose}
       footer={
-        <>
-          <div className="px-(--m) pb-1">
-            <Button onClick={reset}>{t("reset")}</Button>
-          </div>
+        <Foot words={<Button onClick={reset}>{t("reset")}</Button>}>
           <Slab onClick={onClose}>{t("show", { count })}</Slab>
-        </>
+        </Foot>
       }
     >
       <div className="stack-5">
@@ -129,7 +122,7 @@ export function FilterSheet({
           chosen={filters.cat}
           onChange={(cat) => onChange({ cat })}
         />
-        <div className="values grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-6 gap-y-3">
+        <div className={`values gap-y-3 ${COLUMNS}`}>
           <SelectField
             label={t("payer")}
             name="by"
@@ -154,7 +147,7 @@ export function FilterSheet({
             }))}
           />
         </div>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-3">
+        <div className={`gap-y-3 ${COLUMNS}`}>
           {(["from", "to"] as const).map((edge) => (
             <TextField
               key={edge}

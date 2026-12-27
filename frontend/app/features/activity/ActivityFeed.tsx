@@ -13,9 +13,9 @@ import { AppLink } from "../../components/AppLink";
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
 import { ErrorBlock } from "../../components/ErrorBlock";
+import { FeedBones } from "../../components/FeedBones";
 import { Icon } from "../../components/Icon";
 import { Money } from "../../components/Money";
-import { SkeletonRows } from "../../components/SkeletonRows";
 import { Tag } from "../../components/Tag";
 import {
   useActions,
@@ -26,7 +26,6 @@ import {
 import { useFormat, useT } from "../../hooks/i18n";
 import { announce } from "../../lib/announce";
 import type { Activity, ApiClient, Group, GroupId } from "../../lib/client";
-import { todayLocal } from "../../lib/clock";
 import { defaultColor } from "../../lib/domain/limits";
 import { categories, colors, common, kinds } from "../../lib/i18n/messages";
 import { activityUrl, groupUrl } from "../../lib/urls";
@@ -374,20 +373,12 @@ export const ActivityFeed: (props: {
     if (status === "failed") {
       return <ErrorBlock title={c("loadFailed")} onRetry={reload} />;
     }
-    return (
-      // The room above is that of the month.
-      <div className="pt-7">
-        <div className="border-t">
-          <SkeletonRows rows={Math.min(limit ?? 6, 6)} />
-        </div>
-      </div>
-    );
+    return <FeedBones />;
   }
   if (count === 0) {
     return <EmptyState title={t("emptyTitle")} body={t("emptyBody")} />;
   }
   const deleted = restorable(items);
-  const today = todayLocal();
   const isNews = items.some(
     ({ actor, groupId }) => actor && actor.id !== groups[groupId]!.me,
   );
@@ -410,16 +401,17 @@ export const ActivityFeed: (props: {
               <div className="flex border-t">
                 <Day className="w-12 flex-none pt-2.5 feed:flex feed:w-20 feed:items-baseline feed:gap-1.5 feed:pt-2">
                   <span className="sr-only">{format.date(day)}</span>
-                  <span aria-hidden="true" className="block text-go">
+                  <span
+                    aria-hidden="true"
+                    className="block min-w-5 text-go figures"
+                  >
                     {Number(day.slice(8))}
                   </span>
                   <span
                     aria-hidden="true"
                     className="block text-meta text-muted"
                   >
-                    {day === today
-                      ? format.date(day)
-                      : format.date(day, "weekday")}
+                    {format.date(day, "weekday")}
                   </span>
                 </Day>
                 <ul className="min-w-0 flex-1">

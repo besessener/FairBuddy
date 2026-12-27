@@ -13,10 +13,10 @@ import {
 import { AppLink } from "../components/AppLink";
 import { FaceRow } from "../components/Avatar";
 import { Boundary } from "../components/Boundary";
-import { EmptyState } from "../components/EmptyState";
 import { ErrorBlock } from "../components/ErrorBlock";
 import { GroupMark } from "../components/GroupMark";
 import { Icon } from "../components/Icon";
+import { PageBar } from "../components/PageBar";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { useGroup } from "../hooks/data";
 import { useMedia } from "../hooks/media";
@@ -34,6 +34,7 @@ import {
   groupUrl,
   withoutOverlay,
 } from "../lib/urls";
+import { ActivityFeed } from "./ActivityFeed";
 import { Desk } from "./Desk";
 import { focusedRow, leavePanel } from "./focus";
 import { LedgerView } from "./LedgerView";
@@ -45,7 +46,6 @@ import { NOTHING, type Selection, visible } from "./selection";
 import { useCommands } from "./useCommands";
 import { filtersOf } from "../lib/filters";
 import {
-  loadActivity,
   loadInsights,
   loadInvite,
   loadRecurring,
@@ -60,10 +60,6 @@ const InsightsPanel = dynamic(
 );
 const RecurringPanel = dynamic(
   () => loadRecurring().then((module) => module.RecurringPanel),
-  { ssr: false, loading: small },
-);
-const ActivityFeed = dynamic(
-  () => loadActivity().then((module) => module.ActivityFeed),
   { ssr: false, loading: small },
 );
 const GroupSettings = dynamic(
@@ -357,11 +353,11 @@ function Gone() {
   const t = useT(messages);
   return (
     <Desk>
-      <EmptyState heading="h1" title={t("gone")} body={t("goneBody")}>
-        <AppLink href={groupsUrl()} className="word word-main">
-          {t("toGroups")}
-        </AppLink>
-      </EmptyState>
+      <PageBar title={t("gone")} />
+      <p className="mb-3 text-muted">{t("goneBody")}</p>
+      <AppLink href={groupsUrl()} className="word word-main">
+        {t("toGroups")}
+      </AppLink>
     </Desk>
   );
 }

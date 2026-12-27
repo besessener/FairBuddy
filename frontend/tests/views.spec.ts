@@ -137,7 +137,7 @@ test("the period of the insights can be changed", async ({ app, page }) => {
   await app.open(demo({ view: "insights" }));
   await app.choose("Last month");
   await expect(
-    page.getByText("Nothing was spent in this time.").first(),
+    page.getByText("Nothing was spent in this time").first(),
   ).toBeVisible();
   await app.choose("This month");
   const june = insights(entries, lisbon, { from: "2026-06-01" });

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 
+import { oddities } from "./support/look";
 import { screensFor, show } from "./support/screens";
 import {
   DESKTOP,
@@ -50,6 +51,11 @@ for (const [size, viewport] of [
           viewport,
           hasTouch: size === "phone",
         });
+
+        await test.step("looks like the other screens", async () => {
+          expect.soft(await oddities(app.page)).toEqual([]);
+        });
+
         const languages =
           browserName === "chromium"
             ? (["en", "de"] as const)

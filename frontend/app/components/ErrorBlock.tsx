@@ -36,6 +36,8 @@ export function ErrorBlock({
     () => !navigator.onLine,
     () => false,
   );
+  // An invite or a request has a title of its own, and is nobody's data.
+  const isData = title === t("loadFailed");
   return (
     <div
       role="alert"
@@ -44,7 +46,9 @@ export function ErrorBlock({
       <Title className={Title === "h1" ? "text-title" : "text-head"}>
         {isOffline ? m("offline") : title}
       </Title>
-      {isOffline && <p className="mt-1.5 text-muted">{m("connect")}</p>}
+      {(isOffline || isData) && (
+        <p className="mt-1.5 text-muted">{m(isOffline ? "connect" : "safe")}</p>
+      )}
       {onRetry && (
         <Button variant="main" onClick={onRetry} busy={busy} className="mt-3">
           {t("retry")}

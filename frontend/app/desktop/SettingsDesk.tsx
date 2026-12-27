@@ -7,6 +7,7 @@ import { PageBar } from "../components/PageBar";
 import { SkeletonRows } from "../components/SkeletonRows";
 import { SECTIONS, type Section } from "../features/settings/sections";
 import { useT } from "../hooks/i18n";
+import { views } from "../lib/i18n/messages";
 import { Desk } from "./Desk";
 import { messages } from "./messages";
 
@@ -76,11 +77,12 @@ function useSections(): { shown: Shown[]; current: Section | undefined } {
 
 export function SettingsDesk() {
   const t = useT(messages);
+  const v = useT(views);
   const { shown, current } = useSections();
   return (
     <Desk>
-      <PageBar title={t("settings")} />
-      <div className="flex gap-12">
+      <PageBar title={v("settings")} />
+      <div className="flex gap-10">
         <nav aria-label={t("sections")} className="w-52 flex-none">
           <ul className="sticky top-4 -ml-3.75">
             {shown.map(({ id, title }) => (

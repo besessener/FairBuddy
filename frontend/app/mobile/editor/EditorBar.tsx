@@ -58,12 +58,12 @@ function GroupChoice({ group, api }: { group: Group; api: DraftApi }) {
 export function EditorBar({
   group,
   api,
-  onClose,
+  onBack,
   onCurrency,
 }: {
   group: Group;
   api: DraftApi;
-  onClose: () => void;
+  onBack: () => void;
   onCurrency: () => void;
 }) {
   const t = useT(messages);
@@ -71,7 +71,7 @@ export function EditorBar({
   const { stored, currency } = api.draft;
   return (
     <div className="bleed sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-1 bg-ground pr-(--m) pl-[calc(var(--m)-0.75rem)] pt-[env(safe-area-inset-top)]">
-      <IconButton icon="close" label={c("close")} onClick={onClose} />
+      <IconButton icon="back" label={c("back")} onClick={onBack} />
       {stored ? (
         <h1 className="min-w-[min(100%,8rem)] flex-1 text-head">
           {t("editTitle")}

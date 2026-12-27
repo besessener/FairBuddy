@@ -37,12 +37,12 @@ function TransferRow(props: Row) {
       <AppLink
         href={groupUrl({ g: group.id, settle: true, payer: from, payee: to })}
         overlay="push"
-        className="-mx-2 flex min-h-15 items-center gap-3 px-2 py-1 hover:bg-wash focus-visible:-outline-offset-3 lg:min-h-12"
+        className="bleed flex min-h-15 items-center gap-3 px-(--m) py-1 hover:bg-wash focus-visible:-outline-offset-3 lg:min-h-12"
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
           <FaceRow members={[payer, payee]} />
           <span className="flex min-w-0 flex-[1_1_7rem] flex-wrap items-baseline justify-between gap-x-3">
-            <span className="wrap-anywhere">{text}</span>
+            <span className="font-medium wrap-anywhere">{text}</span>
             <Money
               amount={amount}
               currency={group.currency}
@@ -50,8 +50,8 @@ function TransferRow(props: Row) {
             />
           </span>
         </span>
-        <span className="text-muted @max-xs:hidden">
-          <Icon name="forward" size={16} />
+        <span className="@max-xs:hidden">
+          <Icon name="forward" />
         </span>
       </AppLink>
     </li>

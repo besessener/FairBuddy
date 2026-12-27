@@ -16,7 +16,6 @@ import { useActions, useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
 import { useShown } from "../../hooks/shown";
 import type { Entry, EntryId, Group } from "../../lib/client";
-import { todayLocal } from "../../lib/clock";
 import { getSaved, subscribeSaved } from "../../lib/forms/saved";
 import type { Sort } from "../../lib/ledger";
 import { openOverlay } from "../../lib/navigate";
@@ -94,7 +93,6 @@ export function EntryList({
     const { undo } = deleteEntries(shown.id, [entry.id]);
     showToast({ text, undo: undo ?? undefined });
   };
-  const today = todayLocal();
   const rows = rowsFor(limit, entries, saved);
   const waiting = new Set(online ? [] : queue.map(({ entryId }) => entryId));
 
@@ -124,13 +122,7 @@ export function EntryList({
                 group={shown}
                 entry={entry}
                 href={hrefOf(entry.id)}
-                day={
-                  month &&
-                  format.date(
-                    entry.date,
-                    entry.date === today ? "short" : "weekday",
-                  )
-                }
+                day={month && format.date(entry.date, "weekday")}
                 isFirst={!month || entry.date !== entries[index - 1]?.date}
                 isNew={entry.id === saved}
                 isWaiting={waiting.has(entry.id)}
