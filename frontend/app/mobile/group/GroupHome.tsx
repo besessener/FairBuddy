@@ -24,7 +24,7 @@ import { useSync } from "../../hooks/data";
 import { useT } from "../../hooks/i18n";
 import { useGo } from "../../hooks/screen";
 import { balanceOf } from "../../lib/balances";
-import type { Entry, Group } from "../../lib/client";
+import type { Entry, EntryId, Group } from "../../lib/client";
 import { common, views } from "../../lib/i18n/messages";
 import { closeOverlay, moveOverlay, openOverlay } from "../../lib/navigate";
 import { showToast } from "../../lib/toast";
@@ -160,6 +160,9 @@ function Main({
   const c = useT(common);
   const v = useT(views);
   const payments = usePayments(group);
+  const { id } = group;
+  /** The same until another group comes, or every row would render with each change. */
+  const hrefOf = (e: EntryId, edit?: true) => groupUrl({ g: id, e, edit });
   const [isPast, setIsPast] = useState(false);
   // Loaded as soon as there is a slab, so the bar never takes its colour without its words.
   const [ShortSlab, setShortSlab] = useState<
@@ -227,7 +230,7 @@ function Main({
         }
         sort="-date"
         complete={complete}
-        hrefOf={(e, edit) => groupUrl({ g: group.id, e, edit })}
+        hrefOf={hrefOf}
       />
     );
   };
@@ -239,11 +242,7 @@ function Main({
       {waiting > 0 && (
         // The place of the rows while their code still loads: a tap must not hit what moves in.
         <div style={{ minHeight: heightOf(waiting) }}>
-          <PendingPayments
-            group={group}
-            entries={entries}
-            hrefOf={(e) => groupUrl({ g: group.id, e })}
-          />
+          <PendingPayments group={group} entries={entries} hrefOf={hrefOf} />
         </div>
       )}
     </div>

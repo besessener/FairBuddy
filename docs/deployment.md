@@ -33,7 +33,7 @@ export AWS_PROFILE=fairbuddy
 
 ### 2. Create the bucket for the state
 
-Pulumi remembers in this bucket what it has created. Bucket names are unique in the whole world, so take one of your own. One bucket is enough for all your stacks.
+Pulumi remembers in this bucket what it has created. Bucket names are unique in the whole world, so take one of your own. One bucket is enough for all your stacks. Old versions of the state go after 30 days, the current one never.
 
 ```bash
 STATE_BUCKET=example-pulumi-state ./buddy.sh pulumi init-backend

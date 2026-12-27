@@ -14,6 +14,7 @@ import { Money } from "../../components/Money";
 import { Spinner } from "../../components/Spinner";
 import { useActions, useSync } from "../../hooks/data";
 import { useFormat, useT } from "../../hooks/i18n";
+import { useShown } from "../../hooks/shown";
 import type { Entry, EntryId, Group } from "../../lib/client";
 import { todayLocal } from "../../lib/clock";
 import { getSaved, subscribeSaved } from "../../lib/forms/saved";
@@ -76,6 +77,8 @@ export function EntryList({
     | (Awaited<ReturnType<typeof loadEntry>> & { entry: Entry; time: number })
     | null
   >(null);
+  // Whatever the rows get has to come from here, or all of them render whenever a balance changes.
+  const shown = useShown(group);
   const sayOffline = () => showToast({ text: c("needsConnection") });
   const edit = (id: EntryId) =>
     online ? openOverlay(hrefOf(id, true)) : sayOffline();
@@ -88,7 +91,7 @@ export function EntryList({
           setAsked((last) => ({ ...code, entry, time: (last?.time ?? 0) + 1 })),
         sayOffline,
       );
-    const { undo } = deleteEntries(group.id, [entry.id]);
+    const { undo } = deleteEntries(shown.id, [entry.id]);
     showToast({ text, undo: undo ?? undefined });
   };
   const today = todayLocal();
@@ -118,25 +121,21 @@ export function EntryList({
             {entries.map((entry, index) => (
               <EntryRow
                 key={entry.id}
-                group={group}
+                group={shown}
                 entry={entry}
                 href={hrefOf(entry.id)}
                 day={
-                  month
-                    ? {
-                        number: Number(entry.date.slice(8)),
-                        name: format.date(
-                          entry.date,
-                          entry.date === today ? "short" : "weekday",
-                        ),
-                        isFirst: entry.date !== entries[index - 1]?.date,
-                      }
-                    : null
+                  month &&
+                  format.date(
+                    entry.date,
+                    entry.date === today ? "short" : "weekday",
+                  )
                 }
+                isFirst={!month || entry.date !== entries[index - 1]?.date}
                 isNew={entry.id === saved}
                 isWaiting={waiting.has(entry.id)}
-                onEdit={() => edit(entry.id)}
-                onDelete={(text) => remove(entry, text)}
+                onEdit={edit}
+                onDelete={remove}
               />
             ))}
           </ul>

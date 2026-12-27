@@ -2,7 +2,13 @@ import type { Locator, Page } from "@playwright/test";
 
 import type { App } from "./support/app";
 import { demo, DEMO_FLAT, entries, groupPath } from "./support/demo";
-import { joinGroup, newGroup, newPerson } from "./support/people";
+import {
+  joinGroup,
+  newExpense,
+  newGroup,
+  newPayment,
+  newPerson,
+} from "./support/people";
 import { DESKTOP, expect, PHONE, settled, test } from "./support/test";
 
 test.use({ viewport: PHONE, hasTouch: true });
@@ -431,6 +437,76 @@ test.describe("an expense", () => {
       await expect(host.message).toBeHidden();
     }
     expect((await ada.api.listEntries(id, {})).items).toHaveLength(1);
+  });
+
+  test("takes no other row along, however long the list is", async ({
+    browserName,
+    device,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "One browser is enough for the server",
+    );
+    const ROWS = 40;
+    const ada = await newPerson("Ada");
+    const { id, members } = await newGroup(ada, "Cabin", ["Ben"]);
+    const benId = members.find(({ name }) => name === "Ben")!.id;
+    await newPayment(ada, id, "Ben", 500);
+    for (let n = 1; n < ROWS; n++)
+      await newExpense(ada, id, n * 100, `Bread ${n}`);
+    const host = await device({
+      storageState: ada.signedIn,
+      viewport: PHONE,
+      hasTouch: true,
+    });
+    const { page } = host;
+    await host.open(groupPath({ g: id }));
+    await expect(page.locator("[data-entry]")).toHaveCount(ROWS);
+    await host.loadedAhead();
+    // Every row writes amounts when it renders.
+    await page.evaluate(() => {
+      const { prototype } = Intl.NumberFormat;
+      const real = Object.getOwnPropertyDescriptor(prototype, "format")!;
+      const counted = { amounts: 0 };
+      Object.assign(window, { counted });
+      Object.defineProperty(prototype, "format", {
+        ...real,
+        get(this: Intl.NumberFormat): unknown {
+          counted.amounts += 1;
+          return real.get!.call(this);
+        },
+      });
+    });
+    const amounts = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { counted: { amounts: number } }).counted
+            .amounts,
+      );
+
+    // The server sends what is younger than ten seconds once more, and that is all of them here. So: nothing new.
+    await page.route(/[?&]known=/, (route) =>
+      route.fulfill({
+        status: 204,
+        headers: { "access-control-allow-origin": "*" },
+      }),
+    );
+    const saved = page.waitForResponse(
+      (response) => response.request().method() === "DELETE",
+    );
+    await swipe(linkOf(host, `Bread ${ROWS - 1}`), -200);
+    await saved;
+    await expect(page.locator("[data-entry]")).toHaveCount(ROWS - 1);
+    await settled(page);
+    // The balance and the total of the month change, too.
+    expect(await amounts()).toBeGreaterThan(0);
+    expect(await amounts()).toBeLessThan(ROWS);
+
+    // What a row does show of the group still comes in.
+    await page.unroute(/[?&]known=/);
+    await ada.api.renameMember(id, benId, "Benno");
+    await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await expect(host.entry("You paid Benno")).toBeVisible();
   });
 
   test("of a series asks whether the rest goes too", async ({ app }) => {
