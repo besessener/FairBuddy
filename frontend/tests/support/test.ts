@@ -9,6 +9,7 @@ import {
 import type { Prefs } from "../../app/lib/prefs";
 import { App } from "./app";
 import { cover } from "./coverage";
+import { settled } from "./settled";
 
 export { expect };
 
@@ -154,18 +155,6 @@ export function stored(
   };
 }
 export const TRIAL = stored({ "fairbuddy.mode": "trial" });
-
-/** Waits until nothing moves: the end of every transition that has started. */
-export function settled(page: Page): Promise<unknown> {
-  return page.evaluate(() =>
-    Promise.allSettled(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getTiming().iterations === 1)
-        .map((animation) => animation.finished),
-    ),
-  );
-}
 
 /** Waits until a page that was just opened has everything: parts of it are loaded when they are needed. */
 export function complete(page: Page): Promise<void> {

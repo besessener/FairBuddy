@@ -294,7 +294,7 @@ test("a deleted group can be restored in the settings", async ({ app }) => {
   await expect(app.dialog).toContainText(
     `${entries.length} entries go with it`,
   );
-  await app.press("Delete group", app.dialog).click();
+  await app.confirm("Delete group");
   await expect(app.heading).toHaveText(app.isPhone ? "Your groups" : "Groups");
 
   await app.go("Settings");

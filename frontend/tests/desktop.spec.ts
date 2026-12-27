@@ -376,7 +376,7 @@ test.describe("in the list of groups", () => {
     await expect(button).toBeFocused();
 
     await page.keyboard.press("Enter");
-    await app.press("Delete group", app.dialog).click();
+    await app.confirm("Delete group");
     await expect(app.message).toContainText(`“${NAME}” deleted`);
     await expect(app.dialog).toBeHidden();
     await expect(row).toBeHidden();

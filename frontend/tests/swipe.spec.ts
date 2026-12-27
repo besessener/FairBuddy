@@ -9,7 +9,8 @@ import {
   newPayment,
   newPerson,
 } from "./support/people";
-import { DESKTOP, expect, PHONE, settled, test } from "./support/test";
+import { DESKTOP, expect, PHONE, test } from "./support/test";
+import { settled } from "./support/settled";
 
 test.use({ viewport: PHONE, hasTouch: true });
 
@@ -116,7 +117,7 @@ test("to the left a group is deleted, but only after a question", async ({
   await expect(row).toBeVisible();
 
   await swipe(row, -200);
-  await app.press("Delete group", app.dialog).click();
+  await app.confirm("Delete group");
   await expect(app.message).toContainText(`“${NAME}” deleted`);
   await expect(app.dialog).toBeHidden();
   await expect(row).toBeHidden();
@@ -216,7 +217,7 @@ test("whoever does not own the group can leave it", async ({
     .getByRole("link", { name: /^Cabin/ });
   await swipe(row, -200);
   await expect(guest.dialog).toContainText("Leave Cabin?");
-  await guest.press("Leave group", guest.dialog).click();
+  await guest.confirm("Leave group");
   await expect(guest.message).toContainText("You left Cabin.");
   await expect(row).toBeHidden();
   await expect(guest.dialog).toBeHidden();
@@ -240,7 +241,7 @@ test("on a desktop a button takes the place of the finger", async ({
   });
   await guest.open("groups/");
   await guest.press("Leave Cabin").click();
-  await guest.press("Leave group", guest.dialog).click();
+  await guest.confirm("Leave group");
   await expect(guest.message).toContainText("You left Cabin.");
   await expect(guest.press("Leave Cabin")).toBeHidden();
   expect((await ada.api.getGroup(id))!.group.members).toHaveLength(1);
@@ -253,8 +254,7 @@ test("on a desktop the focus is not lost with the row", async ({ app }) => {
     const row = app.press(new RegExp(`^${button} `)).first();
     await row.focus();
     await app.page.keyboard.press("Enter");
-    if (button === "Delete")
-      await app.press("Delete group", app.dialog).click();
+    if (button === "Delete") await app.confirm("Delete group");
     await expect(app.message).toContainText(
       button === "Delete" ? "deleted" : "archive",
     );
@@ -280,7 +280,7 @@ test("a group that has changed meanwhile can still be deleted", async ({
   await joinGroup(await newPerson("Ben"), ada, id);
 
   await swipe(row, -200);
-  await host.press("Delete group", host.dialog).click();
+  await host.confirm("Delete group");
   await expect(host.message).toContainText("“Cabin” deleted");
   await expect(row).toBeHidden();
 });

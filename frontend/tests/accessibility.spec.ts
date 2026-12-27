@@ -2,14 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { oddities } from "./support/look";
 import { screensFor, show } from "./support/screens";
-import {
-  DESKTOP,
-  expect,
-  PHONE,
-  setPrefs,
-  settled,
-  test,
-} from "./support/test";
+import { DESKTOP, expect, PHONE, setPrefs, test } from "./support/test";
+import { settled } from "./support/settled";
 import type { App } from "./support/app";
 import { demo } from "./support/demo";
 

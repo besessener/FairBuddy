@@ -2,7 +2,8 @@ import type { Locator } from "@playwright/test";
 
 import type { App } from "./support/app";
 import { HEIGHT, picture, WIDTH } from "./support/picture";
-import { expect, settled, test, TRIAL } from "./support/test";
+import { expect, test, TRIAL } from "./support/test";
+import { settled } from "./support/settled";
 
 test.use({ storageState: TRIAL });
 

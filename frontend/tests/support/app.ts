@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { settled } from "./settled";
+
 /** Below this width the phone layout is shown. */
 const DESKTOP_FROM = 1024;
 const KEYS: Record<string, string> = {
@@ -96,6 +98,14 @@ export class App {
       .first();
   }
 
+  /** Says yes in a dialog that first asks the server how things stand: until then its button ignores every press. */
+  async confirm(name: string): Promise<void> {
+    const button = this.press(name, this.dialog);
+    await expect(button).toBeVisible();
+    await expect(button).not.toHaveAttribute("aria-busy");
+    await button.click();
+  }
+
   /** For a button that says it is disabled: a click still leads to what is missing. */
   async pressAnyway(button: Locator): Promise<void> {
     // eslint-disable-next-line playwright/no-force-option -- Playwright would wait until it is enabled.
@@ -142,6 +152,9 @@ export class App {
     const input = scope
       .getByRole(role, { name, exact: typeof name === "string" })
       .filter({ visible: true });
+    // A finger that is faster than the sheet that slides in would press next to it.
+    await input.waitFor({ state: "attached" });
+    await settled(this.page);
     // A second click on a tick takes it away again.
     if (!(await input.isChecked())) await input.locator("..").click();
     await expect(input).toBeChecked();
