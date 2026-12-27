@@ -352,7 +352,8 @@ export class App {
 
   private async readFirst(engine: Engine): Promise<void> {
     await this.sweepImages(engine);
-    await engine.reader.home();
+    // With the open group first: often only one instance of the server is warm, and what is on the screen should get it.
+    await engine.reader.all();
     if (engine.mode === "cloud") await this.lookForTrial(engine);
   }
 
@@ -407,7 +408,7 @@ export class App {
     );
     return {
       mode,
-      client: withLocalPictures(client, images),
+      client: withLocalPictures(client, images, loadImage),
       store,
       reader,
       images,
@@ -446,6 +447,14 @@ export class App {
       ? await this.openAccount(user, old)
       : await this.openForThisVisit(user, old);
     const owner = user ?? (await this.ownerOf(database));
+    const client = untilDeleted(
+      await createCloud({
+        now,
+        getToken: (refused) => this.getToken(engine, refused),
+        onReach: (isReached) => this.reached(isReached),
+      }),
+      () => void this.signedOut(),
+    );
     const engine: Engine = this.createEngine({
       mode: "cloud",
       database,
@@ -453,16 +462,9 @@ export class App {
       ...(this.isStaying() && {
         journal: () => engine.owner && `${CLOUD}:${engine.owner}:`,
       }),
-      client: untilDeleted(
-        await createCloud({
-          now,
-          getToken: (refused) => this.getToken(engine, refused),
-          onReach: (isReached) => this.reached(isReached),
-        }),
-        () => void this.signedOut(),
-      ),
+      client,
       loadImage: async (group, image) => {
-        const { url } = await engine.client.getImageUrl(group, image);
+        const { url } = await client.getImageUrl(group, image);
         return download(url);
       },
     });
@@ -1212,12 +1214,16 @@ export class App {
    * Whoever has this device next must not read the notifications. The mark goes first: without it the next start ends
    * what is cut off here.
    */
-  private async endPush(): Promise<void> {
+  private endPush(): Promise<void> {
     const { local, endPush } = this.ports;
-    if (!this.read(local, PUSH_MARK)) return;
-    this.write(local, PUSH_MARK, null);
-    await endPush().catch(() => undefined);
+    if (this.read(local, PUSH_MARK)) {
+      this.write(local, PUSH_MARK, null);
+      this.pushEnded = endPush().catch(() => undefined);
+    }
+    return this.pushEnded;
   }
+  /** The session tells of a sign-out first, and whoever has asked for it waits for the same end. */
+  private pushEnded = Promise.resolve();
 
   private async erase(name: string): Promise<void> {
     if (name === CLOUD) void this.endPush();
@@ -1261,14 +1267,17 @@ async function close(engine: Engine | null): Promise<void> {
   (await engine?.stop())?.close();
 }
 
-/** A picture that is still on its way, or that was just sent, needs no download. */
-function withLocalPictures(client: ApiClient, images: LocalImages): ApiClient {
+/** Each picture is loaded once, and not at all if it is still on its way or was just sent. */
+function withLocalPictures(
+  client: ApiClient,
+  images: LocalImages,
+  loadImage: Engine["loadImage"],
+): ApiClient {
   return {
     ...client,
-    getImageUrl: async (group, image, signal) => {
-      await images.get(image);
-      const url = images.url(image);
-      if (!url) return client.getImageUrl(group, image, signal);
+    getImageUrl: async (group, image) => {
+      const jpeg = (await images.get(image)) ?? (await loadImage(group, image));
+      const url = images.show(image, jpeg);
       return { url, expiresAt: isoTime(now() + DAY_MS) };
     },
     uploadProfileImage: async (jpeg) => {

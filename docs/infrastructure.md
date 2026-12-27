@@ -74,7 +74,7 @@ With `hostSite` the site is served over HTTP/2 and HTTP/3, compressed, HTTPS onl
 - A small function at the edge turns `/groups/` and `/groups` into `/groups/index.html`.
 - Files under `/_next/static/` have a hash in their name and are cached for a year. Browsers ask again for everything else, and CloudFront keeps it for five minutes; `publish-site` clears it at once.
 - `publish-site` uploads the hashed files first and removes old ones last, so no page ever names a file that is missing.
-- Headers: HSTS, no framing, no content sniffing, strict referrer, no camera, microphone or location. The content security policy with the address of the API is in the HTML files.
+- Headers: a policy of AWS adds HSTS for a year, no content sniffing, a strict referrer and no framing by other sites. A small function adds the rest: no framing at all, a window of its own, no camera, microphone or location. It does not run for files under `/_next/static/` and for the 404 page. The content security policy with the address of the API is in the HTML files.
 - That last point also keeps the deployment free of a circle: the API and the image bucket need the address of the distribution for CORS, and the distribution needs nothing from them.
 
 ## Change it

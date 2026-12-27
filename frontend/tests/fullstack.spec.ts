@@ -1,3 +1,5 @@
+import type { Locator } from "@playwright/test";
+
 import { inputOf } from "../app/features/entry/entry";
 import type { Rule } from "../app/lib/client";
 import type { App } from "./support/app";
@@ -17,6 +19,7 @@ import { picture, smallPhoto } from "./support/picture";
 import { readQr } from "./support/qr";
 import {
   DESKTOP,
+  type Device,
   expect,
   PHONE,
   test,
@@ -339,6 +342,76 @@ test("a photo of the receipt is kept with the entry", async ({ device }) => {
   await expect
     .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(100);
+});
+
+/** Opens a group in which somebody else has added a photo. Lists the calls for its address, and those for the photo. */
+async function openWithPhoto(device: Device) {
+  const [ada, ben] = await Promise.all([newPerson("Ada"), newPerson("Ben")]);
+  const { id } = await newGroup(ada, "Cabin");
+  await joinGroup(ben, ada, id);
+  const matches = await newExpense(ada, id, 1200, "Matches");
+  const app = await device({ storageState: ben.signedIn, viewport: PHONE });
+  const { page } = app;
+  const asked: string[] = [];
+  const loaded: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() !== "GET" || !pathname.includes("/images/")) return;
+    (pathname.startsWith("/groups/") ? asked : loaded).push(request.url());
+  });
+  await app.open("groups/");
+  const image = await ada.api.uploadImage(id, await smallPhoto(page));
+  await ada.api.setEntryImage(id, matches.id, image);
+  await app.goToGroup("Cabin");
+  return { app, asked, loaded };
+}
+const isDrawn = (photo: Locator) =>
+  expect
+    .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(128);
+
+test("a photo is loaded once, however often somebody looks at it", async ({
+  device,
+}) => {
+  const { app, asked, loaded } = await openWithPhoto(device);
+  const small = app
+    .details("Matches")
+    .getByRole("img", { name: "Photo of Matches" });
+  const large = app.dialog.getByRole("img", { name: "Photo of Matches" });
+  const lookAtIt = async () => {
+    await app.openEntry("Matches");
+    await isDrawn(small);
+    await app.press("Open the photo of Matches").click();
+    await isDrawn(large);
+    await app.page.goBack();
+    await expect(app.dialog).toBeHidden();
+    await app.page.goBack();
+    await expect(app.details("Matches")).toBeHidden();
+  };
+  await lookAtIt();
+  await lookAtIt();
+  expect([asked.length, loaded.length]).toEqual([1, 1]);
+});
+
+test("a photo that could not be loaded gets another address", async ({
+  device,
+  watch,
+}) => {
+  watch.allow(UNANSWERED);
+  const { app, asked } = await openWithPhoto(device);
+  const { page } = app;
+  await page.route(
+    ({ pathname }) => pathname.startsWith("/images/"),
+    (route) => route.abort(),
+    { times: 1 },
+  );
+  await app.openEntry("Matches");
+  const entry = app.details("Matches");
+  await expect(entry).toContainText("The photo could not be loaded.");
+  await app.press("Try again", entry).click();
+  // The tap also opens it large.
+  await isDrawn(app.dialog.getByRole("img", { name: "Photo of Matches" }));
+  expect(asked.length).toBeGreaterThan(1);
 });
 
 test("others see my photo until I remove it", async ({ device }) => {

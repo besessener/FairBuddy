@@ -53,8 +53,10 @@ async function respond(request) {
     ignoreSearch: true,
     ignoreVary: true,
   });
-  // As a new response it has the address of the request, with the query. The router goes there.
-  if (hit) return new Response(hit.body, hit);
+  // As a new response it has the address of the request, with the query. The router goes there. A script goes out as it
+  // is: Chromium keeps the compiled code with this very response, and would compile everything again at each start.
+  if (hit)
+    return request.destination === "script" ? hit : new Response(hit.body, hit);
   const response = await fetch(request);
   // What this device has used stays there without a connection.
   if (response.ok && request.url.includes("/_next/static/")) {

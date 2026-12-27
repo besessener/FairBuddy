@@ -16,7 +16,7 @@ FairBuddy knows who spent what with whom, and the bank details of those who ente
 | Guessing or leaking an invitation          | 128 random bits, 30 days, 5 requests per second. The code stands after `#` in the link, so it reaches no server and no log. The owner can reset it, and it ends by itself when the owner removes somebody who has an account                                                                                                                                                                                                       |
 | Collecting bank details                    | Only visible to a member who owes the person money at that moment, and only in a group that the person has opened. Never cached, never logged                                                                                                                                                                                                                                                                                      |
 | Manipulated payment links and QR codes     | No web address is ever stored. Links are built from checked parts: a name of letters and digits, a whole amount, a known currency                                                                                                                                                                                                                                                                                                  |
-| Changed bank details                       | The payment screen warns when the details have ever been different                                                                                                                                                                                                                                                                                                                                                                 |
+| Changed bank details                       | The payment screen warns for a week after they were changed, also when somebody who had entered one way to get paid adds another                                                                                                                                                                                                                                                                                                   |
 | Hostile input                              | Size limits before parsing, strict types, unknown fields refused, limited lists. The [pixels of every picture](api.md#limits) are limited and read from the file itself: a small file can hold one that needs gigabytes of memory                                                                                                                                                                                                  |
 | Script injection                           | React escapes all text, and a content security policy allows only our own scripts, by hash                                                                                                                                                                                                                                                                                                                                         |
 | Changes that nobody notices                | Every change writes an activity in the same transaction, with the state before it; undo for 30 days                                                                                                                                                                                                                                                                                                                                |
@@ -51,11 +51,11 @@ With `fairbuddy:maxAccounts`, an account needs an invitation to a group or the O
 
 At first the option is off on GitHub Pages, for the reason [below](#the-shared-origin), and on when the [stack hosts the site](deployment.md#an-address-of-its-own), because that address belongs to FairBuddy alone. After that, the last choice of the person counts. When it is off and a reload has signed somebody out, the sign-in page says why.
 
-The site loads photos of people with `cache: "no-store"`, and S3 sends them with that header too: the browser would keep a copy that signing out does not delete.
+S3 sends all pictures with `Cache-Control: no-store`, also those of receipts, and the site loads them in the same way: the browser would keep a copy that signing out does not delete.
 
 A change is also in `localStorage` for the moment until IndexedDB has it, and only with the option on; signing out or another person's sign-in deletes it as well.
 
-Each refresh token works once; 30 seconds later the old one is worthless. Signing out ends it at Cognito. "Everywhere" does the same for all devices; an access token that is already out still works for up to 30 minutes.
+Each refresh token works once; 30 seconds later the old one is worthless. Signing out ends it at Cognito. "Everywhere" does the same for all devices; an access token that is already out still works for up to 30 minutes. Only deleting the account asks Cognito first and refuses such a token; everything else at our API still takes it.
 
 When a session ends from outside, for example because the password was changed on another device, the offline copy stays until somebody signs in here, so that expenses which were not sent yet are not lost. Another person's sign-in deletes it.
 
@@ -63,7 +63,7 @@ Tokens never go into an address, a log or a message between tabs. Whoever signs 
 
 ### Passkeys
 
-A passkey opens the account until it is removed, whatever happens to the password. So the site says how many there are after a new password and before "Sign out everywhere". AWS does not say that removing a passkey ends the sessions that it has opened, so we assume that they go on. Right after a new password the site ends them by itself; at other times it says that they stay and offers "Sign out everywhere".
+A passkey opens the account until it is removed, whatever happens to the password. So the site says how many there are after a new password and before "Sign out everywhere". One case is different: when "Forgot password?" finds an address that was never confirmed, somebody else may have signed up with it, and their password works from the first code to the new password. The owner of the address could not get in before, so the site then removes all passkeys and ends all sessions without asking. If that fails, it says how many there are, as usual. AWS does not say that removing a passkey ends the sessions that it has opened, so we assume that they go on. Right after a new password the site ends them by itself; at other times it says that they stay and offers "Sign out everywhere". A new password also ends all other sessions and their push messages. If that fails, the password is new all the same, and the site says that other devices may still be signed in and points to "Sign out everywhere".
 
 After somebody adds a passkey or signs in with one, the browser remembers the email address, the account id and the ids of the passkeys in `localStorage`, also with "Stay signed in" off and after signing out, so that the next sign-in is one tap. On [a shared origin](#the-shared-origin) the other sites there can read this, too. With the option off, a passkey of a phone or a security key leaves nothing on the computer. "Another account" on the sign-in page forgets everything.
 
@@ -81,7 +81,7 @@ Two things do not help. Cookies that scripts cannot read need a server on the sa
 
 - **Only the browser can read them.** They are encrypted for its key (RFC 8291). The push service of its maker sees the address of the device, the time, the size and which site has sent it. We send no subject for grouping (`Topic`), because the same one for all members would tell who shares a group.
 - **They can be read on the lock screen**: the name of the group, of whoever did something, the title and amounts. Notes, photos, bank details, email addresses and whole balances are never in them. iPhones and Android can hide the text until the phone is unlocked.
-- **They end like the session**, 90 days after the sign-in at the latest. Signing out here ends them here at once, also without a connection: the browser itself does it. Signing out everywhere asks the server first and says so when that fails.
+- **They end like the session**, 90 days after the sign-in at the latest. Signing out here ends them here at once and takes away those that are still on display, also without a connection: the browser itself does it. Signing out everywhere asks the server first and says so when that fails.
 - **Who sends them cannot read bank details.** The second Lambda is the only part that talks to other companies. Its role may read groups, but of the items of a person only whether a group is seen, archived or muted, and it can change nothing except deleting devices.
 - **Its private key** is in its settings and in the encrypted state of Pulumi. With the key alone nobody can send anything, because the address and the keys of a device are needed, too. The runbook says how to [change it](runbook.md#change-the-key-of-the-push-messages).
 
@@ -89,7 +89,7 @@ Two things do not help. Cookies that scripts cannot read need a server on the sa
 
 The build puts a policy into every page: nothing is allowed except our own files, the API, Cognito, the image bucket and the exchange rate service. Inline scripts are allowed one by one by their hash; inline styles are allowed.
 
-A page on GitHub Pages cannot forbid being shown inside a frame, because that needs an HTTP header. With CloudFront hosting it does.
+A page on GitHub Pages cannot forbid being shown inside a frame, because that needs an HTTP header. With CloudFront hosting only the 404 page can be framed, and only by pages of the same address.
 
 ## In AWS
 
@@ -119,7 +119,7 @@ There is no tracking and no advertising.
 - The password alone opens an account, also one with passkeys, and so does access to its mailbox. Only the sign-in with a passkey has two factors.
 - A stolen access token can add a passkey, change the email address or delete the account within its 30 minutes. The password that Settings asks for before each of these stops somebody with a borrowed device, not somebody who talks to Cognito directly, and Cognito sends no email about a new passkey.
 - Within its 30 minutes, a stolen access token can also add a device, which then gets push messages for up to 90 days. "Sign out everywhere" and a new password end that.
-- Everybody in one of your groups can put you into another one, and each time you are told "Ben added you to a group", with the name that this person has chosen. A new message takes the place of the last one. Once there are ten groups that you have not opened, nobody can add you to more, so your account cannot be filled up.
+- Everybody in one of your groups can put you into another one, and each time you are told "Ben added you to a group", with the name that this person has chosen. A new message takes the place of the last one. Once there are ten groups that you have not opened, nobody can add you to more. Requests at the very same moment can pass this limit once.
 - A push message that is already on its way still arrives, for up to a day, also after somebody has left or muted the group.
 - The address of a device where somebody has signed out stays in our table until the next message, or until 90 days after the sign-in.
 - Every member can change every entry of a group. History and undo make up for it.
@@ -129,6 +129,7 @@ There is no tracking and no advertising.
 - If S3 fails at the very moment a photo is replaced or removed, the request fails and the old file stays there until it is repeated. If nobody does, that of a person goes with the next change of the photo or with the account, that of a group with the group. Nobody gets an address for it any more.
 - Whoever has the link of an invitation can take over an open spot. Members see it, and the owner can remove them, which also ends the link.
 - A progressive JPEG can hold thousands of passes and so be slow to draw at any size, but we do not refuse it, because we could not check whether Safari writes its pictures that way.
+- The warning about changed payment details ends after a week. Whoever pays later sees the new ones without a hint. If it stayed for good, it would stand beside everybody who has ever changed their bank, and nobody would read it any more.
 - Who has seen bank details once can remember them.
 - On GitHub Pages the site can be shown in a frame, and other sites of the same owner share the storage.
 - Uploads that are never attached are erased after two to four days. The API shows them to nobody.

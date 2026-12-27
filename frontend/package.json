@@ -4,7 +4,6 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/build-csp.mjs && node scripts/build-maps.mjs && node scripts/build-sw.mjs && node scripts/budget.mjs",
     "serve": "node scripts/serve.mjs",
     "lint": "eslint --max-warnings 0",
     "format": "prettier --write .",

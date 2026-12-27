@@ -71,6 +71,22 @@ def test_whoever_looks_next_creates_what_is_due(world, team, rent, path):
     team.check_counters()
 
 
+def test_a_group_that_i_never_opened_does_not_slow_down_my_start_page(world, team, rent):
+    """Whoever put me into it could give it a lot to create."""
+    ben = team.join("Ben")
+    other = world.group(team.owner)
+    template = {**rent()["template"], "payers": {other.spots["Ada"]: 3000}}
+    template["split"] = {"mode": "equal", "members": [other.spots["Ada"]]}
+    other.owner.post(f"{other.path}/rules", rent("2026-07-01", template=template))
+    known = {"groupId": team.id, "memberId": team.spots["Ben"]}
+    other.owner.post(f"{other.path}/members", {"id": world.id("MEMB"), "name": "Ben", "known": known})
+    world.pass_days(20)
+    before = world.dump()
+    assert [group["entryCount"] for group in ben.get("/home")["groups"]] == [0, 0]
+    assert world.dump() == before
+    assert ben.get(other.path)["group"]["entryCount"] == 1
+
+
 def test_at_most_twenty_four_per_request(world, team, rent):
     other = world.group(team.owner)
     team.owner.post(f"{team.path}/rules", rent("2026-07-01", every="week"))
@@ -373,11 +389,16 @@ def test_at_most_fifty_rules(world, team, rent):
     assert team.owner.call("POST", f"{team.path}/rules", known).status == 200
 
 
-def test_a_full_group_gets_no_more(world, team, rent):
+def test_a_full_group_gets_no_more(world, team, rent, monkeypatch):
     team.owner.post(f"{team.path}/rules", rent("2026-07-01"))
-    store.transact([store.update_item(store.header_key(team.id), {}, add={"entries": 5000})])
-    world.pass_days(20)
+    store.transact([store.update_item(store.header_key(team.id), {}, add={"entries": 4999})])
+    world.pass_days(50)
     assert team.read()["entryCount"] == 5000
+    # What is due stays due, so whoever looks must not read all rules again and again.
+    read, asked = store.of_group, []
+    monkeypatch.setattr(store, "of_group", lambda *args, **options: asked.append(args) or read(*args, **options))
+    assert team.owner.get("/home")["groups"][0]["entryCount"] == 5000
+    assert asked == []
 
 
 def test_a_failure_does_not_spoil_the_read(world, team, rent, monkeypatch, caplog):

@@ -21,14 +21,14 @@ jobs:
       pull-requests: write
 
     steps:
-      # Fails if somebody else has added a commit.
+      # Looks only at the first commit, and fails if that one is not from Dependabot.
       - name: Read what Dependabot updates
         id: update
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98
 
       - name: Merge small updates of tools when all checks are green
         if: >-
-          ${{ steps.update.outputs.dependency-group == 'tools' &&
+          ${{ github.event.pull_request.commits == 1 && steps.update.outputs.dependency-group == 'tools' &&
           contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.update.outputs.update-type) }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,3 +41,15 @@ jobs:
             exit 1
           fi
           gh pr merge --auto --squash "$PULL_REQUEST"
+
+      # An earlier run can have switched it on. GitHub refuses to switch off what is not on.
+      - name: Leave it to a person when somebody else has changed something
+        if: ${{ failure() || github.event.pull_request.commits != 1 }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.html_url }}
+        run: |
+          is_on="$(gh pr view "$PULL_REQUEST" --json autoMergeRequest --jq '.autoMergeRequest != null')"
+          if [ "$is_on" = "true" ]; then
+            gh pr merge --disable-auto "$PULL_REQUEST"
+          fi

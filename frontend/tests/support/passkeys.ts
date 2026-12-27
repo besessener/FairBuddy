@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import type { Cognito, Tokens } from "../../app/lib/auth/cognito";
 import type { App } from "./app";
 import { type Person, PASSWORD } from "./people";
 
@@ -78,13 +79,14 @@ export const withoutPasskeys = (page: Page) =>
 const encoded = (value: object) =>
   Buffer.from(JSON.stringify(value)).toString("base64url");
 
+const origin = "http://localhost:4173";
+
 /** A passkey of another device. The local service does not look at signatures. */
 export async function givePasskey(
-  { cognito, accessToken }: Person,
+  { cognito, accessToken }: Pick<Person, "cognito" | "accessToken">,
   id: string,
 ): Promise<void> {
   const { challenge } = await cognito.startPasskey(accessToken);
-  const origin = "http://localhost:4173";
   await cognito.addPasskey(accessToken, {
     id,
     rawId: id,
@@ -95,6 +97,27 @@ export async function givePasskey(
       attestationObject: "",
       clientDataJSON: encoded({ type: "webauthn.create", challenge, origin }),
       transports: ["internal"],
+    },
+  });
+}
+
+/** Another device comes in with the passkey that `givePasskey` made. */
+export async function signInWithPasskey(
+  cognito: Cognito,
+  email: string,
+  id: string,
+): Promise<Tokens> {
+  const asked = await cognito.askPasskey(email);
+  const { challenge } = asked!.options;
+  return cognito.answerPasskey(email, asked!.session, {
+    id,
+    rawId: id,
+    type: "public-key",
+    clientExtensionResults: {},
+    response: {
+      authenticatorData: "",
+      clientDataJSON: encoded({ type: "webauthn.get", challenge, origin }),
+      signature: "",
     },
   });
 }

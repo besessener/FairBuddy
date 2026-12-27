@@ -34,6 +34,7 @@ import { CredentialsForm } from "./CredentialsForm";
 import { LoginSkeleton } from "./LoginSkeleton";
 import { messages } from "./messages";
 import { NoInvite } from "./NoInvite";
+import type { Reset } from "./others";
 import { PasskeyForm } from "./PasskeyForm";
 import {
   afterConfirm,
@@ -123,7 +124,7 @@ function Steps({
   onReset,
 }: {
   session: Session;
-  onReset: (password: string | null) => void;
+  onReset: (reset: Reset | "busy" | null) => void;
 }) {
   const t = useT(messages);
   const e = useT(authErrors);
@@ -146,6 +147,8 @@ function Steps({
     setPlace(null);
     setIsBack(false);
   }
+  /** The address that nobody had confirmed when its password was forgotten. */
+  const [unconfirmed, setUnconfirmed] = useState("");
   /** The password from our email, until it is replaced by one of their own. */
   const [start, setStart] = useState("");
   const { step: wanted, note } = place ?? {
@@ -211,7 +214,10 @@ function Steps({
           session={session}
           email={email}
           onEmail={setEmail}
-          onSent={(result) => setPlace(afterForgot(result))}
+          onSent={(result) => {
+            if (result === "confirm") setUnconfirmed(email);
+            setPlace(afterForgot(result));
+          }}
           onStartPassword={passOver}
         />
       )}
@@ -281,6 +287,7 @@ function Steps({
           session={session}
           step={step}
           email={email}
+          isNew={email === unconfirmed}
           onReset={onReset}
           onPasswordNeeded={async () => {
             if (mode === "forgot") await session.forgot(email);
@@ -309,9 +316,11 @@ function WithAccounts({ session }: { session: Session }) {
   const go = useGo();
   const { status } = useSyncExternalStore(session.subscribe, session.getState);
   const isInside = status === "signed-in";
-  /** Just set. Before going on there may be something to say, and then it is gone from the memory. */
-  const [password, setPassword] = useState<string | null>(null);
-  const isReady = isInside && password === null;
+  /** With the new password. Before going on there may be something to say, and then it is gone from the memory. */
+  const [reset, setReset] = useState<Reset | "busy" | null>(null);
+  // The next one to sign in may be somebody else.
+  if (!isInside && reset && reset !== "busy") setReset(null);
+  const isReady = isInside && !reset;
   // Never by loading a new page: without "Stay signed in" the session would be gone.
   const enter = useEffectEvent(
     () => void go(safeNext(next), { replace: true }),
@@ -320,19 +329,19 @@ function WithAccounts({ session }: { session: Session }) {
     if (isReady) enter();
   }, [isReady]);
   useLeaveDemo();
-  if (isInside && password !== null) {
+  if (isInside && reset && reset !== "busy") {
     return (
       <AfterReset
         session={session}
-        password={password}
-        onDone={() => setPassword(null)}
+        reset={reset}
+        onDone={() => setReset(null)}
       />
     );
   }
   return isInside ? (
     <LoginSkeleton />
   ) : (
-    <Steps session={session} onReset={setPassword} />
+    <Steps session={session} onReset={setReset} />
   );
 }
 

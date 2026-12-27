@@ -61,11 +61,14 @@ def _groups(user: str, links: list[Item]) -> tuple[list[Group], list[Group]]:
 
 
 def _create_due(groups: list[Group]) -> list[Group]:
-    """Create what is due in all groups, but not more than one request has time for."""
+    """Create what is due in all groups, but not more than one request has time for.
+
+    Not in groups that this person has never opened: others can put them into those and leave a lot to create there.
+    """
     left = rules.MOST_AT_ONCE
     current = []
     for group in groups:
-        after = rules.create_due(group, left) if left > 0 else group
+        after = rules.create_due(group, left) if left > 0 and group.link["seen"] else group
         left -= after.header["revision"] - group.header["revision"]
         current.append(after)
     return current
@@ -238,7 +241,7 @@ def get_payment_details(user: str) -> dict[str, Any]:
 
 @store.until_unchanged
 def put_payment_details(user: str, wanted: PaymentDetails) -> dict[str, Any]:
-    """Replace how I get paid. Whoever pays is warned when a method has held another value before."""
+    """Replace how I get paid. Whoever pays is warned of all that is new, unless it was the first."""
     if wanted.bank and wanted.bank.bic is None and needs_bic(wanted.bank.iban):
         check([Problem("bank.bic", Code.BIC_REQUIRED)])
     stored = _read_payment(user)
@@ -251,7 +254,7 @@ def put_payment_details(user: str, wanted: PaymentDetails) -> dict[str, Any]:
         if value and before and all(before[key] == text for key, text in value.items()):
             new[method] = before
         else:
-            new[method] = value and {**value, "updatedAt": clock.now(), "changed": method in ever}
+            new[method] = value and {**value, "updatedAt": clock.now(), "changed": bool(ever)}
     kept = [method for method in _METHODS if new[method] or method in ever]
     if new != old:
         item = store.new_item(store.payment_key(user), data={**new, "ever": kept})
@@ -284,6 +287,7 @@ def delete_account(user: str, access_token: str) -> None:
 
     The mark on the profile comes first: from then on the account cannot join or create anything.
     """
+    _check_sign_in(access_token)
     mark = store.new_item(
         store.profile_key(user),
         deleted=True,
@@ -297,9 +301,28 @@ def delete_account(user: str, access_token: str) -> None:
     _delete_sign_in(access_token)
 
 
+def _cognito() -> Any:  # noqa: ANN401
+    """Return a client for what people may do with their own token, which needs no rights of ours."""
+    return aws.client("cognito-idp", os.environ["AUTH_URL"], signature_version=UNSIGNED)
+
+
+def _check_sign_in(access_token: str) -> None:
+    """Refuse a token whose session was ended, before anything is gone. API Gateway does not see that."""
+    cognito = _cognito()
+    try:
+        cognito.get_user(AccessToken=access_token)
+    except cognito.exceptions.UserNotFoundException:
+        return  # An earlier attempt got as far as the last step.
+    except cognito.exceptions.NotAuthorizedException as error:
+        raise ApiError(Refusal.UNAUTHORIZED) from error
+    except (BotoCoreError, ClientError) as error:
+        logger.warning("sign_in_not_checked", reason=type(error).__name__)
+        raise ApiError(Refusal.BUSY) from error
+
+
 def _delete_sign_in(access_token: str) -> None:
-    """Delete the user in Cognito with the person's own token, which needs no rights of ours."""
-    cognito = aws.client("cognito-idp", os.environ["AUTH_URL"], signature_version=UNSIGNED)
+    """Delete the user in Cognito."""
+    cognito = _cognito()
     try:
         cognito.delete_user(AccessToken=access_token)
     except cognito.exceptions.UserNotFoundException:

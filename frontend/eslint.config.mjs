@@ -92,7 +92,13 @@ export default defineConfig([
     rules: {
       "playwright/expect-expect": [
         "error",
-        { assertFunctionNames: ["expectAccessible", "expectShares"] },
+        {
+          assertFunctionNames: [
+            "expectAccessible",
+            "expectShares",
+            "expectThiefToBeOut",
+          ],
+        },
       ],
       // The same journeys run on phones and on desktops, which differ in some steps.
       "playwright/no-conditional-expect": "off",

@@ -36,8 +36,9 @@ export interface Session {
   resend(email: string): Promise<void>;
   /** "confirm": the address was never confirmed. Then `confirm`, and `forgot` again. */
   forgot(email: string): Promise<"reset" | "confirm">;
-  reset(email: string, code: string, password: string): Promise<void>;
-  changePassword(current: string, next: string): Promise<void>;
+  /** False, here and below: the password is new, but other sessions or their notifications may go on. */
+  reset(email: string, code: string, password: string): Promise<boolean>;
+  changePassword(current: string, next: string): Promise<boolean>;
   /**
    * Signs in with the tokens that `ask` gets. For passkeys, whose code is loaded only when somebody uses them.
    * "cancelled" when `signal` was aborted, or somebody has signed in or out, before they came.
@@ -106,6 +107,11 @@ export function claimsOf(accessToken: string): Claims {
 }
 
 const clean = (email: string) => email.trim().toLowerCase();
+const succeeds = (work: Promise<unknown>) =>
+  work.then(
+    () => true,
+    () => false,
+  );
 
 export function createSession(ports: SessionPorts): Session {
   const { cognito, storage, tab, channel } = ports;
@@ -356,40 +362,46 @@ export function createSession(ports: SessionPorts): Session {
     await cognito.signOutEverywhere(accessToken);
   }
 
-  /** Ends all sessions that were made with the old password and starts a new one. */
+  /** Ends all sessions that were made with the old password and starts a new one. False when some may go on. */
   async function startAgain(
     email: string,
     password: string,
     stay: boolean,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { accessToken } = await cognito.signIn(email, password);
+    const end = () => cognito.signOutEverywhere(accessToken);
     // The password is new already, so nothing of this may stop it.
-    await ports.removePushes(accessToken).catch(() => undefined);
-    await cognito.signOutEverywhere(accessToken).catch(() => undefined);
+    const isQuiet = await succeeds(ports.removePushes(accessToken));
+    const isAlone = await succeeds(end().catch(end));
     adoptAgain(await cognito.signIn(email, password), stay);
+    return isQuiet && isAlone;
   }
 
   async function reset(
     email: string,
     code: string,
     password: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const address = clean(email);
     // The code works once. If only the sign-in failed, a second try goes straight there.
     const isDone =
       hasReset?.email === address && hasReset.password === password;
     if (!isDone) await cognito.reset(address, code.trim(), password);
     hasReset = { email: address, password };
-    await startAgain(address, password, ports.stays());
+    const isAlone = await startAgain(address, password, ports.stays());
     hasReset = null;
+    return isAlone;
   }
 
-  async function changePassword(current: string, next: string): Promise<void> {
+  async function changePassword(
+    current: string,
+    next: string,
+  ): Promise<boolean> {
     const accessToken = await getAccessToken();
     const email = await cognito.getEmail(accessToken);
     await cognito.changePassword(accessToken, current, next);
     // The password is changed by now. If this fails, at worst this device has to sign in again.
-    await startAgain(email, next, isStored).catch(() => undefined);
+    return startAgain(email, next, isStored).catch(() => false);
   }
 
   async function enter(

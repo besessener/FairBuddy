@@ -31,17 +31,14 @@ updates:
     schedule:
       interval: "weekly"
     groups:
-      # By name, because Dependabot cannot group uv by type. Not awscli, boto3, cosmic-ray and moto: they share packages
-      # with the Lambda. A test in infrastructure/tests/test_repository.py computes it.
+      # By name, because Dependabot cannot group uv by type. Not awscli, boto3, commitizen, cosmic-ray, deptry, moto,
+      # pytest and pytest-cov: they share packages with the Lambda or with what runs with the right to deploy. A test in
+      # infrastructure/tests/test_repository.py computes it.
       tools:
         patterns:
-          - "commitizen"
-          - "deptry"
           - "hypothesis"
           - "import-linter"
           - "prek"
-          - "pytest"
-          - "pytest-cov"
           - "ruff"
           - "ty"
           - "vulture"

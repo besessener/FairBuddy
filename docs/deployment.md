@@ -161,12 +161,24 @@ Set them with `pulumi config set fairbuddy:<name> <value> --stack "$STACK"` in t
 | `passkeyDomain`                 | `domain`, else the host of `siteUrl` | Where [passkeys](#passkeys) work. `PASSKEY_DOMAIN` sets it                                                                                                                                                                                               |
 | `boundary`                      | `false`                              | `true` limits every role of the stack, so that [GitHub can deploy it](#after-every-merge) and not give itself more. `init-github` sets it                                                                                                                |
 | `protect`                       | `false`                              | `true` for real data: [nothing important can be deleted](infrastructure.md#what-must-never-be-lost), and `http://localhost:3000` may no longer use the API. Needs `alertEmail`. On a stack that exists, [deploy it alone](runbook.md#a-deployment-fails) |
-| `alertEmail`                    | none                                 | Where alarms, budget warnings and requests for access go. Set it with `--secret`; AWS sends a mail that you have to confirm                                                                                                                              |
+| `alertEmail`                    | none                                 | Where alarms, budget warnings and requests for access go. Set it with `--secret`; AWS sends a mail that you have to [confirm](#confirm-the-address-for-alarms)                                                                                           |
 | `maxAccounts`                   | none: everybody can sign up          | [How many accounts there may be](#only-people-you-know), at least 1. New ones then need an invitation or your permission. Needs `alertEmail`                                                                                                             |
 | `monthlyBudgetUsd`              | `10`                                 | Limit for the budget warning                                                                                                                                                                                                                             |
 | `emailIdentityArn`, `emailFrom` | none                                 | Send code emails through your own SES sender                                                                                                                                                                                                             |
 
 The region is `aws:region`, `eu-central-1` if you do not set it. It cannot be changed later without starting anew.
+
+### Confirm the address for alarms
+
+Do not open the link in the mail from AWS. It would work, but then every later mail has a link that ends the subscription without a sign-in, and some mail programs open links by themselves. Copy the link instead, take the text between `Token=` and `&Endpoint`, and confirm with your login soon after the deployment, because the token does not last long:
+
+```bash
+topic="$(uv run aws sns list-topics --output text \
+  --query "Topics[?contains(TopicArn, ':fairbuddy-$STACK-alarms-')].TopicArn")"
+uv run aws sns confirm-subscription --topic-arn "$topic" --token "<token>" --authenticate-on-unsubscribe true
+```
+
+From then on only somebody with a login for the AWS account can end it.
 
 ### Passkeys
 
@@ -196,7 +208,7 @@ Then deploy, and publish the site again if it is older than this setting. From n
 - Accounts that exist are not touched, even if there are more than that.
 - Without an account the app works as before.
 
-You need to have confirmed the mail that AWS sent to `alertEmail`; without that no request reaches you. The number is [not exact](infrastructure.md#the-gate). Take the setting out to open the site again.
+You need to have [confirmed the address](#confirm-the-address-for-alarms) in `alertEmail`; without that no request reaches you. The number is [not exact](infrastructure.md#the-gate). Take the setting out to open the site again.
 
 If [GitHub deploys](#after-every-merge), run `init-github` before you merge this setting: the Lambdas need more rights than before, and until they have them nobody can sign up. The [smoke test](#6-check) notices it if you forget.
 

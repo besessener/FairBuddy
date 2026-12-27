@@ -504,6 +504,7 @@ export function createTrialApi(
         const checked = checkDetails(input);
         const row = await readPayment(transaction);
         const ever = new Set(row.ever);
+        const changed = ever.size > 0;
         const updatedAt = isoTime(now());
         const next = <V extends object>(
           method: keyof PaymentDetails,
@@ -517,7 +518,6 @@ export function createTrialApi(
               ([field, text]) => old[field as keyof typeof old] === text,
             );
           if (isSame) return old;
-          const changed = ever.has(method);
           ever.add(method);
           return { ...value, updatedAt, changed };
         };

@@ -17,14 +17,14 @@ The parts of `test frontend` are commands of their own: `./buddy.sh frontend typ
 
 ## Layers
 
-| Layer               | Tool                                     | Proves                                                                                                                                         |
-| ------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Domain, twice       | pytest and vitest                        | Money, splits, balances, transfers, schedules, text and payment data                                                                           |
-| API                 | pytest with an emulated table and bucket | Routes, permissions, conflicts, retries, purging, what is logged; who gets which push message, and its encryption with the example of RFC 8291 |
-| Site logic          | vitest                                   | Store, queue, offline copy, also one of the first release, service worker, sign-in, parsers, exports                                           |
-| Site in the browser | Playwright                               | Whole journeys in Chromium, Firefox and WebKit, by touch, mouse and keyboard                                                                   |
-| Infrastructure      | pytest with Pulumi mocks                 | Permissions, origins, protection, hosting                                                                                                      |
-| Repository          | pytest                                   | Workflows use `buddy.sh`, documentation links lead somewhere, required checks exist, no tool that merges itself reaches the site or the Lambda |
+| Layer               | Tool                                     | Proves                                                                                                                                                         |
+| ------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain, twice       | pytest and vitest                        | Money, splits, balances, transfers, schedules, text and payment data                                                                                           |
+| API                 | pytest with an emulated table and bucket | Routes, permissions, conflicts, retries, purging, what is logged; who gets which push message, and its encryption with the example of RFC 8291                 |
+| Site logic          | vitest                                   | Store, queue, offline copy, also one of the first release, service worker, sign-in, parsers, exports                                                           |
+| Site in the browser | Playwright                               | Whole journeys in Chromium, Firefox and WebKit, by touch, mouse and keyboard                                                                                   |
+| Infrastructure      | pytest with Pulumi mocks                 | Permissions, origins, protection, hosting                                                                                                                      |
+| Repository          | pytest                                   | Workflows use `buddy.sh`, documentation links lead somewhere, required checks exist, no tool that merges itself reaches the site, the Lambda or the deployment |
 
 ### Coverage
 

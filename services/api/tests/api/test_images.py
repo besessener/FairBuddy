@@ -50,7 +50,7 @@ def test_a_receipt(world, team):
     assert result["entry"]["updatedBy"] is None
     assert f"images/{team.id}/{first}.jpg" in world.images()
     stored = cloud.s3.head_object(Bucket=BUCKET, Key=f"images/{team.id}/{first}.jpg")
-    assert (stored["ContentType"], stored["CacheControl"]) == ("image/jpeg", "private, max-age=3600")
+    assert (stored["ContentType"], stored["CacheControl"]) == ("image/jpeg", "no-store")
     before = world.dump()
     assert ben.put(path, {"imageId": first}) == result
     assert world.dump() == before
@@ -59,6 +59,8 @@ def test_a_receipt(world, team):
     where, query = key_of(shown["url"])
     assert where == f"/images/{team.id}/{first}.jpg"
     assert query["X-Amz-Expires"] == ["3600"]
+    # Also for receipts from before S3 kept this with them.
+    assert query["response-cache-control"] == ["no-store"]
     assert shown["expiresAt"] == "2026-06-15T13:00:00Z"
 
     second = world.upload(team.id, world.id("FMAG"))

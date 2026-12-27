@@ -152,7 +152,20 @@ People see that their request was sent, but you get no mail.
     uv run aws sns list-subscriptions-by-topic --topic-arn "$topic" --query "Subscriptions[].SubscriptionArn"
     ```
 
-    It should name a subscription. `PendingConfirmation` waits for you to open the link in the mail from AWS. If there is none, or it says `Deleted`, deploy again: Pulumi makes a new one, and you confirm it.
+    It should name a subscription. `PendingConfirmation` waits for you to confirm it. If there is none, or it says `Deleted`, deploy again: Pulumi makes a new one, and AWS sends a new mail. Do not open the link in it, because a subscription that was confirmed like that can be ended by any mail program again. Copy the link, take the text between `Token=` and `&Endpoint`, and run this soon after the deployment:
+
+    ```bash
+    uv run aws sns confirm-subscription --topic-arn "$topic" --token "<token>" --authenticate-on-unsubscribe true
+    ```
+
+    To see how a subscription was confirmed, put its ARN from above into this:
+
+    ```bash
+    uv run aws sns get-subscription-attributes --subscription-arn "<arn>" \
+      --query "Attributes.ConfirmationWasAuthenticated"
+    ```
+
+    It should say `"true"`. If not, end it with `uv run aws sns unsubscribe --subscription-arn "<arn>"`, deploy again and confirm the new one as above.
 
 1. Did the same person ask before? Until you allow it, and for 30 days at most, a second request sends no second mail. [Create the account by hand](deployment.md#create-an-account-by-hand); the request ends by itself.
 
@@ -256,6 +269,8 @@ git switch --detach v1.2.3
 If that version has no push messages yet, and this one has, Pulumi wants to delete their key. With `protect: true` it refuses until you take the protection off, as in step 2 of [Change the key](#change-the-key-of-the-push-messages), only without `pulumi up`. When you go forward again, the stack has a new key: [tell the site](deployment.md#5-tell-the-site).
 
 If that version has no [domain](deployment.md#a-domain-of-your-own) yet, and this one has one at Cloudflare, do not revert everything at once: the older workflow has no key for Cloudflare and cannot remove the DNS entries. First merge a change that only takes `domain` and `cloudflareZone` out of `Pulumi.<stack>.yaml` and sets `passkeyDomain` again. Once that is live, revert the rest, but keep `protect: true`. By hand, set `CLOUDFLARE_API_TOKEN` first.
+
+If that version still has a headers policy of its own at CloudFront, GitHub may not make it: deploy it once with your own login, run its `init-github`, and only then revert on `main`.
 
 The site: start the workflow **Deploy Pages** for that tag, or run `./buddy.sh pulumi publish-site`. If the user pool, the table or the bucket shows `replace` in the preview, say no.
 

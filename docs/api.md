@@ -28,15 +28,15 @@ JSON over HTTPS, on one HTTP API in front of one Lambda. A second one [tells peo
 
 ### Me
 
-| Operation             | Route                     | Answer           | Notes                                                                                                                                       |
-| --------------------- | ------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getHome`             | `GET /home`               | `Home`           | `profile` is null at the first visit. Creates recurring entries that are due, and finishes a change of my profile that broke off            |
-| `putProfile`          | `PUT /me`                 | `Profile`        | Name, emoji and colour are copied to my spots. `imageId` is ignored: the photo has routes of its own                                        |
-| `deleteAccount`       | `DELETE /me`              | 204              | [Deleting an account](security.md#personal-data); can be repeated                                                                           |
-| `getMyPaymentDetails` | `GET /me/payment-details` | `PaymentDetails` |                                                                                                                                             |
-| `putMyPaymentDetails` | `PUT /me/payment-details` | `PaymentDetails` | Null removes a method. `changed` says that it ever held another value                                                                       |
-| `savePush`            | `PUT /me/push`            | 204              | Tell this browser about changes: `{endpoint, p256dh, auth, language}` as the browser gives them. The same one again replaces what is stored |
-| `removePushes`        | `DELETE /me/push`         | 204              | Forget all browsers of the account, and refuse new ones from sessions that began before                                                     |
+| Operation             | Route                     | Answer           | Notes                                                                                                                                                     |
+| --------------------- | ------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getHome`             | `GET /home`               | `Home`           | `profile` is null at the first visit. Creates recurring entries that are due in groups I have opened, and finishes a change of my profile that broke off  |
+| `putProfile`          | `PUT /me`                 | `Profile`        | Name, emoji and colour are copied to my spots. `imageId` is ignored: the photo has routes of its own                                                      |
+| `deleteAccount`       | `DELETE /me`              | 204              | [Deleting an account](security.md#personal-data); can be repeated                                                                                         |
+| `getMyPaymentDetails` | `GET /me/payment-details` | `PaymentDetails` |                                                                                                                                                           |
+| `putMyPaymentDetails` | `PUT /me/payment-details` | `PaymentDetails` | Null removes a method. `changed` says that there was something else before: another value, or another method. It is false only for what was entered first |
+| `savePush`            | `PUT /me/push`            | 204              | Tell this browser about changes: `{endpoint, p256dh, auth, language}` as the browser gives them. The same one again replaces what is stored               |
+| `removePushes`        | `DELETE /me/push`         | 204              | Forget all browsers of the account, and refuse new ones from sessions that began before                                                                   |
 
 ### Groups
 

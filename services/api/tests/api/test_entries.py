@@ -288,6 +288,23 @@ def test_an_import_is_all_or_nothing(world, team):
     assert world.dump() == before
 
 
+def test_a_list_that_is_too_long_is_one_problem(team):
+    """Not one for every line in it: those of a whole import would need most of the memory."""
+    spots = list(team.spots.values())
+    splits = [
+        {"mode": "items", "members": spots, "items": [{}] * 61},
+        {"mode": "items", "members": [None] * 101, "items": []},
+        {"mode": "equal", "members": [None] * 101},
+    ]
+    entries = [team.expense(split=split) for split in splits]
+    answer = team.owner.call("POST", f"{team.path}/entries/batch", {"entries": entries})
+    assert answer.fields == {
+        "entries.0.split.items": "length",
+        "entries.1.split.members": "length",
+        "entries.2.split.members": "length",
+    }
+
+
 def test_fifty_entries_at_once(team):
     entries = [team.expense(3 * k) for k in range(1, 51)]
     result = team.owner.post(f"{team.path}/entries/batch", {"entries": entries}, 200)

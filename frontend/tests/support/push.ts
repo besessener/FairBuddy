@@ -76,7 +76,10 @@ export const pretendPush = (
         Object.assign(PushManager.prototype, pushManager);
         return;
       }
-      const registration = Object.assign(new EventTarget(), { pushManager });
+      const registration = Object.assign(new EventTarget(), {
+        pushManager,
+        getNotifications: async () => [],
+      });
       const container = Object.assign(new EventTarget(), {
         ready: Promise.resolve(registration),
         getRegistration: async () => registration,

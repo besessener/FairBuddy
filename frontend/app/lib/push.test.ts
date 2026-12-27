@@ -10,6 +10,9 @@ const KEY = Buffer.from(BYTES).toString("base64url");
 
 let count: number;
 let here: FakeSubscription | null;
+/** Notifications on display. */
+let shown: string[];
+let isListed: boolean;
 let answer: NotificationPermission;
 let isSupported: boolean;
 /** The next calls of the API get these. 0: no connection. */
@@ -62,6 +65,8 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/FairBuddy");
   count = 0;
   here = null;
+  shown = [];
+  isListed = true;
   answer = "granted";
   isSupported = true;
   statuses = [];
@@ -74,6 +79,12 @@ beforeEach(() => {
   meanwhile = () => undefined;
 
   const registration = {
+    getNotifications: async () => {
+      if (!isListed) throw new Error("no list");
+      return shown.map((title) => ({
+        close: () => (shown = shown.filter((other) => other !== title)),
+      }));
+    },
     pushManager: {
       getSubscription: async () => here,
       subscribe: async (options: PushSubscriptionOptionsInit) => {
@@ -184,6 +195,22 @@ describe("turning off", () => {
     await disablePush();
     expect([here, mark(), calls.length]).toEqual([null, undefined, 1]);
     await disablePush();
+  });
+
+  it("takes away what is on display", async () => {
+    const { disablePush, enablePush } = await load();
+    await enablePush(session);
+    shown = ["Cabin", "Trip"];
+    await disablePush();
+    expect([shown, here, mark()]).toEqual([[], null, undefined]);
+  });
+
+  it("ends them also when the browser does not say what is on display", async () => {
+    const { disablePush, enablePush } = await load();
+    await enablePush(session);
+    isListed = false;
+    await disablePush();
+    expect([here, mark()]).toEqual([null, undefined]);
   });
 
   it("does not wait for the server when somebody signs out", async () => {

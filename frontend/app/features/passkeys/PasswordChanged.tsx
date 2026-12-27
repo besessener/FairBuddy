@@ -5,16 +5,19 @@ import { Dialog } from "../../components/Dialog";
 import { Foot } from "../../components/Foot";
 import { Slab } from "../../components/Slab";
 import { useT } from "../../hooks/translate";
+import type { Others } from "./count";
 import { messages } from "./messages";
 
-/** A new password locks nobody out who has a passkey, so whoever had the old one may have added one. */
+/**
+ * What a new password has not ended. It locks nobody out who has a passkey, so whoever had the old one may have added
+ * one.
+ */
 export function PasswordChanged({
   count,
+  isAlone,
   onShow,
   onClose,
-}: {
-  /** Null: nobody could tell. */
-  count: number | null;
+}: Others & {
   /** On to the list of passkeys. */
   onShow: () => void;
   onClose: () => void;
@@ -26,16 +29,27 @@ export function PasswordChanged({
       title={t("passwordDone")}
       onClose={onClose}
       footer={
-        <Foot words={<Button onClick={onClose}>{t("goOn")}</Button>}>
-          <Slab data-focus-first onClick={onShow}>
-            {t("show")}
+        count === 0 ? (
+          <Slab data-focus-first onClick={onClose}>
+            {t("goOn")}
           </Slab>
-        </Foot>
+        ) : (
+          <Foot words={<Button onClick={onClose}>{t("goOn")}</Button>}>
+            <Slab data-focus-first onClick={onShow}>
+              {t("show")}
+            </Slab>
+          </Foot>
+        )
       }
     >
       <div className="stack-3">
-        <p>{count === null ? t("mayHave") : t("alsoHave", { count })}</p>
-        <p>{t("notSure")}</p>
+        {!isAlone && <p>{t("othersMayStay")}</p>}
+        {count !== 0 && (
+          <>
+            <p>{count === null ? t("mayHave") : t("alsoHave", { count })}</p>
+            <p>{t("notSure")}</p>
+          </>
+        )}
       </div>
     </Dialog>
   );

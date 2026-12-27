@@ -57,8 +57,9 @@ Dependabot opens pull requests once a week, for versions that are at least a wee
 
 Everything else waits for a person:
 
-- whatever ends up in the app, builds the site or shares a package with one of the two. Tests compute that from `uv.lock` and `package-lock.json`
+- whatever ends up in the app, builds the site or runs with the right to deploy, and whatever shares a package with one of these. Tests compute that from `uv.lock` and `package-lock.json`
 - GitHub Actions, because some of them run with the right to deploy
 - major versions and security updates
+- a pull request to which somebody has added a commit
 
 It works only after `./buddy.sh repo ruleset <owner>/FairBuddy`, which also allows auto-merge in the repository. Without required checks GitHub would merge at once, so the workflow then stops with an error. Such a merge starts no run on `main`; its checks ran in the pull request, and the site does not change.

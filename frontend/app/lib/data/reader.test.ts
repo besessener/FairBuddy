@@ -158,6 +158,34 @@ describe("a group", () => {
     expect(tab.titles()).toEqual(["Pizza", "Taxi"]);
   });
 
+  it("is not read twice when all is read while it is on its way", async () => {
+    const { reader } = await open();
+    await server.api.createEntry(G, entry({ title: "Rent" }));
+    await reader.home(true);
+    server.calls.length = 0;
+    await Promise.all([reader.group(G), reader.all()]);
+    expect(reads("getGroup")).toBe(1);
+  });
+
+  it("is read again when home learns of something newer on the way", async () => {
+    const { reader, store } = await open();
+    await server.api.createEntry(G, entry({ title: "Rent" }));
+    const getGroup = server.api.getGroup.bind(server.api);
+    vi.spyOn(server.api, "getGroup").mockImplementationOnce(async (...args) => {
+      const old = await getGroup(...args);
+      await server.api.createEntry(G, entry({ title: "Gas" }));
+      await reader.home(true);
+      void reader.all();
+      return old;
+    });
+    await reader.group(G, true);
+    await settle();
+    const titles = Object.values(store.get().entries[G]!).map(
+      ({ title }) => title,
+    );
+    expect(titles.sort()).toEqual(["Gas", "Pizza", "Rent"]);
+  });
+
   it("disappears when I am no longer in it", async () => {
     const tab = await open();
     await server.api.deleteGroup(G, 1);
