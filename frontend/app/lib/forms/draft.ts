@@ -354,7 +354,7 @@ export function copyOf(
   };
 }
 
-/** After "Save and new": the next expense starts with the same day, payer, currency, category and split. */
+/** After "Add and new": the next expense starts with the same day, payer, currency, category and split. */
 export function nextDraft(
   draft: Draft,
   group: Group,

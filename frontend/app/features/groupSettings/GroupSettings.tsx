@@ -206,6 +206,7 @@ function End({ group }: { group: Group }) {
   return (
     <Card id="end" title={t("end")}>
       <ActionRow
+        danger
         title={t("leave")}
         aria-haspopup="dialog"
         aria-disabled={blocked}

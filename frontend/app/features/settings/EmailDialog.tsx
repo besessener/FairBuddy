@@ -38,6 +38,7 @@ export function EmailDialog({
   const [wasSent, setWasSent] = useState(false);
   const [isSent, setIsSent] = useState(false);
   const [code, setCode] = useState("");
+  const [isHasty, setIsHasty] = useState(false);
   const address = email.trim();
   const isBad = wasSent && !isEmail(address);
 
@@ -51,7 +52,11 @@ export function EmailDialog({
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSent) return isWholeCode(code) ? confirm(code) : undefined;
+    if (isSent) {
+      if (isWholeCode(code)) return confirm(code);
+      setIsHasty(true);
+      return focusInvalid(event.currentTarget);
+    }
     setWasSent(true);
     if (!isEmail(address) || !password) {
       return focusInvalid(event.currentTarget);
@@ -67,6 +72,7 @@ export function EmailDialog({
   return (
     <Dialog
       key={isSent ? "code" : "email"}
+      size="ask"
       title={t("emailTitle")}
       onClose={onClose}
       onBack={
@@ -74,6 +80,7 @@ export function EmailDialog({
           ? () => {
               setIsSent(false);
               setCode("");
+              setIsHasty(false);
               clear();
             }
           : undefined
@@ -89,7 +96,7 @@ export function EmailDialog({
         </Slab>
       }
     >
-      <form id={form} noValidate onSubmit={submit} className="stack-4">
+      <form id={form} noValidate onSubmit={submit} className="stack-5">
         {isSent ? (
           <>
             <p className="text-body wrap-anywhere">
@@ -101,6 +108,7 @@ export function EmailDialog({
               onWhole={(entered) => void confirm(entered)}
               onResend={send}
               isInvalid={error !== null}
+              isMissing={isHasty && !isWholeCode(code)}
             />
           </>
         ) : (

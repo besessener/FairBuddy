@@ -128,11 +128,11 @@ function Start({ onPick }: { onPick: (preset: Preset | null) => void }) {
         {[...IDEAS, null].map((idea) => {
           const name = t(idea?.word ?? "ownGroup");
           return (
-            <li key={name}>
+            <li key={name} className="flex">
               <button
                 type="button"
                 onClick={() => onPick(idea && { name, emoji: idea.emoji })}
-                className="flex min-h-15 w-full items-center gap-3 text-left font-medium active:bg-wash"
+                className="bleed flex min-h-15 flex-1 items-center gap-3 px-(--m) text-left font-medium active:bg-wash"
               >
                 <span
                   aria-hidden="true"
@@ -142,7 +142,7 @@ function Start({ onPick }: { onPick: (preset: Preset | null) => void }) {
                 </span>
                 {name}
                 <span className="ml-auto">
-                  <Icon name="forward" size={16} />
+                  <Icon name="forward" />
                 </span>
               </button>
             </li>

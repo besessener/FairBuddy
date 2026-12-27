@@ -49,7 +49,7 @@ test("an expense from N to Enter without touching the mouse", async ({
   await expect(app.entry("Pizza")).toBeHidden();
 });
 
-test("save and new keeps going", async ({ app, page }) => {
+test("add and new keeps going", async ({ app, page }) => {
   await app.open(demo({ new: true }));
   for (const [amount, title] of [
     ["5", "Coffee"],

@@ -59,7 +59,7 @@ function StatusSlab({
   return (
     <>
       {isSplit && resolved.left > 0 && (
-        <div className="border-t px-(--m)">
+        <div className="flex min-h-14 items-center border-t px-(--m)">
           <Button
             onClick={() =>
               api.set({ split: spreadRest(draft, group, separator).split })
@@ -76,31 +76,23 @@ function StatusSlab({
       )}
       {/* One button for all of it, so that the focus stays on it. */}
       <Slab
-        icon="check"
+        icon={isPasting ? "plus" : "check"}
         onClick={done}
         className={
-          isOpen && !isPasting
-            ? "border-t bg-wash text-muted [&>svg]:hidden"
-            : ""
+          isOpen && !isPasting ? "bg-wash text-muted [&>svg]:hidden" : ""
         }
       >
         {isPasting ? (
           t("pasteAdd")
         ) : isSentence ? (
-          <span id={statusId(of)} className="block text-body font-medium">
-            {text}
-          </span>
+          <span id={statusId(of)}>{text}</span>
         ) : (
           <span className="flex items-center justify-between gap-4">
             {c("done")}
             {!isWarning && (
               <span
                 id={statusId(of)}
-                className={
-                  tone === "plain"
-                    ? "text-right text-meta font-normal"
-                    : `text-right text-body font-medium ${isOpen ? "text-ink" : ""}`
-                }
+                className={`text-right text-body font-medium ${isOpen ? "text-ink" : ""}`}
               >
                 {text}
               </span>

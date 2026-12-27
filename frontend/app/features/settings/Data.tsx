@@ -115,6 +115,7 @@ function DeletedGroups() {
               })}
             >
               <Button
+                icon="undo"
                 busy={isBusy}
                 aria-label={`${t("bringBack")}: ${group.name}`}
                 onClick={async () => {
@@ -168,6 +169,7 @@ function HiddenPeople() {
               title={name}
             >
               <Button
+                icon="eye"
                 aria-disabled={blocked}
                 aria-label={`${t("show")}: ${name}`}
                 onClick={() =>

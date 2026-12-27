@@ -184,6 +184,7 @@ export function PasskeysDialog({
                 </p>
               </div>
               <Button
+                variant="danger"
                 aria-label={t("removeOf", about(item))}
                 data-focus-first={item.id === chosen?.id ? "" : undefined}
                 onClick={() => {

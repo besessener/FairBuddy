@@ -68,7 +68,7 @@ export function SelectField({
           )}
         </select>
         <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center">
-          <Icon name="down" />
+          <Icon name="down" size={16} />
         </span>
       </div>
     </FieldFrame>

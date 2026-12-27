@@ -193,12 +193,12 @@ function Largest({ group, found }: Part) {
             <AppLink
               href={groupUrl({ g: group.id, view: "insights", e: entry.id })}
               overlay="push"
-              className="flex min-h-15 items-center gap-3 py-2 hover:bg-wash"
+              className="-mx-2 flex min-h-15 items-center gap-3 px-2 py-2 hover:bg-wash"
             >
               <span className="flex-none @max-[14rem]:hidden">
                 <CategoryIcon category={entry.category} kind={entry.kind} />
               </span>
-              <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+              <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
                 <span className="min-w-0 flex-[1_1_7rem]">
                   <span className="block font-medium wrap-anywhere">
                     {entry.title || c(entry.category ?? "other")}

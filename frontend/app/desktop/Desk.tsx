@@ -4,8 +4,8 @@ import { type ReactNode, useEffect, useId } from "react";
 
 import { IconButton } from "../components/IconButton";
 import { useT } from "../hooks/i18n";
+import { common } from "../lib/i18n/messages";
 import { enterPanel } from "./focus";
-import { messages } from "./messages";
 
 /**
  * The main column and, beside it, the one thing somebody is looking at. That comes first in the page, or the keyboard
@@ -77,7 +77,7 @@ export function Panel({
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  const t = useT(messages);
+  const t = useT(common);
   const heading = useId();
   useEffect(() => {
     enterPanel(Boolean(focusKey));
@@ -116,7 +116,7 @@ export function Panel({
               {onClose && (
                 <IconButton
                   icon="close"
-                  label={t("closePanel")}
+                  label={t("close")}
                   shortcut="Esc"
                   onClick={onClose}
                 />
@@ -127,7 +127,7 @@ export function Panel({
         </Part>
       </div>
       {footer && (
-        <div className="foot sticky bottom-0 z-10 self-end border-t bg-ground [grid-area:1/1]">
+        <div className="foot sticky bottom-0 z-10 self-end bg-ground [grid-area:1/1]">
           {footer}
         </div>
       )}

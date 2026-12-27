@@ -437,7 +437,7 @@ test("a request that cannot be loaded is loaded again", async ({
   watch.allow(/status of [45]0[04]/);
   await playAccess(page, { GET: { status: 500, json: {} } });
   await app.open("allow/#AAAAAAAAAAAAAAAAAAAAAA");
-  await expect(heading(app, "We couldn't load this request.")).toBeVisible();
+  await expect(heading(app, "We couldn't load this request")).toBeVisible();
   await playAccess(page, { GET: REQUEST });
   await app.press("Try again").click();
   await expect(page.getByText("Mia", { exact: true })).toBeVisible();

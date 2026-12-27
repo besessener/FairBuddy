@@ -54,7 +54,6 @@ export const messages = defineMessages(
     sendCode: "Send code",
     confirmNow: "Confirm",
     resetNow: "Set new password",
-    codeMissing: "Enter all 6 digits.",
     forgotBody: "Tell us your email, and we send you a code for a new one.",
 
     sent: "We sent a code to {email}.",
@@ -126,7 +125,6 @@ export const messages = defineMessages(
     sendCode: "Code senden",
     confirmNow: "Bestätigen",
     resetNow: "Neues Passwort setzen",
-    codeMissing: "Gib alle 6 Ziffern ein.",
     forgotBody:
       "Sag uns deine E-Mail, dann schicken wir dir einen Code für ein neues.",
 

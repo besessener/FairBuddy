@@ -344,7 +344,7 @@ test.describe("an expense", () => {
     const row = linkOf(app);
     await swipe(row, 200);
     await expect(app.title).toHaveValue(TITLE);
-    await app.press("Close").click();
+    await app.press("Back").click();
     await expect(app.heading).toHaveText(NAME);
     await expect(behind(row)).toHaveCount(0);
     await expect(row).toBeFocused();

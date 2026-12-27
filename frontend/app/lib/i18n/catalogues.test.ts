@@ -46,8 +46,8 @@ it("finds the catalogues", () => {
 
 /** In German these are two things. */
 const TWO_MEANINGS = [
-  ...["Add", "All", "Anyone", "Back to", "Dinner", "Equally", "Other"],
-  ...["Paid by", "Search", "Share", "Split", "To", "you"],
+  ...["Add", "All", "Back to", "Dinner", "Other"],
+  ...["Search", "Share", "Split", "To", "you"],
 ];
 
 it("calls the same thing by the same name everywhere", () => {

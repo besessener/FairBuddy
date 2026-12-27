@@ -26,13 +26,14 @@ export function CategoryRows({
     onDone?.();
   };
   return (
-    <fieldset {...keys}>
+    // The first line above is cut off, however many columns there are.
+    <fieldset {...keys} className="overflow-hidden">
       <legend className="sr-only">{t("chooseCategory")}</legend>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-6">
+      <div className="-mt-px grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-6">
         {CATEGORIES.map((category) => (
           <label
             key={category}
-            className="focus-box flex min-h-12 cursor-pointer select-none items-center gap-3 border-b has-checked:font-bold"
+            className="focus-box flex min-h-12 cursor-pointer select-none items-center gap-3 border-t has-checked:font-bold has-focus-visible:-outline-offset-3"
           >
             <input
               type="radio"

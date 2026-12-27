@@ -163,7 +163,7 @@ export const messages = defineMessages(
 
     haptics: "Vibrieren beim Tippen",
     hapticsHint: "Ein kurzer Impuls, wenn etwas gespeichert ist.",
-    keys: "Kürzel mit einer einzelnen Taste",
+    keys: "Kürzel mit nur einer Taste",
     keysHint: "Zum Beispiel N für eine neue Ausgabe. Strg K geht immer.",
 
     moveTrial: {

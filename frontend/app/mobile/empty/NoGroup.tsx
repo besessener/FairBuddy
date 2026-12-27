@@ -17,7 +17,7 @@ export function NoGroup({ onRetry }: { onRetry?: () => void }) {
       {onRetry ? (
         <ErrorBlock heading="h1" title={c("loadFailed")} onRetry={onRetry} />
       ) : (
-        <EmptyState heading="h1" title={t("noAccess")}>
+        <EmptyState heading="h1" title={t("noAccess")} body={t("noAccessBody")}>
           <AppLink href={groupsUrl()} className="word word-main">
             {t("toGroups")}
           </AppLink>

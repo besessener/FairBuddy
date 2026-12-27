@@ -34,7 +34,7 @@ export const messages = defineMessages(
     loading: "Older expenses are still loading, so these numbers can grow.",
     emptyTitle: "Too early to tell",
     emptyBody: "Add a few expenses to see where the money goes.",
-    nothing: "Nothing was spent in this time.",
+    nothing: "Nothing was spent in this time",
   },
   {
     period: "Zeitraum",
@@ -69,6 +69,6 @@ export const messages = defineMessages(
     loading: "Ältere Ausgaben laden noch, die Zahlen können also noch steigen.",
     emptyTitle: "Noch zu früh",
     emptyBody: "Mit ein paar Ausgaben siehst du hier, wohin das Geld geht.",
-    nothing: "In dieser Zeit wurde nichts ausgegeben.",
+    nothing: "In dieser Zeit wurde nichts ausgegeben",
   },
 );

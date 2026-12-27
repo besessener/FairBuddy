@@ -266,7 +266,7 @@ function ViewOptions({
   return (
     <Popover label={t("view")} set={Boolean(filters.kind)}>
       <fieldset>
-        <legend className="px-4 py-1 text-meta text-muted">{t("kind")}</legend>
+        <legend className="px-4 py-1 text-meta font-medium">{t("kind")}</legend>
         {KINDS.map((id) => (
           <Choice
             key={id}
@@ -294,9 +294,7 @@ function ViewOptions({
           />
         </div>
         <ChoiceGroup
-          legend={
-            <span className="font-normal text-muted">{t("density")}</span>
-          }
+          legend={t("density")}
           look="words"
           value={density}
           onChange={(value) =>
@@ -321,7 +319,7 @@ function ViewOptions({
             onClick={onClick}
             className="flex min-h-9 items-center gap-3 px-4 text-left hover:bg-wash pointer-coarse:min-h-11"
           >
-            <Icon name={icon} size={16} />
+            <Icon name={icon} />
             {t(key)}
           </button>
         ))}
@@ -453,31 +451,31 @@ export function BulkBar({
     {
       label: t("exportCsv"),
       icon: "download",
-      isShort: true,
       onClick: onExport,
     },
-    { label: c("delete"), icon: "trash", isShort: false, onClick: onDelete },
+    { label: c("delete"), icon: "trash", onClick: onDelete },
     {
       label: t("clearSelection"),
       icon: "close",
-      isShort: true,
       onClick: onClear,
     },
   ] as const;
   return (
     <div className="flex min-h-12 flex-wrap items-center gap-x-6">
       <p className="min-w-0 flex-1 truncate font-medium">{text}</p>
-      {actions.map(({ label, icon, isShort, onClick }) => (
+      {actions.map(({ label, icon, onClick }) => (
         <button
           key={label}
           type="button"
           title={label}
           onClick={onClick}
-          className={`word word-icon ${SMALL}`}
+          className={`word word-icon ${icon === "trash" ? "word-danger" : ""} ${SMALL}`}
         >
           <Icon name={icon} size={16} />
           <span
-            className={isShort ? "sr-only @min-[39rem]/main:not-sr-only" : ""}
+            className={
+              icon === "trash" ? "" : "sr-only @min-[39rem]/main:not-sr-only"
+            }
           >
             {label}
           </span>

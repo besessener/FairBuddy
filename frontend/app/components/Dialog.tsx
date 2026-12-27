@@ -17,7 +17,7 @@ import { IconButton } from "./IconButton";
 const SIZES = {
   /** The whole screen on a phone. */
   sheet: "raised sheet w-full max-w-none md:max-w-120",
-  /** For a question or a field or two: as high as its content. */
+  /** For a question or a few fields: as high as its content. */
   ask: "raised sheet ask w-full max-w-none md:max-w-120",
   // Only its lower edge moves when the content changes, so what is pressed stays under the mouse.
   wide: "raised sheet w-full max-w-none md:mt-[min(12vh,6rem)] md:max-h-[calc(100%-min(12vh,6rem)-1rem)] md:max-w-3xl",

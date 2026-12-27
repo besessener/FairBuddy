@@ -10,7 +10,6 @@ import { Boundary } from "../components/Boundary";
 import { GroupBalance } from "../components/GroupBalance";
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
-import { SkeletonRows } from "../components/SkeletonRows";
 import { TransferList } from "../components/TransferList";
 import { messages as shared } from "../components/balances/messages";
 import { useT } from "../hooks/i18n";
@@ -21,12 +20,12 @@ import { transfers } from "../lib/domain/transfers";
 import { common, views } from "../lib/i18n/messages";
 import { whoseTurn } from "../lib/turn";
 import { type GroupUrl, groupUrl, withoutOverlay } from "../lib/urls";
+import { ActivityFeed } from "./ActivityFeed";
 import { Panel } from "./Desk";
 import { messages } from "./messages";
 import { givePayer } from "./payer";
-import { loadActivity, loadEditor, loadEntry, loadMember } from "./preload";
+import { loadEditor, loadEntry, loadMember } from "./preload";
 
-const loading = () => <SkeletonRows rows={4} />;
 const EditorPanel = dynamic(
   () => loadEditor().then((module) => module.EditorPanel),
   { ssr: false },
@@ -37,11 +36,7 @@ const EntryPanel = dynamic(
 );
 const MemberAudit = dynamic(
   () => loadMember().then((module) => module.MemberAudit),
-  { ssr: false, loading },
-);
-const ActivityFeed = dynamic(
-  () => loadActivity().then((module) => module.ActivityFeed),
-  { ssr: false, loading },
+  { ssr: false },
 );
 
 /** From here on the balances have a column of their own. */
@@ -60,25 +55,25 @@ function Turn({ group, entries, url }: Props) {
   if (!member) return null;
   const isMe = member.id === group.me;
   return (
-    <AppLink
-      href={groupUrl({ ...withoutOverlay(url), new: true, payer: member.id })}
-      overlay={url.e || url.new ? "replace" : "push"}
-      onClick={url.new && !url.copy ? () => givePayer(member.id) : undefined}
-      className="flex min-h-13 items-center gap-3 border-y py-1.5 hover:bg-wash focus-visible:-outline-offset-3"
-    >
-      <Avatar {...member} size={28} />
-      <span className="min-w-0 flex-1">
-        <span className="block wrap-anywhere">
-          {isMe ? t("turnYou") : t("turn", { name: member.name })}
+    <div className="border-y">
+      <AppLink
+        href={groupUrl({ ...withoutOverlay(url), new: true, payer: member.id })}
+        overlay={url.e || url.new ? "replace" : "push"}
+        onClick={url.new && !url.copy ? () => givePayer(member.id) : undefined}
+        className="bleed flex min-h-13 items-center gap-3 px-(--m) py-1.5 hover:bg-wash focus-visible:-outline-offset-3"
+      >
+        <Avatar {...member} size={28} />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium wrap-anywhere">
+            {isMe ? t("turnYou") : t("turn", { name: member.name })}
+          </span>
+          <span className="block text-meta text-muted">
+            {t(isMe ? "turnHintYou" : "turnHint")}
+          </span>
         </span>
-        <span className="block text-meta text-muted">
-          {t(isMe ? "turnHintYou" : "turnHint")}
-        </span>
-      </span>
-      <span className="text-muted">
-        <Icon name="forward" size={16} />
-      </span>
-    </AppLink>
+        <Icon name="forward" />
+      </AppLink>
+    </div>
   );
 }
 
@@ -130,6 +125,7 @@ export function BalancesPanel(props: Props) {
     return (
       <Panel
         title={member.id === group.me ? c("you") : member.name}
+        mark={<Avatar {...member} />}
         focusKey={member.id}
         onBack={
           <IconButton

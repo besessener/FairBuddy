@@ -7,16 +7,15 @@ import { useT } from "../../hooks/i18n";
 import type { Group } from "../../lib/client";
 import { common } from "../../lib/i18n/messages";
 import { groupUrl } from "../../lib/urls";
-import type { Ask } from "./AskDialog";
 import { messages } from "./messages";
 
 /** What the group still needs: people, or a first expense. */
 export function EmptyGroup({
   group,
-  onAsk,
+  onAdd,
 }: {
   group: Group;
-  onAsk: (ask: Ask) => void;
+  onAdd: () => void;
 }) {
   const t = useT(messages);
   const c = useT(common);
@@ -25,10 +24,9 @@ export function EmptyGroup({
   if (isAlone)
     return (
       <EmptyState title={t("alone")} body={t("aloneBody")}>
-        <Button variant="main" onClick={() => onAsk("people")}>
+        <Button variant="main" onClick={onAdd}>
           {t("addPeople")}
         </Button>
-        <Button onClick={() => onAsk("invite")}>{t("invite")}</Button>
       </EmptyState>
     );
   return (

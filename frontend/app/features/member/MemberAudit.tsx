@@ -111,7 +111,7 @@ export function MemberAudit({
       )}
 
       <section>
-        <h3 className="text-go">{t("entries")}</h3>
+        <h3 className="mb-1 text-head">{t("entries")}</h3>
         {lines.length === 0 ? (
           <p className="py-3 text-muted">{t("none")}</p>
         ) : (
@@ -121,7 +121,7 @@ export function MemberAudit({
                 <AppLink
                   href={groupUrl({ g: group.id, e: line.entry.id })}
                   overlay="push"
-                  className="flex min-h-15 items-center gap-3 py-2 hover:bg-wash focus-visible:-outline-offset-3 active:bg-wash"
+                  className="bleed flex min-h-15 items-center gap-3 px-(--m) py-2 hover:bg-wash focus-visible:-outline-offset-3 active:bg-wash"
                 >
                   <CategoryIcon
                     category={line.entry.category}
@@ -139,7 +139,7 @@ export function MemberAudit({
                     amount={line.effect}
                     currency={currency}
                     signed
-                    className={`font-medium ${line.effect > 0 ? "text-plus" : ""}`}
+                    className={`font-bold ${line.effect > 0 ? "text-plus" : ""}`}
                   />
                 </AppLink>
               </li>

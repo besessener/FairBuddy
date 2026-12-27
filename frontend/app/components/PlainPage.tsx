@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { landingUrl } from "../lib/urls";
 import { Brand, Header } from "./Header";
 
-/** The frame of a page outside the app. `narrow` is for one that holds a form. */
+/** The frame of a page outside the app. `narrow` is for one that holds a form. On a phone its slab touches the edges. */
 export function PlainPage({
   narrow = false,
   children,
@@ -20,7 +20,7 @@ export function PlainPage({
       </Header>
       <main
         id="main"
-        className="mx-auto max-w-(--page,44rem) px-(--m) py-6 md:py-12"
+        className="outer mx-auto px-(--m) py-6 md:max-w-(--page,44rem) md:py-12"
       >
         {children}
       </main>

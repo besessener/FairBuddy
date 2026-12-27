@@ -66,7 +66,9 @@ export function RepeatRows({ group, api }: { group: Group; api: DraftApi }) {
       />
       {repeat && (
         <>
-          <p aria-live="polite">{sentence()}</p>
+          <p aria-live="polite" className="font-medium">
+            {sentence()}
+          </p>
           <TextField
             label={t("until")}
             name="end"

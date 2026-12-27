@@ -18,7 +18,7 @@ export const messages = defineMessages(
     gone: "This link no longer works",
     goneBody:
       "It has been used already, or it is older than 30 days. Whoever is not in yet can ask again.",
-    failed: "We couldn't load this request.",
+    failed: "We couldn't load this request",
     busy: "The email cannot be sent right now. Try again later, or tomorrow.",
     wrong: "That didn't work. Please try again.",
   },
@@ -39,7 +39,7 @@ export const messages = defineMessages(
     gone: "Dieser Link gilt nicht mehr",
     goneBody:
       "Er wurde schon benutzt oder ist älter als 30 Tage. Wer noch nicht dabei ist, kann noch einmal anfragen.",
-    failed: "Die Anfrage konnte nicht geladen werden.",
+    failed: "Die Anfrage konnte nicht geladen werden",
     busy: "Die E-Mail kann gerade nicht gesendet werden. Versuche es später oder morgen erneut.",
     wrong: "Das hat nicht geklappt. Bitte versuche es erneut.",
   },

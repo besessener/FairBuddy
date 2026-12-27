@@ -32,7 +32,7 @@ export function Header({
 }) {
   return (
     <header className="sticky top-0 z-20 border-b bg-ground/90 pt-[env(safe-area-inset-top)] [backdrop-filter:blur(12px)] print:hidden">
-      <div className="mx-auto flex h-14 max-w-(--page,44rem) items-center justify-between gap-3 px-(--m)">
+      <div className="mx-auto flex h-14 items-center justify-between gap-3 px-(--m) md:max-w-(--page,44rem)">
         {children}
       </div>
     </header>

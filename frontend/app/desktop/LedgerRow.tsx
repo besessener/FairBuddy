@@ -244,7 +244,7 @@ export function LedgerRow({
           // For the mouse only: the menu of the row holds both, and so do the keys.
           <span
             aria-hidden="true"
-            className="absolute inset-y-px right-2 flex items-center [background:linear-gradient(90deg,transparent,var(--wash)_25%)] pl-6 opacity-0 group-hover/row:opacity-100 pointer-events-none group-hover/row:pointer-events-auto [@media(hover:none)]:hidden"
+            className="absolute inset-y-px right-2 flex items-center bg-wash pl-2 invisible group-hover/row:visible [@media(hover:none)]:hidden"
           >
             <RowLink
               href={editHref}

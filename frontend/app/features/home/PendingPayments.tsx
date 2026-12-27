@@ -103,11 +103,7 @@ export function PendingPayments({
                   })}
                 </p>
               </div>
-              {hrefOf && (
-                <span className="text-muted">
-                  <Icon name="forward" size={16} />
-                </span>
-              )}
+              {hrefOf && <Icon name="forward" />}
             </div>
             <div className="relative -mt-1 flex flex-wrap gap-x-5 pl-10 @min-[34rem]/main:mt-0 @min-[34rem]/main:pl-0 max-[34rem]:mr-auto">
               <Button
@@ -121,7 +117,6 @@ export function PendingPayments({
                   })
                 }
               >
-                <Icon name="check" size={16} />
                 {t("gotIt")}
               </Button>
               <Button

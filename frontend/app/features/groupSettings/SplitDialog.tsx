@@ -92,7 +92,7 @@ export function SplitDialog({
       <ChoiceGroup
         legend={t("split")}
         hideLegend
-        className="run-off"
+        className="run-off tabs-small"
         value={mode}
         onChange={(next) => change({ mode: next as SplitChoice["mode"] })}
         options={MODES.map((value) => ({ value, label: t(value) }))}

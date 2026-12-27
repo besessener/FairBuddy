@@ -620,6 +620,21 @@ const PASSKEY_SCREENS: Screen[] = [
     },
   },
   {
+    name: "forgotten password with passkeys",
+    shows: "You also have 1 passkey.",
+    open: async (app) => {
+      const ada = await newPerson("Ada");
+      await givePasskey(ada, "passkey");
+      await pretendSensor(app.page);
+      await app.open("login/?mode=forgot");
+      await app.page.getByLabel("Email").fill(ada.email);
+      await app.press("Send code").click();
+      await app.page.getByLabel("Code from the email").fill(CODE);
+      await app.page.getByLabel("New password").fill(`${PASSWORD} 2`);
+      await app.press("Set new password").click();
+    },
+  },
+  {
     name: "new password with passkeys",
     shows: "You also have 2 passkeys",
     open: async (app) => {
@@ -791,7 +806,7 @@ const ACCESS_SCREENS: Screen[] = [
   },
   {
     name: "a request that cannot be loaded",
-    shows: "We couldn't load this request.",
+    shows: "We couldn't load this request",
     reports: /status of 500/,
     open: async (app) => {
       await playAccess(app.page, { GET: { status: 500, json: {} } });

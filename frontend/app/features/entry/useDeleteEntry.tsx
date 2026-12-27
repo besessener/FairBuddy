@@ -76,10 +76,14 @@ export function useDeleteEntry(
           <Foot
             words={
               <>
-                <Button variant="main" onClick={() => removeOne(asked, null)}>
+                <Button variant="danger" onClick={() => removeOne(asked, null)}>
                   {t("onlyThis")}
                 </Button>
-                <Button busy={isBusy} onClick={() => removeAll(asked)}>
+                <Button
+                  variant="danger"
+                  busy={isBusy}
+                  onClick={() => removeAll(asked)}
+                >
                   {t("allFuture")}
                 </Button>
               </>

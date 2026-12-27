@@ -42,7 +42,7 @@ export function PasswordAgain({
       title={t("passwordAgain")}
       onClose={onClose}
       footer={
-        <Slab type="submit" form={form} busy={isBusy}>
+        <Slab icon="plus" type="submit" form={form} busy={isBusy}>
           {t("add")}
         </Slab>
       }

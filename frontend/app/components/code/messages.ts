@@ -8,6 +8,7 @@ export const messages = defineMessages(
     again: "Send a new code",
     againIn: "New code in {seconds} s",
     sent: "A new code is on its way.",
+    missing: "Enter all 6 digits.",
   },
   {
     code: "Code aus der E-Mail",
@@ -16,5 +17,6 @@ export const messages = defineMessages(
     again: "Neuen Code senden",
     againIn: "Neuer Code in {seconds} s",
     sent: "Ein neuer Code ist unterwegs.",
+    missing: "Gib alle 6 Ziffern ein.",
   },
 );

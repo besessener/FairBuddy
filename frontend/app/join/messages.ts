@@ -14,7 +14,7 @@ export const messages = defineMessages(
     invalidBody: "Ask for a new link.",
     toApp: "To my groups",
     toStart: "To the start",
-    failed: "We couldn't load this invite.",
+    failed: "We couldn't load this invite",
 
     who: "Who are you in this group?",
     whoHint: "Pick your name and you take over what is already entered for it.",
@@ -44,7 +44,7 @@ export const messages = defineMessages(
     invalidBody: "Bitte um einen neuen Link.",
     toApp: "Zu meinen Gruppen",
     toStart: "Zur Startseite",
-    failed: "Die Einladung konnte nicht geladen werden.",
+    failed: "Die Einladung konnte nicht geladen werden",
 
     who: "Wer bist du in dieser Gruppe?",
     whoHint:

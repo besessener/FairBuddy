@@ -198,9 +198,7 @@ test("a group that I am not in is explained, with a way out", async ({
   const ada = await newPerson("Ada");
   const app = await device({ storageState: ada.signedIn, viewport });
   await app.page.goto(groupPath({ g: "01JGDEM0GR0VP000000000ZZZZ" }));
-  await expect(app.heading).toHaveText(
-    app.isPhone ? /^You are not in this group/ : "This group is not here",
-  );
+  await expect(app.heading).toHaveText("This group is not here");
   await app.press("To my groups").click();
   await expect(app.press("Trip")).toBeVisible();
 });

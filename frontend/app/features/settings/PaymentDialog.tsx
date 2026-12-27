@@ -4,7 +4,6 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 
 import { Slab } from "../../components/Slab";
 import { Dialog } from "../../components/Dialog";
-import { Icon } from "../../components/Icon";
 import { TextField } from "../../components/TextField";
 import { useLanguage, useT } from "../../hooks/i18n";
 import { focusInvalid } from "../../hooks/invalid";
@@ -67,6 +66,7 @@ function Frame({
 
   return (
     <Dialog
+      size="ask"
       title={s(method)}
       onClose={onClose}
       footer={
@@ -122,7 +122,6 @@ function PaypalForm(props: FormProps) {
       >
         {t("handleFind")}
         <span className="sr-only">({s("newTab")})</span>
-        <Icon name="forward" size={16} />
       </a>
     </Frame>
   );

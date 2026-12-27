@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
+
 import { AppLink } from "../components/AppLink";
 import { Dialog } from "../components/Dialog";
 import { TransferList } from "../components/TransferList";
 import { messages as settle } from "../features/settle/messages";
-import { SettlePanel } from "../features/settle/SettlePanel";
+import { SettlePanel, type Step } from "../features/settle/SettlePanel";
 import { useT } from "../hooks/i18n";
 import { balancesOf } from "../lib/balances";
 import type { Group } from "../lib/client";
@@ -31,12 +33,18 @@ export function SettleDialog({
   const payer = url.payer ?? (url.payee ? null : only?.from) ?? null;
   const payee = url.payee ?? (url.payer ? null : only?.to) ?? null;
   const choosing = !payer && !payee && open.length > 0;
+  const [step, setStep] = useState<Step | null>(null);
 
   return (
     <Dialog
-      title={(payer && payee) || choosing ? t("settleUp") : s("another")}
+      title={
+        step?.title ??
+        ((payer && payee) || choosing ? t("settleUp") : s("another"))
+      }
       size={choosing ? "sheet" : "wide"}
       onClose={onClose}
+      // Not `isStep`, which would start the panel anew: it keeps what was typed.
+      onBack={step?.onBack}
     >
       {choosing ? (
         <>
@@ -56,6 +64,7 @@ export function SettleDialog({
           payer={payer}
           payee={payee}
           wide
+          onStep={setStep}
           onClose={onClose}
         />
       )}

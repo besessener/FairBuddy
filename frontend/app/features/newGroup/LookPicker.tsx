@@ -13,7 +13,7 @@ import { EMOJI } from "./look";
 import { messages } from "./messages";
 import { usePicture } from "./usePicture";
 
-/** Emoji, color and photo of a group. Every choice shows at once. */
+/** Photo, emoji and color of a group. Every choice shows at once. */
 export function LookPicker({
   mark,
   photo,
@@ -34,19 +34,19 @@ export function LookPicker({
   return (
     <div className="stack-5">
       <GroupMark group={mark} size={64} />
-      <EmojiChoice value={emoji} options={EMOJI} onChange={onEmoji} />
-      <ColorChoice
-        legend={t("color")}
-        value={color}
-        options={COLORS}
-        onChange={onColor}
-      />
       <PhotoField
         value={photo}
         onPick={picture.pick}
         onRemove={() => onPhoto(null)}
         busy={picture.busy}
         error={picture.error}
+      />
+      <EmojiChoice value={emoji} options={EMOJI} onChange={onEmoji} />
+      <ColorChoice
+        legend={t("color")}
+        value={color}
+        options={COLORS}
+        onChange={onColor}
       />
     </div>
   );

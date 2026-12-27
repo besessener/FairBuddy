@@ -179,7 +179,7 @@ function Items({ group, entry }: Props) {
               <Money
                 amount={item.price}
                 currency={entry.currency}
-                className="min-w-18 text-right"
+                className="min-w-17 text-right"
               />
             </li>
           );
@@ -351,7 +351,7 @@ function Details({
                 : kindName(kind)}
             </p>
           </div>
-          <div className="mt-7">
+          <div className="mt-6">
             <BigNumber amount={entry.baseAmount} currency={group.currency} />
           </div>
           <Original entry={entry} />

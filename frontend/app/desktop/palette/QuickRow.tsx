@@ -77,7 +77,7 @@ export function QuickRow() {
           else return;
           event.preventDefault();
         }}
-        className={`${LINE_FIELD} h-12 pr-8 pl-16`}
+        className={`${LINE_FIELD} h-12 pr-8 pl-20`}
       />
       <span className="pointer-events-none absolute inset-y-0 right-1 grid place-items-center text-muted">
         <Enter />

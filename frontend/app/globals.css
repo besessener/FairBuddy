@@ -122,6 +122,10 @@
   :root[data-nav="full"] {
     --nav: 15.5rem;
   }
+  /* The page around it can have a wider margin. */
+  dialog {
+    --m: 20px;
+  }
 }
 @media (width >= 80rem) {
   :root:not([data-nav="rail"]) {
@@ -257,7 +261,7 @@
     }
     /* Its own head and footer. */
     [data-panel] {
-      scroll-padding-block: 4rem 6rem;
+      scroll-padding-block: 4rem 7rem;
     }
   }
 
@@ -444,12 +448,10 @@
     flex: none;
   }
 }
-/* Fields that offer a choice, without their boxes: a quiet label over the value. */
+/* Fields that offer a choice, without their boxes. */
 @utility values {
   & label {
     margin-bottom: 0;
-    color: var(--muted);
-    font-weight: 400;
   }
   & .field {
     width: auto;
@@ -468,7 +470,7 @@
     max-width: 100%;
   }
   & select.field {
-    padding-right: 1.5rem;
+    padding-right: 1.375rem;
   }
   & select + span {
     right: 0;
@@ -778,7 +780,23 @@
     border-radius: 0;
     animation: sheet-in 240ms var(--ease-sheet);
   }
+  /* With a mouse the buttons of a row lie beside its amount, and its name ends before them. */
+  @media (pointer: fine) {
+    .row-tools {
+      position: absolute;
+      right: 11rem;
+      background: var(--wash);
+    }
+    .group\/row:is(:hover, :focus-within) .row-name {
+      padding-right: 4.75rem;
+    }
+  }
   @media (width < 48rem) {
+    /* Outside the app too it touches the edges of a phone. */
+    .outer .slab:not(dialog *) {
+      width: calc(100% + 2 * var(--m));
+      margin-inline: calc(var(--m) * -1);
+    }
     .sheet:not(.ask) {
       height: 100%;
       max-height: none;
@@ -815,6 +833,7 @@
     padding-bottom: calc(0.5rem + var(--safe));
   }
   @media (width >= 64rem) {
+    .slab,
     .foot > .slab:last-child {
       min-height: 3rem;
     }

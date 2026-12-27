@@ -36,10 +36,10 @@ function Result({
   }, [isAnswer]);
   return (
     <div className="wrap-anywhere">
-      <h1 ref={heading} tabIndex={-1} className="mb-5 text-title">
+      <h1 ref={heading} tabIndex={-1} className="mb-1.5 text-title">
         {title}
       </h1>
-      <p>{body}</p>
+      <p className="text-muted">{body}</p>
     </div>
   );
 }

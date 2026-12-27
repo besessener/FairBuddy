@@ -33,12 +33,14 @@ function Bars({ row }: { row: BarRow }) {
       <AppLink
         href={row.href}
         overlay="push"
-        className="flex items-center gap-3 py-2 hover:bg-wash active:bg-wash"
+        className="-mx-2 flex items-center gap-3 px-2 py-2 hover:bg-wash active:bg-wash"
       >
         {row.mark}
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <span className="min-w-0 wrap-anywhere">{row.label}</span>
+            <span className="min-w-0 font-medium wrap-anywhere">
+              {row.label}
+            </span>
             <span className="ml-auto font-medium figures">
               {others.length > 0 && (
                 <span className="sr-only">{first?.name} </span>

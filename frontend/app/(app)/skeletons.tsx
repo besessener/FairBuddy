@@ -24,7 +24,7 @@ export function Skeleton({
 export function TitleBone() {
   return (
     <div className="flex min-h-14 items-center max-lg:min-h-17 max-lg:pt-3">
-      <span className="bone h-7 w-40" />
+      <span className="bone h-7 w-32" />
     </div>
   );
 }

@@ -633,7 +633,14 @@ test("a changed address needs the password, and is the one that is remembered", 
   expect(await ada.cognito.getEmail(ada.accessToken)).toBe(ada.email);
   await password.fill(PASSWORD);
   await send.click();
-  await app.dialog.getByLabel("Code from the email").fill(CODE);
+  const code = app.dialog.getByLabel("Code from the email");
+  await code.fill("123");
+  await app.press("Confirm", app.dialog).click();
+  await expect(
+    app.dialog.getByRole("alert").filter({ hasText: "Enter all 6 digits." }),
+  ).toBeVisible();
+  await expect(code).toHaveAccessibleDescription("Enter all 6 digits.");
+  await code.fill(CODE);
   await expect(app.message).toContainText(next);
   await signOut(app);
   await app.open("login/");

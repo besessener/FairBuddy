@@ -150,7 +150,7 @@ export function CurrencyRows({
         </section>
       ))}
       {found.length === 0 && (
-        <p className="py-6 text-center text-muted">{t("noCurrency")}</p>
+        <p className="py-4 text-muted">{t("noCurrency")}</p>
       )}
     </div>
   );

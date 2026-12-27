@@ -57,7 +57,7 @@ function Incoming({
             <span className="block text-meta text-muted">{note}</span>
           </span>
         </span>
-        <Icon name="forward" size={16} />
+        <Icon name="forward" />
       </>
     ),
   };

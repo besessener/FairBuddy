@@ -125,7 +125,7 @@ export const messages = defineMessages(
     equal: "Gleich",
     shares: "Anteile",
     percent: "Prozent",
-    splitEqual: "Gleichmäßig",
+    splitEqual: "Gleich",
     splitShares: "Nach Anteilen",
     splitPercent: "Nach Prozent",
     equalBody: "Alle zahlen gleich viel.",
