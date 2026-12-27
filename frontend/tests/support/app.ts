@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { settled } from "./settled";
+
 /** Below this width the phone layout is shown. */
 const DESKTOP_FROM = 1024;
 const KEYS: Record<string, string> = {
@@ -142,6 +144,9 @@ export class App {
     const input = scope
       .getByRole(role, { name, exact: typeof name === "string" })
       .filter({ visible: true });
+    // A finger that is faster than the sheet that slides in would press next to it.
+    await input.waitFor({ state: "attached" });
+    await settled(this.page);
     // A second click on a tick takes it away again.
     if (!(await input.isChecked())) await input.locator("..").click();
     await expect(input).toBeChecked();

@@ -9,7 +9,8 @@ import {
   newPayment,
   newPerson,
 } from "./support/people";
-import { DESKTOP, expect, PHONE, settled, test } from "./support/test";
+import { DESKTOP, expect, PHONE, test } from "./support/test";
+import { settled } from "./support/settled";
 
 test.use({ viewport: PHONE, hasTouch: true });
 
