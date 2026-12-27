@@ -22,6 +22,7 @@ import { authErrors } from "../lib/auth/messages";
 import { canUsePasskeys } from "../lib/auth/passkeyMemory";
 import type { Session } from "../lib/auth/session";
 import { setPrefs } from "../lib/prefs";
+import { showToast } from "../lib/toast";
 import { EmailField } from "./EmailField";
 import { messages } from "./messages";
 import { Outcome } from "./Outcome";
@@ -67,7 +68,9 @@ export function CredentialsForm({
   const isNew = mode === "signup";
   const isEnough = isNew ? isLongEnough(password) : password !== "";
   const isMissing = sent === "password" && !isEnough;
-  const isBadEmail = sent !== null && !isEmail(email);
+  // A passkey says whose it is, so nobody has to type that. What is there has to be right, though.
+  const isBadEmail =
+    sent !== null && !isEmail(email) && (sent === "password" || email !== "");
   const hasPasskeys = !isNew && canUsePasskeys();
 
   const form = useRef<HTMLFormElement>(null);
@@ -114,8 +117,12 @@ export function CredentialsForm({
   const askPasskey = () => {
     if (isBusy) return;
     setSent("passkey");
-    if (!isEmail(email)) return focusInvalid(form.current!);
-    void call((signal) => signInWithPasskey(session, email, stay, signal));
+    if (email && !isEmail(email)) return focusInvalid(form.current!);
+    void call((signal) =>
+      signInWithPasskey(session, email, stay, signal, () =>
+        showToast({ text: t("passkeyAgain") }),
+      ),
+    );
   };
 
   return (

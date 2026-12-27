@@ -34,8 +34,16 @@ export interface PasskeyPorts {
 }
 
 export interface Passkeys {
-  /** `signal`: the person has gone another way, so nobody must be signed in any more. */
-  signIn(email: string, stay: boolean, signal?: AbortSignal): Promise<void>;
+  /**
+   * Without an email the passkey says whose it is, and `onAgain` is called before the browser asks for it once more.
+   * `signal`: the person has gone another way, so nobody must be signed in any more.
+   */
+  signIn(
+    email: string,
+    stay: boolean,
+    signal?: AbortSignal,
+    onAgain?: () => void,
+  ): Promise<void>;
   /** "passwordNeeded" after a sign-in that was a while ago, unless `isSure`: the password was just asked for. */
   add(signal?: AbortSignal, isSure?: boolean): Promise<void>;
   /** The newest first. */
@@ -151,6 +159,19 @@ const RECENT_MS = 10 * 60_000;
 const isRecent = (accessToken: string) =>
   Date.now() - (claimsOf(accessToken).auth_time ?? 0) * 1000 < RECENT_MS;
 
+/** So that nobody has to choose twice. Cognito also names passkeys that do not exist. */
+function onlyWith(
+  id: string,
+  options: PublicKeyCredentialRequestOptionsJSON,
+): PublicKeyCredentialRequestOptionsJSON {
+  const allowCredentials = options.allowCredentials?.filter(
+    (passkey) => passkey.id === id,
+  );
+  // It was removed on another device.
+  if (!allowCredentials?.length) throw new AuthError("passkeyRefused");
+  return { ...options, allowCredentials };
+}
+
 const isAuthError = (error: unknown, type: string) =>
   error instanceof AuthError && error.type === type;
 
@@ -185,36 +206,83 @@ export function createPasskeys({
       .catch(() => undefined);
   }
 
+  /** Chosen, but not signed in with yet: the browser did not ask again, or somebody said no. */
+  let chosen: { id: string; user: string } | undefined;
+
+  /**
+   * Cognito asks for a passkey only when it knows whose. The passkey itself knows that, so without an address the
+   * browser asks for any of them first. Nobody checks this answer: it opens nothing.
+   */
+  async function choose(signal?: AbortSignal) {
+    const publicKey: PublicKeyCredentialRequestOptions = {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rpId: process.env.NEXT_PUBLIC_PASSKEY_DOMAIN,
+      // The second question wants the face, the finger or the code anyway.
+      userVerification: "discouraged",
+    };
+    const passkey = await ask(credentials.get({ publicKey, signal }));
+    const { userHandle } = passkey.response as { userHandle?: string };
+    if (!userHandle) throw new AuthError("passkeyRefused");
+    return {
+      id: passkey.id as string,
+      user: new TextDecoder().decode(toBytes(userHandle)),
+    };
+  }
+
   async function signIn(
     email: string,
     stay: boolean,
     signal?: AbortSignal,
+    onAgain?: () => void,
   ): Promise<void> {
     const address = email.trim().toLowerCase();
+    let known = address;
     let used: PublicKeyCredentialJSON | undefined;
     await session.enter(
       async (cognito) => {
+        // A browser may want a new tap for the second question. Then that one goes straight there, but only once.
+        const again = chosen;
+        chosen = undefined;
+        const found = address ? undefined : (again ?? (await choose(signal)));
+        const name = found?.user ?? address;
         const challenge = await cognito
-          .askPasskey(address)
+          .askPasskey(name)
           .catch(({ code, type }: AuthError) => {
             throw new AuthError(REFUSED[code] ?? code, type);
           });
         if (!challenge) {
+          if (found) throw new AuthError("passkeyRefused");
           // They were all removed on another device.
           if (knownPasskey()?.email === address) forgetPasskeys();
           throw new AuthError("noPasskey");
         }
-        const { options } = challenge;
+        const options = found
+          ? onlyWith(found.id, challenge.options)
+          : challenge.options;
+        if (found && !again) {
+          chosen = found;
+          onAgain?.();
+        }
         const publicKey =
           api.parseRequestOptionsFromJSON?.(options) ??
           (decoded(options) as PublicKeyCredentialRequestOptions);
         used = await ask(credentials.get({ publicKey, signal }));
-        return cognito.answerPasskey(address, challenge.session, used);
+        const tokens = await cognito.answerPasskey(
+          name,
+          challenge.session,
+          used,
+        );
+        // Next time one question is enough. Asked before anybody is signed in, or home would offer to add a passkey.
+        if (found) {
+          known = await cognito.getEmail(tokens.accessToken).catch(() => "");
+        }
+        return tokens;
       },
       stay,
       signal,
     );
-    remember(me(), address, partOf(used));
+    chosen = undefined;
+    if (known) remember(me(), known, partOf(used));
   }
 
   async function add(signal?: AbortSignal, isSure = false): Promise<void> {

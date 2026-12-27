@@ -57,7 +57,7 @@ export function PasskeyForm({
       <Outcome error={error} wasCancelled={wasCancelled} />
       <div>
         <Slab busy={isBusy} onClick={() => void call(enter)}>
-          {t("passkeyNow")}
+          {t("withPasskey")}
         </Slab>
         <div className="mt-2 flex flex-wrap gap-x-6">
           <Button onClick={onPassword}>{t("withPassword")}</Button>
