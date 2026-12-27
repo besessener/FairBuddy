@@ -31,6 +31,16 @@
 /* Inside the sidebar, when it shows its words. Its width is `--nav`. */
 @custom-variant nav-full (@container nav (width > 10rem));
 
+/* What the phone itself needs at the bottom. Firefox on Android leaves that place out of the page and counts it again. */
+:root {
+  --safe: env(safe-area-inset-bottom);
+}
+@supports (-moz-appearance: none) {
+  :root {
+    --safe: 0px;
+  }
+}
+
 :root,
 [data-theme="light"] {
   color-scheme: light;
@@ -227,7 +237,7 @@
     font-family: var(--font-signs), var(--font-text);
     scrollbar-gutter: stable;
     /* What takes the focus stays clear of the bar at the top, and of the tab bar or the slab. */
-    scroll-padding-block: 4rem calc(5.5rem + env(safe-area-inset-bottom));
+    scroll-padding-block: 4rem calc(5.5rem + var(--safe));
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
@@ -801,8 +811,8 @@
   }
   /* The slab at the foot of a sheet or a page holds the safe area, so its colour reaches the edge. */
   .foot > .slab:last-child {
-    min-height: calc(3.5rem + env(safe-area-inset-bottom));
-    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+    min-height: calc(3.5rem + var(--safe));
+    padding-bottom: calc(0.5rem + var(--safe));
   }
   @media (width >= 64rem) {
     .foot > .slab:last-child {

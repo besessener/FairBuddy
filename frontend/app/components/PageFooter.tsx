@@ -18,7 +18,7 @@ export function PageFooter({ privacy = true }: { privacy?: boolean }) {
   const language = useLanguage();
   const { theme } = usePrefs();
   return (
-    <footer className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-1 border-t py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-meta">
+    <footer className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-1 border-t py-4 pb-[max(1rem,var(--safe))] text-meta">
       <ChoiceGroup
         legend={<Words en="Language" de="Sprache" />}
         hideLegend

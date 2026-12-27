@@ -136,7 +136,7 @@ function ToastCard({
           before.current = relatedTarget;
       }}
       onBlur={startToastClock}
-      className="toast raised fixed inset-x-2 top-auto bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-md:[body:has(main_.foot)_&]:bottom-[calc(7.75rem+env(safe-area-inset-bottom))] w-auto max-w-none p-0 min-[24rem]:inset-x-3 md:inset-x-4 md:bottom-6 md:mx-auto md:w-fit md:max-w-120"
+      className="toast raised fixed inset-x-2 top-auto bottom-[calc(5.5rem+var(--safe))] max-lg:[body:has(main_.foot)_&]:bottom-[calc(7.75rem+var(--safe))] w-auto max-w-none p-0 min-[24rem]:inset-x-3 md:inset-x-4 md:bottom-6 md:mx-auto md:w-fit md:max-w-120"
     >
       <div className="flex min-h-14 items-center gap-1 py-1 pr-1 pl-3 min-[24rem]:pl-4">
         {isError && <Icon name="warning" />}

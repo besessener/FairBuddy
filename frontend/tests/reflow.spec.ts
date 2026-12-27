@@ -133,24 +133,41 @@ for (const [name, path] of Object.entries({
   });
 }
 
-/**
- * Installed on Android, Chrome counts the bars of the phone in dvh, although the page does not lie below them. No browser
- * on a computer does, so here the styles are told the same.
- */
-const asInstalledOnAndroid =
-  (device: Device): Device =>
+/** Some phones cannot be tried on a computer, so the styles are told what holds there. */
+const withStyles =
+  (device: Device, change: (styles: string) => string): Device =>
   async (options) => {
     const app = await device(options);
     await app.page.route(/\.css$/, async (route) => {
       const response = await route.fetch();
-      const styles = (await response.text())
-        // Not in the name of a class.
-        .replace(/(?<!\\[(,])100dvh/g, "calc(100dvh + 56px)")
-        .replace(/\(display-mode:\s*standalone\)/g, "all");
-      await route.fulfill({ response, body: styles });
+      await route.fulfill({ response, body: change(await response.text()) });
     });
     return app;
   };
+
+/** Installed on Android, Chrome counts the bars of the phone in dvh, although the page does not lie below them. */
+const asInstalledOnAndroid = (device: Device): Device =>
+  withStyles(device, (styles) =>
+    styles
+      // Not in the name of a class.
+      .replace(/(?<!\\[(,])100dvh/g, "calc(100dvh + 56px)")
+      .replace(/\(display-mode:\s*standalone\)/g, "all"),
+  );
+
+test("Firefox, which keeps off the buttons of the phone by itself, has no empty strip below the tabs", async ({
+  browserName,
+  device,
+}) => {
+  const { page } = await withStyles(device, (styles) =>
+    styles.replace(/env\(safe-area-inset-bottom\)/g, "48px"),
+  )({ viewport: PHONE });
+  await page.goto("groups/");
+  const bar = page.locator("nav.fixed");
+  await expect(bar).toHaveJSProperty(
+    "offsetHeight",
+    browserName === "firefox" ? 65 : 65 + 48,
+  );
+});
 
 /** How far the page scrolls although all of it is in view, and how far a dialog reaches out of the screen. */
 const inVain = () => {
@@ -344,4 +361,18 @@ test.describe("with a finger", () => {
       expect(small).toEqual([]);
     });
   }
+});
+
+test("an editor without its entry has a way back at the top", async ({
+  device,
+}) => {
+  const app = await device({ viewport: PHONE });
+  await app.open(demo({ e: "01JGDEM0E0000000000000ZZZZ", edit: true }));
+  const back = app.press("Back");
+  await expect(app.page.getByText("no longer here")).toBeVisible();
+  const [bar, title] = [
+    await back.boundingBox(),
+    await app.heading.boundingBox(),
+  ];
+  expect(bar!.y + bar!.height).toBeLessThanOrEqual(title!.y);
 });

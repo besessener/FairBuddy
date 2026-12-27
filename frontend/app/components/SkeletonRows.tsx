@@ -50,7 +50,7 @@ export function EditorBones() {
     <div aria-hidden="true" className="pt-15">
       <span className="bone block h-[max(2.5rem,14svh)] w-3/5" />
       <span className="mt-10 block h-12 border-b-2 border-ink" />
-      <div className="fixed inset-x-0 bottom-0 h-[calc(3.5rem+env(safe-area-inset-bottom))] bg-wash md:left-18" />
+      <div className="fixed inset-x-0 bottom-0 h-[calc(3.5rem+var(--safe))] bg-wash md:left-18" />
     </div>
   );
 }
