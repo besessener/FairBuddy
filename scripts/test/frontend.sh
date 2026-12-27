@@ -12,5 +12,6 @@ scripts/frontend/unit.sh --coverage
 scripts/frontend/mutation.sh
 scripts/frontend/build.sh local
 scripts/frontend/coverage.sh
+scripts/frontend/e2e.sh --project=speed
 scripts/frontend/e2e.sh --project=firefox --project=webkit
 scripts/frontend/lighthouse.sh

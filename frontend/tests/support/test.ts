@@ -4,7 +4,6 @@ import {
   type BrowserContextOptions,
   expect,
   type Page,
-  type TestInfo,
 } from "@playwright/test";
 
 import type { Prefs } from "../../app/lib/prefs";
@@ -94,11 +93,9 @@ const withoutWorker = (context: BrowserContext) =>
     }),
   );
 
-/** Only `./buddy.sh frontend coverage` asks for it. It slows pages down, so the speed is measured without. */
-const covered = (page: Page, { file }: TestInfo) =>
-  process.env.COVERAGE && !file.endsWith("performance.spec.ts")
-    ? cover(page)
-    : () => Promise.resolve();
+/** Only `./buddy.sh frontend coverage` asks for it. */
+const covered = (page: Page) =>
+  process.env.COVERAGE ? cover(page) : () => Promise.resolve();
 
 export const test = base.extend<Fixtures>({
   worker: [false, { option: true }],
@@ -115,13 +112,13 @@ export const test = base.extend<Fixtures>({
     if (!worker) await withoutWorker(context);
     await provide(context);
   },
-  page: async ({ page }, provide, info) => {
-    const stop = await covered(page, info);
+  page: async ({ page }, provide) => {
+    const stop = await covered(page);
     await provide(page);
     await stop();
   },
   app: async ({ page }, provide) => provide(new App(page)),
-  device: async ({ browser, watch, worker }, provide, info) => {
+  device: async ({ browser, watch, worker }, provide) => {
     const opened: BrowserContext[] = [];
     const stops: (() => Promise<void>)[] = [];
     await provide(async (options) => {
@@ -130,7 +127,7 @@ export const test = base.extend<Fixtures>({
       await watch.guard(context);
       if (!worker) await withoutWorker(context);
       const page = await context.newPage();
-      stops.push(await covered(page, info));
+      stops.push(await covered(page));
       return new App(page);
     });
     await Promise.all(stops.map((stop) => stop()));

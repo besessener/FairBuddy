@@ -412,6 +412,11 @@ jobs:
           comment_mode: off
           files: ./frontend/results/junit.xml
 
+      # Alone, because other tests at the same time make the page slower.
+      - name: Measure the speed
+        if: ${{ !cancelled() && matrix.browser == 'chromium' }}
+        run: ./buddy.sh frontend e2e --project=speed --reporter=list
+
       # The live site has a domain of its own. Last, because it takes the place of the build and the results above.
       - name: Run some tests again on a site without a base path
         if: ${{ !cancelled() && matrix.browser == 'chromium' }}
