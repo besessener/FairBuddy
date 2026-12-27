@@ -76,6 +76,8 @@ pool = aws.cognito.UserPool(
         invite_message_template=aws.cognito.UserPoolAdminCreateUserConfigInviteMessageTemplateArgs(
             email_subject="Welcome to FairBuddy / Willkommen bei FairBuddy",
             email_message=public_url.apply(welcome_mail),
+            # Never sent, but without it the provider sends an empty one, which AWS refuses.
+            sms_message="FairBuddy: {username} {####}",
         ),
     )
     if gate

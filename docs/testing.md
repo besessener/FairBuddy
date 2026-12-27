@@ -36,7 +36,7 @@ Coverage says what no test runs. Whether a test would notice a mistake there is 
 | `./buddy.sh frontend unit`     | With `--coverage`: `app/**/*.ts`, without texts | `frontend/vitest.config.mts`           |
 | `./buddy.sh frontend coverage` | What the browser tests reach of the built site  | `LEAST` in `tests/support/coverage.ts` |
 
-The last one needs `./buddy.sh frontend build local`, which puts source maps into `frontend/maps`. Monocart counts what the pages ran in Chromium and writes a report into `frontend/reports/browser-coverage`. The speed test is left out, because counting makes a page slower.
+The last one needs `./buddy.sh frontend build local`, which puts source maps into `frontend/maps`. Monocart counts what the pages ran in Chromium and writes a report into `frontend/reports/browser-coverage`. The speed test is not in this run, because counting makes a page slower.
 
 ### Security scans
 
@@ -104,6 +104,7 @@ They run on the built site under `/FairBuddy`, never on the development server, 
 ./buddy.sh frontend build local
 ./buddy.sh frontend e2e                                    # everything
 ./buddy.sh frontend e2e --project=firefox accessibility    # one browser, one file
+./buddy.sh frontend e2e --project=speed                    # the speed, alone
 ```
 
 This build has the settings of the live site, so "Stay signed in" is on at first. Only the base path differs. To test without one, set `PAGES_BASE_URL=http://localhost:4173` for both commands; CI does that with `journeys`, `offline` and `update`.
@@ -129,7 +130,7 @@ Tests find elements by role and name, as a screen reader does. Any error in the 
 | `look`                      | Font and wordmark, and that the wrong theme or language is never seen                                                                                |
 | `performance`               | Response with 1,000 entries, layout shift while loading, no request when an entry is opened                                                          |
 
-`chromium` runs all of them; `mobile` runs `journeys`, `passkeys`, `photo`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad; `iphone` runs the same in WebKit, without `passkeys`. Firefox and WebKit leave out `access`, `fullstack`, `passkeys`, `push`, `offline`, `update` and `performance`.
+`chromium` runs all of them but `performance`, which is in `speed`: it measures time, so nothing may run beside it, neither here nor in CI. `mobile` runs `journeys`, `passkeys`, `photo`, `split`, `settle`, `views` and `resilience` once more with a phone and its number pad; `iphone` runs the same in WebKit, without `passkeys`. Firefox and WebKit leave out `access`, `fullstack`, `passkeys`, `push`, `offline` and `update`.
 
 `frontend/tests/support` holds what the specs share. Import `test` from `support/test`: it brings `app` (what people do, such as `app.addExpense("48.60", "Pizza")`) and `device()` for a second person. Wait for something to appear, never for a time or a quiet network: ESLint reports both. `support/screens.ts` lists every screen, dialog, empty state and error once. A new screen needs one line there, and `accessibility` and `reflow` check it.
 

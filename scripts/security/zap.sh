@@ -25,6 +25,17 @@ zap() {
   fi
 }
 
+# Like the other downloads in CI: once without an answer from the registry is no reason to give up.
+pull() {
+  local try
+  for try in 1 2 3 4 5; do
+    docker pull --quiet "$image" > /dev/null && return
+    sleep $((try * 5))
+  done
+  echo "Error: cannot download $image." >&2
+  return 1
+}
+
 # Both start empty, so neither may be running already.
 start() {
   local url="$1"
@@ -57,6 +68,7 @@ scan() {
 }
 
 [ $# -gt 0 ] || set -- site api
+[ -n "${ZAP:-}" ] || pull
 # The other one is scanned, too, after one with findings.
 status=0
 for name in "$@"; do

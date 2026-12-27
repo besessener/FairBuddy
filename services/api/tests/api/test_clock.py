@@ -6,7 +6,8 @@ from fairbuddy_api import clock
 
 
 def test_now():
-    assert 0 <= time.time() - clock.now_ms() / 1000 < 1
+    before = time.time_ns() // 1_000_000
+    assert before <= clock.now_ms() <= time.time_ns() // 1_000_000
 
 
 def test_times_and_days(world):

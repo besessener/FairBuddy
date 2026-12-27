@@ -8,7 +8,9 @@ import type { Options } from "./tests/support/test";
  * on Linux, so what it says about offline, updates and push would not hold for an app installed on an iPhone.
  */
 const CHROMIUM_ONLY =
-  /(access|fullstack|passkeys|performance|push|offline|update)\.spec\.ts/;
+  /(access|fullstack|passkeys|push|offline|update)\.spec\.ts/;
+/** Whatever runs beside it makes the page slower, so it has a project, and in CI a run, of its own. */
+const SPEED = /performance\.spec\.ts/;
 /** What also has to work with a finger, on the layout of a phone. The rest sets its own sizes. */
 const ON_PHONES =
   /(journeys|passkeys|photo|split|settle|views|resilience)\.spec\.ts/;
@@ -64,16 +66,23 @@ export default defineConfig<Options>({
     },
     {
       name: "chromium",
+      testIgnore: SPEED,
+      use: { ...devices["Desktop Chrome"], launchOptions },
+    },
+    {
+      name: "speed",
+      testMatch: SPEED,
+      workers: 1,
       use: { ...devices["Desktop Chrome"], launchOptions },
     },
     {
       name: "firefox",
-      testIgnore: CHROMIUM_ONLY,
+      testIgnore: [CHROMIUM_ONLY, SPEED],
       use: { ...devices["Desktop Firefox"] },
     },
     {
       name: "webkit",
-      testIgnore: CHROMIUM_ONLY,
+      testIgnore: [CHROMIUM_ONLY, SPEED],
       use: { ...devices["Desktop Safari"] },
     },
     {

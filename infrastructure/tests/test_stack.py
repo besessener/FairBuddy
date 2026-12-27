@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 import pytest
 import yaml
+from botocore.session import Session
 from pulumi import runtime
 from pulumi.runtime import mocks, rpc
 from pulumi.runtime.settings import ROOT
@@ -937,6 +938,19 @@ def test_whoever_is_let_in_gets_a_start_password_for_as_long_as_a_request_waits(
     assert '<a href="https://fair.example.com/login/">https://fair.example.com/login/</a>' in mail["emailMessage"]
     assert "for 30 days" in mail["emailMessage"]
     assert "30 Tage" in mail["emailMessage"]
+
+
+def test_cognito_accepts_the_mail_with_the_start_password(limited):
+    """The provider sends what is missing as an empty text, so everything has to be there and have the right length."""
+    mail = limited.one("aws:cognito/userPool:UserPool").inputs["adminCreateUserConfig"]["inviteMessageTemplate"]
+    shape = Session().get_service_model("cognito-idp").shape_for("MessageTemplateType")
+    ours = {"SMSMessage": "smsMessage", "EmailMessage": "emailMessage", "EmailSubject": "emailSubject"}
+
+    assert set(shape.members) == set(ours)
+    for name, limits in shape.members.items():
+        assert limits.metadata["min"] <= len(mail.get(ours[name], "")) <= limits.metadata["max"], name
+    assert "{username}" in mail["smsMessage"]
+    assert "{####}" in mail["smsMessage"]
 
 
 def test_without_a_limit_everybody_can_sign_up(unlimited):
