@@ -69,6 +69,15 @@ export class App {
     await expect(this.page).toHaveURL(new RegExp(`/${to.toLowerCase()}/`));
     await expect(this.heading).toBeAttached();
   }
+  /** Another form of the login page. Both have a field for the email, and what is typed into the old one can get lost. */
+  async goToForm(
+    name: "Sign in" | "Create account" | "Forgot password?",
+  ): Promise<void> {
+    await this.press(name, this.page.getByRole("main")).click();
+    await expect(
+      this.page.getByRole("heading", { level: 1, name, exact: true }),
+    ).toBeFocused();
+  }
   async goToGroup(name: string): Promise<void> {
     await this.go("Groups");
     await this.page

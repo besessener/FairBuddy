@@ -118,7 +118,7 @@ test.describe("with a limit", () => {
     await expect(heading(app, "Choose your password")).toBeFocused();
     // Back leads to the form, and nothing has been used up.
     await page.goBack();
-    await expect(heading(app, "Sign in")).toBeVisible();
+    await expect(heading(app, "Sign in")).toBeFocused();
     await signInWithPassword(app, email, START_PASSWORD);
     const save = app.press("Save and sign in");
     await page.getByLabel("New password").fill("too short");
@@ -156,7 +156,7 @@ test.describe("with a limit", () => {
     await expect(owner.page.getByText("no email was sent")).toBeVisible();
     await expect(owner.page).toHaveURL(/\/allow\/$/);
 
-    await app.press("Sign in", page.getByRole("main")).click();
+    await app.goToForm("Sign in");
     await signInWithPassword(app, email);
     await expect(page).toHaveURL(/\/groups\//);
   });
@@ -182,8 +182,7 @@ test.describe("with a limit", () => {
     await expect(heading(app, "Ask for access")).toBeVisible();
     await expect(page.locator(":focus")).toHaveCount(0);
     const main = page.getByRole("main");
-    await app.press("Sign in", main).click();
-    await expect(heading(app, "Sign in")).toBeFocused();
+    await app.goToForm("Sign in");
     await app.press("Create account", main).click();
     await expect(heading(app, "Ask for access")).toBeFocused();
   });
@@ -239,8 +238,7 @@ test.describe("with a limit", () => {
         await ask(app, email, "Ben");
         await expect(heading(app, "We got your request")).toBeVisible();
       }
-      await app.press("Sign in", page.getByRole("main")).click();
-      await expect(heading(app, "Sign in")).toBeFocused();
+      await app.goToForm("Sign in");
       await expect(page.getByText("Back to the invite")).toHaveCount(0);
       await signInWithPassword(app, ada.email);
       await expect(page).toHaveURL(/\/groups\//);
@@ -359,12 +357,12 @@ test.describe("with a limit", () => {
 
     await followInvite(app, code);
     const main = page.getByRole("main");
-    await app.press("Sign in", main).click();
-    await app.press("Forgot password?", main).click();
+    await app.goToForm("Sign in");
+    await app.goToForm("Forgot password?");
     await page.getByLabel("Email").fill(email);
     await app.press("Send code").click();
     await expect(main.getByRole("alert")).toContainText("ask for access again");
-    await app.press("Sign in", main).click();
+    await app.goToForm("Sign in");
     await app.press("Create account", main).click();
     await expect(heading(app, "Ask for access")).toBeFocused();
     await ask(app, email, "Mia");
@@ -372,7 +370,7 @@ test.describe("with a limit", () => {
     expect(await takeMails()).toHaveLength(1);
 
     // The invite still waits for them.
-    await app.press("Sign in", main).click();
+    await app.goToForm("Sign in");
     await signInWithPassword(app, email, START_PASSWORD);
     await page.getByLabel("New password").fill(OWN_PASSWORD);
     await app.press("Save and sign in").click();

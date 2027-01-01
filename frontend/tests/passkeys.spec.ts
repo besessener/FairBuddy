@@ -630,10 +630,8 @@ test("the next one to sign in keeps their passkeys", async ({
   );
   await expect(app.dialog).toBeHidden();
   await page.unrouteAll();
-  await app.press("Sign in").first().click();
-  await page.getByLabel("Email").fill(ben.email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await app.press("Sign in", page.getByRole("main")).click();
+  await app.goToForm("Sign in");
+  await signInWithPassword(app, ben.email);
   await expect(page).toHaveURL(/\/groups\//);
   expect(await ben.cognito.listPasskeys(ben.accessToken)).toHaveLength(1);
 });
