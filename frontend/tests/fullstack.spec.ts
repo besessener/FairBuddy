@@ -63,7 +63,7 @@ test("an account can be made, left, and found again with a new password", async 
   await app.open("login/");
   await signInWithPassword(app, email, "not the right password");
   await expect(page.getByRole("alert").first()).toBeVisible();
-  await app.press("Forgot password?").click();
+  await app.goToForm("Forgot password?");
   await page.getByLabel("Email").fill(email);
   await app.press("Send code").click();
   await page.getByLabel("Code from the email").fill(CODE);
