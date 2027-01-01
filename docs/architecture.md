@@ -26,7 +26,7 @@ flowchart LR
   site <--> device
   site -->|password or passkey| cognito
   site -->|access token| gateway
-  gateway -->|checks the token| cognito
+  gateway -->|public keys for the tokens| cognito
   cognito -->|may this one sign up?| gate
   gate -->|invitation| table
   gateway --> lambda
@@ -40,6 +40,8 @@ flowchart LR
   notify -->|names, devices| table
   notify -->|encrypted| push --> worker
 ```
+
+[Two pictures](#pictures-of-the-live-site) show the same for the live site, with everything that is optional here.
 
 ## The parts
 
@@ -194,4 +196,12 @@ ESLint enforces the right-hand column, also for `import()`.
 
 Colours, sizes and the few shared classes (`slab`, `word`, `tabs`, `field`) are in `app/globals.css`, the parts that use them in `components`. Look there before writing a new style: all CSS together may have 14 kB. The rules behind the look are in [Decisions](decisions.md#look).
 
-The [table layout](decisions.md#data-model) is part of the decisions, every resource is on the page [Infrastructure](infrastructure.md). `architecture.drawio` is the first drawing, from before the sign-in moved into the site; this page replaces it.
+The [table layout](decisions.md#data-model) is part of the decisions, every resource is on the page [Infrastructure](infrastructure.md).
+
+## Pictures of the live site
+
+Both are pages of `architecture.drawio`, which [draw.io](https://app.diagrams.net) opens. After a change there, export the page as PNG with a white background and replace the picture here. Emails, alarms and logs are left out.
+
+![The browser gets the site through the firewall and CloudFront, signs in at Cognito, and talks to the API and to the photos in S3](architecture-user.png)
+
+![A change goes through Git to GitHub. After all green checks Pulumi sets up AWS and the DNS entries at Cloudflare, and GitHub uploads the files of the site](architecture-deployment.png)
