@@ -243,9 +243,10 @@ it("brings along what was changed here after an unfinished move", async () => {
 });
 
 it("goes on where nothing but the group itself had arrived", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0); // no waiting between the tries
   const importEntries = vi
     .spyOn(server.api, "importEntries")
-    .mockRejectedValueOnce(new ApiError(0, "network"));
+    .mockRejectedValue(new ApiError(0, "network"));
   await add({ title: "Pizza" });
   await expect(move()).rejects.toMatchObject({ code: "network" });
   importEntries.mockRestore();

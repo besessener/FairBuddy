@@ -9,13 +9,17 @@ import type {
   RuleInput,
 } from "../client";
 import { setClock } from "../clock";
+import { ApiError } from "../data/retry";
 import { effect } from "../domain/entry";
 import { isUlid } from "../domain/ids";
 import { ulid } from "../ulid";
 import { importBackup, parseBackup, withFreshIds, type Backup } from "./backup";
 
 beforeEach(() => setClock(() => Date.UTC(2026, 5, 15)));
-afterEach(() => setClock(null));
+afterEach(() => {
+  setClock(null);
+  vi.restoreAllMocks();
+});
 
 const [ADA, BEN, CAT] = ["ADA0", "BEN0", "CAR0"].map(
   (end) => `01JGMEMBER000000000000${end}`,
@@ -526,6 +530,22 @@ describe("importBackup", () => {
       [4, 5],
       [5, 5],
     ]);
+  });
+
+  test("a batch goes again after a busy moment or a lost answer, but not when it is refused", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const { client } = fakeClient();
+    const send = vi.spyOn(client, "importEntries");
+    send.mockRejectedValueOnce(new ApiError(503, "busy"));
+    send.mockRejectedValueOnce(new ApiError(0, "network"));
+    await importBackup(client, backup(), () => undefined);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(send.mock.calls[2]).toEqual(send.mock.calls[0]);
+
+    send.mockClear().mockRejectedValueOnce(new ApiError(400, "invalid"));
+    const refused = importBackup(client, backup(), () => undefined);
+    await expect(refused).rejects.toMatchObject({ status: 400 });
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   test("a second run repeats nothing that would change something", async () => {

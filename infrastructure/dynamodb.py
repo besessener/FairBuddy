@@ -5,9 +5,9 @@ from settings import prefix, protect, stateful
 
 INDEX = "gsi1"
 # Per second, for the table and once more for the index. More than people need, and a lid on the bill: see
-# docs/costs.md. A single import of 50 entries can take 1,000 write units.
-READ_UNITS = 3000
-WRITE_UNITS = 1000
+# docs/costs.md. An import of 50 entries takes 100 to 200 write units, with the longest notes 1,000.
+READ_UNITS = 400
+WRITE_UNITS = 300
 
 table = aws.dynamodb.Table(
     prefix,

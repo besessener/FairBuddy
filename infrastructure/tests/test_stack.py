@@ -364,7 +364,7 @@ def test_only_these_routes_work_without_a_token_and_slowly(config, public):
     assert set(routes) == {f"{method} /{{proxy+}}" for method in ("GET", "POST", "PUT", "PATCH", "DELETE")} | {*public}
     assert {key for key, route in routes.items() if route["authorizationType"] == "NONE"} == {*public}
     stage = stack.one("aws:apigatewayv2/stage:Stage").inputs
-    assert stage["defaultRouteSettings"] == {"throttlingRateLimit": 50, "throttlingBurstLimit": 100}
+    assert stage["defaultRouteSettings"] == {"throttlingRateLimit": 20, "throttlingBurstLimit": 100}
     assert stage["routeSettings"] == [
         {"routeKey": key, "throttlingRateLimit": 5, "throttlingBurstLimit": 10} for key in public
     ]
@@ -409,7 +409,7 @@ def test_logs_are_kept_for_two_weeks(stack):
 
 def test_the_table_and_its_index_have_a_limit(stack):
     table = stack.one("aws:dynamodb/table:Table").inputs
-    limit = {"maxReadRequestUnits": 3000, "maxWriteRequestUnits": 1000}
+    limit = {"maxReadRequestUnits": 400, "maxWriteRequestUnits": 300}
 
     assert table["billingMode"] == "PAY_PER_REQUEST"
     assert table["onDemandThroughput"] == limit
@@ -1026,8 +1026,8 @@ def test_alarms():
         ("throttles", "AWS/Lambda", "Throttles", 1, 300),
         ("5xx", "AWS/ApiGateway", "5xx", 5, 300),
         ("4xx", "AWS/ApiGateway", "4xx", 500, 300),
-        ("requests", "AWS/ApiGateway", "Count", 5000, 300),
-        ("writes", "AWS/DynamoDB", "ConsumedWriteCapacityUnits", 60_000, 300),
+        ("requests", "AWS/ApiGateway", "Count", 2000, 300),
+        ("writes", "AWS/DynamoDB", "ConsumedWriteCapacityUnits", 18_000, 300),
         ("balance-drift", "fairbuddy-test", "BalanceDrift", 1, 300),
     }
     # At once, and over only after a quiet hour: whoever comes and goes cannot send a mail every five minutes.
