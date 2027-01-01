@@ -287,7 +287,7 @@ The reference is `services/api/src/fairbuddy_api/domain/`; `tests/vectors/` has 
 | Accounts                                                            | `fairbuddy:maxAccounts`, else none                      |
 | Requests for access                                                 | 20 emails to the owner per day, 1 per address           |
 | Email address                                                       | 128 characters, like the names of users at Cognito      |
-| Requests                                                            | 50 per second, bursts of 100, for the whole API         |
+| Requests                                                            | 20 per second, bursts of 100, for the whole API         |
 
 A backup or a trial group is restored with everybody in it, also those who have left. With more than 50 people that is refused, because they count as active until the end.
 

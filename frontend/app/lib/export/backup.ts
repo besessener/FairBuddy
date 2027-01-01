@@ -12,7 +12,7 @@ import type {
 } from "../client";
 import { todayUtc } from "../clock";
 import { withoutGone } from "../data/recurring";
-import { ApiError } from "../data/retry";
+import { ApiError, isTransient, withRetry } from "../data/retry";
 import { isCurrency } from "../domain/currencyList";
 import { isDate, validateEntry } from "../domain/entry";
 import { byAscii, isUlid } from "../domain/ids";
@@ -365,7 +365,8 @@ export async function importBackup(
     let group = await client.createGroup(input);
     // Oldest first, because on one day the app shows what was added last at the top.
     for (const batch of batches(entries.toReversed())) {
-      await client.importEntries(input.id, batch);
+      // The server leaves out what it has already, so after a busy moment or a lost answer the same batch may go again.
+      await withRetry(() => client.importEntries(input.id, batch), isTransient);
       advance(batch.length);
     }
     for (const rule of rules) {

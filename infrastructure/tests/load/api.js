@@ -13,8 +13,9 @@ export const options = {
       preAllocatedVUs: 10,
       maxVUs: 50,
       stages: [
-        { target: 10, duration: "30s" },
-        { target: 10, duration: "1m" },
+        // Two requests each, and the API lets through 20 per second.
+        { target: 8, duration: "30s" },
+        { target: 8, duration: "1m" },
         { target: 0, duration: "15s" },
       ],
     },

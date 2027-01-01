@@ -68,7 +68,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 
 - Point-in-time recovery is always on. Deletion protection follows `fairbuddy:protect`.
 
-- **The table takes at most 1,000 write and 3,000 read units per second, and its index the same.** Before: no limit. Reason: one account that writes the largest entries at the limit of the API could cost about 2,000 dollars a day; now writing and reading cost [about 210](costs.md#the-worst-day) at most. People stay far below. There is no limit per account: counting would cost a write for each request.
+- **The table takes at most 300 write and 400 read units per second, and its index the same.** Before: no limit, then 1,000 and 3,000. Reason: one account that writes the largest entries at the limit of the API could cost about 2,000 dollars a day; now writing and reading cost [about 50](costs.md#the-worst-day) at most. People stay far below: in the first week the live site took at most 62 units in five minutes. Not lower, because restoring a backup writes up to 1,000 units with one request. There is no limit per account: counting would cost a write for each request.
 
 ## API
 
@@ -77,7 +77,7 @@ This page is binding. Whoever changes a decision changes this page in the same p
 - Everything without sign-in is below `/public/`, route by route and each with a limit of its own: the preview of an invitation, and [asking for an account](#who-gets-an-account). Before: only the preview. Reason: whoever asks has no account yet, and the owner should not have to sign in to let somebody in.
 - One Lambda (Python 3.14, arm64, 10 s) in `services/api` answers all requests, routed with Powertools. Domain logic (money, splits, balances) stays free of AWS code; data access goes through one module, `store.py`.
 - **1024 MB** for it. Before: 512 MB. Reason: more memory is more CPU, which shortens cold starts, and at our size the price is a few cents.
-- **50 requests per second, bursts of 100.** Before: 10 and 20. Reason: one page load makes several requests, and our own load test sends more than 10 per second.
+- **20 requests per second, bursts of 100.** Before: 10 and 20, then 50 and 100. Reason: a visit takes about ten requests, and the burst is there for many people at once; the rate only decides what a flood costs.
 - The roles of all Lambdas list each action and resource, without a managed policy.
 - Logs are kept 14 days.
 - **API Gateway writes one line per request: account, route, status, duration and size.** Before: only errors were logged, and without the account. Reason: nobody could find out which account causes load or cost, and so nobody could stop it. The path is left out because it can hold the code of an invitation, the address because nobody needs it.

@@ -24,7 +24,7 @@ if max_accounts:
         "access-look": "GET /public/access/{code}",
         "access-allow": "POST /public/access/{code}",
     }
-REQUESTS_PER_SECOND = 50
+REQUESTS_PER_SECOND = 20
 # Two of them ask Cognito how many accounts there are, and it answers only 15 times a second in the whole AWS account.
 PUBLIC_REQUESTS_PER_SECOND = 5
 
