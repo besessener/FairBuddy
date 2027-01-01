@@ -27,6 +27,8 @@ class Watch {
   private readonly expected: RegExp[] = [
     // Safari does not know it and needs it less: there the keyboard lies above the page.
     /Viewport argument key "interactive-widget" not recognized/,
+    // Firefox, when a page is left before its font is there. This number means cancelled; any other is a real problem.
+    /downloadable font: download failed .* status=2152398850 /s,
   ];
 
   /** The browser itself reports failed requests. Name those that the test causes. */
